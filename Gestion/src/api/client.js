@@ -96,6 +96,37 @@ export async function call(method, params = {}, { signal } = {}) {
   return payload.message ?? payload;
 }
 
+/**
+ * MANDAT-16 (L4-E) : le dépôt d'un fichier — le second point d'appel, au même endroit que le premier. Le corps est
+ * un formulaire (`upload_file`, méthode du cadre), pas du JSON ; le fichier est PRIVÉ par défaut. Rend le document
+ * File du serveur (`name`, `file_url`, `file_name`). Le refus garde la phrase serveur, comme `call`.
+ */
+export async function uploadFile(file, { isPrivate = true } = {}) {
+  if (isMock) {
+    loadMock = loadMock || import('./mock/index.js');
+    const { mockUpload } = await loadMock;
+    return mockUpload(file);
+  }
+  const form = new FormData();
+  form.append('file', file, file.name);
+  form.append('is_private', isPrivate ? '1' : '0');
+  const res = await fetch(BASE + 'upload_file', {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'X-Frappe-CSRF-Token': window.csrf_token || '' },
+    credentials: 'same-origin',
+    body: form,
+  });
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw Object.assign(new Error(serverText(payload) || 'Erreur serveur'), {
+      code: res.status === 403 ? 'PERMISSION_DENIED' : payload.code || 'SERVER_ERROR',
+      details: payload.details || null,
+      status: res.status,
+    });
+  }
+  return payload.message ?? payload;
+}
+
 /** Vrai pour un refus de droit : monte AccessDenied, jamais ErrorState. */
 export const isDenied = (err) => err && err.code === 'PERMISSION_DENIED';
 

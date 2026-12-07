@@ -84,18 +84,21 @@ export const session = {
 // MANDAT-14 (C15) : `decide:mhc` = {EM} ; `read:mhc` = {EM, GA, DE} (Q5, P12) — retirées aux autres lecteurs.
 const AS = {
   // M9 : `instruct:dossiers` = {EM} (matrice ; K-e) — ni le RF, ni le DE, ni le GA, ni le Director n'ouvrent un dossier.
+  // MANDAT-16 (L4-E) : `read:debts` = {GA, EM, DE, Direction, Director} ; `prescribe:debts` = {GA} (matrice serveur).
   rf: { roles: ['Responsable de formation'], drop: ['write:calendar', 'write:charpente', 'write:groups', 'publish:planning',
-    'instruct:dossiers', 'read:mhc', 'decide:mhc'] },
+    'instruct:dossiers', 'read:mhc', 'decide:mhc', 'read:debts', 'prescribe:debts'] },
   de: { roles: ['Directeur des Études'], drop: ['write:calendar', 'write:charpente', 'write:structure', 'write:groups',
-    'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'decide:mhc'] },
+    'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'decide:mhc', 'prescribe:debts'] },
+  // MANDAT-16 (L4-E) : le responsable de la scolarité — il saisit le résultat d'un reliquat, il ne le prescrit pas.
+  em: { roles: ['Education Manager'], drop: ['prescribe:debts'] },
   // MANDAT-12 (maquettes) : le gestionnaire seul — il publie, il ne déroge pas (Q15 de MANDAT-10,
   // VERDICT-MANDAT-10-PC2.md §4).
   ga: { roles: ['Gestionnaire académique'], drop: ['derogate:planning', 'write:structure', 'instruct:dossiers', 'decide:mhc'] },
   director: { roles: ['Director'], drop: ['write:calendar', 'write:charpente', 'write:structure', 'write:groups',
-    'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'read:mhc', 'decide:mhc'] },
+    'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'read:mhc', 'decide:mhc', 'prescribe:debts'] },
   // Q19 : la Direction statue sur l'appel disciplinaire (Art. 18.6).
   direction: { roles: ['Direction'], drop: ['write:calendar', 'write:charpente', 'write:structure', 'write:groups',
-    'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'read:mhc', 'decide:mhc'] },
+    'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'read:mhc', 'decide:mhc', 'prescribe:debts'] },
 };
 export function sessionAs(as) {
   const v = AS[as];

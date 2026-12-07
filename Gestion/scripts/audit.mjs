@@ -164,7 +164,7 @@ say('\n2 · Simulacre');
  * inatteignable pour sa propre défaillance, et le contrat du script — une ligne
  * ÉCHEC nommée, puis code 1 — était rompu.
  */
-let fx, fxG, fxP, fxN, fxD, fxC, fxZ, fxK, fxL;
+let fx, fxG, fxP, fxN, fxD, fxC, fxZ, fxK, fxL, fxE;
 const FIXTURE_MODULES = {};
 try {
   /**
@@ -194,9 +194,11 @@ try {
   fxK = FIXTURE_MODULES['fixtures-charpente.js'];
   // MANDAT-14 (L4-C) : les lectures neuves (étapes 5 et 11, recherche de personnes, semestres d'accueil).
   fxL = FIXTURE_MODULES['fixtures-l4c.js'];
+  // MANDAT-16 (L4-E) : les reliquats d'UE (G-E1 à G-E5) et la forme serveur de la clôture d'année (G-E6).
+  fxE = FIXTURE_MODULES['fixtures-l4e.js'];
   const missing = ['fixtures.js', 'fixtures-groupes.js', 'fixtures-planning.js',
     'fixtures-notes.js', 'fixtures-dossiers.js', 'fixtures-conseil.js',
-    'fixtures-fin-de-cycle.js', 'fixtures-charpente.js', 'fixtures-l4c.js'].filter((n) => !FIXTURE_MODULES[n]);
+    'fixtures-fin-de-cycle.js', 'fixtures-charpente.js', 'fixtures-l4c.js', 'fixtures-l4e.js'].filter((n) => !FIXTURE_MODULES[n]);
   if (missing.length) throw new Error('modules attendus absents : ' + missing.join(', '));
 } catch (e) {
   check('le module de simulacre se charge', [e.message]);
@@ -302,6 +304,17 @@ const probes = [
   ['recordRetakeGrade', () => fxL.recordRetakeGrade({ retake_grade: '12' }).retake_grade],
   ['searchPeople', () => fxL.searchPeople({ query: 'Kponou' }).students.length],
   ['targetTerms', () => fxL.targetTerms({ target_program: 'LRC' }).terms.length],
+  // MANDAT-16 (L4-E) : chaque reliquat porte ses actes pour le lecteur ; la prescription, ses UE en dette.
+  ['listDebts', () => fxE.listDebts().items.filter((x) => Array.isArray(x.available_acts)).length],
+  ['listDebtCandidates', () => fxE.listDebtCandidates({ deliberation: 'DELIB-2026-00041' }).items[0].debts.length],
+  ['prescribeDebt', () => fxE.prescribeDebt({ route: 'Condition' }).status],
+  ['withdrawDebt', () => fxE.withdrawDebt({ debt: 'RLQ-2026-00002' }).status],
+  ['recordDebtResult', () => fxE.recordDebtResult({ debt: 'RLQ-2026-00002' }).status],
+  ['validateDebtResult', () => fxE.validateDebtResult({ debt: 'RLQ-2026-00001' }).status],
+  ['returnDebtResult', () => fxE.returnDebtResult({ debt: 'RLQ-2026-00001' }).status],
+  ['pronounceDebtConsequence', () => fxE.pronounceDebtConsequence({ debt: 'RLQ-2026-00003' }).status],
+  ['yearStatus', () => fxE.yearStatus({ academic_year: '2026-2027' }).running_terms.length],
+  ['reopenYear', () => fxE.reopenYear({ academic_year: '2025-2026' }).action],
   ['yearClosure', () => fxZ.yearClosure({}).anomalies.length],
   ['mentionOf', () => fxZ.mentionOf(15.82)],
   ['graduationDossiers', () => fxZ.graduationDossiers({}).items.length],
