@@ -76,3 +76,16 @@ test('Espace réduit : l’accueil lit le type du statut et les démarches du se
   }
   assert.ok(source.includes('f.value.open_procedures'), 'l’entrée « Mes démarches » doit dire les démarches rendues');
 });
+
+// MANDAT-16 (X11, D-LIBELLES-STATUT-ESPACE-01) : « Mon parcours » montre le libellé RENDU par sa lecture
+// (`academic_status_label`, description du champ) ; le composant ne garde aucune table de libellés de statut.
+test('Mon parcours : le libellé du statut vient du serveur, aucune table de libellés dans le composant', () => {
+  const source = src('components/blocks/AcademicContextBlock.vue');
+  assert.ok(source.includes('academic_status_label'), 'la lecture de academic_status_label manque');
+  assert.ok(!/STATUS_LABELS/.test(source), 'table de libellés de statut dans le composant');
+  for (const libelle of ['Actif', 'Suspendu', 'Exclu', 'Démissionn', 'Diplômé', 'Congé académique', 'Redoublant',
+    'Passage conditionnel', 'Réorienté']) {
+    assert.ok(!new RegExp(`['"\`]${libelle}`).test(source), `libellé de statut écrit dans le composant : ${libelle}`);
+  }
+  assert.ok(!/\bSUS\b/.test(source), 'SUS n’est plus un statut (DEC-334)');
+});
