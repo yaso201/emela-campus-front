@@ -316,8 +316,8 @@ const probes = [
   ['yearStatus', () => fxE.yearStatus({ academic_year: '2026-2027' }).running_terms.length],
   ['reopenYear', () => fxE.reopenYear({ academic_year: '2025-2026' }).action],
   ['mentionOf', () => fxZ.mentionOf(15.82)],
-  ['graduationDossiers', () => fxZ.graduationDossiers({}).items.length],
-  ['graduationDossier', () => fxZ.graduationDossier({ name: 'DIP-2027-0044' }).conditions.length],
+  ['graduationDossiers', () => fxZ.graduationDossiers({}).dossiers.length],
+  ['graduationDossier', () => fxZ.graduationDossier({ name: 'GRAD-2027-00044' }).conditions.length],
   ['roleGrants', () => fxZ.roleGrants({}).length],
   ['roleProfiles', () => fxZ.roleProfiles().length],
   ['grantAnomalies', () => fxZ.grantAnomalies({}).holders_with_anomalies.length],
@@ -1589,23 +1589,28 @@ check('la clôture lit la forme de get_year_status, et rien d’autre', cloBad, 
  * d'affichage.
  */
 const gradBad = [];
-const BOUNDS = [[9.99, null], [10, 'Passable'], [11.99, 'Passable'], [12, 'Assez bien'],
-  [13.99, 'Assez bien'], [14, 'Bien'], [15.99, 'Bien'], [16, 'Très bien'], [20, 'Très bien']];
+// MANDAT-16 (X5) : les bornes sont celles du contrôleur (`graduation_dossier.py`, `MENTION_TABLE`),
+// mot pour mot — l'ancienne table s'arrêtait à « Très bien » et ignorait « Excellent » (≥ 18).
+const BOUNDS = [[9.99, null], [10, 'Passable'], [11.99, 'Passable'], [12, 'Assez Bien'],
+  [13.99, 'Assez Bien'], [14, 'Bien'], [15.99, 'Bien'], [16, 'Très Bien'], [17.99, 'Très Bien'],
+  [18, 'Excellent'], [20, 'Excellent']];
 for (const [avg, expected] of BOUNDS) {
   const got = fxZ.mentionOf(avg);
   if (got !== expected) gradBad.push(avg + ' → « ' + got + ' » au lieu de « ' + expected + ' »');
 }
 const grad = fxZ.graduationDossiers({});
-for (const d of grad.items) {
-  if (d.mention !== fxZ.mentionOf(d.average)) gradBad.push(d.name + ' : mention non dérivée de sa moyenne');
+for (const d of grad.dossiers) {
+  // La mention n'est posée qu'au dossier diplômé (contrôleur) ; ailleurs elle est vide.
+  const attendue = d.decision === 'Diplômé' ? fxZ.mentionOf(d.annual_average) : null;
+  if (d.mention !== attendue) gradBad.push(d.name + ' : mention non dérivée de sa moyenne');
 }
 // ⚠️ Le cas qui prouve que « non éligible » n'est pas un refus : un dossier non
 // éligible qui n'est PAS décidé, et un dossier ajourné avec son motif.
-if (!grad.items.some((d) => !d.eligible && !d.decision)) {
+if (!grad.dossiers.some((d) => d.eligible === false && !d.decision)) {
   gradBad.push('aucun dossier non éligible en attente — la souveraineté du jury ne se montre pas');
 }
-for (const d of grad.items) {
-  const outcome = (grad.outcomes || []).find((o) => o.label === d.decision);
+for (const d of grad.dossiers) {
+  const outcome = (grad.outcomes || []).find((o) => o.decision === d.decision);
   if (outcome && outcome.needs_reason && !d.decision_reason) {
     gradBad.push(d.name + ' : décision « ' + d.decision + ' » sans motif, alors qu’il est exigé');
   }
@@ -1614,7 +1619,15 @@ for (const d of grad.items) {
     gradBad.push(d.name + ' : présenté éligible avec une condition non remplie');
   }
 }
-if (!grad.jury.members.some((m) => m.role === 'Présidence')) gradBad.push('le jury n’a pas de présidence (Art. 46)');
+for (const d of grad.dossiers.filter((x) => x.jury.opened)) {
+  if (!d.jury.members.some((m) => m.seat.startsWith('Présidence'))) gradBad.push(d.name + ' : jury sans présidence (Art. 46)');
+}
+// Ce que le dossier ne garde pas ne se présente pas (le simulacre portait finances et certificat).
+for (const d of grad.dossiers) {
+  for (const c of d.conditions) {
+    if (/financ|certificat/i.test(c.label)) gradBad.push(d.name + ' : condition « ' + c.label + ' » que le dossier ne garde pas');
+  }
+}
 check('la mention se dérive aux bornes exactes, et l’éligibilité ne décide rien', gradBad,
   BOUNDS.length + ' bornes éprouvées · ' + grad.count + ' dossiers');
 

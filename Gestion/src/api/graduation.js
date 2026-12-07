@@ -42,11 +42,33 @@ const GR = 'portal_app.api.academic.graduation.';
 
 /* ─── Lectures ─────────────────────────────────────────────────────────── */
 
-/** 🟡 `list_graduation_dossiers(...)` — staff. La file, le jury, les issues. */
-/** 🟢 Apparié (stabilisation §4) — MÊME NOM au serveur (graduation.py). */
-export const listGraduationDossiers = (p) =>
-  call('portal_app.api.academic.graduation.list_graduation_dossiers',
-    { status: p && p.status });
+/**
+ * 🟢 `list_graduation_dossiers(status?)` — staff. MANDAT-16 (X5, D-FRONT-DIPLOMATION-LECTURE-01) : le
+ * serveur rend `dossiers` (ce que chaque dossier GARDE, les comptes avec leur nom, le jury DU dossier),
+ * les décomptes, les issues et la règle du jury. L'écran lisait `items` sans adaptateur : il restait vide
+ * en mode branché. L'adaptateur ne calcule rien : il range, et traduit le statut en pastille.
+ */
+const PILL = {
+  Brouillon: 'a_instruire', 'Diplômé': 'valide', 'Émis': 'valide',
+  'Ajourné': 'incomplete', 'Non-attribué': 'renvoyee',
+};
+const OUTCOME_KEY = { 'Diplômé': 'diplome', 'Ajourné': 'ajourne', 'Non-attribué': 'non_attribue' };
+
+export function adaptGraduationList(d) {
+  const src = d || {};
+  return {
+    ...src,
+    items: (src.dossiers || []).map((r) => ({
+      ...r,
+      pill: PILL[r.status] || (r.eligible ? 'a_decider' : 'non_eligible'),
+    })),
+    outcomes: (src.outcomes || []).map((o) => ({ ...o, key: OUTCOME_KEY[o.decision] || o.decision })),
+  };
+}
+
+export const listGraduationDossiers = async (p) =>
+  adaptGraduationList(await call('portal_app.api.academic.graduation.list_graduation_dossiers',
+    { status: p && p.status }));
 
 /** 🟡 `get_graduation_dossier(name)` — les conditions, le constat, les documents. */
 export const getGraduationDossier = (p) => call(GR + 'get_graduation_dossier', p);
