@@ -95,7 +95,8 @@ function adaptTree(d) {
     for (const ue of term.ues || []) {
       const status = UE_STATUS[ue.validation_status] || 'brouillon';
       statuses.add(status);
-      proposed_by = proposed_by || ue.proposed_by;
+      // MANDAT-16 (X5) : le nom du proposant (`proposed_by_name`), le compte en repli.
+      proposed_by = proposed_by || ue.proposed_by_name || ue.proposed_by;
       proposed_on = proposed_on || ue.proposed_on;
       validated_on = validated_on || ue.validated_on;
       nodes.push({

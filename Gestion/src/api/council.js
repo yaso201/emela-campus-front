@@ -73,14 +73,17 @@ function adaptPreconisations(r) {
     const t = typeByLabel(p.kind);
     return {
       name: p.name, kind: t ? t.key : p.kind,
+      // MANDAT-16 (X5) : l'étudiant, le propriétaire et l'auteur du constat par leur NOM ; le compte en repli.
       student: p.student, student_name: p.student_name || p.student,
-      body: p.details || '', owner: p.owner_user || t?.owner || '—',
+      body: p.details || '', owner: p.owner_user_name || p.owner_user || t?.owner || '—',
       rendered_on: p.rendered_on || '', due_on: p.due_on || null, days_left: p.days_left || null,
       status: p.status === 'Clôturée' ? 'valide' : 'propose',
       status_label: p.status,
       // Le serveur rend `finding` comme une CHAÎNE (le verdict). L'écran attend un
-      // objet ; on le reconstruit partiellement (verdict seul — S-18 pour l'auteur).
-      finding: p.finding ? { verdict: p.finding, posted_on: p.finding_on || '', posted_by: '', text: '' } : null,
+      // objet ; on le reconstruit : verdict, date et auteur par son nom (MANDAT-16, X5 — l'écran affichait
+      // « par  — verdict »). Le texte du constat n'est pas un champ du doctype : vide.
+      finding: p.finding ? { verdict: p.finding, posted_on: p.finding_on || '',
+        posted_by: p.finding_by_name || p.finding_by || '—', text: '' } : null,
     };
   });
   const needsF = (row) => !!(typeByLabel_key(row.kind)?.needs_finding);

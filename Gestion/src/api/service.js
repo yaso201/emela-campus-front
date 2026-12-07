@@ -149,10 +149,12 @@ export const listServiceProposals = async (p) => {
   const by = new Map();
   for (const l of rows) {
     const k = l.program || '—';
-    if (!by.has(k)) by.set(k, { program: k, count: 0, hours: 0, proposed_by: l.proposed_by });
+    // MANDAT-16 (X5) : le proposant par son NOM (`proposed_by_name`), le compte en repli.
+    const qui = l.proposed_by_name || l.proposed_by;
+    if (!by.has(k)) by.set(k, { program: k, count: 0, hours: 0, proposed_by: qui });
     const g = by.get(k);
     g.count += 1; g.hours += l.hours || 0;
-    if (!g.proposed_by && l.proposed_by) g.proposed_by = l.proposed_by;
+    if (!g.proposed_by && qui) g.proposed_by = qui;
   }
   return {
     items: [...by.values()].map((g) => ({
@@ -200,7 +202,8 @@ export const getServiceProposal = async (p) => {
     program_label: program,                        // FORMES : le paramètre EST l'identifiant de filière
     line_count: lines.length,
     total_hours: rows.reduce((s, l) => s + (l.hours || 0), 0),
-    proposed_by: (rows.find((l) => l.proposed_by) || {}).proposed_by,
+    // MANDAT-16 (X5) : le nom du proposant, le compte en repli (ligne ancienne sans nom).
+    proposed_by: ((l) => l.proposed_by_name || l.proposed_by)(rows.find((l) => l.proposed_by) || {}),
     // FORMES : aucune donnée serveur de dérogation AGRÉGÉE (le motif se pose à
     // la LIGNE, à la validation) — liste vide, l'écran dégrade.
     derogations: [],
