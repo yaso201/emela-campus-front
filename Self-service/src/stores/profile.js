@@ -33,6 +33,9 @@ export const useProfileStore = defineStore('profile', {
         director:   'Direction',
         candidate:  'Candidat',
         generic:    'Utilisateur',
+        // MANDAT-18, C4 (VERDICT-MANDAT-18-PC1B, D-ESPACE-LIBELLE-EMPLOYE-01) : un membre du personnel n'est plus
+        // « Utilisateur » sous son nom dans la coquille.
+        employee:   'Personnel',
       };
       return labels[state.profile] || 'Utilisateur';
     },

@@ -1,13 +1,30 @@
 <script setup>
+// « Présences papier » — MANDAT-18 (E4, DEC-377, A05). La feuille préremplie s'imprime par l'enseignant et la
+// scolarité (le responsable pédagogique, la gestionnaire académique) ; la RESSAISIE est à la scolarité seule : la page
+// le lit du serveur (`capabilities.reenter`), plus de `canAccessDesk`. L'appelant unique (`callAttendanceApi`) dit
+// chaque refus en une phrase ; le scan se dépose en pièce privée jointe à sa séance.
 import { computed, onMounted, reactive, ref } from 'vue';
 import { CheckCircle2, Clock, FileText, Printer, RefreshCw, Save, Upload, X } from 'lucide-vue-next';
 import AlertBlock from '@/components/ui/AlertBlock.vue';
 import BlockError from '@/components/ui/BlockError.vue';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
+import { callAttendanceApi, uploadPrivateFile } from '@/components/attendance/api.js';
 import { useProfileStore } from '@/stores/profile';
 
+const PAPER = 'attendance_app.lanem_attendance.api.attendance_paper_mode';
+const SESSION_STATUS_LABELS = {
+  Draft: 'Brouillon',
+  Planned: 'Planifiée',
+  Open: 'Ouverte',
+  Closed: 'Close',
+  Cancelled: 'Annulée',
+  Consolidated: 'Consolidée',
+  'To Review': 'À revoir',
+};
+
 const profile = useProfileStore();
+const capabilities = ref({ reenter: false });
 const pendingSessions = ref([]);
 const candidateSessions = ref([]);
 const detail = ref(null);
@@ -43,7 +60,7 @@ const punctualityOptions = [
 ];
 
 const completedCount = computed(() => entries.value.filter((row) => row.status).length);
-const canReenter = computed(() => profile.profile !== 'instructor' && profile.canAccessDesk);
+const canReenter = computed(() => Boolean(capabilities.value?.reenter));
 const completionPercent = computed(() => {
   if (!entries.value.length) return 0;
   return Math.round((completedCount.value / entries.value.length) * 100);
@@ -77,40 +94,11 @@ onMounted(async () => {
 });
 
 async function callApi(method, params = {}) {
-  const formData = new URLSearchParams();
-  Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined && value !== null) {
-      formData.append(key, value);
-    }
-  });
+  return callAttendanceApi(`${PAPER}.${method}`, params);
+}
 
-  const response = await fetch(`/api/method/${method}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      'X-Frappe-CSRF-Token': window.csrf_token || '',
-      Accept: 'application/json',
-    },
-    body: formData.toString(),
-    credentials: 'same-origin',
-  });
-
-  const text = await response.text();
-  let payload = {};
-  if (text) {
-    try {
-      payload = JSON.parse(text);
-    } catch {
-      payload = { message: text };
-    }
-  }
-
-  if (!response.ok) {
-    const message = payload?._server_messages || payload?.exc || payload?.message || `HTTP ${response.status}`;
-    throw new Error(Array.isArray(message) ? message.join(' ') : String(message));
-  }
-
-  return Object.prototype.hasOwnProperty.call(payload, 'message') ? payload.message : payload;
+function sessionStatusLabel(status) {
+  return SESSION_STATUS_LABELS[status] || status || '';
 }
 
 async function loadPendingSessions() {
@@ -118,8 +106,8 @@ async function loadPendingSessions() {
   loadingList.value = true;
   error.value = '';
   try {
-    const payload = await callApi('attendance_app.lanem_attendance.api.attendance_paper_mode.list_pending_paper_sessions');
-    pendingSessions.value = payload.sessions || [];
+    const payload = await callApi('list_pending_paper_sessions');
+    pendingSessions.value = payload?.sessions || [];
   } catch (err) {
     error.value = err.message;
     pendingSessions.value = [];
@@ -139,13 +127,12 @@ async function loadCandidateSessions() {
   loadingCandidates.value = true;
   error.value = '';
   try {
-    const payload = await callApi('attendance_app.lanem_attendance.api.attendance_paper_mode.list_paper_candidate_sessions');
-    candidateSessions.value = payload.sessions || [];
+    const payload = await callApi('list_paper_candidate_sessions');
+    candidateSessions.value = payload?.sessions || [];
+    capabilities.value = payload?.capabilities || { reenter: false };
   } catch (err) {
     candidateSessions.value = [];
-    if (canReenter.value) {
-      error.value = err.message;
-    }
+    error.value = err.message;
   } finally {
     loadingCandidates.value = false;
   }
@@ -168,9 +155,7 @@ async function loadSession(name) {
   selectedSessionName.value = name;
   manualSessionName.value = name;
   try {
-    const method = canReenter.value
-      ? 'attendance_app.lanem_attendance.api.attendance_paper_mode.get_paper_reentry_session'
-      : 'attendance_app.lanem_attendance.api.attendance_paper_mode.get_paper_sheet_session';
+    const method = canReenter.value ? 'get_paper_reentry_session' : 'get_paper_sheet_session';
     const payload = await callApi(method, {
       attendance_session: name,
     });
@@ -224,26 +209,10 @@ async function handleScanFileChange(event) {
   error.value = '';
   success.value = '';
   try {
-    const data = new FormData();
-    data.append('file', file);
-    data.append('is_private', '1');
-    data.append('doctype', 'Attendance Session');
-    data.append('docname', selectedSessionName.value);
-
-    const response = await fetch('/api/method/upload_file', {
-      method: 'POST',
-      headers: {
-        'X-Frappe-CSRF-Token': window.csrf_token || '',
-        Accept: 'application/json',
-      },
-      body: data,
-      credentials: 'same-origin',
+    const uploaded = await uploadPrivateFile(file, {
+      doctype: 'Attendance Session',
+      docname: selectedSessionName.value,
     });
-    const payload = await response.json();
-    if (!response.ok) {
-      throw new Error(payload?._server_messages || payload?.exc || payload?.message || `HTTP ${response.status}`);
-    }
-    const uploaded = payload.message || payload;
     form.scan_file_url = uploaded.file_url || '';
     scanFilename.value = uploaded.file_name || file.name;
   } catch (err) {
@@ -267,7 +236,7 @@ async function printSheet() {
   error.value = '';
   success.value = '';
   try {
-    const payload = await callApi('attendance_app.lanem_attendance.api.attendance_paper_mode.generate_paper_sheet', {
+    const payload = await callApi('generate_paper_sheet', {
       attendance_session: selectedSessionName.value,
       reason: form.reason || 'assistant_print',
       force: 1,
@@ -306,7 +275,7 @@ async function submitRows() {
       status: row.status,
       punctuality_status: row.status === 'Present' ? row.punctuality_status : 'N/A',
     }));
-    const result = await callApi('attendance_app.lanem_attendance.api.attendance_paper_mode.submit_paper_attendance', {
+    const result = await callApi('submit_paper_attendance', {
       attendance_session: selectedSessionName.value,
       entries: JSON.stringify(payloadEntries),
       reason: form.reason.trim(),
@@ -450,7 +419,7 @@ function fileNameFromUrl(value) {
                   </div>
                 </div>
                 <span class="rounded-full bg-ln-gray-100 px-2 py-1 text-[11px] font-semibold text-ln-gray-600">
-                  {{ session.paper_mode_used ? 'Papier' : session.status }}
+                  {{ session.paper_mode_used ? 'Papier' : sessionStatusLabel(session.status) }}
                 </span>
               </div>
             </button>
@@ -491,7 +460,7 @@ function fileNameFromUrl(value) {
                   </div>
                 </div>
                 <span class="rounded-full bg-ln-gray-100 px-2 py-1 text-[11px] font-semibold text-ln-gray-600">
-                  {{ session.status }}
+                  {{ sessionStatusLabel(session.status) }}
                 </span>
               </div>
             </button>
@@ -520,7 +489,7 @@ function fileNameFromUrl(value) {
                   <span>{{ formatDateTime(selectedSession.planned_start) }}</span>
                   <span>{{ selectedSession.student_group || 'Groupe non renseigné' }}</span>
                   <span>{{ selectedSession.room || 'Salle non renseignée' }}</span>
-                  <span>{{ selectedSession.instructor || 'Enseignant non renseigné' }}</span>
+                  <span>{{ selectedSession.instructor_name || selectedSession.instructor || 'Enseignant non renseigné' }}</span>
                 </div>
               </div>
               <div

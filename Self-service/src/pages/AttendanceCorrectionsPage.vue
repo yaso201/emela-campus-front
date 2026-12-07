@@ -1,15 +1,15 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
-import { CheckCircle2, FilePlus2, RefreshCw, Search, TicketCheck, Upload, X, XCircle } from 'lucide-vue-next';
+import { RouterLink } from 'vue-router';
+import { CheckCircle2, FilePlus2, KeyRound, Lock, RefreshCw, Search, TicketCheck, Upload, X, XCircle } from 'lucide-vue-next';
+import { callAttendanceApi, uploadPrivateFile } from '@/components/attendance/api.js';
 import AlertBlock from '@/components/ui/AlertBlock.vue';
 import BlockError from '@/components/ui/BlockError.vue';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
 
-const today = new Date();
 const filters = reactive({
-  reference_date: toIsoDate(today),
   student: '',
   student_group: '',
   ticket_status: 'Submitted',
@@ -33,6 +33,7 @@ const uploadingTicketEvidence = ref(false);
 const ticketFileInput = ref(null);
 const ticketUploadedFilename = ref('');
 const error = ref('');
+const actionError = ref('');
 const success = ref('');
 const dashboard = ref(null);
 
@@ -41,50 +42,24 @@ const adminRows = computed(() => dashboard.value?.admin_queue || []);
 const tickets = computed(() => dashboard.value?.tickets || []);
 const summary = computed(() => dashboard.value?.summary || {});
 const capabilities = computed(() => dashboard.value?.capabilities || {});
+// MANDAT-18 (E3, Q10, Q11) : l'état du PIN et la fenêtre de correction viennent du serveur (horloge du serveur).
+const pin = computed(() => dashboard.value?.pin || null);
+const correctionWindow = computed(() => dashboard.value?.window || null);
+const pinUsable = computed(() => Boolean(pin.value?.has_pin && pin.value?.status === 'Active' && !pin.value?.locked_until));
 
 const ticketStatusOptions = ['', 'Submitted', 'Under Review', 'Escalated', 'Approved', 'Rejected'];
+// P16 : les libellés en français (la valeur envoyée reste celle du serveur).
+const TICKET_LABELS = { Submitted: 'Soumises', 'Under Review': 'En revue', Escalated: 'Transmises', Approved: 'Acceptées', Rejected: 'Refusées' };
 const requestedStatusOptions = [
   { value: 'Present', label: 'Présent' },
-  { value: 'Leave', label: 'Leave' },
+  { value: 'Leave', label: 'Congé' },
 ];
 
 onMounted(loadDashboard);
 
-async function callApi(method, params = {}) {
-  const formData = new URLSearchParams();
-  Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined && value !== null && String(value).trim() !== '') {
-      formData.append(key, value);
-    }
-  });
-
-  const response = await fetch(`/api/method/${method}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      'X-Frappe-CSRF-Token': window.csrf_token || '',
-      Accept: 'application/json',
-    },
-    body: formData.toString(),
-    credentials: 'same-origin',
-  });
-
-  const text = await response.text();
-  let payload = {};
-  if (text) {
-    try {
-      payload = JSON.parse(text);
-    } catch {
-      payload = { message: text };
-    }
-  }
-
-  if (!response.ok) {
-    const message = payload?._server_messages || payload?.exc || payload?.message || `HTTP ${response.status}`;
-    throw new Error(Array.isArray(message) ? message.join(' ') : String(message));
-  }
-
-  return Object.prototype.hasOwnProperty.call(payload, 'message') ? payload.message : payload;
+// MANDAT-18 (E4) : l'appelant unique des pages de présences ; un refus du serveur est UNE PHRASE.
+function callApi(method, params = {}) {
+  return callAttendanceApi(method, params);
 }
 
 async function loadDashboard() {
@@ -102,7 +77,6 @@ async function loadDashboard() {
 }
 
 function resetFilters() {
-  filters.reference_date = toIsoDate(new Date());
   filters.student = '';
   filters.student_group = '';
   filters.ticket_status = 'Submitted';
@@ -121,17 +95,17 @@ function useRowForTicket(row) {
 
 async function applyTeacherCorrection(row) {
   if (!teacherForm.reason.trim() || !teacherForm.pin.trim()) {
-    error.value = 'Motif et PIN requis pour la correction enseignant.';
+    actionError.value = 'Motif et PIN requis pour la correction enseignant.';
     return;
   }
 
+  // Q11 : la fenêtre se lit sur l'horloge du serveur ; aucune date n'est envoyée.
   await runAction(`teacher:${row.student_attendance}`, async () => {
     const result = await callApi('attendance_app.lanem_attendance.api.attendance_corrections.apply_teacher_correction', {
       attendance_session: row.attendance_session,
       student: row.student,
       reason: teacherForm.reason,
       pin: teacherForm.pin,
-      reference_date: filters.reference_date,
     });
     teacherForm.pin = '';
     success.value = `${row.student_name} · ${result.status}`;
@@ -140,7 +114,7 @@ async function applyTeacherCorrection(row) {
 
 async function applyAdminCorrection(row) {
   if (!adminForm.reason.trim()) {
-    error.value = 'Motif requis pour la correction administrative.';
+    actionError.value = 'Motif requis pour la correction administrative.';
     return;
   }
 
@@ -150,7 +124,6 @@ async function applyAdminCorrection(row) {
       student: row.student,
       requested_status: adminForm.requested_status,
       reason: adminForm.reason,
-      reference_date: filters.reference_date,
     });
     success.value = `${row.student_name} · ${result.status}`;
   });
@@ -158,16 +131,16 @@ async function applyAdminCorrection(row) {
 
 async function createTicket() {
   if (!ticketForm.attendance_session.trim() || !ticketForm.student.trim() || !ticketForm.reason.trim()) {
-    error.value = 'Séance, étudiant et motif requis pour créer un ticket.';
+    actionError.value = 'Séance, étudiant et motif requis pour créer un ticket.';
     return;
   }
   if (!ticketForm.evidence_ref) {
-    error.value = 'Justificatif requis pour créer un ticket.';
+    actionError.value = 'Justificatif requis pour créer un ticket.';
     return;
   }
 
   creatingTicket.value = true;
-  error.value = '';
+  actionError.value = '';
   success.value = '';
   try {
     const result = await callApi('attendance_app.lanem_attendance.api.attendance_corrections.create_attendance_modification_request', ticketForm);
@@ -177,7 +150,7 @@ async function createTicket() {
     ticketUploadedFilename.value = '';
     await loadDashboard();
   } catch (err) {
-    error.value = err.message;
+    actionError.value = err.message;
   } finally {
     creatingTicket.value = false;
   }
@@ -191,33 +164,15 @@ async function uploadTicketEvidence(event) {
   const file = event.target?.files?.[0];
   if (!file) return;
   uploadingTicketEvidence.value = true;
-  error.value = '';
+  actionError.value = '';
   success.value = '';
   try {
-    const data = new FormData();
-    data.append('file', file);
-    data.append('is_private', '1');
-    data.append('doctype', 'User');
-    data.append('docname', window.user || '');
-
-    const response = await fetch('/api/method/upload_file', {
-      method: 'POST',
-      headers: {
-        'X-Frappe-CSRF-Token': window.csrf_token || '',
-        Accept: 'application/json',
-      },
-      body: data,
-      credentials: 'same-origin',
-    });
-    const payload = await response.json();
-    if (!response.ok) {
-      throw new Error(payload?._server_messages || payload?.exc || payload?.message || `HTTP ${response.status}`);
-    }
-    const uploaded = payload.message || payload;
+    // MANDAT-18 (E4) : le dépôt passe par l'appelant unique ; son refus dit sa phrase, jamais le corps brut.
+    const uploaded = await uploadPrivateFile(file, { doctype: 'User', docname: window.user || '' });
     ticketForm.evidence_ref = uploaded.file_url || '';
     ticketUploadedFilename.value = uploaded.file_name || file.name;
   } catch (err) {
-    error.value = err.message;
+    actionError.value = err.message;
   } finally {
     uploadingTicketEvidence.value = false;
     if (ticketFileInput.value) ticketFileInput.value.value = '';
@@ -245,13 +200,14 @@ async function decideTicket(row, decision) {
 
 async function runAction(key, fn) {
   acting.value = key;
-  error.value = '';
+  actionError.value = '';
   success.value = '';
   try {
     await fn();
     await loadDashboard();
   } catch (err) {
-    error.value = err.message;
+    // MANDAT-18 (E4) : un acte refusé n'est pas une page indisponible — sa phrase, sans « Réessayer ».
+    actionError.value = err.message;
   } finally {
     acting.value = '';
   }
@@ -259,10 +215,6 @@ async function runAction(key, fn) {
 
 function isActing(key) {
   return acting.value === key;
-}
-
-function toIsoDate(date) {
-  return date.toISOString().slice(0, 10);
 }
 
 function formatCount(value) {
@@ -288,7 +240,7 @@ function ticketStatusVisual(status) {
       <div>
         <h1 class="text-2xl font-bold text-ln-gray-900">Corrections de présence</h1>
         <p class="mt-1 text-sm text-ln-gray-600">
-          Files à J+7 et J+14, et demandes de modification.
+          {{ correctionWindow?.note || 'Files à J+7 et J+14, et demandes de modification.' }}
         </p>
       </div>
       <button
@@ -309,6 +261,13 @@ function ticketStatusVisual(status) {
       :description="success"
     />
 
+    <AlertBlock
+      v-if="actionError"
+      severity="error"
+      title="Correction refusée"
+      :description="actionError"
+    />
+
     <BlockError
       v-if="error"
       title="Corrections indisponibles"
@@ -317,15 +276,7 @@ function ticketStatusVisual(status) {
     />
 
     <section class="rounded-md-ln border border-ln-gray-200 bg-white p-4">
-      <form class="grid gap-3 md:grid-cols-2 xl:grid-cols-[150px_minmax(0,1fr)_minmax(0,1fr)_160px_110px_auto]" @submit.prevent="loadDashboard">
-        <label class="block">
-          <span class="text-sm font-semibold text-ln-gray-900">Référence</span>
-          <input
-            v-model="filters.reference_date"
-            type="date"
-            class="mt-2 min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
-          />
-        </label>
+      <form class="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_160px_110px_auto]" @submit.prevent="loadDashboard">
         <label class="block">
           <span class="text-sm font-semibold text-ln-gray-900">Étudiant</span>
           <input
@@ -351,7 +302,7 @@ function ticketStatusVisual(status) {
             class="mt-2 min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
           >
             <option v-for="option in ticketStatusOptions" :key="option || 'all'" :value="option">
-              {{ option || 'Tous' }}
+              {{ TICKET_LABELS[option] || 'Tous' }}
             </option>
           </select>
         </label>
@@ -409,6 +360,27 @@ function ticketStatusVisual(status) {
       <div class="border-b border-ln-gray-100 px-4 py-3">
         <h2 class="text-sm font-semibold text-ln-gray-900">Correction enseignant D+7</h2>
       </div>
+      <div
+        v-if="pin"
+        class="flex flex-col gap-3 border-b border-ln-gray-100 p-4 sm:flex-row sm:items-center sm:justify-between"
+        :class="pinUsable ? 'bg-white' : 'bg-ln-warning-bg'"
+        data-pin-etat
+      >
+        <div class="flex min-w-0 items-start gap-3">
+          <Lock v-if="pin.locked_until" class="mt-0.5 h-5 w-5 flex-shrink-0 text-ln-warning" />
+          <KeyRound v-else class="mt-0.5 h-5 w-5 flex-shrink-0" :class="pinUsable ? 'text-ln-success' : 'text-ln-warning'" />
+          <div class="min-w-0">
+            <div class="text-sm font-semibold text-ln-gray-900">Mon code PIN : {{ pin.status_label }}</div>
+            <p class="mt-0.5 text-sm text-ln-gray-700">{{ pin.message }}</p>
+          </div>
+        </div>
+        <RouterLink
+          :to="pin.manage_path || '/account/security'"
+          class="inline-flex min-h-[44px] flex-shrink-0 items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white px-3 py-2 text-sm font-semibold text-ln-blue-800 hover:border-ln-blue-500"
+        >
+          {{ pin.has_pin ? 'Changer mon PIN' : 'Poser mon PIN' }}
+        </RouterLink>
+      </div>
       <div class="grid gap-3 border-b border-ln-gray-100 p-4 md:grid-cols-[minmax(0,1fr)_180px]">
         <input
           v-model="teacherForm.reason"
@@ -420,7 +392,12 @@ function ticketStatusVisual(status) {
           v-model="teacherForm.pin"
           type="password"
           inputmode="numeric"
-          class="min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
+          maxlength="6"
+          pattern="[0-9]{6}"
+          autocomplete="off"
+          aria-label="Mon code PIN (six chiffres)"
+          :disabled="!pinUsable"
+          class="disabled:bg-ln-gray-100 min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
           placeholder="PIN"
         />
       </div>
@@ -440,7 +417,7 @@ function ticketStatusVisual(status) {
             <button
               type="button"
               class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md-ln bg-ln-blue-800 px-3 py-2 text-sm font-semibold text-white hover:bg-ln-blue-900 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
-              :disabled="!!acting"
+              :disabled="!!acting || !pinUsable"
               @click="applyTeacherCorrection(row)"
             >
               <CheckCircle2 class="h-4 w-4" />
@@ -575,7 +552,7 @@ function ticketStatusVisual(status) {
 
     <section v-if="dashboard" class="overflow-hidden rounded-md-ln border border-ln-gray-200 bg-white">
       <div class="border-b border-ln-gray-100 px-4 py-3">
-        <h2 class="text-sm font-semibold text-ln-gray-900">Tickets attendance</h2>
+        <h2 class="text-sm font-semibold text-ln-gray-900">Demandes de modification</h2>
       </div>
       <EmptyState
         v-if="tickets.length === 0"
