@@ -253,6 +253,24 @@ export function scheduleOptions(params = {}) {
   };
 }
 
+/**
+ * MANDAT-16 (G-E7, VERDICT-MANDAT-16-PC2A B3) — le simulacre de `list_exam_options(program)` : les modules de la
+ * filière (code, nom), les salles (nom seul), les enseignants actifs (nom et identifiant seuls — ni type, ni
+ * occupation : la maquette écrivait « (vacataire) », la borne B3 l'exclut).
+ */
+export function examOptions(params = {}) {
+  return {
+    program: params.program,
+    courses: [
+      { course: 'INF-204', course_name: 'Programmation objet', module_code: 'INF-204' },
+      { course: 'RES-102', course_name: 'Réseaux', module_code: 'RES-102' },
+      { course: 'MAT-118', course_name: 'Probabilités', module_code: 'MAT-118' },
+    ],
+    rooms: ROOMS.map((r) => ({ room: r.name, room_name: r.room_name })),
+    instructors: OPTION_INSTRUCTORS.map(([n]) => ({ instructor: n, instructor_name: n })),
+  };
+}
+
 /** La semaine, pour la grille temporelle. Les jours viennent d'ici, pas de l'écran. */
 export function planningWeek(params = {}) {
   return {

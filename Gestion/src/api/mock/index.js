@@ -366,6 +366,13 @@ const HANDLERS = {
   [PL + 'list_tp_requalification_candidates']: (p) => P.tpRequalification(p),
   [EX + 'list_exam_schedules']: (p) => P.examSchedules(p),
   [EX + 'get_exam_schedule']: (p) => N.examSchedule(p),
+  // MANDAT-16 (G-E7) : la lecture du formulaire et l'acte de création (forme serveur : `exam_mgmt.py:174`).
+  [PL + 'list_exam_options']: (p) => P.examOptions(p),
+  [EX + 'create_exam_schedule']: (p) => {
+    const v = typeof (p || {}).values === 'string' ? JSON.parse(p.values) : ((p || {}).values || {});
+    return { name: 'EXAM-MOCK-0001', program: 'L2 Génie logiciel', academic_year: v.academic_year || null,
+      academic_term: v.academic_term || null };
+  },
   [EX + 'populate_exam_students_from_group']: (p) => N.examPopulateReport(p),
 
   // ─── Grappe 6 · notes et délibération ───────────────────────────────────

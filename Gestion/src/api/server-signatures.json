@@ -597,6 +597,9 @@
  "portal_app.api.academic.planning_mgmt.get_schedule": [
   "name"
  ],
+ "portal_app.api.academic.planning_mgmt.list_exam_options": [
+  "program"
+ ],
  "portal_app.api.academic.planning_mgmt.list_schedule_options": [
   "student_group",
   "schedule_date",

@@ -331,6 +331,7 @@ const probes = [
   // MANDAT-12 — S-7 (enseignants affectables) et S-9 (salles, créneau, cours du groupe).
   ['assignableInstructors', () => fxG.assignableInstructors({ group: 'SG-L2GL-A' }).instructors.length],
   ['scheduleOptions', () => fxP.scheduleOptions({ student_group: 'SG-L2GL-A' }).rooms.length],
+  ['examOptions', () => fxP.examOptions({ program: 'L2 Génie logiciel' }).instructors.length],
 ];
 const dead = [];
 for (const [name, fn] of probes) { try { fn(); } catch (e) { dead.push(name + ' → ' + e.message); } }
