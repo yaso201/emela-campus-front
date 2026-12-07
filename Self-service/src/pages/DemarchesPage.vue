@@ -32,14 +32,24 @@ const CARTES = [
 
 // DEC-366 (E-M11) : l'étudiant à accès réduit. Ses lectures des congés et des réorientations sont fermées (DEC-333,
 // participation) : la carte du congé se nourrit de la demande de retour, qui rend le congé repris et sa période
-// (VERDICT-MANDAT-14-PC1C §5, voie b) ; elle n'existe que pour l'étudiant en congé. La réorientation n'est pas montrée.
+// (VERDICT-MANDAT-14-PC1C §5, voie b).
+// MANDAT-16 (D-FRONT-POLITIQUE-ESPACE-REDUIT-01) : les démarches montrées sont celles que le SERVEUR rend, dans son
+// ordre (`open_procedures` de la facette `dossier`, `profile_resolver.dossier_open_procedures`) ; l'écran ne lit plus
+// aucun statut. Une clé que l'écran ne connaît pas n'a pas de carte (rien n'est deviné).
 const profile = useProfileStore();
 const CARTE_CONGE_REDUIT = { key: 'coaR', titre: 'Congé académique', icone: CalendarClock, to: '/demarches/retour-conge',
   method: A + 'leave_return.get_my_leave_return_requests', items: 'items', ouvrir: null, vide: 'Aucun congé en cours.',
   viaRetour: true };
+const carte = (key) => CARTES.find((c) => c.key === key);
+const CARTE_DE_LA_DEMARCHE = {
+  conge: CARTE_CONGE_REDUIT,
+  retour_conge: carte('retour'),
+  demission: carte('dem'),
+  abandon: carte('abd'),
+  discipline: carte('dis'),
+};
 const cartes = computed(() => (profile.profile === 'dossier'
-  ? [...(profile.dossier?.academic_status === 'COA' ? [CARTE_CONGE_REDUIT] : []),
-    ...CARTES.filter((c) => !['coa', 'reo'].includes(c.key))]
+  ? (profile.dossier?.open_procedures || []).map((p) => CARTE_DE_LA_DEMARCHE[p]).filter(Boolean)
   : CARTES));
 
 const reponses = ref({});

@@ -56,3 +56,23 @@ test('ServiceTile : une page serveur de l’espace s’ouvre par un lien ordinai
   assert.ok(source.includes('!isServerPage.value'), 'une page serveur ne doit pas passer par router-link');
   assert.ok(/v-else-if="isServerPage"\s*:href="url"/.test(source), 'le lien ordinaire de la page serveur manque');
 });
+
+// MANDAT-16 (D-FRONT-POLITIQUE-ESPACE-REDUIT-01) : à l'accès réduit, le type du statut et les démarches ouvertes sont
+// RENDUS par le serveur (`status_kind`, `open_procedures` de la facette `dossier`). Les deux écrans n'écrivent aucun
+// code de statut académique : ni « COA », ni la liste des sorties.
+const CODE_DE_STATUT = /['"`](ACT|COA|EXC|DEM|DIP|RED|PCO|REO|SUS)['"`]/;
+test('Espace réduit : « Mes démarches » suit les démarches rendues par le serveur, sans statut écrit', () => {
+  const source = src('pages/DemarchesPage.vue');
+  assert.ok(!CODE_DE_STATUT.test(source), `code de statut écrit dans DemarchesPage : ${source.match(CODE_DE_STATUT)?.[0]}`);
+  assert.ok(!source.includes('academic_status'), 'DemarchesPage ne lit pas le statut : il lit open_procedures');
+  assert.ok(source.includes('profile.dossier?.open_procedures'), 'la lecture de open_procedures manque');
+});
+test('Espace réduit : l’accueil lit le type du statut et les démarches du serveur, sans liste de statuts', () => {
+  const source = src('components/blocks/DossierAccueil.vue');
+  assert.ok(!CODE_DE_STATUT.test(source), `code de statut écrit dans DossierAccueil : ${source.match(CODE_DE_STATUT)?.[0]}`);
+  assert.ok(!source.includes('SORTIES'), 'la liste des sorties est rendue par le serveur (status_kind)');
+  for (const kind of ['conge', 'sortie', 'suspension']) {
+    assert.ok(source.includes(`status_kind === '${kind}'`), `le type « ${kind} » doit se lire dans status_kind`);
+  }
+  assert.ok(source.includes('f.value.open_procedures'), 'l’entrée « Mes démarches » doit dire les démarches rendues');
+});
