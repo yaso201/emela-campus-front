@@ -50,12 +50,12 @@
                 {{ d.kind_label }}
                 <span class="block text-caption text-ln-gray-500">{{ d.student_name }}</span>
               </td>
-              <td :class="bodyTd" class="!text-left">{{ d.instructed_by }}</td>
+              <td :class="bodyTd" class="!text-left">{{ d.instructed_by_name || d.instructed_by }}</td>
               <td :class="bodyTd" class="!text-left">
                 {{ d.decider_role }}
                 <span class="block text-caption text-ln-error">seul titulaire du rôle</span>
               </td>
-              <td :class="bodyTd" class="tabular font-semibold">{{ d.waiting_days }} j</td>
+              <td :class="bodyTd" class="tabular font-semibold">{{ d.waiting_days == null ? '—' : d.waiting_days + ' j' }}</td>
               <td :class="bodyTd" class="!text-left">
                 <!-- ⚠️ UNE SEULE ISSUE. « Reprendre l'instruction » a été retirée
                      au lot 8 : le dossier disciplinaire ne porte aucune estampille
@@ -164,10 +164,12 @@ const LIMITS = [
     d: 'Savoir que son dossier attend, sans pouvoir agir dessus, vaut mieux que l’ignorer.' },
 ];
 
+// MANDAT-16 (X5) : les décomptes ne sont rendus qu'à la direction (règle de la carte SoD) ; ailleurs, « — ».
+const nombre = (v) => (v === null || v === undefined ? '—' : v);
 const prevention = computed(() => [
   { k: 'Rôles à un seul titulaire',
-    v: data.value.roles_single_holder + ' sur ' + data.value.roles_total },
-  { k: 'Dont porteurs de décision', v: data.value.roles_decider_single_holder },
+    v: data.value.roles_total == null ? '—' : data.value.roles_single_holder + ' sur ' + data.value.roles_total },
+  { k: 'Dont porteurs de décision', v: nombre(data.value.roles_decider_single_holder) },
   { k: 'Dossiers exposés', v: 'Tout dossier qu’ils instruisent eux-mêmes' },
   { k: 'Procédures couvertes ici', v: data.value.scope_label || '—' },
 ]);

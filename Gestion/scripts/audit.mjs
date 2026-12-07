@@ -278,7 +278,7 @@ const probes = [
   ['stepsOf', () => fxD.stepsOf('discipline').length],
   ['activeSuspensions', () => fxD.activeSuspensions({}).length],
   ['suspensionsNeedingReactivation', () => fxD.suspensionsNeedingReactivation({}).length],
-  ['awaitingOtherDecider', () => fxD.awaitingOtherDecider({}).items.length],
+  ['awaitingOtherDecider', () => fxD.awaitingOtherDecider({}).dossiers.length],
   ['statusCause', () => fxD.statusCause({}).act],
   // Grappe 8 — le sixième module.
   ['councilCandidates', () => fxC.councilCandidates({}).items.length],
