@@ -6,14 +6,58 @@
 // Il refuse aussi une liste `profiles` qui déborde de la garde : la donnée elle-même ne peut plus diverger.
 //   Exécution : `npm run test:contracts` (ou `node --test tests/navigation-contracts.mjs`)
 
+//
+// MANDAT-18 (E4, Q5, Q6) : une entrée de présences suit AUSSI le droit que rend le serveur
+// (`get_my_attendance_access`). Les accès ci-dessous imitent ses réponses ; l'inverse de P8 est prouvé pour chaque
+// profil : une page fermée ou refusée n'est jamais au menu, une page ouverte y est dès que sa route admet le profil.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PROFILES, routes, routeAdmits, findStaticRoute, matchRoute } from '../src/router/routes.js';
+import {
+  PROFILES, ATTENDANCE_PROFILES, routes, routeAdmits, findStaticRoute, matchRoute,
+} from '../src/router/routes.js';
 import {
   SIDE_NAV_ITEMS, BOTTOM_NAV_ITEMS, BOTTOM_NAV_MAX, navItemsFor, isNavActive,
 } from '../src/components/layout/navItems.js';
+import { attendanceAccess, ATTENDANCE_PAGES } from '../src/components/attendance/access.js';
 
 const MENUS = { 'menu latéral': SIDE_NAV_ITEMS, 'barre basse': BOTTOM_NAV_ITEMS };
+
+const PILOTAGE = ['kpis', 'antifraud', 'sync_anomalies', 'pdfs', 'compliance', 'observability'];
+
+/** Une réponse de `get_my_attendance_access` : les pages nommées sont ouvertes, les autres fermées ou refusées. */
+function acces(ouvertes, { pilotageFerme = true } = {}) {
+  return Object.fromEntries(ATTENDANCE_PAGES.map((key) => {
+    if (ouvertes.includes(key)) return [key, { open: true, reason: 'open' }];
+    const reason = pilotageFerme && PILOTAGE.includes(key) ? 'closed_until_after_mes1' : 'refused_role';
+    return [key, { open: false, reason, message: 'phrase du serveur' }];
+  }));
+}
+
+/** Janvier, d'après les maquettes validées par la MOA (MANDAT-18, E4) : ce que le serveur ouvre à chaque profil. */
+const JANVIER = {
+  student: acces(['leaves', 'corrections']),
+  instructor: acces(['corrections', 'paper']),
+  employee: acces(['leaves', 'corrections', 'paper', 'thresholds']), // la scolarité (EM, GA)
+  director: acces([]), // M2 : rien en janvier
+  generic: acces([]),
+  dossier: acces([]),
+  candidate: acces([]),
+};
+const TOUT_OUVERT = acces(ATTENDANCE_PAGES);
+const TOUT_FERME = acces([]);
+
+function avecAcces(pages, fn) {
+  const avant = { status: attendanceAccess.status, pages: attendanceAccess.pages };
+  attendanceAccess.status = 'loaded';
+  attendanceAccess.pages = pages;
+  try {
+    return fn();
+  } finally {
+    attendanceAccess.status = avant.status;
+    attendanceAccess.pages = avant.pages;
+  }
+}
 
 test('chaque entrée de menu mène à une route existante (aucun chemin orphelin)', () => {
   for (const [menu, items] of Object.entries(MENUS)) {
@@ -37,21 +81,79 @@ test('les profils déclarés par une entrée sont tous admis par la garde de sa 
 });
 
 test('pour chaque profil, chaque entrée rendue est admise par la garde (aucune redirection)', () => {
-  for (const profile of PROFILES) {
-    for (const [menu, items] of Object.entries(MENUS)) {
-      for (const item of navItemsFor(items, profile, { canAccessDesk: true })) {
-        assert.ok(routeAdmits(findStaticRoute(item.to), profile),
-          `${menu}, profil ${profile} : « ${item.label} » mènerait à un renvoi vers l'accueil`);
+  // Toutes les pages de présences ouvertes par le serveur : le cas le plus large pour le menu.
+  avecAcces(TOUT_OUVERT, () => {
+    for (const profile of PROFILES) {
+      for (const [menu, items] of Object.entries(MENUS)) {
+        for (const item of navItemsFor(items, profile, { canAccessDesk: true })) {
+          assert.ok(routeAdmits(findStaticRoute(item.to), profile),
+            `${menu}, profil ${profile} : « ${item.label} » mènerait à un renvoi vers l'accueil`);
+        }
       }
+    }
+  });
+});
+
+// MANDAT-18 (E4, Q6) : avant, « KPI présences » n'était qu'au directeur, par la seule garde du routeur (R1). Le droit
+// vient désormais du serveur : l'entrée est au menu de qui la page est OUVERTE, et la garde ne laisse passer que les
+// profils de l'espace qui peuvent porter un rôle de présences (`ATTENDANCE_PROFILES`).
+test('KPI présences : au menu de qui le serveur l’ouvre, jamais quand la page est fermée (MANDAT-18, Q6)', () => {
+  const kpi = (profile) => navItemsFor(SIDE_NAV_ITEMS, profile).some((i) => i.to === '/attendance-kpis');
+  avecAcces(acces(['kpis']), () => {
+    for (const profile of ATTENDANCE_PROFILES) assert.equal(kpi(profile), true, `KPI présences ouverte à ${profile}`);
+    for (const profile of ['candidate', 'dossier']) assert.equal(kpi(profile), false, `KPI présences offerte à ${profile}`);
+  });
+  avecAcces(TOUT_FERME, () => {
+    for (const profile of PROFILES) assert.equal(kpi(profile), false, `KPI présences fermée, offerte à ${profile}`);
+  });
+});
+
+test('inverse de P8 (MANDAT-18, Q5) : une page de présences fermée ou refusée n’est jamais au menu', () => {
+  const entrees = SIDE_NAV_ITEMS.filter((i) => i.attendancePage);
+  assert.equal(entrees.length, ATTENDANCE_PAGES.length, 'une entrée de menu par page de présences');
+  for (const [nom, parProfil] of [
+    ['janvier', JANVIER],
+    ['tout ouvert', Object.fromEntries(PROFILES.map((p) => [p, TOUT_OUVERT]))],
+    ['tout fermé', Object.fromEntries(PROFILES.map((p) => [p, TOUT_FERME]))],
+  ]) {
+    for (const profile of PROFILES) {
+      const pages = parProfil[profile] || TOUT_FERME;
+      avecAcces(pages, () => {
+        const menu = navItemsFor(SIDE_NAV_ITEMS, profile).map((i) => i.to);
+        for (const item of entrees) {
+          const attendu = Boolean(pages[item.attendancePage]?.open) && routeAdmits(findStaticRoute(item.to), profile);
+          assert.equal(menu.includes(item.to), attendu,
+            `${nom}, profil ${profile} : « ${item.label} » ${attendu ? 'manque au menu' : 'est au menu, page fermée'}`);
+        }
+      });
     }
   }
 });
 
-test('KPI présences : au menu du directeur seulement, comme la garde (le cas relevé par R1)', () => {
-  const kpi = (profile) => navItemsFor(SIDE_NAV_ITEMS, profile).some((i) => i.to === '/attendance-kpis');
-  assert.equal(kpi('director'), true);
-  for (const profile of ['generic', 'employee', 'student', 'instructor', 'candidate']) {
-    assert.equal(kpi(profile), false, `KPI présences offerte à ${profile}`);
+test('janvier (maquettes validées) : le menu de présences de chaque profil', () => {
+  const presences = (profile) => avecAcces(JANVIER[profile], () => navItemsFor(SIDE_NAV_ITEMS, profile)
+    .filter((i) => i.attendancePage).map((i) => i.attendancePage));
+  assert.deepEqual(presences('student'), ['leaves', 'corrections']);
+  assert.deepEqual(presences('instructor'), ['corrections', 'paper']);
+  assert.deepEqual(presences('employee'), ['leaves', 'corrections', 'paper', 'thresholds']);
+  assert.deepEqual(presences('director'), []);
+  assert.deepEqual(presences('dossier'), []);
+  assert.deepEqual(presences('candidate'), []);
+});
+
+test('sans réponse du serveur (non lue ou en erreur), aucune page de présences au menu', () => {
+  for (const status of ['idle', 'error']) {
+    const avant = { status: attendanceAccess.status, pages: attendanceAccess.pages };
+    attendanceAccess.status = status;
+    attendanceAccess.pages = {};
+    try {
+      for (const profile of PROFILES) {
+        assert.ok(!navItemsFor(SIDE_NAV_ITEMS, profile).some((i) => i.attendancePage), `${status}, ${profile}`);
+      }
+    } finally {
+      attendanceAccess.status = avant.status;
+      attendanceAccess.pages = avant.pages;
+    }
   }
 });
 
@@ -65,8 +167,11 @@ test('la garde : une route sans requiresProfile admet tout profil, sinon la list
   const accueil = findStaticRoute('/');
   const kpis = findStaticRoute('/attendance-kpis');
   for (const p of PROFILES) assert.equal(routeAdmits(accueil, p), true);
-  assert.equal(routeAdmits(kpis, 'director'), true);
-  assert.equal(routeAdmits(kpis, 'employee'), false);
+  // MANDAT-18 (E4) : la garde d'une page de présences admet les profils de l'espace qui peuvent porter un rôle de
+  // présences ; le serveur décide ensuite de la page (sa porte, `AttendancePageGate.vue`).
+  for (const p of ATTENDANCE_PROFILES) assert.equal(routeAdmits(kpis, p), true, p);
+  assert.equal(routeAdmits(kpis, 'candidate'), false);
+  assert.equal(routeAdmits(kpis, 'dossier'), false);
   assert.ok(routes.some((r) => r.redirect), 'la route de repli existe');
 });
 
