@@ -440,7 +440,9 @@ const HANDLERS = {
   // `verification_code: null` avant l'acte, et ce n'est pas un oubli.
   'portal_app.api.academic.document_requests.list_document_requests': (p) => Z.documentRequests(p),
   get_document_request: (p) => Z.documentRequest(p),
-  'portal_app.api.academic.year_closure.get_year_status': (p) => Z.yearClosure(p),
+  // MANDAT-16 (G-E6) : la forme du serveur.
+  'portal_app.api.academic.year_closure.get_year_status': (p) => R.yearStatus(p),
+  'portal_app.api.academic.year_closure.reopen_academic_year': (p) => R.reopenYear(p),
 
   // ─── Grappe 10 · diplomation ────────────────────────────────────────────
   // 🟢 RF-G-01 — chemins réels confrontés et posés (graduation.py, mêmes noms).

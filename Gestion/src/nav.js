@@ -68,7 +68,7 @@ export const NAV = [
   {
     key: 'bottom',
     items: [
-      { key: 'closure', label: 'Clôture', path: '/cloture', icon: IconLock, view: 'ClosureView', need: 'close:year', grappe: 9, hint: 'Clôture d’année : anomalies et continuations.' },
+      { key: 'closure', label: 'Clôture', path: '/cloture', icon: IconLock, view: 'ClosureView', need: 'close:year', grappe: 9, hint: 'Clôture d’année : semestres en cours, registre, réouverture.' },
       { key: 'admin', label: 'Administration', path: '/administration', icon: IconCog, view: 'RolesView', need: 'grant_role', grappe: 11 },
       { key: 'atelier', label: 'Atelier des composants', path: '/atelier', icon: IconCog, view: 'AtelierView', grappe: 0, hint: 'Atelier : démonstrateur de la grille temporelle.' },
     ],

@@ -94,7 +94,7 @@ const AS = {
   // MANDAT-12 (maquettes) : le gestionnaire seul — il publie, il ne déroge pas (Q15 de MANDAT-10,
   // VERDICT-MANDAT-10-PC2.md §4).
   ga: { roles: ['Gestionnaire académique'], drop: ['derogate:planning', 'write:structure', 'instruct:dossiers', 'decide:mhc'] },
-  director: { roles: ['Director'], drop: ['write:calendar', 'write:charpente', 'write:structure', 'write:groups',
+  director: { roles: ['Director'], add: ['close:year'], drop: ['write:calendar', 'write:charpente', 'write:structure', 'write:groups',
     'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'read:mhc', 'decide:mhc', 'prescribe:debts'] },
   // Q19 : la Direction statue sur l'appel disciplinaire (Art. 18.6).
   direction: { roles: ['Direction'], drop: ['write:calendar', 'write:charpente', 'write:structure', 'write:groups',
@@ -105,6 +105,9 @@ export function sessionAs(as) {
   if (!v) return session;
   const permissions = { ...session.permissions };
   for (const k of v.drop) permissions[k] = false;
+  // MANDAT-16 (G-E6) : un lecteur peut aussi PORTER un droit que le lecteur par défaut n'a pas (`close:year` est au
+  // Director, matrice serveur).
+  for (const k of v.add || []) permissions[k] = true;
   return { ...session, roles: v.roles, permissions };
 }
 

@@ -315,7 +315,6 @@ const probes = [
   ['pronounceDebtConsequence', () => fxE.pronounceDebtConsequence({ debt: 'RLQ-2026-00003' }).status],
   ['yearStatus', () => fxE.yearStatus({ academic_year: '2026-2027' }).running_terms.length],
   ['reopenYear', () => fxE.reopenYear({ academic_year: '2025-2026' }).action],
-  ['yearClosure', () => fxZ.yearClosure({}).anomalies.length],
   ['mentionOf', () => fxZ.mentionOf(15.82)],
   ['graduationDossiers', () => fxZ.graduationDossiers({}).items.length],
   ['graduationDossier', () => fxZ.graduationDossier({ name: 'DIP-2027-0044' }).conditions.length],
@@ -1567,36 +1566,19 @@ check('le catalogue est restreint, et aucun code de vérification ne précède s
   docs.catalogue.length + ' types dont ' + notRequestable.length + ' hors file');
 
 /**
- * ⚠️ ANOMALIES ET CONTINUATIONS SONT DEUX LISTES, et `requires_reason` se DÉDUIT
- * des anomalies ouvertes.
- *
- * Les mêler produirait l'une des deux fautes symétriques : un motif exigé pour une
- * procédure disciplinaire qui court normalement, ou une clôture sans un mot sur trois
- * dossiers sans décideur.
+ * MANDAT-16 (G-E6, D-FRONT-CLOTURE-LECTURE-01) : la clôture ne montre que ce que `get_year_status` rend. Le
+ * simulacre en porte LA FORME, et rien d'autre : une clé que le serveur ne rend pas (anomalies, continuations,
+ * « ce que la clôture produit ») ne doit pas revenir par la fixture. Le registre porte le NOM de la personne.
  */
-const clo = fxZ.yearClosure({});
+const YEAR_STATUS_KEYS = ['academic_year', 'closed', 'current_academic_year', 'early_closure', 'history', 'running_terms'];
 const cloBad = [];
-const openAnoms = clo.anomalies.filter((a) => !a.ok);
-if (clo.open_anomalies !== openAnoms.length) {
-  cloBad.push('open_anomalies ' + clo.open_anomalies + ' ≠ ' + openAnoms.length);
+for (const clo of [fxE.yearStatus({}), fxE.yearStatus({ academic_year: '2025-2026' })]) {
+  const keys = Object.keys(clo).sort();
+  if (keys.join() !== YEAR_STATUS_KEYS.join()) cloBad.push('clés ' + keys.join(', ') + ' ≠ forme du serveur');
+  for (const h of clo.history || []) if (!h.acted_by_name) cloBad.push(h.name + ' : acte du registre sans nom');
+  for (const t of clo.running_terms || []) if (!t.academic_term || !t.term_end_date) cloBad.push('semestre en cours incomplet');
 }
-if (clo.requires_reason !== (openAnoms.length > 0)) {
-  cloBad.push('requires_reason ne se déduit pas des anomalies ouvertes');
-}
-if (!openAnoms.length) cloBad.push('aucune anomalie ouverte — la branche « clore avec motif » ne s’ouvre jamais');
-for (const a of openAnoms) {
-  if (!a.route) cloBad.push(a.key + ' : anomalie ouverte sans lien vers sa liste');
-}
-for (const c of clo.continuations) {
-  if (c.requires_reason) cloBad.push(c.key + ' : une continuation exige un motif — elle est dans le mauvais panneau');
-}
-if (!clo.continuations.length) cloBad.push('aucune continuation — le second panneau n’a pas de sujet');
-// Ce que la clôture produit, et ce qu'elle ne produit pas : les deux registres.
-if (!clo.produces.some((p) => p.on) || !clo.produces.some((p) => !p.on)) {
-  cloBad.push('« ce que la clôture produit » ne porte pas ses deux registres');
-}
-check('anomalies et continuations restent deux listes, et le motif se déduit des premières', cloBad,
-  clo.open_anomalies + ' anomalies · ' + clo.continuations.length + ' continuations');
+check('la clôture lit la forme de get_year_status, et rien d’autre', cloBad, YEAR_STATUS_KEYS.length + ' clés');
 
 /**
  * ⚠️ LA MENTION EST UN DÉRIVÉ IMPOSÉ (Art. 49) : bornes EXACTES, aucun arrondi,

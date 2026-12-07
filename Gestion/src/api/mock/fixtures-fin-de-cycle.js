@@ -235,94 +235,9 @@ export function documentRequest(params = {}) {
 
 /* ══════════════ GRAPPE 9 · CLÔTURE D'ANNÉE ══════════════ */
 
-/**
- * DEUX PANNEAUX SÉPARÉS, ET C'EST TOUTE LA CONCEPTION DE CET ÉCRAN.
- *
- *   — les ANOMALIES : ce qui aurait dû être réglé avant la clôture. Rien
- *     n'empêche de clore, mais clore avec une anomalie EXIGE UN MOTIF ;
- *   — les CONTINUATIONS : ce qui survit à la clôture PAR CONCEPTION. Ni anomalie,
- *     ni retard, et donc AUCUN MOTIF.
- *
- * ⚠️ Les mélanger produirait l'une des deux fautes symétriques : exiger un motif
- * pour une procédure disciplinaire qui court normalement, ou laisser clore sans un
- * mot sur trois dossiers sans décideur. `requires_reason` est porté par la donnée
- * pour que l'écran ne puisse pas se tromper de panneau.
- */
-export function yearClosure(params = {}) {
-  const anomalies = [
-    { key: 'deliberations', label: 'Délibérations', ok: true, requires_reason: true,
-      detail: '28 délibérations tenues sur 28. Aucun jury en attente.',
-      status: 'valide', status_label: 'Complet', route: null },
-    { key: 'grades', label: 'Notes en contrôle', ok: true, requires_reason: true,
-      detail: 'Aucune note en attente de validation.',
-      status: 'valide', status_label: 'Complet', route: 'grades' },
-    { key: 'no_decider', label: '3 dossiers en attente d’un autre décideur', ok: false,
-      requires_reason: true,
-      detail: 'Instruits par la personne qui devait décider. Ils ne figurent dans aucune '
-        + 'file ordinaire — cette ligne est le seul endroit où la clôture les rencontre.',
-      status: 'anomalie', status_label: 'Anomalie', route: 'awaiting-decider' },
-  ];
-  const continuations = [
-    { key: 'finding', label: '1 contrat de remédiation sans constat', requires_reason: false,
-      detail: 'Un constat n’est pas une décision académique : il reste posable après la '
-        + 'clôture. Le moment où il manquait vraiment était le jury.',
-      status: 'propose', status_label: 'Continuation', route: 'council-preconisations' },
-    { key: 'discipline', label: '2 procédures disciplinaires en cours', requires_reason: false,
-      detail: 'Dont une suspendue par appel depuis le 4 août. Leurs effets courent selon '
-        + 'leur propre calendrier, au-delà de la clôture.',
-      status: 'propose', status_label: 'Continuation', route: 'dossiers' },
-    { key: 'documents', label: '6 demandes de documents en attente', requires_reason: false,
-      detail: 'Elles resteront traitables après la clôture — un relevé d’année close s’émet.',
-      status: 'propose', status_label: 'Continuation', route: 'documents' },
-  ];
-  const base = {
-    year_label: '2026-2027', opened_on: '1er juillet 2026', jury_on: '28 juillet 2027',
-    students: 1842, next_year_label: '2027-2028', next_year_opened_on: '1er juillet 2027',
-    produces: [
-      { on: true, label: 'Les notes, résultats et décisions de l’année deviennent définitifs',
-        detail: 'Plus aucune saisie, aucune modification, aucune délibération sur 2026-2027.' },
-      { on: true, label: 'Les documents restent émettables',
-        detail: 'Relevés et attestations d’une année close s’émettent normalement.' },
-      { on: false, label: 'Les procédures disciplinaires en cours ne s’arrêtent pas',
-        detail: 'Une suspension, un appel, une reprise continuent de courir selon leur propre calendrier.' },
-      { on: false, label: 'Aucun étudiant n’est inscrit, réinscrit ni exclu par la clôture',
-        detail: 'L’inscription en 2027-2028 est un acte distinct, déjà ouvert depuis le 1er juillet.' },
-    ],
-    previous: {
-      year_label: '2025-2026', closed_on: '14 août 2026', closed_by: 'R. Dossou-Yovo, direction',
-      reopened: true,
-      journal: [
-        { date: '3 oct. 2026', lead: 'Réouverture',
-          text: 'par R. Dossou-Yovo — « Erreur de saisie sur la délibération de M1 SI : '
-            + 'deux notes de rattrapage omises. »' },
-        { date: '3 oct. 2026', lead: '',
-          text: 'Délibération M1 SI rouverte, deux décisions modifiées' },
-        { date: '9 oct. 2026', lead: 'Nouvelle clôture', text: 'par R. Dossou-Yovo' },
-      ],
-    },
-  };
-  if (params.__empty) {
-    return { ...base, anomalies: [], continuations: [], open_anomalies: 0, requires_reason: false };
-  }
-  const open = anomalies.filter((a) => !a.ok);
-  // MANDAT-14 (G-M5, C10) : `?etat=anticipee` — le second semestre court encore. Forme de get_year_status :
-  // `running_terms` [{academic_term, term_end_date}] et `early_closure` (le dernier acte est-il anticipé).
-  // `location` n'existe pas sous Node (l'audit exécute les fixtures) : l'état par défaut, alors.
-  const anticipee = typeof location !== 'undefined'
-    && new URLSearchParams(location.search).get('etat') === 'anticipee';
-  return {
-    ...base,
-    anomalies,
-    continuations,
-    open_anomalies: open.length,
-    // ⚠️ DÉRIVÉ, jamais déclaré : le motif est exigé parce qu'une anomalie
-    // subsiste. Un drapeau posé à la main divergerait de la liste qui le justifie.
-    requires_reason: open.length > 0,
-    running_terms: anticipee ? [{ academic_term: '2026-2027 (S2)', term_end_date: '2027-07-31' }] : [],
-    early_closure: false,
-    ...(anticipee ? { jury_on: '28 juin 2027 (S2 délibéré par anticipation)' } : {}),
-  };
-}
+// MANDAT-16 (G-E6, D-FRONT-CLOTURE-LECTURE-01) : la clôture ne montre plus que ce que `get_year_status` rend. Les
+// anomalies, continuations et « ce que la clôture produit » de cette fixture, que personne ne calcule, sont retirés ;
+// la forme du serveur vit dans `fixtures-l4e.js` (`yearStatus`, `reopenYear`).
 
 /* ══════════════ GRAPPE 10 · DIPLOMATION ══════════════ */
 
