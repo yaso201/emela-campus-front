@@ -22,6 +22,14 @@
 // - M10 (AC-05) : la ligne de la maquette validée — le dernier et le prochain calcul (`schedule_note`, lu sur
 //   l'ordonnanceur par le serveur) ; chaque revue dit son programme et sa période (`group_label`), et quand elle a été
 //   ouverte (`opened_label`), plus « semestre du … au … ».
+//
+// Lot 5, la porte et la page papier :
+// - H1 (AC-01) : toutes les routes de présences ont le même composant, la porte (`AttendancePageGate.vue`), et la vue
+//   de la coquille n'a pas de clé : la porte est réutilisée d'une route à l'autre. Sa page doit donc se recalculer à
+//   chaque changement de route, et être clée par elle ; sinon l'ancienne page reste affichée, et une page fermée
+//   s'ouvre sous l'adresse d'une autre ;
+// - H2 (AC-02) : un acte refusé de la page papier (scan, impression, envoi) se dit en « Action refusée », sans
+//   rechargement ; « Réessayer », qui recharge la feuille et remplace la ressaisie, ne sert qu'aux lectures.
 //   Exécution : `node --test tests/l4f-*.mjs`
 
 import { test } from 'node:test';
@@ -164,4 +172,32 @@ test('M10 : une revue dit son programme, sa période et quand elle a été ouver
   assert.match(g, /rv\.group_label/, 'la revue ne dit pas son programme et sa période');
   assert.match(g, /\{\{\s*rv\.opened_label\s*\}\}/, 'la revue ne dit pas quand elle a été ouverte');
   assert.doesNotMatch(g, /semestre du \{\{/, 'la ligne de la revue n’est pas celle de la maquette validée');
+});
+
+// ── Lot 5 : la porte des pages, la page papier ─────────────────────────────────────────────────────────────────────
+
+const composant = (chemin) => readFileSync(new URL(`../src/${chemin}`, import.meta.url), 'utf8');
+
+test('H1 : la porte recalcule sa page quand la route change, et la clé par elle', () => {
+  const src = composant('components/attendance/AttendancePageGate.vue');
+  const s = script(src);
+  assert.doesNotMatch(s, /const\s+Inner\s*=\s*defineAsyncComponent\(/, 'la page de la porte est figée à sa création');
+  assert.match(s, /const\s+Inner\s*=\s*computed\(/, 'la page de la porte ne suit pas la route');
+  assert.match(gabarit(src), /<component\s+:is="Inner"[^>]*\s:key="(?:props\.)?page"/, 'la page n’est pas clée par sa route');
+});
+
+const PAPIER = 'AttendancePaperPage.vue';
+
+test('H2 : un acte refusé de la page papier se dit sans « Réessayer » ni rechargement', () => {
+  const src = page(PAPIER);
+  const s = script(src);
+  for (const nom of ['handleScanFileChange', 'printSheet', 'openPrintableHtml', 'submitRows']) {
+    const c = corps(s, nom);
+    assert.doesNotMatch(c, /(?<!action)[Ee]rror\.value\s*=/, `${nom} écrit dans l’erreur de lecture, qui recharge la feuille`);
+    assert.match(c, /actionError\.value\s*=/, `${nom} ne dit pas son refus`);
+  }
+  const g = gabarit(src);
+  const alerte = g.match(/<AlertBlock\b[^>]*\bv-if="actionError"[^>]*>/);
+  assert.ok(alerte, 'aucune alerte pour un acte refusé');
+  assert.doesNotMatch(alerte[0], /action-label|on-action|:retry/, 'l’acte refusé offre « Réessayer »');
 });
