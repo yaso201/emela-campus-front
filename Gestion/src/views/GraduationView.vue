@@ -344,4 +344,6 @@ function act(key) {
 
 function reload() { res.load({ ...params.value }); }
 onMounted(reload);
+// Répétition du lot 6 (08/12) : un contexte qui arrive après le montage, ou qui change, relit les dossiers.
+watch(params, () => { pending.value = ''; reload(); });
 </script>

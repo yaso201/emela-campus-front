@@ -137,7 +137,7 @@
  * code : `disciplinary_suspension` ne porte aucune estampille d'instructeur — seul
  * le rôle instruit. Une issue qui échouerait ne se propose pas.
  */
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { StateBanner, headTh, bodyTd } from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
@@ -196,4 +196,6 @@ function designate(d) {
 }
 function reload() { res.load({ ...params.value }); }
 onMounted(reload);
+// Répétition du lot 6 (08/12) : un contexte qui arrive après le montage, ou qui change, relit la liste.
+watch(params, reload);
 </script>

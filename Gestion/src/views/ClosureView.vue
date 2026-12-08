@@ -136,7 +136,7 @@
  * devient courante, que le serveur exige (la maquette clôturait d'un clic) ; les bascules `?etat=` ne vivent plus
  * qu'au simulacre.
  */
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { ActionBar, ObjectPanel, ReasonStep, StateBanner, StatusPill } from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
@@ -171,6 +171,9 @@ const subtitle = computed(() => (state.value === 'error' ? 'Lecture impossible'
 
 const actions = computed(() => {
   if (!can('close:year')) return [];
+  // Répétition du lot 6 (08/12) : l'écran lisait l'année COURANTE (contexte pas encore prêt au montage) et les actes
+  // visaient l'année du CONTEXTE. Aucun acte tant que l'année montrée n'est pas celle que l'acte viserait.
+  if (params.value?.academic_year && d.value.academic_year !== params.value.academic_year) return [];
   if (d.value.closed) return [{ key: 'rouvrir', label: 'Rouvrir l’année…', kind: 'secondary', disabled: busy.value }];
   return [
     { key: 'anticipee', label: 'Clôture anticipée…', kind: 'secondary', disabled: busy.value || !d.value.running_terms.length },
@@ -221,4 +224,6 @@ function motive(payload) {
 
 function reload() { return res.load({ ...params.value }); }
 onMounted(reload);
+// L'année se relit quand le contexte change (ou arrive après le montage), comme sur les autres écrans du contexte.
+watch(params, () => { mode.value = ''; actError.value = ''; return reload(); });
 </script>
