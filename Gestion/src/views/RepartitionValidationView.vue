@@ -3,10 +3,12 @@
     <header class="mb-4 flex flex-wrap items-start justify-between gap-5">
       <div>
         <p class="mb-2 text-caption text-ln-gray-500">Répartition · <b class="font-semibold text-ln-gray-900">Validation</b></p>
-        <h1 class="text-h1 tracking-tight text-ln-gray-900">{{ current.program_label || '…' }}<span v-if="current.line_count"> — {{ current.line_count }} lignes proposées</span></h1>
+        <h1 class="text-h1 tracking-tight text-ln-gray-900">{{ current.program_label || (sansProposition ? 'Aucune répartition à valider' : '…') }}<span v-if="current.line_count"> — {{ current.line_count }} lignes proposées</span></h1>
         <p class="mt-1 text-body-sm text-ln-gray-500">{{ subtitle }}</p>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
+      <!-- MANDAT-16 (recette du lot 6) : sans proposition ouverte, aucun acte ne se propose — « Valider la ligne » et
+           « Renvoyer… » s'offraient sur rien quand la file était vide. -->
+      <div v-if="selectedId" class="flex flex-wrap items-center gap-2">
         <button v-if="can('validate:service')" type="button" class="ln-btn-secondary" :disabled="busy" @click="returnOpen = true">Renvoyer au responsable…</button>
         <button v-if="can('validate:service')" type="button" class="ln-btn-primary" :disabled="blockedByReason || busy" @click="validateAll">
           {{ (current.line_count || 0) >= 2 ? 'Valider les ' + current.line_count + ' lignes' : 'Valider la ligne' }}
@@ -38,10 +40,11 @@
           ici est l'<b class="font-semibold">engagé</b> — validé + proposé, toutes filières confondues.
         </StateBanner>
 
-        <DenseTable :state="detailState === 'denied' ? 'loading' : detailState" :row-height="36"
+        <DenseTable :state="sansProposition ? 'empty' : (detailState === 'denied' ? 'loading' : detailState)" :row-height="36"
                     :expected-count="current.line_count" expected-label="lignes"
                     :skeleton-widths="[32, 196, 150, 66, 96, 132]" max-height="412px"
-                    state-title="Aucune ligne dans cette proposition"
+                    :state-title="sansProposition ? 'Aucune proposition ouverte' : 'Aucune ligne dans cette proposition'"
+                    :state-message="sansProposition ? 'Les lignes d’une répartition proposée s’affichent ici, une fois la proposition choisie dans la file.' : undefined"
                     @retry="loadDetail">
           <template #head>
             <tr>
@@ -166,8 +169,16 @@ const lines = computed(() =>
       : l.state_label,
   })));
 
+/**
+ * MANDAT-16 (recette du lot 6, 08/12) : la file lue et rien de choisi — elle est vide, ou en erreur. Le détail ne se
+ * charge alors jamais (`loadDetail` n'appelle pas sans proposition), et l'écran restait sur « Chargement de la
+ * proposition », un squelette sans fin : la recette compte désormais ce chargement comme une anomalie.
+ */
+const sansProposition = computed(() => !selectedId.value && queueState.value !== 'loading');
+
 const subtitle = computed(() => {
   const c = current.value;
+  if (sansProposition.value) return 'Aucune proposition n’est ouverte.';
   if (detailState.value !== 'ready') return 'Chargement de la proposition';
   return [c.proposed_on ? 'Proposées le ' + c.proposed_on : null,
     c.proposed_by ? 'par ' + c.proposed_by + ', responsable de formation' : null,
