@@ -22,7 +22,9 @@
          (`role="dialog"`, non modale) : l'observateur des fenêtres lui donne le focus et Échap la ferme. -->
     <section v-if="prescribing" class="mb-5 rounded-md-ln border border-ln-blue-200 bg-white" role="dialog" aria-label="Enregistrer les reliquats d'un jury">
       <header class="border-b border-ln-gray-200 bg-ln-blue-50 px-4 py-3">
-        <h2 class="text-[15px] font-semibold text-ln-gray-900">Enregistrer les reliquats d’après un jury</h2>
+        <!-- Revue de 6dafa85 : le focus d'ouverture va au titre, pas à « Fermer sans enregistrer » (seul bouton actif
+             pendant le chargement des jurys — un Entrée fermait la fenêtre). -->
+        <h2 tabindex="-1" autofocus class="text-[15px] font-semibold text-ln-gray-900 outline-none">Enregistrer les reliquats d’après un jury</h2>
         <p class="mt-0.5 text-caption leading-relaxed text-ln-gray-600">
           La scolarité enregistre ce que le jury a décidé : pour chaque passage avec reliquats ou passage conditionnel,
           les UE en dette, la voie et l’échéance. Rien ici ne rejuge : la décision est celle du procès-verbal.
@@ -123,7 +125,7 @@
             </div>
           </article>
         </template>
-        <p v-if="actError" role="alert" class="mt-4 rounded-sm-ln bg-ln-error-bg px-3 py-2 text-caption text-ln-error">Acte refusé. {{ actError }}</p>
+        <p v-if="erreurPrescription" role="alert" class="mt-4 rounded-sm-ln bg-ln-error-bg px-3 py-2 text-caption text-ln-error">Acte refusé. {{ erreurPrescription }}</p>
         <div class="mt-4 flex flex-wrap items-center justify-end gap-2">
           <p v-if="prescriptionIncomplete" class="mr-auto text-caption text-ln-gray-600">{{ prescriptionIncomplete }}</p>
           <button type="button" class="ln-btn-secondary" data-dialog-cancel :disabled="busy" @click="fermerPrescription">Fermer sans enregistrer</button>
@@ -382,6 +384,9 @@ const candState = ref('');
 const saisiePrescription = ref({});
 // L'erreur d'une LECTURE de la prescription (jurys, décisions) : dite dans la section, pas comme un « acte refusé ».
 const lectureErreur = ref('');
+// Revue de 6dafa85 : le refus de la PRESCRIPTION a son propre message — partagé avec `actError`, il s'affichait aussi
+// dans le formulaire d'un autre acte (et inversement), et la fermeture de l'un effaçait l'erreur de l'autre.
+const erreurPrescription = ref('');
 
 const libelleDelib = (d) => [d.program_label || d.program, d.academic_level_label || d.academic_level, d.academic_term,
   d.deliberation_date ? 'jury du ' + fr(d.deliberation_date, true) : null].filter(Boolean).join(' · ');
@@ -389,7 +394,8 @@ const echeanceDe = (d) => saisiePrescription.value[d.ue_result]?.deadline
   || candidats.value.default_deadlines?.[saisiePrescription.value[d.ue_result]?.route] || '';
 
 async function ouvrirPrescription() {
-  done.value = ''; actError.value = ''; lectureErreur.value = '';
+  done.value = ''; actError.value = ''; lectureErreur.value = ''; erreurPrescription.value = '';
+  mode.value = '';   // une fenêtre d'acte à la fois : la prescription ferme celle qui était ouverte
   prescribing.value = true;
   delibState.value = 'loading';
   candState.value = '';
@@ -404,7 +410,7 @@ async function ouvrirPrescription() {
 }
 
 function fermerPrescription() {
-  prescribing.value = false; actError.value = ''; lectureErreur.value = '';
+  prescribing.value = false; lectureErreur.value = ''; erreurPrescription.value = '';
 }
 
 async function chargerCandidats() {
@@ -445,7 +451,7 @@ const prescriptionIncomplete = computed(() => {
 
 async function prescrire() {
   if (prescriptionIncomplete.value) return;
-  busy.value = true; done.value = ''; actError.value = '';
+  busy.value = true; done.value = ''; erreurPrescription.value = '';
   const faits = [];
   try {
     for (const [ueResult, v] of cochees.value) {
@@ -456,7 +462,7 @@ async function prescrire() {
     }
     prescribing.value = false;
   } catch (e) {
-    actError.value = e.message;
+    erreurPrescription.value = e.message;
   } finally {
     busy.value = false;
     if (faits.length) {
@@ -485,6 +491,7 @@ const saisieIncomplete = computed(() => {
 function select(id) { selectedId.value = id; mode.value = ''; done.value = ''; actError.value = ''; }
 function act(key) {
   done.value = ''; actError.value = ''; mode.value = key;
+  prescribing.value = false;   // une fenêtre d'acte à la fois (revue de 6dafa85)
   if (key === 'saisir') Object.assign(saisie, { outcome: 'Validée', modules: {}, result_grade: '', file: null, reason: '' });
   if (key === 'consequence') motifConsequence.value = '';
 }

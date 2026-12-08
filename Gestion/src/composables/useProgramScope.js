@@ -34,22 +34,30 @@ let started = null;
 export function useProgramScope() {
   const { scope } = useSession();
 
-  /** La portée du lecteur fait foi quand elle existe. */
-  const locked = computed(() => !!scope.value?.program);
+  /**
+   * La portée du lecteur fait foi quand elle existe. MANDAT-16 (répétition du lot 6, 08/12) : la session RÉELLE rend
+   * `scope.programs` (la liste des filières liées, `_scope_report` ; null = visibilité globale), le simulacre rend
+   * `scope.program` — seule la seconde forme était lue : la portée d'un RF ne se fixait jamais en branché, et l'écran
+   * lui offrait un sélecteur dont le serveur refusait les autres choix. Les deux formes sont lues (patron de
+   * `CatalogueView.inScope`). Une seule filière liée : la portée est fixe ; plusieurs : le sélecteur s'y borne.
+   */
+  const liees = computed(() => (Array.isArray(scope.value?.programs) ? scope.value.programs : null));
+  const scoped = computed(() => scope.value?.program || (liees.value && liees.value.length === 1 ? liees.value[0] : null));
+  const locked = computed(() => !!scoped.value);
 
   async function load() {
     if (locked.value) {
       // Rien à charger : la portée EST la réponse. Un appel de plus n'apporterait
       // que des choix que le serveur refuserait.
-      options.value = [{ name: scope.value.program, program_name: scope.value.program }];
-      picked.value = scope.value.program;
+      options.value = [{ name: scoped.value, program_name: scoped.value }];
+      picked.value = scoped.value;
       loaded.value = true;
       return;
     }
     if (started) return started;
     started = (async () => {
       const opts = await listStructureOptions();
-      options.value = opts?.programs || [];
+      options.value = (opts?.programs || []).filter((p) => !liees.value || liees.value.includes(p.name));
       // Pas de « toutes les filières » implicite : le premier élément est un
       // choix, non un défaut universel. L'écran dit lequel est affiché.
       if (!picked.value) picked.value = options.value[0]?.name || null;

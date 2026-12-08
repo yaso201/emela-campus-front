@@ -49,7 +49,11 @@ const reste = (n) => (n === 0 ? 'c’est aujourd’hui' : `dans ${n} jour${n > 1
         </div>
         <p class="mt-1 text-sm text-ln-gray-700">{{ d.route_label }}</p>
         <p v-if="d.condition_text" class="mt-0.5 text-sm text-ln-gray-700">{{ d.condition_text }}</p>
-        <p v-if="fr(d.deadline) && d.deadline_passed" class="mt-1 text-sm font-semibold text-ln-warning">
+        <!-- Revue de 6dafa85 : un résultat déjà reçu n'est pas « en retard » — l'échéance se dit, sans alerte. -->
+        <p v-if="fr(d.deadline) && d.status === 'Résultat saisi'" class="mt-1 text-sm text-ln-gray-600">
+          Échéance du {{ fr(d.deadline) }}.
+        </p>
+        <p v-else-if="fr(d.deadline) && d.deadline_passed" class="mt-1 text-sm font-semibold text-ln-warning">
           Échéance passée le {{ fr(d.deadline) }}.
         </p>
         <p v-else-if="fr(d.deadline)" class="mt-1 text-sm" :class="d.days_left !== null && d.days_left <= 30 ? 'font-semibold text-ln-warning' : 'text-ln-gray-600'">

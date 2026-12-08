@@ -78,7 +78,9 @@
       <p v-if="createError" role="alert" class="mt-3 rounded-sm-ln bg-ln-error-bg px-3 py-2 text-caption text-ln-error">{{ createError }}</p>
       <div class="mt-3 flex flex-wrap items-center justify-end gap-2">
         <p v-if="createMissing" class="mr-auto text-caption text-ln-gray-600">{{ createMissing }}</p>
-        <button type="button" class="ln-btn-secondary" @click="creating = false">Annuler</button>
+        <!-- Revue de 6dafa85 : pendant l'appel, ni le clic ni Échap ne ferment (un refus serait rendu dans un
+             formulaire fermé, puis effacé). L'observateur des fenêtres ignore un bouton désactivé. -->
+        <button type="button" class="ln-btn-secondary" :disabled="createBusy" @click="creating = false">Annuler</button>
         <button type="button" class="ln-btn-primary" :disabled="!canCreate || createBusy" @click="createExam">Créer l’épreuve</button>
       </div>
     </section>
