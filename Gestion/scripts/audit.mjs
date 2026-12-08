@@ -2437,6 +2437,24 @@ check('toute prop passée à un composant existe à son defineProps',
 }
 
 /**
+ * MANDAT-16 (D-RECETTE-ETAT-VIDE-01) : LE REPÈRE DES ÉTATS QUE LA RECETTE COMPTE.
+ *
+ * La recette 24 × 7 de MANDAT-14 a rendu 168/168 avec trois écrans vides en mode branché : elle ne comptait comme
+ * vide qu'une page sans titre. `L4E/recette-gestion.mjs` compte désormais les blocs d'état par leur repère
+ * `data-etat` (« chargement », « vide », « erreur ») — un repère perdu rendrait la recette aveugle sans un mot.
+ */
+{
+  const src = read(join(SRC, 'components/internal/BlockState.vue'));
+  const marks = (s) => [['loading', 'chargement'], ['empty', 'vide'], ['error', 'erreur']]
+    .filter(([state, mark]) => !new RegExp(`v-(?:else-)?if="state === '${state}'"\\s+data-etat="${mark}"`).test(s))
+    .map(([state, mark]) => `l’état « ${state} » n’a pas data-etat="${mark}"`);
+  check('chaque état de BlockState porte son repère data-etat (lu par la recette)', marks(src));
+  // Éprouvé : sans le repère, le contrôle accuse.
+  const sans = src.replace(/\s+data-etat="vide"/, '');
+  check('le contrôle des repères accuse un état vide sans repère', marks(sans).length === 1 ? [] : ['il ne l’accuse pas']);
+}
+
+/**
  * ⚠️ LA FORME DES OBJETS PASSÉS DANS UNE PROP DE TYPE TABLEAU.
  *
  * Le contrôle des noms de props est aveugle d'un niveau : une prop `steps` de type
