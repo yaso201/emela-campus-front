@@ -260,6 +260,9 @@ const fr = (iso, an = false) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:
   .replace(/^1 /, '1er ') : '—');
 
 const subtitle = computed(() => {
+  // Recette du lot 6 (MANDAT-16) : une liste vide ou illisible ne se dit pas « Chargement » (un sous-titre par état).
+  if (state.value === 'empty') return 'Aucun dossier de diplomation';
+  if (state.value === 'error') return 'Lecture impossible';
   if (state.value !== 'ready') return 'Chargement des dossiers';
   return [
     data.value.count + ' dossiers instruits',

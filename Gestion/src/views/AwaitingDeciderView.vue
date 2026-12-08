@@ -175,6 +175,9 @@ const prevention = computed(() => [
 ]);
 
 const subtitle = computed(() => {
+  // Recette du lot 6 (MANDAT-16) : une liste vide ou illisible ne se dit pas « Chargement » (un sous-titre par état).
+  if (state.value === 'empty') return 'Aucun dossier sans décideur';
+  if (state.value === 'error') return 'Lecture impossible';
   if (state.value !== 'ready') return 'Chargement de la liste';
   const oldest = Math.max(0, ...items.value.map((d) => d.waiting_days || 0));
   return [plural(items.value.length, 'dossier'),

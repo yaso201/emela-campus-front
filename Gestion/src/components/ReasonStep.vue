@@ -45,7 +45,10 @@
       <p class="mr-auto text-caption text-ln-gray-500">{{ footnote }}</p>
       <!-- L'échappatoire DIT ce qu'elle fait. Un « Annuler » qui débloque un
            acte contredit la note affichée deux lignes au-dessus. -->
-      <button type="button" class="ln-btn-secondary" @click="emit('cancel')">{{ cancelLabel }}</button>
+      <!-- MANDAT-16 (revue adversariale du lot 7) : pendant l'envoi, ni le clic ni Échap ne ferment — l'acte part de
+           toute façon, et son succès ou son refus se dirait après un « Annuler » (l'observateur des fenêtres ignore un
+           bouton désactivé). -->
+      <button type="button" class="ln-btn-secondary" :disabled="busy" @click="emit('cancel')">{{ cancelLabel }}</button>
       <button type="button" :class="confirmKind === 'danger' ? 'ln-btn-danger' : 'ln-btn-primary'"
               :disabled="!complete || busy || confirmDisabled" @click="submit">
         {{ busy ? 'Envoi…' : confirmLabel }}

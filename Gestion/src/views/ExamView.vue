@@ -66,12 +66,12 @@
           <input v-model="form.to_time" type="time" class="mt-1 block w-full rounded-md-ln border border-ln-gray-300 px-2 py-1.5 text-body-sm" /></label>
         <label class="text-caption text-ln-gray-600">Salle (facultative)
           <select v-model="form.room" class="mt-1 block w-full rounded-md-ln border border-ln-gray-300 px-2 py-1.5 text-body-sm">
-            <option value="" disabled>Choisir une salle</option>
+            <option value="">Sans salle</option>
             <option v-for="r in options.rooms" :key="r.room" :value="r.room">{{ r.room_name || r.room }}</option>
           </select></label>
         <label class="text-caption text-ln-gray-600">Surveillant (enseignant, facultatif)
           <select v-model="form.examiner" class="mt-1 block w-full rounded-md-ln border border-ln-gray-300 px-2 py-1.5 text-body-sm">
-            <option value="" disabled>Choisir un enseignant</option>
+            <option value="">Sans surveillant</option>
             <option v-for="i in options.instructors" :key="i.instructor" :value="i.instructor">{{ i.instructor_name || i.instructor }}</option>
           </select></label>
       </div>
@@ -356,6 +356,9 @@ const examRows = computed(() => {
 });
 
 const subtitle = computed(() => {
+  // Recette du lot 6 : un registre vide ou illisible ne se dit pas « Chargement » (un sous-titre par état).
+  if (listState.value === 'empty') return 'Aucune épreuve au registre';
+  if (listState.value === 'error') return 'Lecture impossible';
   if (listState.value !== 'ready') return 'Chargement des épreuves';
   const e = exam.value;
   if (!e) return plural(exams.value.length, 'épreuve') + ' au registre';
@@ -465,36 +468,54 @@ const options = ref({ courses: [], rooms: [], instructors: [] });
 const emptyForm = () => ({ course: '', exam_type: 'EXM', exam_modality: 'Écrit', schedule_date: '',
   from_time: '', to_time: '', room: '', examiner: '' });
 const form = ref(emptyForm());
+// Revue adversariale (lot 7) : le module doit être l'un de ceux AFFICHÉS — après un changement de filière, un module
+// de l'ancienne restait choisi (le sélecteur paraissait vide) et l'épreuve se créait sur lui.
+const moduleAffiche = computed(() => options.value.courses.some((c) => c.course === form.value.course));
 const canCreate = computed(() => {
   const f = form.value;
-  return !!(f.course && f.exam_type && f.schedule_date && f.from_time && f.to_time && f.to_time > f.from_time);
+  return !!(moduleAffiche.value && !optionsLoading.value && f.exam_type && f.schedule_date && f.from_time && f.to_time
+    && f.to_time > f.from_time);
 });
 // Audit de conception (lot 7) : le bouton grisé dit ce qui manque (patron de la saisie des reliquats).
 const createMissing = computed(() => {
   const f = form.value;
-  const manque = [!f.course && 'le module', !f.schedule_date && 'la date', !f.from_time && 'l’heure de début',
+  if (optionsLoading.value) return 'Les modules de la filière se chargent.';
+  const manque = [!moduleAffiche.value && 'le module', !f.schedule_date && 'la date', !f.from_time && 'l’heure de début',
     !f.to_time && 'l’heure de fin'].filter(Boolean);
   if (manque.length) return 'À choisir : ' + manque.join(', ') + '.';
   if (f.to_time <= f.from_time) return 'L’heure de fin vient après l’heure de début.';
   return '';
 });
 const optionsLoading = ref(false);
+let seqOptions = 0;
 
 async function loadExamOptions() {
+  // Revue adversariale (lot 7) : les choix d'une filière quittée ne survivent pas — ni dans le formulaire, ni par une
+  // réponse arrivée après celle de la filière suivante (garde de séquence).
+  const n = ++seqOptions;
   optionsError.value = '';
   options.value = { courses: [], rooms: [], instructors: [] };
-  if (!scope.program.value) return;
+  form.value = { ...form.value, course: '', room: '', examiner: '' };
+  if (!scope.program.value) { optionsLoading.value = false; return; }
   optionsLoading.value = true;
   try {
-    options.value = await listExamOptions({ program: scope.program.value });
-  } catch (e) { optionsError.value = e.message || 'Les choix du formulaire n’ont pas pu être lus.'; }
-  finally { optionsLoading.value = false; }
+    const o = await listExamOptions({ program: scope.program.value });
+    if (n === seqOptions) options.value = o;
+  } catch (e) {
+    if (n === seqOptions) optionsError.value = e.message || 'Les choix du formulaire n’ont pas pu être lus.';
+  } finally { if (n === seqOptions) optionsLoading.value = false; }
 }
 async function openCreate() {
   created.value = ''; createError.value = '';
   form.value = emptyForm();
   creating.value = true;
-  await scope.load();
+  try {
+    await scope.load();
+  } catch (e) {
+    // Revue adversariale (lot 7) : la liste des filières en échec se dit, elle ne laisse plus un formulaire muet.
+    optionsError.value = e.message || 'Les filières n’ont pas pu être lues.';
+    return;
+  }
   await loadExamOptions();
 }
 async function createExam() {
@@ -530,7 +551,8 @@ function reload() { listRes.load({ ...params.value }); }
 function loadExam() { if (selectedId.value) examRes.load({ name: selectedId.value }); }
 
 onMounted(reload);
-watch(params, reload);
+// Revue adversariale (lot 7) : une épreuve d'un autre semestre ne reste pas affichée sous le contexte nouveau.
+watch(params, () => { selectedId.value = null; reload(); });
 watch(exams, (e) => { if (e.length && !selectedId.value) selectedId.value = e[0].name; });
 watch(selectedId, loadExam);
 // Le groupe source n'est lu qu'à l'ouverture du peuplement : inutile avant.

@@ -187,7 +187,9 @@ const raisonsReouverture = [{ key: 'r', label: '', options: [{ value: 'correctio
 const raisonsAnticipee = [{ key: 'r', label: '', options: [{ value: 'calendrier', label: 'Calendrier achevé avant la date du semestre' }, { value: 'autre', label: 'Autre' }] }];
 const libelleRaison = (groups, value) => (groups[0].options.find((o) => o.value === value) || {}).label || value;
 
-function act(key) { done.value = ''; actError.value = ''; mode.value = key; }
+// Revue adversariale (lot 7) : l'année qui devient courante se choisit à CHAQUE ouverture — celle d'un acte précédent
+// restait choisie (et, absente des choix, laissait le bouton actif sous un sélecteur vide).
+function act(key) { done.value = ''; actError.value = ''; newCurrentYear.value = ''; mode.value = key; }
 
 async function acte(fn, message) {
   busy.value = true; done.value = ''; actError.value = '';
@@ -225,5 +227,10 @@ function motive(payload) {
 function reload() { return res.load({ ...params.value }); }
 onMounted(reload);
 // L'année se relit quand le contexte change (ou arrive après le montage), comme sur les autres écrans du contexte.
-watch(params, () => { mode.value = ''; actError.value = ''; return reload(); });
+// Revue adversariale (lot 7) : seule l'ANNÉE compte ici — un changement de semestre ne ferme plus une confirmation en
+// cours ; et le message d'un acte sur l'année quittée ne reste pas au-dessus de la suivante.
+watch(() => params.value?.academic_year, () => {
+  mode.value = ''; actError.value = ''; done.value = ''; newCurrentYear.value = '';
+  return reload();
+});
 </script>

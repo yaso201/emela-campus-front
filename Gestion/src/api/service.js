@@ -199,6 +199,10 @@ export const getServiceProposal = async (p) => {
     };
   });
   return {
+    // MANDAT-16 (revue adversariale du lot 7) : le détail dit DE QUOI il est le détail — la proposition et l'année
+    // demandées —, pour que l'écran n'offre aucun acte sur un détail d'une autre proposition ou d'une autre année.
+    proposal: program,
+    academic_year: (p && p.academic_year) || null,
     program_label: program,                        // FORMES : le paramètre EST l'identifiant de filière
     line_count: lines.length,
     total_hours: rows.reduce((s, l) => s + (l.hours || 0), 0),

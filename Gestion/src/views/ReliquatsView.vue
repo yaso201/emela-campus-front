@@ -40,7 +40,7 @@
           s’enregistrent d’après un jury clos.
         </p>
         <label v-else class="mb-4 block text-caption text-ln-gray-600">Délibération close
-          <select v-model="delibChoisie" :disabled="busy" @change="chargerCandidats"
+          <select v-model="delibChoisie" :disabled="busy" @change="chargerCandidats()"
                   class="mt-1 block w-full rounded-md-ln border border-ln-gray-300 px-3 py-2 text-body-sm text-ln-gray-900">
             <option v-for="d in delibs" :key="d.name" :value="d.name">{{ libelleDelib(d) }}</option>
           </select>
@@ -413,7 +413,15 @@ function fermerPrescription() {
   prescribing.value = false; lectureErreur.value = ''; erreurPrescription.value = '';
 }
 
-async function chargerCandidats() {
+// Revue adversariale (lot 7) : la lecture des décisions d'un jury porte son numéro ; la réponse d'un jury QUITTÉ entre
+// -temps est ignorée — sans quoi elle réécrivait les cases sous le jury affiché, et « Enregistrer » envoyait le jury
+// affiché avec les étudiants et les UE de l'autre.
+let seqCandidats = 0;
+
+/** `garder` (après un refus en cours d'enregistrement) : les choix déjà faits sur les UE restantes sont conservés. */
+async function chargerCandidats({ garder = false } = {}) {
+  const n = ++seqCandidats;
+  const avant = garder ? saisiePrescription.value : {};
   candState.value = 'loading';
   lectureErreur.value = '';
   // Audit de conception (lot 7) : les cases du jury précédent ne survivent pas au changement de jury — sans quoi
@@ -421,19 +429,28 @@ async function chargerCandidats() {
   saisiePrescription.value = {};
   try {
     const c = await listDebtCandidates({ deliberation: delibChoisie.value });
+    if (n !== seqCandidats) return;
     // Une UE neuve : cochée, la voie proposée par défaut (un passage conditionnel → Condition), l'échéance du serveur.
+    // Revue adversariale (lot 7) : après un refus au milieu de l'enregistrement, les UE qui restent gardent les choix
+    // de l'utilisateur (cases décochées, voie, condition, échéance) — un nouvel essai ne prescrit pas ce qu'il avait
+    // écarté.
     const s = {};
     for (const x of c.items || []) {
       for (const d of x.debts || []) {
         if (d.prescribed) continue;
-        s[d.ue_result] = { on: true, route: x.jury_decision === 'PCO' ? 'Condition' : 'Travail compensatoire',
-          condition_text: '', deadline: '', student: x.student };
+        s[d.ue_result] = avant[d.ue_result]
+          ? { ...avant[d.ue_result], student: x.student }
+          : { on: true, route: x.jury_decision === 'PCO' ? 'Condition' : 'Travail compensatoire',
+            condition_text: '', deadline: '', student: x.student };
       }
     }
     saisiePrescription.value = s;
     candidats.value = c;
     candState.value = 'ready';
-  } catch (e) { candState.value = 'error'; lectureErreur.value = e.message; }
+  } catch (e) {
+    if (n !== seqCandidats) return;
+    candState.value = 'error'; lectureErreur.value = e.message;
+  }
 }
 
 const cochees = computed(() => Object.entries(saisiePrescription.value).filter(([, v]) => v.on));
@@ -469,7 +486,7 @@ async function prescrire() {
       done.value = `${faits.length} reliquat${faits.length > 1 ? 's' : ''} enregistré${faits.length > 1 ? 's' : ''} (${faits.join(', ')}) ; l’étudiant les lit dans son espace.`;
     }
     await reload();
-    if (prescribing.value && delibChoisie.value) await chargerCandidats();
+    if (prescribing.value && delibChoisie.value) await chargerCandidats({ garder: true });
   }
 }
 
@@ -488,7 +505,12 @@ const saisieIncomplete = computed(() => {
   return '';
 });
 
-function select(id) { selectedId.value = id; mode.value = ''; done.value = ''; actError.value = ''; }
+// Revue adversariale (lot 7) : pendant un acte, la file ne change pas de reliquat — son refus ou son succès (« Prescription
+// retirée. ») se serait dit sous un autre.
+function select(id) {
+  if (busy.value) return;
+  selectedId.value = id; mode.value = ''; done.value = ''; actError.value = '';
+}
 function act(key) {
   done.value = ''; actError.value = ''; mode.value = key;
   prescribing.value = false;   // une fenêtre d'acte à la fois (revue de 6dafa85)
