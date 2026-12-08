@@ -288,7 +288,8 @@ async function submitRows() {
       reason: form.reason.trim(),
       scan_file_url: form.scan_file_url.trim(),
     });
-    success.value = `Ressaisie enregistrée : ${result.events_created} ${result.events_created >= 2 ? 'lignes' : 'ligne'}, consolidation ${result.consolidation?.status || 'terminée'}.`;
+    // Revue AC-18 : la phrase du serveur, qui dit la consolidation en français (son statut est une valeur interne).
+    success.value = result?.message || 'Ressaisie enregistrée.';
     await loadPendingSessions();
     await loadCandidateSessions();
     await loadSession(selectedSessionName.value);
@@ -305,7 +306,7 @@ function statusButtonClass(row, status) {
     if (status === 'Absent') return 'bg-ln-error text-white border-ln-error';
     return 'bg-ln-blue-800 text-white border-ln-blue-800';
   }
-  return 'bg-white text-ln-gray-700 border-ln-gray-200 hover:border-ln-blue-500 hover:text-ln-blue-900';
+  return 'bg-white text-ln-gray-700 border-ln-gray-200 hover:border-ln-blue-600 hover:text-ln-blue-900';
 }
 
 function formatDateTime(value) {
@@ -342,7 +343,7 @@ function fileNameFromUrl(value) {
       </div>
       <button
         type="button"
-        class="inline-flex items-center justify-center gap-2 rounded-md-ln border border-ln-gray-200 bg-white px-4 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-500 hover:text-ln-blue-900 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 min-h-[44px]"
+        class="inline-flex items-center justify-center gap-2 rounded-md-ln border border-ln-gray-200 bg-white px-4 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-600 hover:text-ln-blue-900 focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25 min-h-[44px]"
         :disabled="loadingList || loadingCandidates"
         @click="refreshAll"
       >
@@ -383,13 +384,13 @@ function fileNameFromUrl(value) {
               id="paper-session-name"
               v-model="manualSessionName"
               type="text"
-              class="min-w-0 flex-1 rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 min-h-[44px]"
+              class="min-w-0 flex-1 rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-600 focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25 min-h-[44px]"
               placeholder="ATT-..."
               @keyup.enter="loadManualSession"
             />
             <button
               type="button"
-              class="inline-flex items-center justify-center rounded-md-ln bg-ln-blue-800 px-3 py-2 text-sm font-semibold text-white hover:bg-ln-blue-900 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 min-h-[44px] min-w-[44px]"
+              class="inline-flex items-center justify-center rounded-md-ln bg-ln-blue-800 px-3 py-2 text-sm font-semibold text-white hover:bg-ln-blue-900 focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25 min-h-[44px] min-w-[44px]"
               :disabled="loadingDetail"
               aria-label="Charger la séance"
               @click="loadManualSession"
@@ -416,7 +417,7 @@ function fileNameFromUrl(value) {
               v-for="session in candidateSessions"
               :key="session.name"
               type="button"
-              class="w-full px-4 py-3 text-left hover:bg-ln-gray-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-ln-blue-500/25"
+              class="w-full px-4 py-3 text-left hover:bg-ln-gray-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-ln-blue-600/25"
               :class="selectedSessionName === session.name ? 'bg-ln-blue-50' : 'bg-white'"
               @click="selectSession(session)"
             >
@@ -457,7 +458,7 @@ function fileNameFromUrl(value) {
               v-for="session in pendingSessions"
               :key="session.name"
               type="button"
-              class="w-full px-4 py-3 text-left hover:bg-ln-gray-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-ln-blue-500/25"
+              class="w-full px-4 py-3 text-left hover:bg-ln-gray-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-ln-blue-600/25"
               :class="selectedSessionName === session.name ? 'bg-ln-blue-50' : 'bg-white'"
               @click="selectSession(session)"
             >
@@ -526,7 +527,7 @@ function fileNameFromUrl(value) {
                   id="paper-reason"
                   v-model="form.reason"
                   type="text"
-                  class="mt-2 w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 min-h-[44px]"
+                  class="mt-2 w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-600 focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25 min-h-[44px]"
                   placeholder="Panne réseau local"
                 />
               </div>
@@ -539,7 +540,7 @@ function fileNameFromUrl(value) {
                     id="paper-scan"
                     v-model="form.scan_file_url"
                     type="text"
-                    class="min-w-0 flex-1 rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 min-h-[44px]"
+                    class="min-w-0 flex-1 rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-600 focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25 min-h-[44px]"
                     placeholder="/private/files/..."
                   />
                   <input
@@ -551,7 +552,7 @@ function fileNameFromUrl(value) {
                   />
                   <button
                     type="button"
-                    class="inline-flex items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white px-3 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-500 hover:text-ln-blue-900 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 min-h-[44px] min-w-[44px]"
+                    class="inline-flex items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white px-3 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-600 hover:text-ln-blue-900 focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25 min-h-[44px] min-w-[44px]"
                     :disabled="uploadingScan || !selectedSessionName"
                     aria-label="Joindre le scan"
                     @click="openScanPicker"
@@ -592,7 +593,7 @@ function fileNameFromUrl(value) {
               <div class="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  class="inline-flex items-center justify-center gap-2 rounded-md-ln border border-ln-gray-200 bg-white px-4 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-500 hover:text-ln-blue-900 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 min-h-[44px]"
+                  class="inline-flex items-center justify-center gap-2 rounded-md-ln border border-ln-gray-200 bg-white px-4 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-600 hover:text-ln-blue-900 focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25 min-h-[44px]"
                   :disabled="printing"
                   @click="printSheet"
                 >
@@ -602,7 +603,7 @@ function fileNameFromUrl(value) {
                 <button
                   v-if="canReenter"
                   type="button"
-                  class="inline-flex items-center justify-center gap-2 rounded-md-ln bg-ln-blue-800 px-4 py-2 text-sm font-semibold text-white hover:bg-ln-blue-900 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 min-h-[44px]"
+                  class="inline-flex items-center justify-center gap-2 rounded-md-ln bg-ln-blue-800 px-4 py-2 text-sm font-semibold text-white hover:bg-ln-blue-900 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25 min-h-[44px]"
                   :disabled="!canSubmit"
                   @click="submitRows"
                 >
@@ -644,7 +645,7 @@ function fileNameFromUrl(value) {
                     <td class="px-4 py-3">
                       <select
                         v-model="row.punctuality_status"
-                        class="rounded-md-ln border border-ln-gray-200 bg-white px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 disabled:bg-ln-gray-50 disabled:text-ln-gray-500 min-h-[40px]"
+                        class="rounded-md-ln border border-ln-gray-200 bg-white px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-600 focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25 disabled:bg-ln-gray-50 disabled:text-ln-gray-500 min-h-[40px]"
                         :disabled="row.status !== 'Present'"
                       >
                         <option
@@ -692,7 +693,7 @@ function fileNameFromUrl(value) {
                 </div>
                 <select
                   v-model="row.punctuality_status"
-                  class="mt-3 w-full rounded-md-ln border border-ln-gray-200 bg-white px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 disabled:bg-ln-gray-50 disabled:text-ln-gray-500 min-h-[44px]"
+                  class="mt-3 w-full rounded-md-ln border border-ln-gray-200 bg-white px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-600 focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25 disabled:bg-ln-gray-50 disabled:text-ln-gray-500 min-h-[44px]"
                   :disabled="row.status !== 'Present'"
                 >
                   <option

@@ -193,13 +193,13 @@ function refuse(item) {
 }
 
 const inputClass = 'mt-2 min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 '
-  + 'focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25';
+  + 'focus:border-ln-blue-600 focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25';
 const primaryClass = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md-ln bg-ln-blue-800 px-4 py-2 '
   + 'text-sm font-semibold text-white hover:bg-ln-blue-900 disabled:cursor-not-allowed disabled:opacity-50 '
-  + 'focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25';
+  + 'focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25';
 const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md-ln border border-ln-gray-200 '
-  + 'bg-white px-4 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-500 hover:text-ln-blue-900 '
-  + 'disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25';
+  + 'bg-white px-4 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-600 hover:text-ln-blue-900 '
+  + 'disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25';
 </script>
 
 <template>
@@ -249,7 +249,7 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
       <!-- E-F2 : déclarer une absence prévue -->
       <section
         v-if="panel === 'declare'"
-        class="rounded-md-ln border border-ln-blue-500 bg-white p-4"
+        class="rounded-md-ln border border-ln-blue-600 bg-white p-4"
         aria-labelledby="titre-prevue"
         data-panel="prevue"
       >
@@ -362,7 +362,7 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
       <!-- E-F2 : justifier une absence constatée -->
       <section
         v-if="panel === 'justify' && selectedRows.length"
-        class="rounded-md-ln border border-ln-blue-500 bg-white p-4"
+        class="rounded-md-ln border border-ln-blue-600 bg-white p-4"
         aria-labelledby="titre-justificatif"
         data-panel="justificatif"
       >
@@ -473,7 +473,7 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
           :key="f.value"
           type="button"
           class="min-h-[44px] rounded-full border px-4 text-sm font-semibold"
-          :class="filter === f.value ? 'border-ln-blue-800 bg-ln-blue-800 text-white' : 'border-ln-gray-200 bg-white text-ln-gray-700 hover:border-ln-blue-500'"
+          :class="filter === f.value ? 'border-ln-blue-800 bg-ln-blue-800 text-white' : 'border-ln-gray-200 bg-white text-ln-gray-700 hover:border-ln-blue-600'"
           :aria-pressed="filter === f.value"
           @click="setFilter(f.value)"
         >

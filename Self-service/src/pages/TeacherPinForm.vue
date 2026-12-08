@@ -100,7 +100,7 @@ async function submit() {
     <!-- Le statut n'a pas pu être lu : la phrase du serveur, hors du formulaire (il est fermé). -->
     <div
       v-if="error && !showForm"
-      class="mb-4 p-3 rounded-lg text-sm flex items-start gap-2 bg-red-50 text-red-700"
+      class="mb-4 p-3 rounded-lg text-sm flex items-start gap-2 bg-ln-error-bg text-ln-error"
       role="alert"
     >
       <AlertCircle class="w-4 h-4 flex-shrink-0 mt-0.5" />
@@ -117,8 +117,9 @@ async function submit() {
             <AlertCircle v-else class="w-5 h-5 text-ln-warning" />
           </div>
           <div>
+            <!-- Revue AC-17 : le libellé du serveur est fait pour « Mon code PIN : actif » ; seul, il ne se lit pas. -->
             <div class="font-medium text-ln-gray-900">
-              {{ pinStatus.status_label || (pinStatus.status === 'Active' ? 'PIN actif' : 'Réinitialisation requise') }}
+              Mon code PIN : {{ pinStatus.status_label || (pinStatus.status === 'Active' ? 'actif' : 'à redéfinir') }}
             </div>
             <div class="text-xs text-ln-gray-500">
               {{ pinStatus.message || (pinStatus.status === 'Active'
@@ -168,7 +169,7 @@ async function submit() {
             inputmode="numeric"
             autocomplete="current-password"
             placeholder="••••••"
-            class="w-full border border-ln-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 focus:border-ln-blue-600 tracking-widest"
+            class="w-full border border-ln-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25 focus:border-ln-blue-600 tracking-widest"
           />
           <p class="mt-1 text-xs text-ln-gray-500">Oublié ? La scolarité peut le réinitialiser.</p>
         </div>
@@ -188,7 +189,7 @@ async function submit() {
               inputmode="numeric"
               autocomplete="new-password"
               placeholder="••••••"
-              class="w-full border border-ln-gray-300 rounded-lg px-3 py-2.5 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 focus:border-ln-blue-600 tracking-widest"
+              class="w-full border border-ln-gray-300 rounded-lg px-3 py-2.5 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25 focus:border-ln-blue-600 tracking-widest"
             />
             <button
               type="button"
@@ -218,7 +219,7 @@ async function submit() {
               inputmode="numeric"
               autocomplete="new-password"
               placeholder="••••••"
-              class="w-full border border-ln-gray-300 rounded-lg px-3 py-2.5 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 focus:border-ln-blue-600 tracking-widest"
+              class="w-full border border-ln-gray-300 rounded-lg px-3 py-2.5 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25 focus:border-ln-blue-600 tracking-widest"
               :class="confirmPin && confirmPin !== pin ? 'border-ln-error' : ''"
             />
             <button
@@ -239,7 +240,7 @@ async function submit() {
         <!-- Erreur -->
         <div
           v-if="error"
-          class="p-3 rounded-lg text-sm flex items-start gap-2 bg-red-50 text-red-700"
+          class="p-3 rounded-lg text-sm flex items-start gap-2 bg-ln-error-bg text-ln-error"
           role="alert"
         >
           <AlertCircle class="w-4 h-4 flex-shrink-0 mt-0.5" />
@@ -250,7 +251,7 @@ async function submit() {
           <button
             type="submit"
             :disabled="!isValid || loading"
-            class="flex-1 py-2.5 px-4 bg-ln-blue-800 text-white rounded-lg hover:bg-ln-blue-700 disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px] font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
+            class="flex-1 py-2.5 px-4 bg-ln-blue-800 text-white rounded-lg hover:bg-ln-blue-700 disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px] font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25"
           >
             {{ loading ? 'Enregistrement...' : (needsOldPin ? 'Changer le PIN' : 'Définir mon PIN') }}
           </button>

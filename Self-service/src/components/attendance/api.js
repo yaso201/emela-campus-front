@@ -26,6 +26,17 @@ const SENTENCES = {
   refus: 'Le serveur a refusé cette action : vérifiez la saisie, puis réessayez.',
 };
 
+// Revue AC-19 = CR-15 (bas) : les refus de Frappe dont le message est anglais, ou nomme un type de document
+// (« Attendance Session ATT-… introuvable »), se disent par une phrase à nous, selon leur type (`exc_type`).
+const PAR_TYPE = {
+  DoesNotExistError: 'Ce que vous cherchez n’existe pas ou plus : rechargez la page, puis réessayez.',
+  TimestampMismatchError: 'Ce document a changé depuis son ouverture : rechargez la page, puis refaites l’action.',
+  DuplicateEntryError: 'Cet élément existe déjà : rechargez la page pour le voir.',
+  CSRFTokenError: 'Votre session a changé : rechargez la page, puis refaites l’action.',
+};
+// Un refus de droit garde la phrase française du serveur ; ses messages anglais connus prennent la nôtre (403).
+const DROIT_ANGLAIS = /^(Not permitted|Insufficient Permission|No permission|You do not have enough permissions)/i;
+
 const TECHNIQUE = /Traceback|frappe\.exceptions|Exception:|File "|\{.*"exc/;
 
 function sansBalises(text) {
@@ -67,7 +78,11 @@ function messagesDuServeur(payload) {
 export function refusalSentence(status, payload) {
   if (status === 429) return SENTENCES[429];
   if (status === 401) return SENTENCES[401];
-  const uniques = [...new Set(messagesDuServeur(payload))].filter((m) => !TECHNIQUE.test(m));
+  if (PAR_TYPE[payload?.exc_type]) return PAR_TYPE[payload.exc_type];
+  const uniques = [...new Set(messagesDuServeur(payload))]
+    .filter((m) => !TECHNIQUE.test(m))
+    .filter((m) => !(payload?.exc_type === 'PermissionError' && DROIT_ANGLAIS.test(m)));
+  if (!uniques.length && payload?.exc_type === 'PermissionError') return SENTENCES[403];
   if (uniques.length) return uniques.join(' ');
   if (status >= 500) return SENTENCES[500];
   return SENTENCES[status] || SENTENCES.refus;
