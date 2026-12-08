@@ -101,3 +101,19 @@ test('Mes congés : à MES-1, la phrase du serveur à la place des congés, sans
   assert.ok(!/href|BlockError|Demander/.test(branche), 'la branche « indisponible » ne doit offrir ni lien ni erreur');
   assert.ok(!/ressources humaines/i.test(source), 'la phrase est rendue par le serveur, pas écrite dans le composant');
 });
+
+// MANDAT-16 (E-E2 ; D-STATS-MODULE-PERIMETRE-01, D-STATS-MODULE-ETAT-VIDE-01 ; E-3.15) : le contrat de la page que le
+// plan validé promettait. Sans note pour la période, la page dit « Aucune note pour cette période » et ne montre aucun
+// chiffre : la branche de l'état vide vient avant celle des chiffres, et « 100 − taux » ne vit que dans celle-ci.
+// Le nombre d'étudiants évalués s'accorde (« 1 étudiant évalué »).
+test('Statistiques du module : l’état vide sans chiffres, « 100 − taux » sous garde, l’accord suit le nombre', () => {
+  const source = src('pages/StatistiquesPage.vue');
+  const vide = source.indexOf('v-else-if="stats && stats.empty"');
+  const chiffres = source.indexOf('v-else-if="stats"');
+  assert.ok(vide >= 0, 'branche de l’état vide (stats.empty) manquante');
+  assert.ok(chiffres > vide, 'la branche des chiffres doit suivre celle de l’état vide');
+  assert.ok(source.slice(vide, chiffres).includes('Aucune note pour cette période'), 'phrase de l’état vide manquante');
+  const nonValide = source.indexOf('100 - (stats.pass_rate');
+  assert.ok(nonValide === -1 || nonValide > chiffres, '« 100 − taux » hors de la branche des chiffres : sans garde');
+  assert.ok(!/student_count \}\}\s*étudiants évalués/.test(source), 'accord figé « étudiants évalués »');
+});
