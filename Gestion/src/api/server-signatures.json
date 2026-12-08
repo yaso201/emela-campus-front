@@ -931,6 +931,9 @@
  "portal_app.api.academic.ue_debt.list_debt_candidates": [
   "deliberation"
  ],
+ "portal_app.api.academic.ue_debt.list_debt_deliberations": [
+  "academic_year"
+ ],
  "portal_app.api.academic.ue_debt.list_debts": [
   "status",
   "student",

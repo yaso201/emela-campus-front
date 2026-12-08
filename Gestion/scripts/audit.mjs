@@ -307,6 +307,7 @@ const probes = [
   // MANDAT-16 (L4-E) : chaque reliquat porte ses actes pour le lecteur ; la prescription, ses UE en dette.
   ['listDebts', () => fxE.listDebts().items.filter((x) => Array.isArray(x.available_acts)).length],
   ['listDebtCandidates', () => fxE.listDebtCandidates({ deliberation: 'DELIB-2026-00041' }).items[0].debts.length],
+  ['listDebtDeliberations', () => fxE.listDebtDeliberations().items.length],
   ['prescribeDebt', () => fxE.prescribeDebt({ route: 'Condition' }).status],
   ['withdrawDebt', () => fxE.withdrawDebt({ debt: 'RLQ-2026-00002' }).status],
   ['recordDebtResult', () => fxE.recordDebtResult({ debt: 'RLQ-2026-00002' }).status],

@@ -13,6 +13,9 @@ const U = 'portal_app.api.academic.ue_debt.';
 
 export const listDebts = (p) => call(U + 'list_debts', { academic_year: p && p.year, status: p && p.status });
 export const listDebtCandidates = (p) => call(U + 'list_debt_candidates', { deliberation: p.deliberation });
+// Revue du lot 7 : les jurys CLOS qui portent un PRE ou un PCO, sous la garde des lectures des reliquats — la liste
+// générique des délibérations (`deliberation.list_deliberations`) n'est pas ouverte au gestionnaire académique.
+export const listDebtDeliberations = (p) => call(U + 'list_debt_deliberations', { academic_year: p && p.year });
 export const prescribeDebt = (p) => call(U + 'prescribe_debt', p);
 export const withdrawDebt = (p) => call(U + 'withdraw_debt', p);
 export const recordDebtResult = (p) => call(U + 'record_debt_result', p);

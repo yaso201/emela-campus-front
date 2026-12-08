@@ -47,7 +47,7 @@ export const NAV = [
       { key: 'grades', label: 'Notes', path: '/notes', icon: IconGrade, view: 'GradeControlView', need: 'control:grades', grappe: 6, hint: 'Contrôle des soumissions de notes.' },
       { key: 'deliberation', label: 'Délibération', path: '/notes/deliberation', icon: IconGrade, view: 'DeliberationView', need: 'deliberate', grappe: 6, hint: 'Délibérations de jury : tableau, décisions, clôture avec PV.' },
       // MANDAT-16 (L4-E, G-E1 à G-E5) : les reliquats d'UE (DEC-370) — la scolarité et la direction (`read:debts`).
-      { key: 'debts', label: 'Reliquats', path: '/notes/reliquats', icon: IconGrade, view: 'ReliquatsView', need: 'read:debts', grappe: 6, hint: 'Reliquats d’UE après le jury : prescription, résultat, validation, échéances.' },
+      { key: 'debts', label: 'Reliquats d’UE', path: '/notes/reliquats', icon: IconGrade, view: 'ReliquatsView', need: 'read:debts', grappe: 6, hint: 'Reliquats d’UE après le jury : prescription, résultat, validation, échéances.' },
       { key: 'exams', label: 'Examens', path: '/planning/examens', icon: IconCalendar, view: 'ExamView', need: 'write:exams', grappe: 6, hidden: true, hint: 'Épreuves : composition des listes de candidats, publication.' },
       { key: 'dossiers', label: 'Dossiers', path: '/dossiers', icon: IconShield, view: 'DossiersView', need: 'read:dossiers', grappe: 7, hint: 'Les dossiers en procédure, toutes natures.' },
       // AN-06 (M1) : la clé DÉDIÉE `read:stalled_dossiers` gouverne cette entrée —

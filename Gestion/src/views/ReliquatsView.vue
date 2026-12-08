@@ -28,7 +28,8 @@
       <div class="px-4 py-4">
         <p v-if="delibState === 'loading'" class="mb-4 text-caption text-ln-gray-500">Chargement des délibérations closes…</p>
         <p v-else-if="!delibs.length" class="mb-4 text-body-sm text-ln-gray-700">
-          Aucune délibération close : les reliquats s’enregistrent d’après un jury clos.
+          Aucun jury clos n’a prononcé de passage avec reliquats ni de passage conditionnel : les reliquats
+          s’enregistrent d’après un jury clos.
         </p>
         <label v-else class="mb-4 block text-caption text-ln-gray-600">Délibération close
           <select v-model="delibChoisie" :disabled="busy" @change="chargerCandidats"
@@ -273,10 +274,9 @@ import { ActionBar, ObjectPanel, ReasonStep, StateBanner, StatusPill, WorkQueue 
 import BlockState from '../components/internal/BlockState.vue';
 import { useResource } from '../composables/useResource.js';
 import { useSession } from '../composables/useSession.js';
-import { listDeliberations } from '../api/deliberation.js';
 import {
-  listDebtCandidates, listDebts, prescribeDebt, withdrawDebt, recordDebtResult, validateDebtResult,
-  returnDebtResult, pronounceDebtConsequence, uploadEvidence,
+  listDebtCandidates, listDebtDeliberations, listDebts, prescribeDebt, withdrawDebt, recordDebtResult,
+  validateDebtResult, returnDebtResult, pronounceDebtConsequence, uploadEvidence,
 } from '../api/reliquats.js';
 
 const { can } = useSession();
@@ -334,7 +334,11 @@ const actions = computed(() => (r.value?.available_acts || []).filter((a) => LIB
 const hint = computed(() => {
   const x = r.value;
   if (!x) return '';
-  if (x.status === 'Soldé') return 'Soldé : l’UE de ' + x.academic_year + ' est validée, la note réelle conservée.';
+  // Revue du lot 7 : la phrase suit la voie — une session supplémentaire retient la meilleure note de chaque module.
+  if (x.status === 'Soldé') {
+    return 'Soldé : l’UE de ' + x.academic_year + ' est validée, ' + (x.route === 'Session supplémentaire'
+      ? 'la meilleure des deux notes de chaque module retenue (Art. 29.1).' : 'la note réelle conservée (Art. 25.3).');
+  }
   if (x.status === 'Résultat saisi') return 'Le résultat attend la validation d’une personne de la direction autre que celle qui l’a saisi.';
   if (x.deadline_passed) return 'L’échéance est passée : la direction prononce la conséquence, ou la scolarité saisit un résultat obtenu à temps.';
   return 'La scolarité saisit le résultat avec sa pièce ; la direction le valide.';
@@ -362,7 +366,9 @@ async function ouvrirPrescription() {
   prescribing.value = true;
   delibState.value = 'loading';
   try {
-    delibs.value = (await listDeliberations({ status: 'Clôturée' })).items;
+    // Revue du lot 7 : la lecture des reliquats (les jurys clos à PRE ou PCO), que le gestionnaire académique a ;
+    // `deliberation.list_deliberations` lui était refusée — l'écran ne pouvait pas prescrire.
+    delibs.value = (await listDebtDeliberations()).items;
     delibState.value = 'ready';
     if (delibs.value.length && !delibChoisie.value) delibChoisie.value = delibs.value[0].name;
     if (delibChoisie.value) await chargerCandidats();
@@ -426,6 +432,12 @@ async function prescrire() {
 const saisie = reactive({ outcome: 'Validée', modules: {}, result_grade: '', file: null, reason: '' });
 const motifConsequence = ref('');
 const saisieIncomplete = computed(() => {
+  // Revue du lot 7 : une session supplémentaire se saisit par ses notes de modules ; sans elles, le serveur refusait
+  // APRÈS le dépôt de la pièce (un fichier orphelin). L'écran le dit avant.
+  if (r.value?.route === 'Session supplémentaire'
+      && !Object.values(saisie.modules).some((g) => g !== '' && g !== null && g !== undefined)) {
+    return 'Les notes des modules à l’épreuve normale sont à saisir.';
+  }
   if (!saisie.file) return 'La pièce justificative est obligatoire.';
   if (!saisie.reason.trim()) return 'Le motif est obligatoire.';
   return '';

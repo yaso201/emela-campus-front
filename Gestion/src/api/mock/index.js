@@ -213,6 +213,7 @@ const HANDLERS = {
   // ─── MANDAT-16 (L4-E) · les reliquats ───────────────────────────────────
   'portal_app.api.academic.ue_debt.list_debts': () => R.listDebts(),
   'portal_app.api.academic.ue_debt.list_debt_candidates': () => R.listDebtCandidates(),
+  'portal_app.api.academic.ue_debt.list_debt_deliberations': () => R.listDebtDeliberations(),
   'portal_app.api.academic.ue_debt.prescribe_debt': (p) => R.prescribeDebt(p),
   'portal_app.api.academic.ue_debt.withdraw_debt': (p) => R.withdrawDebt(p),
   'portal_app.api.academic.ue_debt.record_debt_result': (p) => R.recordDebtResult(p),

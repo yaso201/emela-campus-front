@@ -140,6 +140,15 @@ export function listDebtCandidates() {
   };
 }
 
+/* ── ue_debt.list_debt_deliberations(academic_year) ──────────────────────────────────────────────────────────────
+ * Revue du lot 7 : les délibérations CLOSES qui portent un PRE ou un PCO — l'identification seule, sous la garde des
+ * lectures des reliquats (le gestionnaire académique n'a pas `deliberation.list_deliberations`). */
+export function listDebtDeliberations() {
+  return { items: [{ name: DELIB.deliberation, program: 'LGL', program_label: 'Licence Génie logiciel',
+    academic_level: 'LGL-L1', academic_level_label: 'L1', academic_year: N, academic_term: `${N} (S2)`,
+    deliberation_date: '2026-07-09' }] };
+}
+
 /* ── les actes (l'écran relit la liste après chacun) ───────────────────────────────────────────────────────────── */
 export const prescribeDebt = (p) => ({ name: 'RLQ-2026-00005', status: 'Prescrit', ...p });
 export const withdrawDebt = (p) => ({ name: p.debt, status: 'Retiré' });
