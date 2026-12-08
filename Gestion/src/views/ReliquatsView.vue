@@ -404,7 +404,9 @@ async function ouvrirPrescription() {
     // `deliberation.list_deliberations` lui était refusée — l'écran ne pouvait pas prescrire.
     delibs.value = (await listDebtDeliberations()).items;
     delibState.value = 'ready';
-    if (delibs.value.length && !delibChoisie.value) delibChoisie.value = delibs.value[0].name;
+    // Revue adversariale du lot 7 : un jury retenu à l'ouverture précédente et qui n'est plus clos (donc plus
+    // listé) ne se recharge pas sous un choix vide — on reprend le premier jury listé, ou aucun.
+    if (!delibs.value.some((d) => d.name === delibChoisie.value)) delibChoisie.value = delibs.value[0]?.name || '';
     if (delibChoisie.value) await chargerCandidats();
   } catch (e) { delibs.value = []; delibState.value = 'error'; lectureErreur.value = e.message; }
 }

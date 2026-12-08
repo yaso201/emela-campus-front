@@ -42,6 +42,8 @@
         <ProgramPicker />
       </div>
       <p v-if="optionsError" role="alert" class="mt-3 rounded-sm-ln bg-ln-error-bg px-3 py-2 text-caption text-ln-error">{{ optionsError }}</p>
+      <!-- Revue adversariale du lot 7 : une portée lue et vide (un RF sans filière liée) n'invite pas à choisir. -->
+      <p v-else-if="!scope.program.value && scope.loaded.value && !scope.options.value.length" class="mt-3 text-caption text-ln-gray-600">Aucune filière dans votre périmètre : une épreuve ne peut pas être créée d’ici.</p>
       <p v-else-if="!scope.program.value" class="mt-3 text-caption text-ln-gray-600">Choisissez une filière : les modules, les salles et les enseignants se lisent par filière.</p>
       <p v-else-if="optionsLoading" class="mt-3 text-caption text-ln-gray-500">Chargement des modules, des salles et des enseignants…</p>
       <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
