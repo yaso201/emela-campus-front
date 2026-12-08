@@ -12,7 +12,6 @@ import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
 import { callAttendanceApi, uploadPrivateFile } from '@/components/attendance/api.js';
-import { formatShortDate } from '@/components/attendance/format.js';
 
 const ATR = 'attendance_app.lanem_attendance.api.attendance_threshold_review';
 
@@ -126,6 +125,8 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
             <span>{{ r.text }}</span>
           </li>
         </ul>
+        <!-- Revue M10 (AC-05) : la ligne de la maquette validée, lue sur l'ordonnanceur par le serveur. -->
+        <p v-if="data.schedule_note" class="mt-3 text-xs text-ln-gray-500" data-calcul>{{ data.schedule_note }}</p>
       </section>
 
       <section class="overflow-hidden rounded-md-ln border border-ln-gray-200 bg-white">
@@ -140,10 +141,8 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
             <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_220px_auto] lg:items-center">
               <div class="min-w-0">
                 <div class="text-sm font-semibold text-ln-gray-900">{{ rv.student_name || rv.student }}</div>
-                <div class="text-xs text-ln-gray-500">{{ [rv.student, rv.student_group].filter(Boolean).join(' · ') }}</div>
-                <div class="mt-1 text-xs text-ln-gray-500">
-                  Revue {{ rv.name }} · semestre du {{ formatShortDate(rv.start_date) }} au {{ formatShortDate(rv.end_date) }}
-                </div>
+                <div class="text-xs text-ln-gray-500">{{ [rv.student, rv.group_label || rv.student_group].filter(Boolean).join(' · ') }}</div>
+                <div class="mt-1 text-xs text-ln-gray-500">{{ rv.opened_label }}</div>
               </div>
               <div>
                 <div class="flex items-baseline justify-between text-sm">
