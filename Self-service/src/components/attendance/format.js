@@ -38,6 +38,14 @@ export function formatPeriod(fromDate, toDate) {
   return `du ${formatDay(fromDate)} au ${formatDay(toDate)}`;
 }
 
+/**
+ * L'adresse d'une pièce, seulement si c'est un fichier privé du site (MANDAT-18, revue M5) ; sinon `null`, et la page
+ * n'en fait pas un lien. Le serveur filtre déjà (`attachment_link.url`) ; la page ne s'y fie pas seule.
+ */
+export function lienDePiece(url) {
+  return typeof url === 'string' && url.startsWith('/private/files/') ? url : null;
+}
+
 /** Le statut d'une demande, en visuel de `StatusBadge` ; le LIBELLÉ vient du serveur (`status_label`). */
 export function requestVisual(status) {
   if (status === 'Approuvée') return 'validated';

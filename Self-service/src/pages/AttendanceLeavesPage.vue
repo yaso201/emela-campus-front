@@ -17,7 +17,7 @@ import EmptyState from '@/components/ui/EmptyState.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
 import { callAttendanceApi, uploadPrivateFile } from '@/components/attendance/api.js';
 import {
-  formatDay, formatPeriod, formatShortDate, formatSlot, requestVisual,
+  formatDay, formatPeriod, formatShortDate, formatSlot, lienDePiece, requestVisual,
 } from '@/components/attendance/format.js';
 
 const AJ = 'portal_app.api.academic.absence_justification';
@@ -66,7 +66,8 @@ function seanceLine(s) {
 }
 
 function ouLigne(s) {
-  return [s.instructor_name, s.room].filter(Boolean).join(' · ');
+  // Revue M15 : la salle par son nom ; sans nom, rien plutôt que son identifiant.
+  return [s.instructor_name, s.room_name].filter(Boolean).join(' · ');
 }
 
 async function load() {
@@ -275,12 +276,13 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
               placeholder="Ex. : convocation au tribunal, compétition sportive, rendez-vous médical…" />
           </label>
           <div class="md:col-span-2">
-            <span class="text-sm font-semibold text-ln-gray-900">Pièce <span class="font-normal text-ln-gray-500">(facultative : une convocation, si vous l’avez)</span></span>
+            <span id="piece-prevue-aide" class="text-sm font-semibold text-ln-gray-900">Pièce <span class="font-normal text-ln-gray-500">(facultative : une convocation, si vous l’avez)</span></span>
             <div class="mt-2 flex flex-wrap items-center gap-3">
-              <label :class="secondaryClass" class="cursor-pointer">
+              <label :class="secondaryClass" class="cursor-pointer focus-within:ring-2 focus-within:ring-ln-blue-600">
                 <Upload class="h-4 w-4" />
                 {{ uploading === 'declare' ? 'Envoi…' : 'Choisir un fichier' }}
                 <input type="file" class="sr-only" accept=".pdf,.jpg,.jpeg,.png" data-piece="prevue"
+                  aria-label="Joindre une pièce à l’absence prévue" aria-describedby="piece-prevue-aide"
                   @change="onFile($event, declareForm, 'declare')" />
               </label>
               <span v-if="declareForm.attachment" class="inline-flex items-center gap-1 text-sm text-ln-gray-700">
@@ -385,12 +387,13 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
           </label>
           <div>
             <span class="text-sm font-semibold text-ln-gray-900">Pièce justificative <span class="font-normal text-ln-gray-500">(obligatoire)</span></span>
-            <p class="text-xs text-ln-gray-500">Certificat, attestation, convocation. Elle n’est lue que par vous et la scolarité.</p>
+            <p id="piece-justificatif-aide" class="text-xs text-ln-gray-500">Certificat, attestation, convocation. Elle n’est lue que par vous et la scolarité.</p>
             <div class="mt-2 flex flex-wrap items-center gap-3">
-              <label :class="secondaryClass" class="cursor-pointer">
+              <label :class="secondaryClass" class="cursor-pointer focus-within:ring-2 focus-within:ring-ln-blue-600">
                 <Upload class="h-4 w-4" />
                 {{ uploading === 'justify' ? 'Envoi…' : 'Choisir un fichier' }}
                 <input type="file" class="sr-only" accept=".pdf,.jpg,.jpeg,.png" data-piece="justificatif"
+                  aria-label="Joindre la pièce justificative (obligatoire)" aria-describedby="piece-justificatif-aide"
                   @change="onFile($event, justifyForm, 'justify')" />
               </label>
               <span v-if="justifyForm.attachment" class="inline-flex items-center gap-1 text-sm text-ln-gray-700">
@@ -506,10 +509,13 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
                 </ul>
                 <p class="mt-2 text-sm text-ln-gray-900">« {{ item.reason }} »</p>
                 <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ln-gray-500">
-                  <a v-if="item.attachment_link" :href="item.attachment_link.url" target="_blank" rel="noopener"
+                  <a v-if="lienDePiece(item.attachment_link?.url)" :href="lienDePiece(item.attachment_link.url)" target="_blank" rel="noopener"
                     class="inline-flex min-h-[32px] items-center gap-1 font-semibold text-ln-blue-800 hover:underline">
                     <Paperclip class="h-3.5 w-3.5" /> {{ item.attachment_link.file_name }}
                   </a>
+                  <span v-else-if="item.attachment_link" class="inline-flex items-center gap-1">
+                    <Paperclip class="h-3.5 w-3.5" /> {{ item.attachment_link.file_name }}
+                  </span>
                   <span v-else>Sans pièce</span>
                   <span v-if="item.deadline_line">{{ item.deadline_line }}</span>
                 </p>
