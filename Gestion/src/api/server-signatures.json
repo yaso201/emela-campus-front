@@ -597,6 +597,9 @@
  "portal_app.api.academic.planning_mgmt.get_schedule": [
   "name"
  ],
+ "portal_app.api.academic.planning_mgmt.list_exam_options": [
+  "program"
+ ],
  "portal_app.api.academic.planning_mgmt.list_schedule_options": [
   "student_group",
   "schedule_date",
@@ -920,6 +923,53 @@
   "program",
   "academic_term",
   "items"
+ ],
+ "portal_app.api.academic.ue_debt.get_debt": [
+  "name"
+ ],
+ "portal_app.api.academic.ue_debt.get_my_debts": [],
+ "portal_app.api.academic.ue_debt.list_debt_candidates": [
+  "deliberation"
+ ],
+ "portal_app.api.academic.ue_debt.list_debt_deliberations": [
+  "academic_year"
+ ],
+ "portal_app.api.academic.ue_debt.list_debts": [
+  "status",
+  "student",
+  "deliberation",
+  "academic_year"
+ ],
+ "portal_app.api.academic.ue_debt.prescribe_debt": [
+  "deliberation",
+  "student",
+  "ue_result",
+  "route",
+  "deadline",
+  "condition_text"
+ ],
+ "portal_app.api.academic.ue_debt.pronounce_debt_consequence": [
+  "debt",
+  "reason"
+ ],
+ "portal_app.api.academic.ue_debt.record_debt_result": [
+  "debt",
+  "outcome",
+  "evidence",
+  "reason",
+  "result_grade",
+  "module_grades"
+ ],
+ "portal_app.api.academic.ue_debt.return_debt_result": [
+  "debt",
+  "reason"
+ ],
+ "portal_app.api.academic.ue_debt.validate_debt_result": [
+  "debt"
+ ],
+ "portal_app.api.academic.ue_debt.withdraw_debt": [
+  "debt",
+  "reason"
  ],
  "portal_app.api.academic.year_closure.close_academic_year": [
   "academic_year",

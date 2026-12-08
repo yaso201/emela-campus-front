@@ -2,7 +2,9 @@
   <!-- CHARGEMENT — la forme du squelette est celle du contenu attendu, pour que
        rien ne saute à l'arrivée. Le volume annoncé transforme une attente en
        information (exposition D-04 du relevé). -->
-  <div v-if="state === 'loading'" class="rounded-md-ln border border-ln-gray-200 p-4" role="status" aria-live="polite">
+  <!-- MANDAT-16 (D-RECETTE-ETAT-VIDE-01) : `data-etat` est le repère stable que la recette de la gestion compte
+       (`L4E/recette-gestion.mjs`) — un écran titré dont le bloc est vide ne passe plus pour « ok ». -->
+  <div v-if="state === 'loading'" data-etat="chargement" class="rounded-md-ln border border-ln-gray-200 p-4" role="status" aria-live="polite">
     <div v-for="n in rows" :key="n" class="flex items-center gap-4 border-b border-ln-gray-100 last:border-0" :style="rowStyle">
       <span v-for="(w, i) in skeletonWidths" :key="i" class="ln-skeleton h-2.5 rounded-full" :style="widthStyle(w)"></span>
     </div>
@@ -14,7 +16,7 @@
   </div>
 
   <!-- VIDE — trois phrases au plus : ce qui manque, pourquoi, la sortie. -->
-  <div v-else-if="state === 'empty'" class="rounded-md-ln border border-dashed border-ln-gray-300 bg-white px-6 py-8 text-center">
+  <div v-else-if="state === 'empty'" data-etat="vide" class="rounded-md-ln border border-dashed border-ln-gray-300 bg-white px-6 py-8 text-center">
     <h4 class="text-h3 text-ln-gray-900">{{ title }}</h4>
     <p v-if="message" class="mx-auto mt-1.5 max-w-md text-body-sm leading-relaxed text-ln-gray-500">{{ message }}</p>
     <slot name="action" />
@@ -22,7 +24,7 @@
 
   <!-- ERREUR — jamais de code technique au premier plan, toujours une phrase
        sur ce qui est sauf : c'est la seule question de quelqu'un qui travaillait. -->
-  <div v-else-if="state === 'error'" class="rounded-md-ln border border-[#F3C6C6] bg-ln-error-bg px-6 py-8 text-center" role="alert">
+  <div v-else-if="state === 'error'" data-etat="erreur" class="rounded-md-ln border border-[#F3C6C6] bg-ln-error-bg px-6 py-8 text-center" role="alert">
     <h4 class="text-h3 text-ln-error">{{ title }}</h4>
     <p v-if="message" class="mx-auto mt-1.5 max-w-md text-body-sm leading-relaxed text-[#7A2020]">{{ message }}</p>
     <p v-if="safeguard" class="mx-auto mt-2 max-w-md text-body-sm font-semibold text-[#7A2020]">{{ safeguard }}</p>

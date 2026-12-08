@@ -50,12 +50,12 @@
                 {{ d.kind_label }}
                 <span class="block text-caption text-ln-gray-500">{{ d.student_name }}</span>
               </td>
-              <td :class="bodyTd" class="!text-left">{{ d.instructed_by }}</td>
+              <td :class="bodyTd" class="!text-left">{{ d.instructed_by_name || d.instructed_by }}</td>
               <td :class="bodyTd" class="!text-left">
                 {{ d.decider_role }}
                 <span class="block text-caption text-ln-error">seul titulaire du rôle</span>
               </td>
-              <td :class="bodyTd" class="tabular font-semibold">{{ d.waiting_days }} j</td>
+              <td :class="bodyTd" class="tabular font-semibold">{{ d.waiting_days == null ? '—' : d.waiting_days + ' j' }}</td>
               <td :class="bodyTd" class="!text-left">
                 <!-- ⚠️ UNE SEULE ISSUE. « Reprendre l'instruction » a été retirée
                      au lot 8 : le dossier disciplinaire ne porte aucune estampille
@@ -137,7 +137,7 @@
  * code : `disciplinary_suspension` ne porte aucune estampille d'instructeur — seul
  * le rôle instruit. Une issue qui échouerait ne se propose pas.
  */
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { StateBanner, headTh, bodyTd } from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
@@ -164,15 +164,20 @@ const LIMITS = [
     d: 'Savoir que son dossier attend, sans pouvoir agir dessus, vaut mieux que l’ignorer.' },
 ];
 
+// MANDAT-16 (X5) : les décomptes ne sont rendus qu'à la direction (règle de la carte SoD) ; ailleurs, « — ».
+const nombre = (v) => (v === null || v === undefined ? '—' : v);
 const prevention = computed(() => [
   { k: 'Rôles à un seul titulaire',
-    v: data.value.roles_single_holder + ' sur ' + data.value.roles_total },
-  { k: 'Dont porteurs de décision', v: data.value.roles_decider_single_holder },
+    v: data.value.roles_total == null ? '—' : data.value.roles_single_holder + ' sur ' + data.value.roles_total },
+  { k: 'Dont porteurs de décision', v: nombre(data.value.roles_decider_single_holder) },
   { k: 'Dossiers exposés', v: 'Tout dossier qu’ils instruisent eux-mêmes' },
   { k: 'Procédures couvertes ici', v: data.value.scope_label || '—' },
 ]);
 
 const subtitle = computed(() => {
+  // Recette du lot 6 (MANDAT-16) : une liste vide ou illisible ne se dit pas « Chargement » (un sous-titre par état).
+  if (state.value === 'empty') return 'Aucun dossier sans décideur';
+  if (state.value === 'error') return 'Lecture impossible';
   if (state.value !== 'ready') return 'Chargement de la liste';
   const oldest = Math.max(0, ...items.value.map((d) => d.waiting_days || 0));
   return [plural(items.value.length, 'dossier'),
@@ -194,4 +199,6 @@ function designate(d) {
 }
 function reload() { res.load({ ...params.value }); }
 onMounted(reload);
+// Répétition du lot 6 (08/12) : un contexte qui arrive après le montage, ou qui change, relit la liste.
+watch(params, reload);
 </script>

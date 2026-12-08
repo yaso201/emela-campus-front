@@ -30,30 +30,36 @@
                    :total="data.count" state="ready" @select="select" />
 
         <!-- Le jury est une COMPOSITION (Art. 46), pas un bouton. Le quorum est
-             vérifié au serveur : le recompter ici dupliquerait la règle. -->
+             vérifié au serveur : le recompter ici dupliquerait la règle.
+             MANDAT-16 (X5) : le serveur garde un jury PAR DOSSIER, composé à
+             l'ouverture et vérifié par le contrôleur ; aucune date d'ouverture
+             n'est gardée. Le bloc montre le jury du dossier choisi. -->
         <section class="overflow-hidden rounded-md-ln border border-ln-gray-200">
           <header class="flex items-center gap-3 border-b border-ln-gray-200 bg-ln-gray-50 px-4 py-3">
             <div>
               <h3 class="text-[14px] font-semibold text-ln-gray-900">Jury d'attribution</h3>
               <p class="mt-0.5 text-caption text-ln-gray-500">
-                Ouvert le {{ data.jury.opened_on }}
+                {{ dossier ? 'Du dossier ' + dossier.name : 'Choisissez un dossier' }}
               </p>
             </div>
-            <span class="ml-auto">
-              <StatusPill v-if="data.jury.complete" status="valide" label="Composition conforme" />
-              <StatusPill v-else status="anomalie" label="Composition incomplète" />
+            <span v-if="dossier" class="ml-auto">
+              <StatusPill v-if="jury.opened" status="valide" label="Composition vérifiée à l'ouverture" />
+              <StatusPill v-else status="a_instruire" label="Jury non ouvert" />
             </span>
           </header>
-          <ul class="px-4 py-3">
-            <li v-for="(m, i) in data.jury.members" :key="i"
+          <ul v-if="jury.members.length" class="px-4 py-3">
+            <li v-for="(m, i) in jury.members" :key="i"
                 class="mb-2 flex items-baseline gap-3 last:mb-0">
-              <span class="w-[150px] flex-shrink-0 text-caption text-ln-gray-500">{{ m.role }}</span>
+              <span class="w-[150px] flex-shrink-0 text-caption text-ln-gray-500">{{ m.seat }}</span>
               <span class="text-body-sm text-ln-gray-900">{{ m.person }}</span>
             </li>
           </ul>
+          <p v-else-if="dossier" class="px-4 py-3 text-caption leading-relaxed text-ln-gray-500">
+            La Direction compose le jury en l'ouvrant, après la présentation de l'éligibilité.
+          </p>
           <p class="border-t border-ln-gray-200 bg-ln-gray-50 px-4 py-3 text-caption leading-relaxed text-ln-gray-600">
-            Article 46 — {{ data.jury.rule }} La conformité est vérifiée au serveur : cet écran la
-            lit, il ne la recompte pas.
+            Article 46 — le jury comprend au minimum {{ data.jury_rule }} La conformité est vérifiée
+            au serveur : cet écran la lit, il ne la recompte pas.
           </p>
         </section>
       </div>
@@ -62,13 +68,21 @@
         <ObjectPanel v-if="dossier" :title="dossier.student_name" :subtitle="panelSubtitle"
                      state="ready">
           <template #header-right>
-            <StatusPill :status="dossier.status" :label="dossier.status_label" />
+            <StatusPill :status="dossier.pill" :label="dossier.status_label" />
           </template>
 
           <h4 class="mb-2 text-micro font-bold uppercase tracking-wider text-ln-gray-500">
             Conditions de l'article 45 — présentées
+            <span v-if="dossier.eligibility_as_of" class="font-normal normal-case tracking-normal">
+              · constat du {{ fr(dossier.eligibility_as_of, true) }}
+            </span>
           </h4>
-          <ul class="overflow-hidden rounded-md-ln border border-ln-gray-200">
+          <p v-if="!dossier.presented"
+             class="rounded-md-ln border border-ln-gray-200 px-4 py-3 text-caption leading-relaxed text-ln-gray-600">
+            Rien n'est encore présenté pour ce dossier : l'éligibilité se calcule à la présentation, par
+            l'instruction, sur les résultats du moteur.
+          </p>
+          <ul v-else class="overflow-hidden rounded-md-ln border border-ln-gray-200">
             <li v-for="c in dossier.conditions" :key="c.label"
                 class="flex flex-wrap items-start gap-x-4 gap-y-1 border-b border-ln-gray-100 px-4 py-2.5 last:border-b-0">
               <span class="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-micro font-bold"
@@ -89,17 +103,18 @@
                jamais — d'où l'absence de tout champ ici. -->
           <div class="mt-5 flex flex-wrap gap-8 rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 px-4 py-3">
             <div>
-              <p class="text-caption text-ln-gray-500">Moyenne du cursus</p>
-              <p class="text-h2 tabular text-ln-gray-900">{{ decimal(dossier.average) }}</p>
+              <p class="text-caption text-ln-gray-500">Moyenne de la dernière année du cursus</p>
+              <p class="text-h2 tabular text-ln-gray-900">{{ decimal(dossier.annual_average) }}</p>
             </div>
             <div>
               <p class="text-caption text-ln-gray-500">Mention — dérivée, jamais saisie</p>
-              <p class="text-h2 text-ln-gray-900">{{ dossier.mention || 'Aucune' }}</p>
+              <p class="text-h2 text-ln-gray-900">{{ dossier.mention || (dossier.decision ? 'Aucune' : 'À la décision') }}</p>
             </div>
             <div>
               <p class="text-caption text-ln-gray-500">Constat d'éligibilité</p>
-              <p class="text-h2" :class="dossier.eligible ? 'text-ln-success' : 'text-ln-error'">
-                {{ dossier.eligible ? 'Éligible' : 'Non éligible' }}
+              <p class="text-h2"
+                 :class="dossier.eligible == null ? 'text-ln-gray-500' : dossier.eligible ? 'text-ln-success' : 'text-ln-error'">
+                {{ dossier.eligible == null ? 'Non présenté' : dossier.eligible ? 'Éligible' : 'Non éligible' }}
               </p>
             </div>
             <p class="max-w-[300px] self-center text-caption leading-relaxed text-ln-gray-500">
@@ -114,10 +129,13 @@
               Décision du jury — {{ dossier.decision }}
             </h4>
             <p class="mt-1 text-caption text-ln-gray-500">
-              Prononcée le {{ dossier.decided_on }} par {{ dossier.decided_by }}.
+              Prononcée le {{ fr(dossier.decided_on, true) }} par {{ dossier.decided_by_name || dossier.decided_by }}.
             </p>
             <p v-if="dossier.decision_reason" class="mt-2 text-body-sm leading-relaxed text-ln-gray-700">
               {{ dossier.decision_reason }}
+            </p>
+            <p v-if="dossier.adjournment_deadline" class="mt-2 text-caption text-ln-gray-600">
+              Complément attendu au plus tard le {{ fr(dossier.adjournment_deadline, true) }}.
             </p>
             <p v-if="dossier.felicitations" class="mt-2 rounded-sm-ln bg-ln-success-bg px-3 py-2 text-caption leading-relaxed text-ln-success">
               <b class="font-semibold">Félicitations du jury.</b> {{ dossier.felicitations_note }}
@@ -144,13 +162,13 @@
                 <span v-if="d.registry" class="text-caption text-ln-gray-700">
                   Registre <b class="font-mono text-[11.5px] font-semibold text-ln-gray-900">{{ d.registry }}</b>
                   · code <b class="font-mono text-[11.5px] font-semibold text-ln-gray-900">{{ d.code }}</b>
-                  <span class="block text-ln-gray-500">Émis le {{ d.issued_on }}</span>
+                  <span class="block text-ln-gray-500">Émis le {{ fr(d.issued_on, true) }}</span>
                 </span>
                 <span v-else class="text-caption text-ln-gray-500">Non émis</span>
               </li>
             </ul>
             <p v-else class="px-4 py-4 text-caption leading-relaxed text-ln-gray-500">
-              Rien à émettre tant que le jury n'a pas décidé.
+              Rien à émettre : l'émission suit une décision « Diplômé ».
             </p>
             <p class="border-t border-ln-gray-200 bg-ln-gray-50 px-4 py-3 text-caption leading-relaxed text-ln-gray-600">
               Le rendu des parchemins est différé : <b class="font-semibold text-ln-gray-900">l'acte
@@ -199,10 +217,11 @@
  * l'acte au registre et le numéro font foi. Un bouton « télécharger le diplôme »
  * aurait promis ce qui n'existe pas.
  *
- * 🟡 Les onze points d'entrée sont annoncés existants (carte P-06) ; leur chemin
- * d'exposition est inconnu. Voir `api/graduation.js`.
+ * 🟢 MANDAT-16 (X5, D-FRONT-DIPLOMATION-LECTURE-01) : la lecture est branchée — elle
+ * rend ce que le dossier garde, et l'adaptateur (`api/graduation.js`) range. Les actes
+ * ne sont pas branchés sur cet écran (D-FRONT-DIPLOMATION-ACTES-01).
  */
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { ActionBar, ObjectPanel, StateBanner, StatusPill, WorkQueue } from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
@@ -215,21 +234,35 @@ const state = res.state;
 const pending = ref('');
 const selectedId = ref(null);
 
-const data = computed(() => res.data.value || { jury: { members: [] } });
+const data = computed(() => res.data.value || { items: [], outcomes: [] });
 const queueItems = computed(() => (data.value.items || []).map((r) => ({
   id: r.name,
   title: r.student_name,
-  subtitle: r.program_label + ' · moyenne ' + decimal(r.average)
-    + (r.mention ? ' · ' + r.mention : ' · sans mention'),
-  status: r.status,
+  subtitle: r.program_label + (r.annual_average == null ? ' · non présenté'
+    : ' · moyenne ' + decimal(r.annual_average) + (r.mention ? ' · ' + r.mention : '')),
+  status: r.pill,
   statusLabel: r.status_label,
   done: !!r.decision,
 })));
 
 const dossier = computed(() =>
   (data.value.items || []).find((r) => r.name === selectedId.value) || null);
+const jury = computed(() => (dossier.value && dossier.value.jury) || { opened: false, members: [] });
+
+// Le premier dossier de la file est choisi à l'arrivée — l'ancien nom codé en dur
+// (« DIP-2027-0044 ») n'existe qu'au simulacre.
+watch(() => data.value.items, (items) => {
+  if (items && items.length && !items.some((r) => r.name === selectedId.value)) selectedId.value = items[0].name;
+});
+
+const fr = (iso, an = false) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00')
+  .toLocaleDateString('fr-FR', an ? { day: 'numeric', month: 'long', year: 'numeric' } : { day: 'numeric', month: 'long' })
+  .replace(/^1 /, '1er ') : '—');
 
 const subtitle = computed(() => {
+  // Recette du lot 6 (MANDAT-16) : une liste vide ou illisible ne se dit pas « Chargement » (un sous-titre par état).
+  if (state.value === 'empty') return 'Aucun dossier de diplomation';
+  if (state.value === 'error') return 'Lecture impossible';
   if (state.value !== 'ready') return 'Chargement des dossiers';
   return [
     data.value.count + ' dossiers instruits',
@@ -244,7 +277,7 @@ const panelSubtitle = computed(() => {
   return [d.name, d.student, d.program_label].join(' · ');
 });
 
-function decimal(v) { return v == null ? '—' : String(v.toFixed(2)).replace('.', ','); }
+function decimal(v) { return v == null ? '—' : Number(v).toFixed(2).replace('.', ','); }
 
 /**
  * ⚠️ LES TROIS ISSUES SONT TOUJOURS OFFERTES, y compris « Diplômé » sur un dossier
@@ -260,11 +293,15 @@ const actions = computed(() => {
   if (d.decision === 'Ajourné') {
     return [{ key: 'reopen', label: 'Nouvelle présentation…', kind: 'primary' }];
   }
+  if (d.decision === 'Non-attribué') return [];
   if (d.decision) {
-    return [{ key: 'emettre', label: 'Émettre le document suivant…', kind: 'primary' },
+    const reste = (d.documents || []).some((x) => !x.registry);
+    return [{ key: 'emettre', label: 'Émettre le document suivant…', kind: 'primary', visible: reste },
       { key: 'felicitations', label: 'Attribuer les félicitations…', kind: 'secondary',
         visible: !d.felicitations }];
   }
+  // MANDAT-16 (X5) : on ne décide qu'un dossier AU JURY (contrôleur : En jury → décision).
+  if (d.status !== 'En jury') return [];
   return (data.value.outcomes || []).map((o, i) => ({
     key: o.key, label: o.label + (o.needs_reason ? '…' : (d.eligible ? '' : '…')),
     kind: i === 0 ? 'primary' : 'secondary',
@@ -274,6 +311,13 @@ const actions = computed(() => {
 const hint = computed(() => {
   const d = dossier.value;
   if (!d) return '';
+  if (d.status === 'Brouillon' || d.status === 'Présenté') {
+    return 'Le dossier n’est pas encore au jury : l’instruction présente l’éligibilité, puis la Direction '
+      + 'ouvre le jury en le composant.';
+  }
+  if (d.decision === 'Non-attribué') {
+    return 'Diplôme non attribué : la décision est définitive à ce niveau ; le recours de l’article 53 reste ouvert.';
+  }
   if (d.decision) {
     return 'Décision prononcée. L’émission suit son propre calendrier : attestation sous 15 jours, '
       + 'puis diplôme sous 3 mois. Les félicitations restent un acte séparé.';
@@ -286,22 +330,23 @@ const hint = computed(() => {
     + 'décision. « Ajourné » et « Non attribué » exigent un motif.';
 });
 
-function select(id) { selectedId.value = id; }
+// Audit de conception (lot 7) : le bandeau d'un dossier ne survit pas au choix d'un autre dossier.
+function select(id) { selectedId.value = id; pending.value = ''; }
 
 function act(key) {
-  const verbs = {
-    diplome: '`decide_graduation`', ajourne: '`decide_graduation`',
-    non_attribue: '`decide_graduation`', reopen: '`reopen_after_adjournment`',
-    emettre: '`issue_graduation_document`', felicitations: '`award_felicitations`',
+  // MANDAT-16 : le chemin de chaque acte est connu (`api/graduation.js`) ; ce qui manque, c'est son branchement sur
+  // cet écran (D-FRONT-DIPLOMATION-ACTES-01, Q21). Audit de conception (lot 7) : la phrase nomme l'acte comme
+  // l'utilisateur le lit, jamais par le nom d'une fonction du serveur.
+  const actes = {
+    diplome: 'La décision « Diplômé »', ajourne: 'La décision « Ajourné »',
+    non_attribue: 'La décision « Non attribué »', reopen: 'La réouverture après ajournement',
+    emettre: 'L’émission du document', felicitations: 'L’attribution des félicitations',
   };
-  pending.value = 'Cet acte appelle ' + verbs[key] + ' — la fonction est annoncée existante, mais '
-    + 'son chemin d’exposition m’est inconnu, et le vocabulaire de motif n’a aucune source lue. '
-    + 'Rien n’a été enregistré.';
+  pending.value = (actes[key] || 'Cet acte') + ' n’est pas encore disponible sur cet écran. Rien n’a été enregistré.';
 }
 
 function reload() { res.load({ ...params.value }); }
-onMounted(() => {
-  reload();
-  selectedId.value = 'DIP-2027-0044';
-});
+onMounted(reload);
+// Répétition du lot 6 (08/12) : un contexte qui arrive après le montage, ou qui change, relit les dossiers.
+watch(params, () => { pending.value = ''; reload(); });
 </script>

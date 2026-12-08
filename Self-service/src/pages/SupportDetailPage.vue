@@ -284,7 +284,9 @@ function goBack() {
             <span v-if="currentRequest.responded_at">
               · {{ formatDateTime(currentRequest.responded_at) }}
             </span>
-            <span v-if="currentRequest.responded_by"> · {{ currentRequest.responded_by }}</span>
+            <!-- MANDAT-16 (D-LIBELLES-COMPTE-AU-LIEU-DU-NOM-01) : le répondant par son nom ; une demande
+                 ancienne n'en garde pas, le compte reste en repli. -->
+            <span v-if="currentRequest.responded_by"> · {{ currentRequest.responded_by_name || currentRequest.responded_by }}</span>
           </p>
           <p class="text-sm text-ln-gray-700 whitespace-pre-wrap">
             {{ currentRequest.response }}

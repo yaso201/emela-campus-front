@@ -52,7 +52,8 @@ async function loadStats() {
   }
 }
 
-
+// MANDAT-16 (E-E2) : « 0 étudiant évalué », « 1 étudiant évalué », « 12 étudiants évalués ».
+const evalues = (n) => `${n} étudiant${n > 1 ? 's' : ''} évalué${n > 1 ? 's' : ''}`;
 </script>
 
 <template>
@@ -62,8 +63,9 @@ async function loadStats() {
       <h1 class="text-2xl font-bold text-ln-gray-900">
         {{ stats?.course_name || 'Statistiques du module' }}
       </h1>
+      <!-- MANDAT-16 (E-E2) : la période affichée est celle des chiffres ; l'accord suit le nombre. -->
       <p v-if="stats" class="text-sm text-ln-gray-600 mt-1">
-        {{ stats.academic_term }} · {{ stats.student_count }} étudiants évalués
+        {{ stats.academic_term }} · {{ evalues(stats.student_count) }}
       </p>
     </div>
 
@@ -79,6 +81,15 @@ async function loadStats() {
       :message="error"
       :retry="loadStats"
     />
+
+    <!-- MANDAT-16 (E-E2, D-STATS-MODULE-ETAT-VIDE-01) : un module sans note pour la période n'a pas de chiffres. -->
+    <div v-else-if="stats && stats.empty" class="rounded-lg border border-ln-gray-200 bg-white px-6 py-8 text-center">
+      <p class="text-base font-semibold text-ln-gray-900">Aucune note pour cette période</p>
+      <p class="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ln-gray-600">
+        Les statistiques apparaissent quand des notes du module sont enregistrées pour {{ stats.academic_term }} :
+        moyenne, minimum, maximum et taux de réussite.
+      </p>
+    </div>
 
     <!-- Stats -->
     <div v-else-if="stats" class="space-y-6">

@@ -99,7 +99,7 @@
               <p v-if="p.finding" class="mt-2 rounded-sm-ln bg-ln-gray-50 px-3 py-2 text-caption leading-relaxed text-ln-gray-700">
                 <b class="font-semibold text-ln-gray-900">Constat posé le {{ p.finding.posted_on }}
                   par {{ p.finding.posted_by }} — {{ p.finding.verdict }}.</b>
-                « {{ p.finding.text }} »
+                <template v-if="p.finding.text">« {{ p.finding.text }} »</template>
               </p>
               <dl class="mt-3 flex flex-wrap gap-x-8 gap-y-1.5">
                 <div>

@@ -10,18 +10,82 @@
         </h1>
         <p class="mt-1 text-body-sm text-ln-gray-500">{{ subtitle }}</p>
       </div>
-      <div v-if="exam" class="flex flex-wrap items-center gap-2">
-        <button v-if="can('write:exams')" type="button" class="ln-btn-secondary"
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- MANDAT-16 (G-E7, l'étape 9 « à l'écran ») : la création d'une épreuve, au RF, à l'EM et au PM
+             (`exam_mgmt.create_exam_schedule(values)`, garde de rôle et portée du RF au contrôleur ; le
+             formulaire lit `planning_mgmt.list_exam_options`, même garde — VERDICT-MANDAT-16-PC2A). -->
+        <button v-if="can('write:exams')" type="button" class="ln-btn-primary"
+                @click="openCreate">Nouvelle épreuve…</button>
+        <button v-if="exam && can('write:exams')" type="button" class="ln-btn-secondary"
                 @click="populateOpen = true">Peupler depuis un groupe…</button>
         <!-- ⚠️ Le bouton dit PUBLIER, jamais « convoquer » — mais la phrase qui
              l'accompagne dit que publier convoque. L'acte a un nom, ses effets en
              ont un autre, et l'écran porte les deux. -->
-        <button v-if="can('publish:planning') && exam.custom_planning_status !== 'Publié'"
+        <button v-if="exam && can('publish:planning') && exam.custom_planning_status !== 'Publié'"
                 type="button" class="ln-btn-primary" @click="notBuilt('Publication de l’épreuve')">
           Publier l'épreuve
         </button>
       </div>
     </header>
+
+    <StateBanner v-if="created" variant="success" lead="Épreuve créée." :text="created" />
+    <!-- Audit de conception (lot 7) : une fenêtre en ligne (`role="dialog"`, non modale) — l'observateur des fenêtres
+         lui donne le focus, Échap la ferme par « Annuler » ; le bouton grisé dit ce qui manque. -->
+    <section v-if="creating" class="mb-5 rounded-md-ln border border-ln-blue-200 bg-white p-4" role="dialog" aria-label="Nouvelle épreuve">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 class="text-[15px] font-semibold text-ln-gray-900">Nouvelle épreuve</h2>
+          <p class="mt-1 text-caption text-ln-gray-600">L’épreuve naît non publiée : on y inscrit ensuite les candidats, puis on la publie — publier convoque.</p>
+        </div>
+        <!-- Écart déclaré à la maquette : la filière se dit (portée du RF) ou se choisit (EM, PM) — la lecture
+             des modules en dépend, et le contexte de l'écran ne porte pas de filière. -->
+        <ProgramPicker />
+      </div>
+      <p v-if="optionsError" role="alert" class="mt-3 rounded-sm-ln bg-ln-error-bg px-3 py-2 text-caption text-ln-error">{{ optionsError }}</p>
+      <!-- Revue adversariale du lot 7 : une portée lue et vide (un RF sans filière liée) n'invite pas à choisir. -->
+      <p v-else-if="!scope.program.value && scope.loaded.value && !scope.options.value.length" class="mt-3 text-caption text-ln-gray-600">Aucune filière dans votre périmètre : une épreuve ne peut pas être créée d’ici.</p>
+      <p v-else-if="!scope.program.value" class="mt-3 text-caption text-ln-gray-600">Choisissez une filière : les modules, les salles et les enseignants se lisent par filière.</p>
+      <p v-else-if="optionsLoading" class="mt-3 text-caption text-ln-gray-500">Chargement des modules, des salles et des enseignants…</p>
+      <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <label class="text-caption text-ln-gray-600">Module
+          <select v-model="form.course" class="mt-1 block w-full rounded-md-ln border border-ln-gray-300 px-2 py-1.5 text-body-sm">
+            <option value="" disabled>Choisir un module</option>
+            <option v-for="c in options.courses" :key="c.course" :value="c.course">{{ (c.module_code || c.course) + ' — ' + c.course_name }}</option>
+          </select></label>
+        <label class="text-caption text-ln-gray-600">Type d’épreuve
+          <select v-model="form.exam_type" class="mt-1 block w-full rounded-md-ln border border-ln-gray-300 px-2 py-1.5 text-body-sm">
+            <option v-for="t in EXAM_TYPES" :key="t.v" :value="t.v">{{ t.l }}</option>
+          </select></label>
+        <label class="text-caption text-ln-gray-600">Modalité
+          <select v-model="form.exam_modality" class="mt-1 block w-full rounded-md-ln border border-ln-gray-300 px-2 py-1.5 text-body-sm">
+            <option v-for="m in MODALITIES" :key="m" :value="m">{{ m }}</option>
+          </select></label>
+        <label class="text-caption text-ln-gray-600">Date
+          <input v-model="form.schedule_date" type="date" class="mt-1 block w-full rounded-md-ln border border-ln-gray-300 px-2 py-1.5 text-body-sm" /></label>
+        <label class="text-caption text-ln-gray-600">De
+          <input v-model="form.from_time" type="time" class="mt-1 block w-full rounded-md-ln border border-ln-gray-300 px-2 py-1.5 text-body-sm" /></label>
+        <label class="text-caption text-ln-gray-600">À
+          <input v-model="form.to_time" type="time" class="mt-1 block w-full rounded-md-ln border border-ln-gray-300 px-2 py-1.5 text-body-sm" /></label>
+        <label class="text-caption text-ln-gray-600">Salle (facultative)
+          <select v-model="form.room" class="mt-1 block w-full rounded-md-ln border border-ln-gray-300 px-2 py-1.5 text-body-sm">
+            <option value="">Sans salle</option>
+            <option v-for="r in options.rooms" :key="r.room" :value="r.room">{{ r.room_name || r.room }}</option>
+          </select></label>
+        <label class="text-caption text-ln-gray-600">Surveillant (enseignant, facultatif)
+          <select v-model="form.examiner" class="mt-1 block w-full rounded-md-ln border border-ln-gray-300 px-2 py-1.5 text-body-sm">
+            <option value="">Sans surveillant</option>
+            <option v-for="i in options.instructors" :key="i.instructor" :value="i.instructor">{{ i.instructor_name || i.instructor }}</option>
+          </select></label>
+      </div>
+      <p v-if="createError" role="alert" class="mt-3 rounded-sm-ln bg-ln-error-bg px-3 py-2 text-caption text-ln-error">{{ createError }}</p>
+      <div class="mt-3 flex flex-wrap items-center justify-end gap-2">
+        <p v-if="createMissing" class="mr-auto text-caption text-ln-gray-600">{{ createMissing }}</p>
+        <!-- Revue de 6dafa85 : pendant l'appel, ni le clic ni Échap ne ferment (un refus serait rendu dans un
+             formulaire fermé, puis effacé). L'observateur des fenêtres ignore un bouton désactivé. -->
+        <button type="button" class="ln-btn-secondary" :disabled="createBusy" @click="creating = false">Annuler</button>
+        <button type="button" class="ln-btn-primary" :disabled="!canCreate || createBusy" @click="createExam">Créer l’épreuve</button>
+      </div>
+    </section>
 
     <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" />
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
@@ -237,8 +301,11 @@ import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
 import {
   listExamSchedules, getExamSchedule, populateExamStudentsFromGroup, removeExamStudents,
+  listExamOptions, createExamSchedule,
 } from '../api/planning.js';
 import { getGroup, listGroups } from '../api/groups.js';
+import { useProgramScope } from '../composables/useProgramScope.js';
+import ProgramPicker from './planning/ProgramPicker.vue';
 
 const { can } = useSession();
 const { params } = useAcademicContext();
@@ -291,6 +358,9 @@ const examRows = computed(() => {
 });
 
 const subtitle = computed(() => {
+  // Recette du lot 6 : un registre vide ou illisible ne se dit pas « Chargement » (un sous-titre par état).
+  if (listState.value === 'empty') return 'Aucune épreuve au registre';
+  if (listState.value === 'error') return 'Lecture impossible';
   if (listState.value !== 'ready') return 'Chargement des épreuves';
   const e = exam.value;
   if (!e) return plural(exams.value.length, 'épreuve') + ' au registre';
@@ -380,11 +450,111 @@ function notBuilt(what) {
   populateOpen.value = false;
 }
 
+/* ── MANDAT-16 (G-E7) — la création d'une épreuve, portée de la maquette validée et branchée.
+ * Les choix viennent de `list_exam_options` (modules de la filière, salles, enseignants actifs) ; les
+ * vocabulaires du type et de la modalité sont ceux de la maquette, pris dans les options du doctype
+ * `Exam Schedule` (le serveur refuse toute autre valeur). L'année et le semestre partent du contexte :
+ * l'épreuve créée apparaît dans la liste qu'il filtre. ── */
+const EXAM_TYPES = [
+  { v: 'EXM', l: 'EXM — examen' }, { v: 'DS', l: 'DS' }, { v: 'CC', l: 'CC' },
+  { v: 'ORAL', l: 'ORAL' }, { v: 'Soutenance', l: 'Soutenance' },
+];
+const MODALITIES = ['Écrit', 'Pratique', 'Mixte'];
+const scope = useProgramScope();
+const creating = ref(false);
+const created = ref('');
+const createError = ref('');
+const createBusy = ref(false);
+const optionsError = ref('');
+const options = ref({ courses: [], rooms: [], instructors: [] });
+const emptyForm = () => ({ course: '', exam_type: 'EXM', exam_modality: 'Écrit', schedule_date: '',
+  from_time: '', to_time: '', room: '', examiner: '' });
+const form = ref(emptyForm());
+// Revue adversariale (lot 7) : le module doit être l'un de ceux AFFICHÉS — après un changement de filière, un module
+// de l'ancienne restait choisi (le sélecteur paraissait vide) et l'épreuve se créait sur lui.
+const moduleAffiche = computed(() => options.value.courses.some((c) => c.course === form.value.course));
+const canCreate = computed(() => {
+  const f = form.value;
+  return !!(moduleAffiche.value && !optionsLoading.value && f.exam_type && f.schedule_date && f.from_time && f.to_time
+    && f.to_time > f.from_time);
+});
+// Audit de conception (lot 7) : le bouton grisé dit ce qui manque (patron de la saisie des reliquats).
+const createMissing = computed(() => {
+  const f = form.value;
+  if (optionsLoading.value) return 'Les modules de la filière se chargent.';
+  const manque = [!moduleAffiche.value && 'le module', !f.schedule_date && 'la date', !f.from_time && 'l’heure de début',
+    !f.to_time && 'l’heure de fin'].filter(Boolean);
+  if (manque.length) return 'À choisir : ' + manque.join(', ') + '.';
+  if (f.to_time <= f.from_time) return 'L’heure de fin vient après l’heure de début.';
+  return '';
+});
+const optionsLoading = ref(false);
+let seqOptions = 0;
+
+async function loadExamOptions() {
+  // Revue adversariale (lot 7) : les choix d'une filière quittée ne survivent pas — ni dans le formulaire, ni par une
+  // réponse arrivée après celle de la filière suivante (garde de séquence).
+  const n = ++seqOptions;
+  optionsError.value = '';
+  options.value = { courses: [], rooms: [], instructors: [] };
+  form.value = { ...form.value, course: '', room: '', examiner: '' };
+  if (!scope.program.value) { optionsLoading.value = false; return; }
+  optionsLoading.value = true;
+  try {
+    const o = await listExamOptions({ program: scope.program.value });
+    if (n === seqOptions) options.value = o;
+  } catch (e) {
+    if (n === seqOptions) optionsError.value = e.message || 'Les choix du formulaire n’ont pas pu être lus.';
+  } finally { if (n === seqOptions) optionsLoading.value = false; }
+}
+async function openCreate() {
+  created.value = ''; createError.value = '';
+  form.value = emptyForm();
+  creating.value = true;
+  try {
+    await scope.load();
+  } catch (e) {
+    // Revue adversariale (lot 7) : la liste des filières en échec se dit, elle ne laisse plus un formulaire muet.
+    optionsError.value = e.message || 'Les filières n’ont pas pu être lues.';
+    return;
+  }
+  await loadExamOptions();
+}
+async function createExam() {
+  if (!canCreate.value) return;
+  createError.value = '';
+  const f = form.value;
+  try {
+    createBusy.value = true;
+    const out = await createExamSchedule({ values: {
+      course: f.course, exam_type: f.exam_type, exam_modality: f.exam_modality,
+      schedule_date: f.schedule_date, from_time: f.from_time, to_time: f.to_time,
+      room: f.room || null, examiner: f.examiner || null,
+      academic_year: params.value.academic_year || null, academic_term: params.value.term || null,
+    } });
+    const c = options.value.courses.find((x) => x.course === f.course) || {};
+    const r = options.value.rooms.find((x) => x.room === f.room) || {};
+    const t = EXAM_TYPES.find((x) => x.v === f.exam_type) || {};
+    created.value = [(c.module_code || f.course) + ' — ' + (t.l || f.exam_type) + ' du ' + dateFr(f.schedule_date)
+      + ', ' + f.from_time + ' – ' + f.to_time + (r.room_name ? ', ' + r.room_name : ''),
+    'à peupler, puis à publier (' + out.name + ').'].join(' : ');
+    creating.value = false;
+    reload();
+    selectedId.value = out.name;
+  } catch (e) { createError.value = e.message || 'La création a été refusée. Rien n’a été enregistré.'; }
+  finally { createBusy.value = false; }
+}
+function dateFr(iso) {
+  return iso ? new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
+}
+watch(() => scope.program.value, () => { if (creating.value) loadExamOptions(); });
+
 function reload() { listRes.load({ ...params.value }); }
 function loadExam() { if (selectedId.value) examRes.load({ name: selectedId.value }); }
 
 onMounted(reload);
-watch(params, reload);
+// Revue adversariale (lot 7) : une épreuve d'un autre semestre ne reste pas affichée sous le contexte nouveau.
+watch(params, () => { selectedId.value = null; reload(); });
 watch(exams, (e) => { if (e.length && !selectedId.value) selectedId.value = e[0].name; });
 watch(selectedId, loadExam);
 // Le groupe source n'est lu qu'à l'ouverture du peuplement : inutile avant.

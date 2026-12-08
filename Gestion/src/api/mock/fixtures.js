@@ -84,24 +84,30 @@ export const session = {
 // MANDAT-14 (C15) : `decide:mhc` = {EM} ; `read:mhc` = {EM, GA, DE} (Q5, P12) — retirées aux autres lecteurs.
 const AS = {
   // M9 : `instruct:dossiers` = {EM} (matrice ; K-e) — ni le RF, ni le DE, ni le GA, ni le Director n'ouvrent un dossier.
+  // MANDAT-16 (L4-E) : `read:debts` = {GA, EM, DE, Direction, Director} ; `prescribe:debts` = {GA} (matrice serveur).
   rf: { roles: ['Responsable de formation'], drop: ['write:calendar', 'write:charpente', 'write:groups', 'publish:planning',
-    'instruct:dossiers', 'read:mhc', 'decide:mhc'] },
+    'instruct:dossiers', 'read:mhc', 'decide:mhc', 'read:debts', 'prescribe:debts'] },
   de: { roles: ['Directeur des Études'], drop: ['write:calendar', 'write:charpente', 'write:structure', 'write:groups',
-    'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'decide:mhc'] },
+    'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'decide:mhc', 'prescribe:debts'] },
+  // MANDAT-16 (L4-E) : le responsable de la scolarité — il saisit le résultat d'un reliquat, il ne le prescrit pas.
+  em: { roles: ['Education Manager'], drop: ['prescribe:debts'] },
   // MANDAT-12 (maquettes) : le gestionnaire seul — il publie, il ne déroge pas (Q15 de MANDAT-10,
   // VERDICT-MANDAT-10-PC2.md §4).
   ga: { roles: ['Gestionnaire académique'], drop: ['derogate:planning', 'write:structure', 'instruct:dossiers', 'decide:mhc'] },
-  director: { roles: ['Director'], drop: ['write:calendar', 'write:charpente', 'write:structure', 'write:groups',
-    'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'read:mhc', 'decide:mhc'] },
+  director: { roles: ['Director'], add: ['close:year'], drop: ['write:calendar', 'write:charpente', 'write:structure', 'write:groups',
+    'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'read:mhc', 'decide:mhc', 'prescribe:debts'] },
   // Q19 : la Direction statue sur l'appel disciplinaire (Art. 18.6).
   direction: { roles: ['Direction'], drop: ['write:calendar', 'write:charpente', 'write:structure', 'write:groups',
-    'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'read:mhc', 'decide:mhc'] },
+    'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'read:mhc', 'decide:mhc', 'prescribe:debts'] },
 };
 export function sessionAs(as) {
   const v = AS[as];
   if (!v) return session;
   const permissions = { ...session.permissions };
   for (const k of v.drop) permissions[k] = false;
+  // MANDAT-16 (G-E6) : un lecteur peut aussi PORTER un droit que le lecteur par défaut n'a pas (`close:year` est au
+  // Director, matrice serveur).
+  for (const k of v.add || []) permissions[k] = true;
   return { ...session, roles: v.roles, permissions };
 }
 
@@ -206,9 +212,12 @@ const LEVELS = [
 const TERM = 'Semestre 3';
 
 /** Les traces du circuit de maquette, PAR ÉTAT — null = non tracé (jamais reconstitué). */
+// MANDAT-16 (X5) : le serveur rend le COMPTE et, à côté, le nom (`*_by_name`) — le simulacre aussi.
 const TRACES = {
-  valide: { proposed_by: 'A. Hounsou', proposed_on: '2026-06-28', validated_by: 'M. Codjo', validated_on: '2026-07-02' },
-  brouillon: { proposed_by: null, proposed_on: null, validated_by: null, validated_on: null },
+  valide: { proposed_by: 'a.hounsou@lanem.bj', proposed_by_name: 'A. Hounsou', proposed_on: '2026-06-28',
+    validated_by: 'm.codjo@lanem.bj', validated_by_name: 'M. Codjo', validated_on: '2026-07-02' },
+  brouillon: { proposed_by: null, proposed_by_name: null, proposed_on: null,
+    validated_by: null, validated_by_name: null, validated_on: null },
 };
 /** Statut serveur depuis la clé interne du jeu d'essai. */
 const STATUS_FR = { brouillon: 'Brouillon', propose: 'Proposé', valide: 'Validé' };
@@ -677,6 +686,11 @@ const PROPOSED_LINES = [
  * filière que la file de validation affiche est un COMPTAGE de présentation,
  * fait à l'adaptateur — jamais une seconde construction de ligne.
  */
+/** « A. Hounsou » → « a.hounsou@lanem.bj » : le compte du jeu d'essai, dérivé du nom affiché. */
+function compteDe(nom) {
+  return nom ? nom.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, '') + '@lanem.bj' : null;
+}
+
 export function serviceLines(params = {}) {
   if (params.__empty) return [];
   const rows = [
@@ -685,12 +699,15 @@ export function serviceLines(params = {}) {
       activity_type: l.at, program: PROGRAM_META.name, student_group: l.group,
       academic_year: YEAR, hours: l.hours, validation_status: 'Brouillon',
       derogation_reason: null, proposed_by: null, validated_by: null, validated_on: null,
+      proposed_by_name: null, validated_by_name: null,
     })),
+    // MANDAT-16 (X5) : le compte du proposant, et son nom à côté (`proposed_by_name`), comme au serveur.
     ...PROPOSED_LINES.map((l) => ({
       name: l.name, instructor: l.instructor || TEACHERS[l.t].name, course: l.course,
       activity_type: l.at, program: l.program, student_group: l.group,
       academic_year: YEAR, hours: l.hours, validation_status: 'Proposé',
-      derogation_reason: null, proposed_by: l.proposed_by, validated_by: null, validated_on: null,
+      derogation_reason: null, proposed_by: compteDe(l.proposed_by), validated_by: null, validated_on: null,
+      proposed_by_name: l.proposed_by, validated_by_name: null,
     })),
   ];
   return rows

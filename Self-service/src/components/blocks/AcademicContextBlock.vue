@@ -14,29 +14,20 @@ const ctx = useFrappeCall('portal_app.api.academic_context.get_student_academic_
 const data = computed(() => ctx.data || null);
 const hasProfile = computed(() => !!data.value?.student_id);
 
-// Status labels — COA corrigé en "Congé académique" (pas "Admission sous conditions")
-const STATUS_LABELS = {
-  ACT: 'Actif',
-  SUS: 'Suspendu',
-  EXC: 'Exclu',
-  DEM: 'Démissionné',
-  DIP: 'Diplômé',
-  COA: 'Congé académique',
-};
-
+// MANDAT-16 (X11, D-LIBELLES-STATUT-ESPACE-01) : le libellé est RENDU par la lecture (`academic_status_label`, lu
+// dans la description du champ, la source unique). Plus de table ici : elle montrait RED, PCO et REO en code brut,
+// gardait la suspension comme un statut (elle est une période, DEC-334) et se trompait sur la démission. Le code
+// n'apparaît qu'à défaut.
+// La couleur de la pastille reste un choix de l'écran (pas un libellé).
 const STATUS_BADGES = {
   ACT: 'bg-ln-success-bg text-ln-success',
-  SUS: 'bg-ln-warning/10 text-ln-warning',
   EXC: 'bg-[#FEF2F2] text-ln-error',
   DEM: 'bg-ln-gray-100 text-ln-gray-500',
   DIP: 'bg-ln-blue-50 text-ln-blue-800',
   COA: 'bg-ln-warning/10 text-ln-warning',
 };
 
-const statusLabel = computed(() => {
-  const s = data.value?.academic_status;
-  return STATUS_LABELS[s] || s || '—';
-});
+const statusLabel = computed(() => data.value?.academic_status_label || data.value?.academic_status || '—');
 
 const statusBadge = computed(() => {
   return STATUS_BADGES[data.value?.academic_status] || 'bg-ln-gray-100 text-ln-gray-600';

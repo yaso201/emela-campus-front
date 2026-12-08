@@ -26,7 +26,8 @@ import { computed, ref, shallowRef } from 'vue';
 import { useSession } from './useSession.js';
 import { listStructureOptions } from '../api/structure.js';
 
-const options = shallowRef([]);
+// La liste des filières, NON filtrée : elle ne dépend pas du lecteur, elle se garde le temps de l'application.
+const toutes = shallowRef([]);
 const picked = ref(null);
 const loaded = ref(false);
 let started = null;
@@ -34,33 +35,56 @@ let started = null;
 export function useProgramScope() {
   const { scope } = useSession();
 
-  /** La portée du lecteur fait foi quand elle existe. */
-  const locked = computed(() => !!scope.value?.program);
+  /**
+   * La portée du lecteur fait foi quand elle existe. MANDAT-16 (répétition du lot 6, 08/12) : la session RÉELLE rend
+   * `scope.programs` (la liste des filières liées, `_scope_report` ; null = visibilité globale), le simulacre rend
+   * `scope.program` — seule la seconde forme était lue : la portée d'un RF ne se fixait jamais en branché, et l'écran
+   * lui offrait un sélecteur dont le serveur refusait les autres choix. Les deux formes sont lues (patron de
+   * `CatalogueView.inScope`). Une seule filière liée : la portée est fixe ; plusieurs : le sélecteur s'y borne.
+   *
+   * Revue adversariale (lot 7, 08/12) : la portée se lit à CHAQUE lecture, jamais une fois pour toutes au chargement.
+   * Au chargement à froid, `list_programs` peut répondre avant la session : la liste non filtrée et un premier choix
+   * hors portée restaient alors en cache pour toute l'application, et un RF à filière unique voyait une autre filière
+   * marquée « votre périmètre ». `options` et `program` sont désormais calculés : quand la portée arrive, ils suivent,
+   * et les écrans qui observent `program` relisent.
+   */
+  const liees = computed(() => (Array.isArray(scope.value?.programs) ? scope.value.programs : null));
+  const scoped = computed(() => scope.value?.program || (liees.value && liees.value.length === 1 ? liees.value[0] : null));
+  const locked = computed(() => !!scoped.value);
+
+  const options = computed(() => {
+    if (locked.value) {
+      const p = toutes.value.find((x) => x.name === scoped.value);
+      return [{ name: scoped.value, program_name: p?.program_name || scoped.value }];
+    }
+    return toutes.value.filter((p) => !liees.value || liees.value.includes(p.name));
+  });
 
   async function load() {
-    if (locked.value) {
-      // Rien à charger : la portée EST la réponse. Un appel de plus n'apporterait
-      // que des choix que le serveur refuserait.
-      options.value = [{ name: scope.value.program, program_name: scope.value.program }];
-      picked.value = scope.value.program;
-      loaded.value = true;
-      return;
-    }
+    // Portée fixe : rien à charger — la portée EST la réponse, un appel de plus n'apporterait que des choix refusés.
+    if (locked.value) { loaded.value = true; return; }
     if (started) return started;
     started = (async () => {
-      const opts = await listStructureOptions();
-      options.value = opts?.programs || [];
-      // Pas de « toutes les filières » implicite : le premier élément est un
-      // choix, non un défaut universel. L'écran dit lequel est affiché.
-      if (!picked.value) picked.value = options.value[0]?.name || null;
-      loaded.value = true;
+      try {
+        const opts = await listStructureOptions();
+        toutes.value = opts?.programs || [];
+        loaded.value = true;
+      } catch (e) {
+        started = null;   // un échec ne se garde pas : la lecture suivante réessaie
+        throw e;
+      }
     })();
     return started;
   }
 
-  const program = computed(() => picked.value);
+  // Pas de « toutes les filières » implicite : sans choix (ou un choix hors portée), le premier élément est un choix,
+  // non un défaut universel. L'écran dit lequel est affiché.
+  const program = computed(() => {
+    if (locked.value) return scoped.value;
+    return options.value.some((p) => p.name === picked.value) ? picked.value : (options.value[0]?.name || null);
+  });
   const label = computed(() =>
-    (options.value.find((p) => p.name === picked.value) || {}).program_name || picked.value || '');
+    (options.value.find((p) => p.name === program.value) || {}).program_name || program.value || '');
 
   function pick(name) {
     if (locked.value) return;   // la portée ne se contourne pas depuis l'écran

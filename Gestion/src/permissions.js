@@ -66,6 +66,9 @@ export const PERMISSIONS = [
 
   // Documents
   'emit:documents',
+  // MANDAT-16 (L4-E) : les reliquats — lire (GA, EM, DE, Direction, Director) ; prescrire (GA). Les autres actes se
+  // montrent par reliquat (`available_acts` rendus par le serveur pour le lecteur).
+  'read:debts', 'prescribe:debts',
 
   // Diplomation — présenter une éligibilité n'est pas la décider.
   'read:graduation', 'present:graduation', 'decide:graduation',

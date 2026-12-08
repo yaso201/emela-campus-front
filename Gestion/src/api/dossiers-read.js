@@ -87,4 +87,12 @@ export const getMyStatusCause = (p) =>
  * son instructeur, qui découvre l'interdit au moment de décider. L'écran le dit
  * plutôt que de promettre une exhaustivité qu'il n'a pas.
  */
-export const listAwaitingOtherDecider = (p) => call('portal_app.api.academic.chassis.list_stalled_dossiers', p);
+/*
+ * MANDAT-16 (X5, D-FRONT-ATTENTE-DECIDEUR-LECTURE-01) : le serveur rend `dossiers` — l'écran lisait `items`, que
+ * personne ne rendait, et restait vide en mode branché. L'adaptateur nomme la liste ; les champs lisibles (objet,
+ * étudiant et instructeur par leur nom, rôle requis, attente depuis l'instruction) viennent du serveur, tels quels.
+ */
+export const listAwaitingOtherDecider = async (p) => {
+  const d = await call('portal_app.api.academic.chassis.list_stalled_dossiers', p);
+  return d ? { ...d, items: d.dossiers || [] } : d;
+};
