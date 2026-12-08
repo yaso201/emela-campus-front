@@ -24,6 +24,8 @@ import * as Z from './fixtures-fin-de-cycle.js';
 import * as K from './fixtures-charpente.js';
 // MANDAT-14 (L4-C, G-M1 à G-M8) : les lectures neuves du back.
 import * as L from './fixtures-l4c.js';
+// MANDAT-16 (L4-E) : les reliquats.
+import * as R from './fixtures-l4e.js';
 
 
 const LATENCY = 260;
@@ -208,6 +210,16 @@ const HANDLERS = {
   'portal_app.api.academic.people_search.search_people': (p) => L.searchPeople(p),
   'portal_app.api.academic.reorientation.list_target_terms': (p) => L.targetTerms(p),
   [MG + 'list_mhc_enrollments']: () => L.mhcEnrollments(),
+  // ─── MANDAT-16 (L4-E) · les reliquats ───────────────────────────────────
+  'portal_app.api.academic.ue_debt.list_debts': () => R.listDebts(),
+  'portal_app.api.academic.ue_debt.list_debt_candidates': () => R.listDebtCandidates(),
+  'portal_app.api.academic.ue_debt.list_debt_deliberations': () => R.listDebtDeliberations(),
+  'portal_app.api.academic.ue_debt.prescribe_debt': (p) => R.prescribeDebt(p),
+  'portal_app.api.academic.ue_debt.withdraw_debt': (p) => R.withdrawDebt(p),
+  'portal_app.api.academic.ue_debt.record_debt_result': (p) => R.recordDebtResult(p),
+  'portal_app.api.academic.ue_debt.validate_debt_result': (p) => R.validateDebtResult(p),
+  'portal_app.api.academic.ue_debt.return_debt_result': (p) => R.returnDebtResult(p),
+  'portal_app.api.academic.ue_debt.pronounce_debt_consequence': (p) => R.pronounceDebtConsequence(p),
   [DL + 'list_semester_results']: (p) => L.semesterResults(p),
   [DL + 'compute_semester_results']: (p) => L.computeSemesterResults(p),
   [MG + 'list_retake_candidates']: (p) => L.retakeCandidates(p),
@@ -355,6 +367,13 @@ const HANDLERS = {
   [PL + 'list_tp_requalification_candidates']: (p) => P.tpRequalification(p),
   [EX + 'list_exam_schedules']: (p) => P.examSchedules(p),
   [EX + 'get_exam_schedule']: (p) => N.examSchedule(p),
+  // MANDAT-16 (G-E7) : la lecture du formulaire et l'acte de création (forme serveur : `exam_mgmt.py:174`).
+  [PL + 'list_exam_options']: (p) => P.examOptions(p),
+  [EX + 'create_exam_schedule']: (p) => {
+    const v = typeof (p || {}).values === 'string' ? JSON.parse(p.values) : ((p || {}).values || {});
+    return { name: 'EXAM-MOCK-0001', program: 'L2 Génie logiciel', academic_year: v.academic_year || null,
+      academic_term: v.academic_term || null };
+  },
   [EX + 'populate_exam_students_from_group']: (p) => N.examPopulateReport(p),
 
   // ─── Grappe 6 · notes et délibération ───────────────────────────────────
@@ -429,7 +448,9 @@ const HANDLERS = {
   // `verification_code: null` avant l'acte, et ce n'est pas un oubli.
   'portal_app.api.academic.document_requests.list_document_requests': (p) => Z.documentRequests(p),
   get_document_request: (p) => Z.documentRequest(p),
-  'portal_app.api.academic.year_closure.get_year_status': (p) => Z.yearClosure(p),
+  // MANDAT-16 (G-E6) : la forme du serveur.
+  'portal_app.api.academic.year_closure.get_year_status': (p) => R.yearStatus(p),
+  'portal_app.api.academic.year_closure.reopen_academic_year': (p) => R.reopenYear(p),
 
   // ─── Grappe 10 · diplomation ────────────────────────────────────────────
   // 🟢 RF-G-01 — chemins réels confrontés et posés (graduation.py, mêmes noms).
@@ -552,6 +573,13 @@ function svcCarryReport() {
   ];
   return { total: ok.length, succeeded_count: ok.length, failed_count: 0,
     succeeded: ok, failed: [], retry_ids: [] };
+}
+
+/** MANDAT-16 (L4-E) : le dépôt d'un fichier (`uploadFile`) — rien n'est gardé ; la forme du document File. */
+export async function mockUpload(file) {
+  await new Promise((r) => setTimeout(r, LATENCY));
+  const nom = (file && file.name) || 'piece.pdf';
+  return { name: 'FILE-MOCK-' + nom, file_name: nom, file_url: '/private/files/' + nom, is_private: 1 };
 }
 
 export async function mockCall(method, params = {}) {

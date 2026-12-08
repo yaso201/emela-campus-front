@@ -46,6 +46,8 @@ export const NAV = [
       { key: 'planning', label: 'Planning', path: '/planning', icon: IconCalendar, view: 'PlanningView', need: 'read:planning', grappe: 5, hint: 'Séances de la semaine : publication et statuts.' },
       { key: 'grades', label: 'Notes', path: '/notes', icon: IconGrade, view: 'GradeControlView', need: 'control:grades', grappe: 6, hint: 'Contrôle des soumissions de notes.' },
       { key: 'deliberation', label: 'Délibération', path: '/notes/deliberation', icon: IconGrade, view: 'DeliberationView', need: 'deliberate', grappe: 6, hint: 'Délibérations de jury : tableau, décisions, clôture avec PV.' },
+      // MANDAT-16 (L4-E, G-E1 à G-E5) : les reliquats d'UE (DEC-370) — la scolarité et la direction (`read:debts`).
+      { key: 'debts', label: 'Reliquats d’UE', path: '/notes/reliquats', icon: IconGrade, view: 'ReliquatsView', need: 'read:debts', grappe: 6, hint: 'Reliquats d’UE après le jury : prescription, résultat, validation, échéances.' },
       { key: 'exams', label: 'Examens', path: '/planning/examens', icon: IconCalendar, view: 'ExamView', need: 'write:exams', grappe: 6, hidden: true, hint: 'Épreuves : composition des listes de candidats, publication.' },
       { key: 'dossiers', label: 'Dossiers', path: '/dossiers', icon: IconShield, view: 'DossiersView', need: 'read:dossiers', grappe: 7, hint: 'Les dossiers en procédure, toutes natures.' },
       // AN-06 (M1) : la clé DÉDIÉE `read:stalled_dossiers` gouverne cette entrée —
@@ -66,7 +68,7 @@ export const NAV = [
   {
     key: 'bottom',
     items: [
-      { key: 'closure', label: 'Clôture', path: '/cloture', icon: IconLock, view: 'ClosureView', need: 'close:year', grappe: 9, hint: 'Clôture d’année : anomalies et continuations.' },
+      { key: 'closure', label: 'Clôture', path: '/cloture', icon: IconLock, view: 'ClosureView', need: 'close:year', grappe: 9, hint: 'Clôture d’année : semestres en cours, registre, réouverture.' },
       { key: 'admin', label: 'Administration', path: '/administration', icon: IconCog, view: 'RolesView', need: 'grant_role', grappe: 11 },
       { key: 'atelier', label: 'Atelier des composants', path: '/atelier', icon: IconCog, view: 'AtelierView', grappe: 0, hint: 'Atelier : démonstrateur de la grille temporelle.' },
     ],

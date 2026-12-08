@@ -13,6 +13,8 @@ import { useProfileStore } from '@/stores/profile';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import BlockError from '@/components/ui/BlockError.vue';
 import SemesterBlock from '@/components/results/SemesterBlock.vue';
+// MANDAT-16 (E-E1) : ce qu'il reste à valider (les reliquats ouverts de l'étudiant).
+import ReliquatsBlock from '@/components/results/ReliquatsBlock.vue';
 
 const profile = useProfileStore();
 
@@ -89,6 +91,8 @@ function formatNote(note) {
       <h1 class="text-2xl font-bold text-ln-gray-900 mb-1">Résultats</h1>
       <p class="text-sm text-ln-gray-600">Consultation de vos résultats officiels et suivi temporaire des notes.</p>
     </header>
+    <!-- MANDAT-16 (E-E1) : ce qu'il reste à valider — pour un profil étudiant chargé seulement. -->
+    <ReliquatsBlock v-if="profile.status === 'loaded' && profile.profile === 'student'" />
 
     <!-- Guard : profil non étudiant -->
     <div

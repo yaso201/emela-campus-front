@@ -45,9 +45,12 @@
       <p class="mr-auto text-caption text-ln-gray-500">{{ footnote }}</p>
       <!-- L'échappatoire DIT ce qu'elle fait. Un « Annuler » qui débloque un
            acte contredit la note affichée deux lignes au-dessus. -->
-      <button type="button" class="ln-btn-secondary" @click="emit('cancel')">{{ cancelLabel }}</button>
+      <!-- MANDAT-16 (revue adversariale du lot 7) : pendant l'envoi, ni le clic ni Échap ne ferment — l'acte part de
+           toute façon, et son succès ou son refus se dirait après un « Annuler » (l'observateur des fenêtres ignore un
+           bouton désactivé). -->
+      <button type="button" class="ln-btn-secondary" :disabled="busy" @click="emit('cancel')">{{ cancelLabel }}</button>
       <button type="button" :class="confirmKind === 'danger' ? 'ln-btn-danger' : 'ln-btn-primary'"
-              :disabled="!complete || busy" @click="submit">
+              :disabled="!complete || busy || confirmDisabled" @click="submit">
         {{ busy ? 'Envoi…' : confirmLabel }}
       </button>
     </footer>
@@ -67,7 +70,7 @@
  * de renvoi (arbitrage A-02 : le serveur ne connaît qu'un renvoi).
  *
  * Props : title · subtitle · name · reasonGroups[] · detail* · confirm* ·
- *         cancelLabel · modal (false pour un panneau rendu en ligne)
+ *         cancelLabel · modal (false pour un panneau rendu en ligne) · confirmDisabled
  * Événement : submit({ reason, detail }) · cancel
  */
 import { computed, ref } from 'vue';
@@ -90,6 +93,10 @@ const props = defineProps({
   modal: { type: Boolean, default: true },
   // Conception (lot 7 bis) : pendant l'appel, l'acte ne se renvoie pas (un refus, une clôture : irréversibles).
   busy: { type: Boolean, default: false },
+  // MANDAT-16 (audit de conception, lot 7) : un préalable hors du motif (l'année qui devient courante d'une clôture
+  // anticipée, choisie dans le créneau `before`) garde l'acte INERTE tant qu'il manque ; la page dit pourquoi
+  // (`footnote`). Par défaut, rien ne change pour les autres étapes.
+  confirmDisabled: { type: Boolean, default: false },
 });
 const emit = defineEmits(['submit', 'cancel']);
 
@@ -103,7 +110,7 @@ const detailNeeded = computed(() => (props.detailRequiredFor
 const complete = computed(() => !!reason.value && (!detailNeeded.value || detail.value.trim().length > 0));
 
 function submit() {
-  if (!complete.value) return;
+  if (!complete.value || props.confirmDisabled) return;
   emit('submit', { reason: reason.value, detail: detail.value.trim() });
 }
 </script>

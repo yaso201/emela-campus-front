@@ -404,21 +404,23 @@ export function suspensionsNeedingReactivation(params = {}) {
  * si le filtre s'étend, elle s'étend sans qu'on touche à ce fichier.
  */
 export function awaitingOtherDecider(params = {}) {
-  if (params.__empty) return { scope: [], items: [] };
+  // MANDAT-16 (X5) : LA FORME DU SERVEUR (`work_queue._impl_list_stalled_dossiers`) — la liste s'appelle `dossiers`
+  // et chaque personne porte son nom à côté de son compte ; l'adaptateur (`dossiers-read.js`) la nomme pour l'écran.
+  if (params.__empty) return { scope_label: '', count: 0, dossiers: [] };
   const covered = Object.entries(PROCEDURES)
     .filter(([, p]) => p.instructor_filtered).map(([k]) => k);
-  const items = CASES.filter((c) => c.sole_decider && covered.includes(c.kind))
+  const dossiers = CASES.filter((c) => c.sole_decider && covered.includes(c.kind))
     .map((c) => ({
-      name: c.name, kind: c.kind, kind_label: PROCEDURES[c.kind].label,
+      name: c.name, domain: c.kind, kind_label: PROCEDURES[c.kind].label,
       student: c.student, student_name: c.student_name,
-      instructed_by: c.instructed_by,
+      instructed_by: c.instructed_by, instructed_by_name: c.instructed_by,
       decider_role: PROCEDURES[c.kind].decider,
       waiting_days: c.waiting_days,
     }));
   return {
-    scope: covered,
     scope_label: covered.map((k) => PROCEDURES[k].label).join(' et '),
-    items,
+    count: dossiers.length,
+    dossiers,
     roles_single_holder: 3,
     roles_total: 11,
     roles_decider_single_holder: 2,

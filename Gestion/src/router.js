@@ -27,6 +27,7 @@ import GraduationView from './views/GraduationView.vue';
 import RolesView from './views/RolesView.vue';
 import CalendarView from './views/CalendarView.vue';
 import CatalogueView from './views/CatalogueView.vue';
+import ReliquatsView from './views/ReliquatsView.vue';
 
 /**
  * Le routeur DÉRIVE de la navigation déclarée : ajouter un écran, c'est ajouter
@@ -42,7 +43,7 @@ const VIEWS = {
   ServiceSignalsView, ServiceProgressView,
   GroupsView, EnrollmentView,
   PlanningView,
-  DeliberationView, GradeControlView, ExamView,
+  DeliberationView, GradeControlView, ExamView, ReliquatsView,
   DossiersView, AwaitingDeciderView,
   CouncilCandidatesView, CouncilSessionView, CouncilRecommendationsView, CouncilAbsenceView,
   DocumentsView, ClosureView, GraduationView, RolesView,

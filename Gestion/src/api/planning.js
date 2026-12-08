@@ -254,8 +254,16 @@ export const listExamSchedules = (p) =>
 /** 🟢 `exam_mgmt.py:36` — `get_exam_schedule(name)`. */
 export const getExamSchedule = (p) => call(EXAM + 'get_exam_schedule', p);
 
-/** 🟢 `exam_mgmt.py:42` — `create_exam_schedule(values)`. ÉCRITURE. */
+/** 🟢 `exam_mgmt.py:42` — `create_exam_schedule(values)`. ÉCRITURE. MANDAT-16 (G-E7) : branchée sur
+ * « Nouvelle épreuve » ; `values` part en JSON, le contrôleur dérive la filière du module. */
 export const createExamSchedule = (p) => call(EXAM + 'create_exam_schedule', p);
+
+/**
+ * 🟢 MANDAT-16 (G-E7, VERDICT-MANDAT-16-PC2A) — `planning_mgmt.list_exam_options(program)` : les modules de la
+ * filière, les salles, les enseignants actifs (nom et identifiant). Garde de l'acte de création (RF, EM, PM ;
+ * le RF borné à ses filières) : le formulaire se montre sous `write:exams`, qui est cette garde.
+ */
+export const listExamOptions = (p) => call(PLAN + 'list_exam_options', { program: p && p.program });
 
 /** 🟢 `exam_mgmt.py:48` — `update_exam_schedule(name, values)`. ÉCRITURE. */
 export const updateExamSchedule = (p) => call(EXAM + 'update_exam_schedule', p);

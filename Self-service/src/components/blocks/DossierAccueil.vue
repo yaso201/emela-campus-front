@@ -6,18 +6,20 @@
 // que DEC-335 lui ouvre ; celle des congés lui est fermée, DEC-333) ; le dernier jour de l'accès, avec « au-delà, vos
 // relevés s'obtiennent auprès de la scolarité », ne se dit qu'aux statuts de SORTIE (exclusion, démission, diplôme).
 // Pendant une suspension, la période. Ce qui reste ouvert (DEC-366) est au menu ; l'accueil mène aux deux premiers.
+// MANDAT-16 (D-FRONT-POLITIQUE-ESPACE-REDUIT-01) : le TYPE du statut (congé, sortie, suspension) et les démarches
+// ouvertes sont rendus par le serveur (`status_kind`, `open_procedures` de la facette) ; l'écran ne garde aucune liste
+// de statuts.
 import { computed, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { ArrowRight, FileText, FolderOpen, Info } from 'lucide-vue-next';
 import { useProfileStore } from '@/stores/profile';
 import { callApi, formatDate, plural } from '@/composables/useDemarche';
 
-const SORTIES = ['EXC', 'DEM', 'DIP'];
 const profile = useProfileStore();
 const f = computed(() => profile.dossier || {});
-const periode = computed(() => f.value.disciplinary_period || null);
-const enConge = computed(() => !periode.value && f.value.academic_status === 'COA');
-const sortie = computed(() => !periode.value && SORTIES.includes(f.value.academic_status));
+const periode = computed(() => (f.value.status_kind === 'suspension' && f.value.disciplinary_period) || null);
+const enConge = computed(() => f.value.status_kind === 'conge');
+const sortie = computed(() => f.value.status_kind === 'sortie');
 
 // Le congé et le retour, lus dans la demande de retour (seulement pour l'étudiant en congé).
 const retour = ref(null);
@@ -40,10 +42,23 @@ const premiere = computed(() => {
   if (enConge.value) return { to: '/demarches/retour-conge', label: demandeEnCours.value ? 'Voir ma demande de retour' : 'Demander mon retour' };
   return null;
 });
-const OUVERT = [
-  { to: '/demarches', titre: 'Mes démarches', texte: 'Retour de congé, démission, réponse à une procédure, appel.', icone: FolderOpen },
+// Les mots de l'écran pour les démarches que le serveur rend ouvertes (MANDAT-16) : l'entrée « Mes démarches » dit
+// celles-là, et seulement celles-là.
+const MOTS_DES_DEMARCHES = {
+  conge: 'votre congé',
+  retour_conge: 'retour de congé',
+  demission: 'démission',
+  abandon: 'réponse à une mise en demeure',
+  discipline: 'procédure disciplinaire et appel',
+};
+const texteDesDemarches = computed(() => {
+  const mots = (f.value.open_procedures || []).map((p) => MOTS_DES_DEMARCHES[p]).filter(Boolean).join(', ');
+  return mots ? `${mots.charAt(0).toUpperCase()}${mots.slice(1)}.` : 'Vos procédures auprès de la scolarité.';
+});
+const OUVERT = computed(() => [
+  { to: '/demarches', titre: 'Mes démarches', texte: texteDesDemarches.value, icone: FolderOpen },
   { to: '/documents', titre: 'Documents', texte: 'Vos relevés, attestations et pièces financières.', icone: FileText },
-];
+]);
 </script>
 
 <template>

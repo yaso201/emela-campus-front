@@ -164,7 +164,7 @@ say('\n2 · Simulacre');
  * inatteignable pour sa propre défaillance, et le contrat du script — une ligne
  * ÉCHEC nommée, puis code 1 — était rompu.
  */
-let fx, fxG, fxP, fxN, fxD, fxC, fxZ, fxK, fxL;
+let fx, fxG, fxP, fxN, fxD, fxC, fxZ, fxK, fxL, fxE;
 const FIXTURE_MODULES = {};
 try {
   /**
@@ -194,9 +194,11 @@ try {
   fxK = FIXTURE_MODULES['fixtures-charpente.js'];
   // MANDAT-14 (L4-C) : les lectures neuves (étapes 5 et 11, recherche de personnes, semestres d'accueil).
   fxL = FIXTURE_MODULES['fixtures-l4c.js'];
+  // MANDAT-16 (L4-E) : les reliquats d'UE (G-E1 à G-E5) et la forme serveur de la clôture d'année (G-E6).
+  fxE = FIXTURE_MODULES['fixtures-l4e.js'];
   const missing = ['fixtures.js', 'fixtures-groupes.js', 'fixtures-planning.js',
     'fixtures-notes.js', 'fixtures-dossiers.js', 'fixtures-conseil.js',
-    'fixtures-fin-de-cycle.js', 'fixtures-charpente.js', 'fixtures-l4c.js'].filter((n) => !FIXTURE_MODULES[n]);
+    'fixtures-fin-de-cycle.js', 'fixtures-charpente.js', 'fixtures-l4c.js', 'fixtures-l4e.js'].filter((n) => !FIXTURE_MODULES[n]);
   if (missing.length) throw new Error('modules attendus absents : ' + missing.join(', '));
 } catch (e) {
   check('le module de simulacre se charge', [e.message]);
@@ -276,7 +278,7 @@ const probes = [
   ['stepsOf', () => fxD.stepsOf('discipline').length],
   ['activeSuspensions', () => fxD.activeSuspensions({}).length],
   ['suspensionsNeedingReactivation', () => fxD.suspensionsNeedingReactivation({}).length],
-  ['awaitingOtherDecider', () => fxD.awaitingOtherDecider({}).items.length],
+  ['awaitingOtherDecider', () => fxD.awaitingOtherDecider({}).dossiers.length],
   ['statusCause', () => fxD.statusCause({}).act],
   // Grappe 8 — le sixième module.
   ['councilCandidates', () => fxC.councilCandidates({}).items.length],
@@ -302,10 +304,21 @@ const probes = [
   ['recordRetakeGrade', () => fxL.recordRetakeGrade({ retake_grade: '12' }).retake_grade],
   ['searchPeople', () => fxL.searchPeople({ query: 'Kponou' }).students.length],
   ['targetTerms', () => fxL.targetTerms({ target_program: 'LRC' }).terms.length],
-  ['yearClosure', () => fxZ.yearClosure({}).anomalies.length],
+  // MANDAT-16 (L4-E) : chaque reliquat porte ses actes pour le lecteur ; la prescription, ses UE en dette.
+  ['listDebts', () => fxE.listDebts().items.filter((x) => Array.isArray(x.available_acts)).length],
+  ['listDebtCandidates', () => fxE.listDebtCandidates({ deliberation: 'DELIB-2026-00041' }).items[0].debts.length],
+  ['listDebtDeliberations', () => fxE.listDebtDeliberations().items.length],
+  ['prescribeDebt', () => fxE.prescribeDebt({ route: 'Condition' }).status],
+  ['withdrawDebt', () => fxE.withdrawDebt({ debt: 'RLQ-2026-00002' }).status],
+  ['recordDebtResult', () => fxE.recordDebtResult({ debt: 'RLQ-2026-00002' }).status],
+  ['validateDebtResult', () => fxE.validateDebtResult({ debt: 'RLQ-2026-00001' }).status],
+  ['returnDebtResult', () => fxE.returnDebtResult({ debt: 'RLQ-2026-00001' }).status],
+  ['pronounceDebtConsequence', () => fxE.pronounceDebtConsequence({ debt: 'RLQ-2026-00003' }).status],
+  ['yearStatus', () => fxE.yearStatus({ academic_year: '2026-2027' }).running_terms.length],
+  ['reopenYear', () => fxE.reopenYear({ academic_year: '2025-2026' }).action],
   ['mentionOf', () => fxZ.mentionOf(15.82)],
-  ['graduationDossiers', () => fxZ.graduationDossiers({}).items.length],
-  ['graduationDossier', () => fxZ.graduationDossier({ name: 'DIP-2027-0044' }).conditions.length],
+  ['graduationDossiers', () => fxZ.graduationDossiers({}).dossiers.length],
+  ['graduationDossier', () => fxZ.graduationDossier({ name: 'GRAD-2027-00044' }).conditions.length],
   ['roleGrants', () => fxZ.roleGrants({}).length],
   ['roleProfiles', () => fxZ.roleProfiles().length],
   ['grantAnomalies', () => fxZ.grantAnomalies({}).holders_with_anomalies.length],
@@ -319,6 +332,7 @@ const probes = [
   // MANDAT-12 — S-7 (enseignants affectables) et S-9 (salles, créneau, cours du groupe).
   ['assignableInstructors', () => fxG.assignableInstructors({ group: 'SG-L2GL-A' }).instructors.length],
   ['scheduleOptions', () => fxP.scheduleOptions({ student_group: 'SG-L2GL-A' }).rooms.length],
+  ['examOptions', () => fxP.examOptions({ program: 'L2 Génie logiciel' }).instructors.length],
 ];
 const dead = [];
 for (const [name, fn] of probes) { try { fn(); } catch (e) { dead.push(name + ' → ' + e.message); } }
@@ -1554,36 +1568,19 @@ check('le catalogue est restreint, et aucun code de vérification ne précède s
   docs.catalogue.length + ' types dont ' + notRequestable.length + ' hors file');
 
 /**
- * ⚠️ ANOMALIES ET CONTINUATIONS SONT DEUX LISTES, et `requires_reason` se DÉDUIT
- * des anomalies ouvertes.
- *
- * Les mêler produirait l'une des deux fautes symétriques : un motif exigé pour une
- * procédure disciplinaire qui court normalement, ou une clôture sans un mot sur trois
- * dossiers sans décideur.
+ * MANDAT-16 (G-E6, D-FRONT-CLOTURE-LECTURE-01) : la clôture ne montre que ce que `get_year_status` rend. Le
+ * simulacre en porte LA FORME, et rien d'autre : une clé que le serveur ne rend pas (anomalies, continuations,
+ * « ce que la clôture produit ») ne doit pas revenir par la fixture. Le registre porte le NOM de la personne.
  */
-const clo = fxZ.yearClosure({});
+const YEAR_STATUS_KEYS = ['academic_year', 'closed', 'current_academic_year', 'early_closure', 'history', 'running_terms'];
 const cloBad = [];
-const openAnoms = clo.anomalies.filter((a) => !a.ok);
-if (clo.open_anomalies !== openAnoms.length) {
-  cloBad.push('open_anomalies ' + clo.open_anomalies + ' ≠ ' + openAnoms.length);
+for (const clo of [fxE.yearStatus({}), fxE.yearStatus({ academic_year: '2025-2026' })]) {
+  const keys = Object.keys(clo).sort();
+  if (keys.join() !== YEAR_STATUS_KEYS.join()) cloBad.push('clés ' + keys.join(', ') + ' ≠ forme du serveur');
+  for (const h of clo.history || []) if (!h.acted_by_name) cloBad.push(h.name + ' : acte du registre sans nom');
+  for (const t of clo.running_terms || []) if (!t.academic_term || !t.term_end_date) cloBad.push('semestre en cours incomplet');
 }
-if (clo.requires_reason !== (openAnoms.length > 0)) {
-  cloBad.push('requires_reason ne se déduit pas des anomalies ouvertes');
-}
-if (!openAnoms.length) cloBad.push('aucune anomalie ouverte — la branche « clore avec motif » ne s’ouvre jamais');
-for (const a of openAnoms) {
-  if (!a.route) cloBad.push(a.key + ' : anomalie ouverte sans lien vers sa liste');
-}
-for (const c of clo.continuations) {
-  if (c.requires_reason) cloBad.push(c.key + ' : une continuation exige un motif — elle est dans le mauvais panneau');
-}
-if (!clo.continuations.length) cloBad.push('aucune continuation — le second panneau n’a pas de sujet');
-// Ce que la clôture produit, et ce qu'elle ne produit pas : les deux registres.
-if (!clo.produces.some((p) => p.on) || !clo.produces.some((p) => !p.on)) {
-  cloBad.push('« ce que la clôture produit » ne porte pas ses deux registres');
-}
-check('anomalies et continuations restent deux listes, et le motif se déduit des premières', cloBad,
-  clo.open_anomalies + ' anomalies · ' + clo.continuations.length + ' continuations');
+check('la clôture lit la forme de get_year_status, et rien d’autre', cloBad, YEAR_STATUS_KEYS.length + ' clés');
 
 /**
  * ⚠️ LA MENTION EST UN DÉRIVÉ IMPOSÉ (Art. 49) : bornes EXACTES, aucun arrondi,
@@ -1594,23 +1591,28 @@ check('anomalies et continuations restent deux listes, et le motif se déduit de
  * d'affichage.
  */
 const gradBad = [];
-const BOUNDS = [[9.99, null], [10, 'Passable'], [11.99, 'Passable'], [12, 'Assez bien'],
-  [13.99, 'Assez bien'], [14, 'Bien'], [15.99, 'Bien'], [16, 'Très bien'], [20, 'Très bien']];
+// MANDAT-16 (X5) : les bornes sont celles du contrôleur (`graduation_dossier.py`, `MENTION_TABLE`),
+// mot pour mot — l'ancienne table s'arrêtait à « Très bien » et ignorait « Excellent » (≥ 18).
+const BOUNDS = [[9.99, null], [10, 'Passable'], [11.99, 'Passable'], [12, 'Assez Bien'],
+  [13.99, 'Assez Bien'], [14, 'Bien'], [15.99, 'Bien'], [16, 'Très Bien'], [17.99, 'Très Bien'],
+  [18, 'Excellent'], [20, 'Excellent']];
 for (const [avg, expected] of BOUNDS) {
   const got = fxZ.mentionOf(avg);
   if (got !== expected) gradBad.push(avg + ' → « ' + got + ' » au lieu de « ' + expected + ' »');
 }
 const grad = fxZ.graduationDossiers({});
-for (const d of grad.items) {
-  if (d.mention !== fxZ.mentionOf(d.average)) gradBad.push(d.name + ' : mention non dérivée de sa moyenne');
+for (const d of grad.dossiers) {
+  // La mention n'est posée qu'au dossier diplômé (contrôleur) ; ailleurs elle est vide.
+  const attendue = d.decision === 'Diplômé' ? fxZ.mentionOf(d.annual_average) : null;
+  if (d.mention !== attendue) gradBad.push(d.name + ' : mention non dérivée de sa moyenne');
 }
 // ⚠️ Le cas qui prouve que « non éligible » n'est pas un refus : un dossier non
 // éligible qui n'est PAS décidé, et un dossier ajourné avec son motif.
-if (!grad.items.some((d) => !d.eligible && !d.decision)) {
+if (!grad.dossiers.some((d) => d.eligible === false && !d.decision)) {
   gradBad.push('aucun dossier non éligible en attente — la souveraineté du jury ne se montre pas');
 }
-for (const d of grad.items) {
-  const outcome = (grad.outcomes || []).find((o) => o.label === d.decision);
+for (const d of grad.dossiers) {
+  const outcome = (grad.outcomes || []).find((o) => o.decision === d.decision);
   if (outcome && outcome.needs_reason && !d.decision_reason) {
     gradBad.push(d.name + ' : décision « ' + d.decision + ' » sans motif, alors qu’il est exigé');
   }
@@ -1619,7 +1621,15 @@ for (const d of grad.items) {
     gradBad.push(d.name + ' : présenté éligible avec une condition non remplie');
   }
 }
-if (!grad.jury.members.some((m) => m.role === 'Présidence')) gradBad.push('le jury n’a pas de présidence (Art. 46)');
+for (const d of grad.dossiers.filter((x) => x.jury.opened)) {
+  if (!d.jury.members.some((m) => m.seat.startsWith('Présidence'))) gradBad.push(d.name + ' : jury sans présidence (Art. 46)');
+}
+// Ce que le dossier ne garde pas ne se présente pas (le simulacre portait finances et certificat).
+for (const d of grad.dossiers) {
+  for (const c of d.conditions) {
+    if (/financ|certificat/i.test(c.label)) gradBad.push(d.name + ' : condition « ' + c.label + ' » que le dossier ne garde pas');
+  }
+}
 check('la mention se dérive aux bornes exactes, et l’éligibilité ne décide rien', gradBad,
   BOUNDS.length + ' bornes éprouvées · ' + grad.count + ' dossiers');
 
@@ -2425,6 +2435,24 @@ check('toute prop passée à un composant existe à son defineProps',
   if (!seen(bad)) probe.push('une balise non importée passerait');
   if (seen(good)) probe.push('une balise importée serait accusée');
   check('le contrôle des balises attrape le faux et laisse passer le juste', probe);
+}
+
+/**
+ * MANDAT-16 (D-RECETTE-ETAT-VIDE-01) : LE REPÈRE DES ÉTATS QUE LA RECETTE COMPTE.
+ *
+ * La recette 24 × 7 de MANDAT-14 a rendu 168/168 avec trois écrans vides en mode branché : elle ne comptait comme
+ * vide qu'une page sans titre. `L4E/recette-gestion.mjs` compte désormais les blocs d'état par leur repère
+ * `data-etat` (« chargement », « vide », « erreur ») — un repère perdu rendrait la recette aveugle sans un mot.
+ */
+{
+  const src = read(join(SRC, 'components/internal/BlockState.vue'));
+  const marks = (s) => [['loading', 'chargement'], ['empty', 'vide'], ['error', 'erreur']]
+    .filter(([state, mark]) => !new RegExp(`v-(?:else-)?if="state === '${state}'"\\s+data-etat="${mark}"`).test(s))
+    .map(([state, mark]) => `l’état « ${state} » n’a pas data-etat="${mark}"`);
+  check('chaque état de BlockState porte son repère data-etat (lu par la recette)', marks(src));
+  // Éprouvé : sans le repère, le contrôle accuse.
+  const sans = src.replace(/\s+data-etat="vide"/, '');
+  check('le contrôle des repères accuse un état vide sans repère', marks(sans).length === 1 ? [] : ['il ne l’accuse pas']);
 }
 
 /**

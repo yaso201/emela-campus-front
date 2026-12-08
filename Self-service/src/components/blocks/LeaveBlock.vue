@@ -9,6 +9,10 @@ import BlockError from '@/components/ui/BlockError.vue';
 
 const leaveData = useFrappeCall('portal_app.api.cockpit.get_leave_summary');
 
+// MANDAT-16 (D-ACCUEIL-EMPLOYE-CONGES-01, M02 §35 arbitré le 08/12) : à MES-1, les congés vivent sur le bench de
+// gestion ; le serveur du campus ne les lit pas (`available: false`) et rend la phrase à dire. L'écran la montre,
+// sans erreur, sans solde ni lien de demande qui mèneraient ailleurs. La lecture inter-bench vient avec MES-2.
+const indisponible = computed(() => leaveData.data?.available === false);
 const balance = computed(() => leaveData.data?.leave_balance || []);
 const nextLeave = computed(() => leaveData.data?.upcoming_leaves?.[0] || null);
 const pendingCount = computed(() => leaveData.data?.pending_count || 0);
@@ -34,6 +38,10 @@ function progressPercent(item) {
       :message="leaveData.error.message || 'Erreur réseau'"
       :retry="() => leaveData.reload()"
     />
+
+    <div v-else-if="indisponible" class="bg-white rounded-lg border border-ln-gray-200 p-4">
+      <p class="text-sm text-ln-gray-700">{{ leaveData.data.message }}</p>
+    </div>
 
     <div v-else class="bg-white rounded-lg border border-ln-gray-200 p-4">
       <div v-if="balance.length" class="flex flex-col gap-3">

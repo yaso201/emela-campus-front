@@ -235,94 +235,9 @@ export function documentRequest(params = {}) {
 
 /* ══════════════ GRAPPE 9 · CLÔTURE D'ANNÉE ══════════════ */
 
-/**
- * DEUX PANNEAUX SÉPARÉS, ET C'EST TOUTE LA CONCEPTION DE CET ÉCRAN.
- *
- *   — les ANOMALIES : ce qui aurait dû être réglé avant la clôture. Rien
- *     n'empêche de clore, mais clore avec une anomalie EXIGE UN MOTIF ;
- *   — les CONTINUATIONS : ce qui survit à la clôture PAR CONCEPTION. Ni anomalie,
- *     ni retard, et donc AUCUN MOTIF.
- *
- * ⚠️ Les mélanger produirait l'une des deux fautes symétriques : exiger un motif
- * pour une procédure disciplinaire qui court normalement, ou laisser clore sans un
- * mot sur trois dossiers sans décideur. `requires_reason` est porté par la donnée
- * pour que l'écran ne puisse pas se tromper de panneau.
- */
-export function yearClosure(params = {}) {
-  const anomalies = [
-    { key: 'deliberations', label: 'Délibérations', ok: true, requires_reason: true,
-      detail: '28 délibérations tenues sur 28. Aucun jury en attente.',
-      status: 'valide', status_label: 'Complet', route: null },
-    { key: 'grades', label: 'Notes en contrôle', ok: true, requires_reason: true,
-      detail: 'Aucune note en attente de validation.',
-      status: 'valide', status_label: 'Complet', route: 'grades' },
-    { key: 'no_decider', label: '3 dossiers en attente d’un autre décideur', ok: false,
-      requires_reason: true,
-      detail: 'Instruits par la personne qui devait décider. Ils ne figurent dans aucune '
-        + 'file ordinaire — cette ligne est le seul endroit où la clôture les rencontre.',
-      status: 'anomalie', status_label: 'Anomalie', route: 'awaiting-decider' },
-  ];
-  const continuations = [
-    { key: 'finding', label: '1 contrat de remédiation sans constat', requires_reason: false,
-      detail: 'Un constat n’est pas une décision académique : il reste posable après la '
-        + 'clôture. Le moment où il manquait vraiment était le jury.',
-      status: 'propose', status_label: 'Continuation', route: 'council-preconisations' },
-    { key: 'discipline', label: '2 procédures disciplinaires en cours', requires_reason: false,
-      detail: 'Dont une suspendue par appel depuis le 4 août. Leurs effets courent selon '
-        + 'leur propre calendrier, au-delà de la clôture.',
-      status: 'propose', status_label: 'Continuation', route: 'dossiers' },
-    { key: 'documents', label: '6 demandes de documents en attente', requires_reason: false,
-      detail: 'Elles resteront traitables après la clôture — un relevé d’année close s’émet.',
-      status: 'propose', status_label: 'Continuation', route: 'documents' },
-  ];
-  const base = {
-    year_label: '2026-2027', opened_on: '1er juillet 2026', jury_on: '28 juillet 2027',
-    students: 1842, next_year_label: '2027-2028', next_year_opened_on: '1er juillet 2027',
-    produces: [
-      { on: true, label: 'Les notes, résultats et décisions de l’année deviennent définitifs',
-        detail: 'Plus aucune saisie, aucune modification, aucune délibération sur 2026-2027.' },
-      { on: true, label: 'Les documents restent émettables',
-        detail: 'Relevés et attestations d’une année close s’émettent normalement.' },
-      { on: false, label: 'Les procédures disciplinaires en cours ne s’arrêtent pas',
-        detail: 'Une suspension, un appel, une reprise continuent de courir selon leur propre calendrier.' },
-      { on: false, label: 'Aucun étudiant n’est inscrit, réinscrit ni exclu par la clôture',
-        detail: 'L’inscription en 2027-2028 est un acte distinct, déjà ouvert depuis le 1er juillet.' },
-    ],
-    previous: {
-      year_label: '2025-2026', closed_on: '14 août 2026', closed_by: 'R. Dossou-Yovo, direction',
-      reopened: true,
-      journal: [
-        { date: '3 oct. 2026', lead: 'Réouverture',
-          text: 'par R. Dossou-Yovo — « Erreur de saisie sur la délibération de M1 SI : '
-            + 'deux notes de rattrapage omises. »' },
-        { date: '3 oct. 2026', lead: '',
-          text: 'Délibération M1 SI rouverte, deux décisions modifiées' },
-        { date: '9 oct. 2026', lead: 'Nouvelle clôture', text: 'par R. Dossou-Yovo' },
-      ],
-    },
-  };
-  if (params.__empty) {
-    return { ...base, anomalies: [], continuations: [], open_anomalies: 0, requires_reason: false };
-  }
-  const open = anomalies.filter((a) => !a.ok);
-  // MANDAT-14 (G-M5, C10) : `?etat=anticipee` — le second semestre court encore. Forme de get_year_status :
-  // `running_terms` [{academic_term, term_end_date}] et `early_closure` (le dernier acte est-il anticipé).
-  // `location` n'existe pas sous Node (l'audit exécute les fixtures) : l'état par défaut, alors.
-  const anticipee = typeof location !== 'undefined'
-    && new URLSearchParams(location.search).get('etat') === 'anticipee';
-  return {
-    ...base,
-    anomalies,
-    continuations,
-    open_anomalies: open.length,
-    // ⚠️ DÉRIVÉ, jamais déclaré : le motif est exigé parce qu'une anomalie
-    // subsiste. Un drapeau posé à la main divergerait de la liste qui le justifie.
-    requires_reason: open.length > 0,
-    running_terms: anticipee ? [{ academic_term: '2026-2027 (S2)', term_end_date: '2027-07-31' }] : [],
-    early_closure: false,
-    ...(anticipee ? { jury_on: '28 juin 2027 (S2 délibéré par anticipation)' } : {}),
-  };
-}
+// MANDAT-16 (G-E6, D-FRONT-CLOTURE-LECTURE-01) : la clôture ne montre plus que ce que `get_year_status` rend. Les
+// anomalies, continuations et « ce que la clôture produit » de cette fixture, que personne ne calcule, sont retirés ;
+// la forme du serveur vit dans `fixtures-l4e.js` (`yearStatus`, `reopenYear`).
 
 /* ══════════════ GRAPPE 10 · DIPLOMATION ══════════════ */
 
@@ -335,13 +250,16 @@ export function yearClosure(params = {}) {
  * au dossier, pas une conclusion.
  *
  * ⚠️ ET LA MENTION EST UN DÉRIVÉ IMPOSÉ (Art. 49) : bornes exactes, aucun arrondi,
- * absente sous 10,00. Elle s'affiche, elle ne se saisit jamais. Elle est donc
- * calculée ici, à côté de la moyenne dont elle dépend.
+ * absente sous 10,00. Elle s'affiche, elle ne se saisit jamais. Le contrôleur la
+ * pose au dossier DIPLÔMÉ (`graduation_dossier.py`, `MENTION_TABLE`) ; ailleurs elle
+ * est vide. MANDAT-16 (X5) : la table de ce simulacre s'arrêtait à « Très bien » et
+ * n'avait pas « Excellent » (≥ 18) — elle est celle du contrôleur, mot pour mot.
  */
 const MENTIONS = [
-  { from: 16, label: 'Très bien' },
+  { from: 18, label: 'Excellent' },
+  { from: 16, label: 'Très Bien' },
   { from: 14, label: 'Bien' },
-  { from: 12, label: 'Assez bien' },
+  { from: 12, label: 'Assez Bien' },
   { from: 10, label: 'Passable' },
 ];
 
@@ -352,116 +270,172 @@ export function mentionOf(average) {
   return hit ? hit.label : null;
 }
 
-const DOSSIERS = [
-  { name: 'DIP-2027-0041', student: 'ETU-22-0007', student_name: 'Aline Hounkpè',
-    program_label: 'L3 Génie logiciel', average: 15.82,
-    conditions: [
-      { label: 'Crédits du cursus acquis', value: '180 / 180', met: true },
-      { label: 'Certificat de licence (Art. 45.2)', value: 'Délivré le 3 juillet', met: true },
-      { label: 'Examens nationaux', value: 'Attestés le 8 juillet par A. Kponou', met: true,
-        note: 'Attestation tracée — un INPUT, jamais un calcul.' },
-      { label: 'Situation financière', value: 'Soldée', met: true },
-    ],
-    eligible: true, decision: 'Diplômé', decided_on: '28 juillet', decided_by: 'Direction',
-    decision_reason: null, felicitations: true,
-    felicitations_note: 'Acte du jury (49.1). La condition calculable — moyenne ≥ 16 — est '
-      + 'atteinte ; ce que le système ne sait pas, c’est le comportement en cursus.',
-    documents: [
-      { kind: 'Attestation de réussite', due: '15 jours', issued_on: '30 juillet',
-        registry: 'ATR-2027-0041', code: 'ATR-9K21-7DMB' },
-      { kind: 'Diplôme', due: '3 mois', issued_on: null, registry: null, code: null },
-    ],
-    status: 'valide', status_label: 'Diplômée' },
-  { name: 'DIP-2027-0042', student: 'ETU-22-0019', student_name: 'Kossi Amoussou',
-    program_label: 'L3 Génie logiciel', average: 11.40,
-    conditions: [
-      { label: 'Crédits du cursus acquis', value: '174 / 180', met: false,
-        note: 'UE 5.4 non acquise, 6 crédits manquants.' },
-      { label: 'Certificat de licence (Art. 45.2)', value: 'Non délivré', met: false },
-      { label: 'Examens nationaux', value: 'Attestés le 8 juillet par A. Kponou', met: true },
-      { label: 'Situation financière', value: 'Soldée', met: true },
-    ],
-    eligible: false, decision: 'Ajourné', decided_on: '28 juillet', decided_by: 'Direction',
-    decision_reason: 'Six crédits manquants sur l’unité 5.4. Nouvelle présentation à la '
-      + 'session de rattrapage de septembre.',
-    felicitations: false, felicitations_note: null,
-    documents: [], status: 'incomplete', status_label: 'Ajourné · nouvelle présentation' },
-  { name: 'DIP-2027-0043', student: 'ETU-22-0033', student_name: 'Bénédicte Zinsou',
-    program_label: 'M2 Systèmes d’information', average: 13.05,
-    conditions: [
-      { label: 'Crédits du cursus acquis', value: '120 / 120', met: true },
-      { label: 'Certificat de master (Art. 45.2)', value: 'Délivré le 5 juillet', met: true },
-      { label: 'Examens nationaux', value: 'Non attestés', met: false,
-        note: 'L’attestation est un INPUT tracé : sans elle, la condition n’est pas remplie — '
-          + 'et elle ne se déduit d’aucune note.' },
-      { label: 'Situation financière', value: 'Soldée', met: true },
-    ],
-    eligible: false, decision: null, decided_on: null, decided_by: null,
-    decision_reason: null, felicitations: false, felicitations_note: null,
-    documents: [], status: 'non_eligible', status_label: 'Présenté non éligible' },
-  { name: 'DIP-2027-0044', student: 'ETU-22-0058', student_name: 'Firmin Adjovi',
-    program_label: 'L3 Génie logiciel', average: 12.60,
-    conditions: [
-      { label: 'Crédits du cursus acquis', value: '180 / 180', met: true },
-      { label: 'Certificat de licence (Art. 45.2)', value: 'Délivré le 3 juillet', met: true },
-      { label: 'Examens nationaux', value: 'Attestés le 8 juillet par A. Kponou', met: true },
-      { label: 'Situation financière', value: 'Soldée', met: true },
-    ],
-    eligible: true, decision: null, decided_on: null, decided_by: null,
-    decision_reason: null, felicitations: false, felicitations_note: null,
-    documents: [], status: 'a_decider', status_label: 'Éligible · au jury' },
+/**
+ * MANDAT-16 (X5, D-FRONT-DIPLOMATION-LECTURE-01) — LA FORME DE `list_graduation_dossiers`.
+ *
+ * Ce que ce simulacre portait et que le dossier ne garde nulle part est retiré : la
+ * « situation financière » et le « certificat de licence » (aucun champ, aucune
+ * condition de `_compute_eligibility`), le jury nommé et daté d'une session (le jury
+ * est celui DU dossier, sans date d'ouverture gardée), la condition des félicitations
+ * à 16 (le service dit 18). Les conditions sont celles que le dossier garde : crédits
+ * (avec les crédits reconnus), semestres validés, MHC validés, et, pour une licence,
+ * les examens nationaux attestés.
+ */
+const SEATS = {
+  presidence: 'Présidence (directeur de l\'institution)',
+  de: 'Directeur des Études',
+  rf: 'Responsable de formation',
+};
+const JURY = [
+  { seat: SEATS.presidence, user: 'direction@lanem.bj', person: 'R. Dossou-Yovo' },
+  { seat: SEATS.de, user: 'e.gbaguidi@lanem.bj', person: 'Étienne Gbaguidi' },
+  { seat: SEATS.rf, user: 'm.lawson@lanem.bj', person: 'Marie Lawson' },
 ];
 
-/**
- * `list_graduation_dossiers(...)` · `get_graduation_dossier(name)` — 🟡 les
- * fonctions sont annoncées existantes (carte P-06), leur chemin d'exposition non.
- *
- * ⚠️ LE JURY EST UNE COMPOSITION, pas un bouton (Art. 46) : une présidence, un
- * directeur des études, au moins un responsable de formation. `jury.complete` vient
- * du serveur — l'écran ne recompte pas une règle de quorum.
- */
-export function graduationDossiers(params = {}) {
-  const base = {
-    program_label: 'Toutes filières', year_label: '2026-2027',
-    jury: {
-      name: 'JURY-DIP-2027', opened_on: '28 juillet 2027', complete: true,
-      members: [
-        { role: 'Présidence', person: 'R. Dossou-Yovo, direction' },
-        { role: 'Directeur des études', person: 'S. Kouassi' },
-        { role: 'Responsable de formation', person: 'M. Lawson — Génie logiciel' },
-        { role: 'Responsable de formation', person: 'E. Gbaguidi — Systèmes d’information' },
-      ],
-      rule: 'Une présidence, un directeur des études, au moins un responsable de formation.',
-    },
-    outcomes: [
-      { key: 'diplome', label: 'Diplômé', needs_reason: false,
-        note: 'Sur un dossier non éligible, la décision reste possible : elle devient une '
-          + 'indulgence, et le motif devient obligatoire.' },
-      { key: 'ajourne', label: 'Ajourné', needs_reason: true,
-        note: 'Motif et délai de nouvelle présentation.' },
-      { key: 'non_attribue', label: 'Non attribué', needs_reason: true, note: 'Motif obligatoire.' },
-    ],
-  };
-  if (params.__empty) return { ...base, count: 0, decided: 0, items: [] };
-  let rows = DOSSIERS;
-  if (params.state === 'pending') rows = rows.filter((r) => !r.decision);
+/** Les conditions de l'Art. 45, rédigées comme le serveur les rédige (`_graduation_conditions`). */
+function conditionsOf(r) {
+  if (r.status === 'Brouillon') return [];
+  const out = [
+    { label: 'Crédits du cursus acquis', value: r.credits_earned + ' / ' + r.required_credits,
+      met: r.credits_earned >= r.required_credits,
+      note: r.credits_recognized ? 'Dont ' + r.credits_recognized + ' reconnus par la commission (Art. 42.14).' : null },
+    { label: 'Tous les semestres du cursus validés', value: r.all_semesters_validated ? 'Oui' : 'Non',
+      met: r.all_semesters_validated, note: null },
+    { label: 'Modules hors crédits obligatoires validés', value: r.all_mhc_validated ? 'Oui' : 'Non',
+      met: r.all_mhc_validated, note: null },
+  ];
+  if (r.national_exam_required) {
+    out.push({ label: 'Examens nationaux (Art. 45.1)',
+      value: r.exam_attested_on ? 'Attestés le ' + r.exam_attested_on + ' par Aïcha Kponou' : 'Non attestés',
+      met: !!r.exam_attested_on,
+      note: 'Attestation saisie et tracée : une donnée, jamais un calcul.' });
+  }
+  return out;
+}
+
+const STATUS_LABEL = {
+  Brouillon: () => 'Brouillon · éligibilité à présenter',
+  'Présenté': (r) => 'Présenté ' + (r.eligibility_met ? 'éligible' : 'non éligible') + ' · jury à ouvrir',
+  'En jury': (r) => 'Au jury · ' + (r.eligibility_met ? 'éligible' : 'non éligible'),
+  'Ajourné': () => 'Ajourné · nouvelle présentation',
+  'Non-attribué': () => 'Non attribué',
+  'Émis': () => 'Diplômé · diplôme émis',
+  'Diplômé': () => 'Diplômé · émission à suivre',
+};
+const DECIDED = ['Diplômé', 'Ajourné', 'Non-attribué', 'Émis'];
+
+/** Une ligne de la lecture, à partir de ce que le dossier garde. */
+function row(r) {
+  const presented = r.status !== 'Brouillon';
+  const opened = ['En jury', ...DECIDED].includes(r.status);
   return {
-    ...base,
-    count: DOSSIERS.length,
-    decided: DOSSIERS.filter((r) => r.decision).length,
-    eligible: DOSSIERS.filter((r) => r.eligible).length,
-    items: rows.map((r) => ({ ...r, mention: mentionOf(r.average) })),
+    name: r.name, student: r.student, student_name: r.student_name,
+    program: r.program, program_label: r.program_label,
+    status: r.status, status_label: STATUS_LABEL[r.status](r),
+    presented, presented_on: presented ? r.presented_on : null,
+    eligibility_as_of: presented ? r.as_of : null,
+    eligibility_met: !!r.eligibility_met, eligible: presented ? !!r.eligibility_met : null,
+    conditions: conditionsOf(r),
+    credits_earned: r.credits_earned, required_credits: r.required_credits,
+    annual_average: presented ? r.annual_average : null,
+    mention: ['Diplômé', 'Émis'].includes(r.status) ? mentionOf(r.annual_average) : null,
+    decision: DECIDED.includes(r.status) ? (r.status === 'Émis' ? 'Diplômé' : r.status) : null,
+    decided_on: r.decided_on || null, decided_by: r.decided_on ? 'direction@lanem.bj' : null,
+    decided_by_name: r.decided_on ? 'R. Dossou-Yovo' : null,
+    decision_reason: r.decision_reason || null, adjournment_deadline: r.adjournment_deadline || null,
+    felicitations: !!r.felicitations_on,
+    felicitations_note: r.felicitations_on
+      ? 'Acte du jury (Art. 49.1), le ' + r.felicitations_on + ' par R. Dossou-Yovo. La condition calculable — '
+        + 'moyenne ≥ 18 — ' + (r.annual_average >= 18 ? 'est atteinte' : 'n\'est pas atteinte')
+        + ' ; le parcours sans redoublement est vérifié par le jury, le système ne le connaît pas.'
+      : null,
+    documents: ['Diplômé', 'Émis'].includes(r.status) ? [
+      { kind: 'Attestation de réussite', due: '15 jours après la décision',
+        registry: r.attestation || null, code: r.attestation ? r.attestation_code : null,
+        issued_on: r.attestation ? r.attestation_on : null },
+      { kind: 'Diplôme', due: '3 mois, après l\'attestation', registry: null, code: null, issued_on: null },
+    ] : [],
+    jury: { opened, members: opened ? JURY : [] },
   };
 }
 
-/** Un nom inconnu lève : jamais un dossier voisin. */
+const DOSSIERS = [
+  { name: 'GRAD-2027-00041', student: 'ETU-22-0007', student_name: 'Aline Hounkpè',
+    program: 'L3-GL', program_label: 'L3 Génie logiciel', status: 'Diplômé',
+    credits_earned: 180, required_credits: 180, credits_recognized: 0,
+    all_semesters_validated: true, all_mhc_validated: true, national_exam_required: true,
+    exam_attested_on: '08/07/2027', eligibility_met: true, presented_on: '2027-07-10', as_of: '2027-07-28',
+    annual_average: 15.82, decided_on: '2027-07-28', felicitations_on: '28/07/2027',
+    attestation: 'ADOC-2027-00041', attestation_code: '9K217DMB', attestation_on: '2027-07-30' },
+  { name: 'GRAD-2027-00042', student: 'ETU-22-0019', student_name: 'Kossi Amoussou',
+    program: 'L3-GL', program_label: 'L3 Génie logiciel', status: 'Ajourné',
+    credits_earned: 174, required_credits: 180, credits_recognized: 6,
+    all_semesters_validated: false, all_mhc_validated: true, national_exam_required: true,
+    exam_attested_on: '08/07/2027', eligibility_met: false, presented_on: '2027-07-10', as_of: '2027-07-28',
+    annual_average: 11.4, decided_on: '2027-07-28', adjournment_deadline: '2027-09-30',
+    decision_reason: 'Six crédits manquants sur l’unité 5.4. Nouvelle présentation à la '
+      + 'session de rattrapage de septembre.' },
+  { name: 'GRAD-2027-00043', student: 'ETU-22-0033', student_name: 'Bénédicte Zinsou',
+    program: 'L3-SI', program_label: 'L3 Systèmes d’information', status: 'En jury',
+    credits_earned: 180, required_credits: 180, credits_recognized: 0,
+    all_semesters_validated: true, all_mhc_validated: true, national_exam_required: true,
+    exam_attested_on: null, eligibility_met: false, presented_on: '2027-07-10', as_of: '2027-07-20',
+    annual_average: 13.05 },
+  { name: 'GRAD-2027-00044', student: 'ETU-22-0058', student_name: 'Firmin Adjovi',
+    program: 'L3-GL', program_label: 'L3 Génie logiciel', status: 'En jury',
+    credits_earned: 180, required_credits: 180, credits_recognized: 0,
+    all_semesters_validated: true, all_mhc_validated: true, national_exam_required: true,
+    exam_attested_on: '08/07/2027', eligibility_met: true, presented_on: '2027-07-10', as_of: '2027-07-20',
+    annual_average: 12.6 },
+  { name: 'GRAD-2027-00045', student: 'ETU-22-0071', student_name: 'Rachidatou Bello',
+    program: 'L3-SI', program_label: 'L3 Systèmes d’information', status: 'Brouillon',
+    credits_earned: 0, required_credits: 0, credits_recognized: 0,
+    all_semesters_validated: false, all_mhc_validated: false, national_exam_required: false,
+    eligibility_met: false },
+].map(row);
+
+/**
+ * `list_graduation_dossiers(status?)` — la forme du serveur : `dossiers`, les
+ * décomptes sur TOUS les dossiers, les trois issues et la règle du jury.
+ *
+ * ⚠️ LE JURY EST UNE COMPOSITION, pas un bouton (Art. 46) : une présidence, un
+ * directeur des études, au moins un responsable de formation. Le contrôleur la
+ * vérifie à l'ouverture du jury ; la lecture rend le jury DU dossier, l'écran ne
+ * recompte pas la règle.
+ */
+const OUTCOMES = [
+  { decision: 'Diplômé', label: 'Diplômé', needs_reason: false, needs_deadline: false,
+    note: 'Sur un dossier non éligible, la décision reste possible : elle devient une '
+      + 'indulgence, et le motif devient obligatoire.' },
+  { decision: 'Ajourné', label: 'Ajourné', needs_reason: true, needs_deadline: true,
+    note: 'Motif obligatoire, et le délai du complément fixé par le jury.' },
+  { decision: 'Non-attribué', label: 'Non attribué', needs_reason: true, needs_deadline: false,
+    note: 'Motif obligatoire ; le recours de l\'Art. 53 reste ouvert.' },
+];
+const JURY_RULE = 'le directeur de l\'institution (présidence, un siège), le directeur des études '
+  + '(un siège) et au moins un responsable de formation.';
+
+export function graduationDossiers(params = {}) {
+  const base = { outcomes: OUTCOMES, jury_rule: JURY_RULE };
+  if (params.__empty) return { ...base, count: 0, eligible: 0, decided: 0, dossiers: [] };
+  const rows = params.status ? DOSSIERS.filter((r) => r.status === params.status) : DOSSIERS;
+  return {
+    ...base,
+    dossiers: rows,
+    count: DOSSIERS.length,
+    eligible: DOSSIERS.filter((r) => r.presented && r.eligibility_met).length,
+    decided: DOSSIERS.filter((r) => r.decision).length,
+  };
+}
+
+/** `get_graduation_dossier(name)` — un nom inconnu lève : jamais un dossier voisin. */
 export function graduationDossier(params = {}) {
   if (params.__empty) return null;
-  const row = DOSSIERS.find((r) => r.name === params.name);
-  if (!row) {
+  const found = DOSSIERS.find((r) => r.name === params.name);
+  if (!found) {
     throw Object.assign(new Error('Dossier de diplomation inconnu : ' + params.name), { code: 'NOT_FOUND' });
   }
-  return { ...row, mention: mentionOf(row.average) };
+  return found;
 }
 
 /* ══════════════ GRAPPE 11 · ATTRIBUTION DES RÔLES ══════════════ */
