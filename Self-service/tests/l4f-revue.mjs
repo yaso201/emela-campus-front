@@ -30,12 +30,24 @@
 //   s'ouvre sous l'adresse d'une autre ;
 // - H2 (AC-02) : un acte refusé de la page papier (scan, impression, envoi) se dit en « Action refusée », sans
 //   rechargement ; « Réessayer », qui recharge la feuille et remplace la ressaisie, ne sert qu'aux lectures.
+//
+// Les bas, sur les fichiers du lot :
+// - AC-15 : aucun jeton de couleur hors de la palette (`ln-blue-500` n'existe pas : bordure grise, anneau de focus
+//   par défaut, survol sans effet) ;
+// - AC-16 : aucune couleur de la palette par défaut de Tailwind (`bg-red-50`…) : les jetons `ln-*` ;
+// - AC-17 : la carte d'état de « Mon code PIN » dit « Mon code PIN : actif », pas « actif » seul ;
+// - AC-18 : le succès de la ressaisie papier est la phrase du serveur, sans statut anglais de la consolidation ;
+// - AC-19 = CR-15 : les refus anglais connus de Frappe (introuvable, document modifié, doublon, jeton de session,
+//   droit sans phrase française) se disent en français ;
+// - AC-21 : une page que la porte n'arrive pas à charger le dit, et propose « Recharger » ; pendant le chargement, un
+//   squelette.
 //   Exécution : `node --test tests/l4f-*.mjs`
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as format from '../src/components/attendance/format.js';
+import { refusalSentence } from '../src/components/attendance/api.js';
 
 const page = (name) => readFileSync(new URL(`../src/pages/${name}`, import.meta.url), 'utf8');
 const LEAVES = 'AttendanceLeavesPage.vue';
@@ -200,4 +212,92 @@ test('H2 : un acte refusé de la page papier se dit sans « Réessayer » ni rec
   const alerte = g.match(/<AlertBlock\b[^>]*\bv-if="actionError"[^>]*>/);
   assert.ok(alerte, 'aucune alerte pour un acte refusé');
   assert.doesNotMatch(alerte[0], /action-label|on-action|:retry/, 'l’acte refusé offre « Réessayer »');
+});
+
+// ── Les bas ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const FICHIERS_DU_LOT = [
+  'components/attendance/AttendancePageGate.vue',
+  'pages/AttendanceLeavesPage.vue',
+  'pages/AttendanceThresholdsPage.vue',
+  'pages/AttendanceCorrectionsPage.vue',
+  'pages/AttendancePaperPage.vue',
+  'pages/TeacherPinForm.vue',
+];
+
+/** Les nuances d'une couleur de la palette (`tailwind.config.js`), par exemple `ln-blue` → {50, 100, …}. */
+function nuances(couleur) {
+  const config = readFileSync(new URL('../tailwind.config.js', import.meta.url), 'utf8');
+  const bloc = config.match(new RegExp(`'${couleur}':\\s*\\{([^}]*)\\}`));
+  assert.ok(bloc, `${couleur} absent de la palette`);
+  return new Set([...bloc[1].matchAll(/(\d+):/g)].map(([, n]) => n));
+}
+
+test('AC-15 : les fichiers du lot n’emploient que les nuances de la palette', () => {
+  for (const couleur of ['ln-blue', 'ln-gray']) {
+    const palette = nuances(couleur);
+    for (const fichier of FICHIERS_DU_LOT) {
+      for (const [jeton, n] of composant(fichier).matchAll(new RegExp(`${couleur}-(\\d+)`, 'g'))) {
+        assert.ok(palette.has(n), `${fichier} : ${jeton} n’est pas dans la palette`);
+      }
+    }
+  }
+});
+
+test('AC-16 : les fichiers du lot n’emploient pas la palette par défaut de Tailwind', () => {
+  const defaut = /\b(?:bg|text|border|ring)-(?:red|green|blue|yellow|gray|amber|slate|emerald|orange|rose|sky|indigo)-\d{2,3}\b/;
+  for (const fichier of FICHIERS_DU_LOT) {
+    assert.doesNotMatch(composant(fichier), defaut, `${fichier} : une couleur hors des jetons ln-*`);
+  }
+});
+
+test('AC-17 : la carte d’état du PIN dit « Mon code PIN : » et l’état', () => {
+  const g = gabarit(page('TeacherPinForm.vue'));
+  const carte = g.slice(g.indexOf('data-pin-etat'));
+  assert.match(carte, /Mon code PIN :\s*\{\{\s*pinStatus\.status_label/, 'l’état du PIN s’affiche seul');
+});
+
+test('AC-18 : le succès de la ressaisie papier est la phrase du serveur', () => {
+  const c = corps(script(page(PAPIER)), 'submitRows');
+  assert.doesNotMatch(c, /consolidation\??\.status/, 'le message compose le statut anglais de la consolidation');
+  assert.match(c, /success\.value\s*=\s*result\??\.message/, 'le message du succès ne vient pas du serveur');
+});
+
+/** Un message Frappe tel que `frappe.throw` le range : une liste JSON de messages eux-mêmes en JSON. */
+const serveur = (...messages) => JSON.stringify(messages.map((message) => JSON.stringify({ message })));
+
+test('AC-19 = CR-15 : les refus anglais connus de Frappe se disent en français', () => {
+  const cas = [
+    [404, 'DoesNotExistError', 'Attendance Session ATT-0001 introuvable', /n’existe pas ou plus/],
+    [404, 'DoesNotExistError', 'Attendance Session ATT-0001 not found', /n’existe pas ou plus/],
+    [417, 'TimestampMismatchError', 'Document has been modified after you have opened it. Please refresh.', /a changé/],
+    [409, 'DuplicateEntryError', 'Duplicate entry for Teacher PIN', /existe déjà/],
+    [400, 'CSRFTokenError', 'Requête Invalide', /rechargez la page/],
+    [403, 'PermissionError', 'Not permitted', /n’a pas le droit/],
+    [403, 'PermissionError', 'Insufficient Permission for Attendance Session', /n’a pas le droit/],
+  ];
+  for (const [status, exc_type, message, attendu] of cas) {
+    const phrase = refusalSentence(status, { exc_type, _server_messages: serveur(message) });
+    assert.match(phrase, attendu, `${exc_type} : ${phrase}`);
+    assert.doesNotMatch(phrase, /Attendance|Document has|Duplicate|Not permitted|Insufficient|Invalide|not found/,
+      `${exc_type} : la phrase anglaise passe telle quelle`);
+  }
+});
+
+test('AC-19 : un refus français du serveur reste sa phrase, même un refus de droit', () => {
+  const phrase = 'Un enseignant lit la présence des étudiants de ses groupes seulement.';
+  assert.equal(refusalSentence(403, { exc_type: 'PermissionError', _server_messages: serveur(phrase) }), phrase);
+  assert.equal(refusalSentence(417, { exc_type: 'ValidationError', _server_messages: serveur('Séance close.') }),
+    'Séance close.');
+});
+
+test('AC-21 : la porte dit qu’une page n’a pas pu se charger, et propose de recharger', () => {
+  const s = script(composant('components/attendance/AttendancePageGate.vue'));
+  assert.match(s, /defineAsyncComponent\(\{[^}]*\bloader:\s*load\b/, 'la page se charge sans options');
+  assert.match(s, /defineAsyncComponent\(\{[^}]*\berrorComponent:\s*\w+/, 'aucun état d’erreur au chargement');
+  assert.match(s, /defineAsyncComponent\(\{[^}]*\bloadingComponent:\s*\w+/, 'aucun état de chargement');
+  const erreur = composant('components/attendance/AttendancePageLoadError.vue');
+  assert.match(erreur, /Recharger/, 'l’état d’erreur ne propose pas de recharger');
+  assert.match(erreur, /location\.reload\(\)/, '« Recharger » ne recharge pas');
+  assert.match(erreur, /n’a pas pu se charger/, 'l’état d’erreur ne dit pas sa phrase');
 });
