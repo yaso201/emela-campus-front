@@ -6,6 +6,7 @@ import BlockError from '@/components/ui/BlockError.vue';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
+import { callAttendanceApi } from '@/components/attendance/api.js';
 
 const filters = reactive({
   status: 'Open',
@@ -41,38 +42,9 @@ const typeOptions = [
 
 onMounted(loadDashboard);
 
+// MANDAT-18 (E4) : l'appelant unique — un refus se dit en une phrase, jamais `_server_messages` ni `exc`.
 async function callApi(method, params = {}) {
-  const formData = new URLSearchParams();
-  Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined && value !== null && String(value).trim() !== '') {
-      formData.append(key, value);
-    }
-  });
-
-  const response = await fetch(`/api/method/${method}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      'X-Frappe-CSRF-Token': window.csrf_token || '',
-      Accept: 'application/json',
-    },
-    body: formData.toString(),
-    credentials: 'same-origin',
-  });
-  const text = await response.text();
-  let payload = {};
-  if (text) {
-    try {
-      payload = JSON.parse(text);
-    } catch {
-      payload = { message: text };
-    }
-  }
-  if (!response.ok) {
-    const message = payload?._server_messages || payload?.exc || payload?.message || `HTTP ${response.status}`;
-    throw new Error(Array.isArray(message) ? message.join(' ') : String(message));
-  }
-  return Object.prototype.hasOwnProperty.call(payload, 'message') ? payload.message : payload;
+  return (await callAttendanceApi(method, params)) ?? {};
 }
 
 async function loadDashboard() {

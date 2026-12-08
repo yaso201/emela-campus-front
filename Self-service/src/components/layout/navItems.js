@@ -5,11 +5,18 @@
 // `profiles` ne peut que RESTREINDRE (choix de présentation : le planning n'est au menu que
 // de l'étudiant et de l'enseignant), jamais élargir. `tests/navigation-contracts.mjs` le prouve
 // pour chaque profil, et refuse une liste `profiles` qui déborde de la garde.
-import { findStaticRoute, routeAdmits } from '../../router/routes.js';
+//
+// MANDAT-18 (E4, Q5, Q6) : une entrée de présences (`attendancePage`) ne s'affiche que si le SERVEUR ouvre sa page au
+// compte (`components/attendance/access.js` : rôle et réglage `pilotage_pages_enabled`). En janvier : Absences
+// justifiées, Corrections, Présences papier, Seuils d'absence ; les indicateurs et les cinq pages de pilotage après
+// MES-1. `tests/navigation-contracts.mjs` prouve l'inverse de P8 : une page fermée n'est jamais au menu.
+import { findStaticRoute, routeAdmits, ATTENDANCE_PROFILES } from '../../router/routes.js';
+import { attendancePageOpen } from '../attendance/access.js';
 
 // DEC-366 (MANDAT-14, X8, E-M11) : `dossier` — l'étudiant à accès réduit ; son menu : Accueil, Mes démarches,
 // Documents, Notifications, Mon compte, Support.
 const ALL = ['student', 'dossier', 'instructor', 'director', 'candidate', 'generic', 'employee'];
+const PRESENCES = ATTENDANCE_PROFILES;
 
 /** Menu latéral (bureau) et menu en surimpression (téléphone). */
 export const SIDE_NAV_ITEMS = [
@@ -25,17 +32,17 @@ export const SIDE_NAV_ITEMS = [
   { to: '/modules', label: 'Mes modules', icon: 'file-text', profiles: ['instructor'] },
   { to: '/hours', label: 'Mes heures', icon: 'calendar', profiles: ['instructor'] },
   { to: '/insights', label: 'Pilotage', icon: 'bar-chart', profiles: ['director'] },
-  { to: '/attendance-paper', label: 'Présences papier', icon: 'file-text', profiles: ['instructor', 'director', 'generic', 'employee'] },
-  // P8 : la garde n'admet que le directeur ; « generic » et « employee » étaient renvoyés à l'accueil sans un mot.
-  { to: '/attendance-kpis', label: 'Indicateurs de présence', icon: 'bar-chart', profiles: ['director'] },
   // P16 (PC1B) : les libellés en français (« Leaves », « PDF attendance » ne s'affichent plus).
-  { to: '/attendance-corrections', label: 'Corrections de présence', icon: 'file-text', profiles: ['student', 'instructor', 'director', 'generic', 'employee'] },
-  { to: '/attendance-leaves', label: 'Absences justifiées', icon: 'file-text', profiles: ['student', 'director', 'generic', 'employee'] },
-  { to: '/attendance-antifraud', label: 'Revue antifraude', icon: 'shield-alert', profiles: ['director', 'generic', 'employee'] },
-  { to: '/attendance-sync-anomalies', label: 'Anomalies de synchronisation', icon: 'refresh-cw', profiles: ['director', 'generic', 'employee'] },
-  { to: '/attendance-pdfs', label: 'Feuilles de présence', icon: 'file-text', profiles: ['student', 'instructor', 'director', 'generic', 'employee'] },
-  { to: '/attendance-compliance', label: 'Conformité des présences', icon: 'shield-check', profiles: ['director', 'generic', 'employee'] },
-  { to: '/attendance-observability', label: 'Santé des présences', icon: 'activity', profiles: ['director', 'generic', 'employee'] },
+  { to: '/attendance-leaves', label: 'Absences justifiées', icon: 'file-text', profiles: PRESENCES, attendancePage: 'leaves' },
+  { to: '/attendance-corrections', label: 'Corrections de présence', icon: 'file-text', profiles: PRESENCES, attendancePage: 'corrections' },
+  { to: '/attendance-paper', label: 'Présences papier', icon: 'file-text', profiles: PRESENCES, attendancePage: 'paper' },
+  { to: '/attendance-thresholds', label: 'Seuils d’absence', icon: 'bar-chart', profiles: PRESENCES, attendancePage: 'thresholds' },
+  { to: '/attendance-kpis', label: 'Indicateurs de présence', icon: 'bar-chart', profiles: PRESENCES, attendancePage: 'kpis' },
+  { to: '/attendance-antifraud', label: 'Revue antifraude', icon: 'shield-alert', profiles: PRESENCES, attendancePage: 'antifraud' },
+  { to: '/attendance-sync-anomalies', label: 'Anomalies de synchronisation', icon: 'refresh-cw', profiles: PRESENCES, attendancePage: 'sync_anomalies' },
+  { to: '/attendance-pdfs', label: 'Feuilles de présence', icon: 'file-text', profiles: PRESENCES, attendancePage: 'pdfs' },
+  { to: '/attendance-compliance', label: 'Conformité des présences', icon: 'shield-check', profiles: PRESENCES, attendancePage: 'compliance' },
+  { to: '/attendance-observability', label: 'Santé des présences', icon: 'activity', profiles: PRESENCES, attendancePage: 'observability' },
   { to: '/support', label: 'Support', icon: 'help-circle', profiles: ALL },
   { to: '/notifications', label: 'Notifications', icon: 'bell', profiles: ALL },
   { to: '/account', label: 'Mon compte', icon: 'user', profiles: ALL },
@@ -78,6 +85,7 @@ export function navItemsFor(items, profile, { canAccessDesk = false } = {}) {
     return Boolean(route)
       && item.profiles.includes(profile)
       && routeAdmits(route, profile)
+      && (!item.attendancePage || attendancePageOpen(item.attendancePage))
       && (!item.requiresDesk || canAccessDesk);
   });
 }

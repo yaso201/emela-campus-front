@@ -1,679 +1,555 @@
 <script setup>
+// « Absences justifiées » — MANDAT-18 (E1, DEC-369, DEC-372). UNE SEULE VOIE : `Absence Justification`.
+// L'étudiant : ses absences à justifier (échéance du serveur), ses demandes et leur état, deux dépôts (« Absence
+// prévue », « Justificatif »), l'annulation tant que rien n'est décidé. La scolarité (responsable de la scolarité,
+// gestionnaire académique) : les demandes à traiter, accepter, refuser avec un motif que l'étudiant lira.
+// Le serveur dit le mode (`mode`), les actes offerts (`open`, `available_acts`, `selectable`, `can_review`), les délais
+// et les phrases ; l'écran n'en calcule aucun. Un refus du serveur s'affiche en une phrase
+// (`components/attendance/api.js`). C3 : la pièce n'est un lien que dans la vue de la scolarité (`attachment_link`) ;
+// C5 : l'identifiant de l'étudiant s'affiche tel que le serveur le rend.
 import { computed, onMounted, reactive, ref } from 'vue';
-import { CheckCircle2, RefreshCw, Search, Upload, X, XCircle } from 'lucide-vue-next';
+import {
+  CalendarPlus, CheckCircle2, FileCheck2, Paperclip, RefreshCw, Upload, X, XCircle,
+} from 'lucide-vue-next';
 import AlertBlock from '@/components/ui/AlertBlock.vue';
-import BlockError from '@/components/ui/BlockError.vue';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
+import { callAttendanceApi, uploadPrivateFile } from '@/components/attendance/api.js';
+import {
+  formatDay, formatPeriod, formatShortDate, formatSlot, lienDePiece, requestVisual,
+} from '@/components/attendance/format.js';
 
-const today = new Date();
-const filters = reactive({
-  status: 'Submitted',
-  student: '',
-  student_group: '',
-  limit: 100,
-});
+const AJ = 'portal_app.api.academic.absence_justification';
 
-const requestForm = reactive({
-  from_date: toIsoDate(today),
-  to_date: toIsoDate(today),
-  attendance_sessions: '',
-  reason: '',
-  evidence_ref: '',
-});
-
-const absenceForm = reactive({
-  linked_attendance: '',
-  reason: '',
-  attachment: '',
-});
-
+const data = ref(null);
 const loading = ref(false);
-const absenceLoading = ref(false);
-const creating = ref(false);
-const creatingAbsenceJustification = ref(false);
-const deciding = ref('');
-const uploading = ref(false);
-const uploadingAbsence = ref(false);
-const fileInput = ref(null);
-const absenceFileInput = ref(null);
-const uploadedFilename = ref('');
-const absenceUploadedFilename = ref('');
-const error = ref('');
+const acting = ref('');
+const loadError = ref('');
+const actionError = ref('');
 const success = ref('');
-const dashboard = ref(null);
-const absenceDashboard = ref(null);
 
-const rows = computed(() => dashboard.value?.rows || []);
-const pendingAbsences = computed(() => absenceDashboard.value?.pending_absences || []);
-const absenceJustifications = computed(() => absenceDashboard.value?.justifications || []);
-const summary = computed(() => dashboard.value?.summary || {});
-const absenceSummary = computed(() => absenceDashboard.value?.summary || {});
-const capabilities = computed(() => dashboard.value?.capabilities || {});
-const absenceCapabilities = computed(() => absenceDashboard.value?.capabilities || {});
-const statusOptions = ['', 'Submitted', 'Approved', 'Rejected'];
+const mode = computed(() => data.value?.mode || '');
+const pending = computed(() => data.value?.absences_to_justify || []);
+const requests = computed(() => data.value?.justifications || []);
+const open = computed(() => data.value?.open || {});
 
-onMounted(loadPage);
+// ── L'étudiant ──
+const panel = ref('');
+const selected = ref([]);
+const declareForm = reactive({ from_date: '', to_date: '', reason: '', attachment: null });
+const justifyForm = reactive({ reason: '', attachment: null });
+const uploading = ref('');
 
-async function callApi(method, params = {}) {
-  const formData = new URLSearchParams();
-  Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined && value !== null && String(value).trim() !== '') {
-      formData.append(key, value);
-    }
-  });
+const selectedRows = computed(() => pending.value.filter((r) => selected.value.includes(r.student_attendance)));
+const atTerm = computed(() => pending.value.find((r) => r.deadline?.at_term)?.deadline.at_term || '');
+const canDeclare = computed(() => declareForm.from_date && declareForm.to_date && declareForm.reason.trim()
+  && !uploading.value);
+const canJustify = computed(() => selectedRows.value.length > 0 && justifyForm.reason.trim()
+  && justifyForm.attachment && !uploading.value);
 
-  const response = await fetch(`/api/method/${method}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      'X-Frappe-CSRF-Token': window.csrf_token || '',
-      Accept: 'application/json',
-    },
-    body: formData.toString(),
-    credentials: 'same-origin',
-  });
+// ── La scolarité ──
+const FILTERS = [
+  { value: 'to_decide', label: 'À décider' },
+  { value: 'Approuvée', label: 'Acceptées' },
+  { value: 'Rejetée', label: 'Refusées' },
+  { value: 'all', label: 'Toutes' },
+];
+const filter = ref('to_decide');
+const refusing = ref('');
+const refuseReason = ref('');
 
-  const text = await response.text();
-  let payload = {};
-  if (text) {
-    try {
-      payload = JSON.parse(text);
-    } catch {
-      payload = { message: text };
-    }
-  }
+onMounted(load);
 
-  if (!response.ok) {
-    const message = payload?._server_messages || payload?.exc || payload?.message || `HTTP ${response.status}`;
-    throw new Error(Array.isArray(message) ? message.join(' ') : String(message));
-  }
-
-  return Object.prototype.hasOwnProperty.call(payload, 'message') ? payload.message : payload;
+function seanceLine(s) {
+  return [s.course_name, s.activity].filter(Boolean).join(' · ');
 }
 
-async function loadDashboard() {
+function ouLigne(s) {
+  // Revue M15 : la salle par son nom ; sans nom, rien plutôt que son identifiant.
+  return [s.instructor_name, s.room_name].filter(Boolean).join(' · ');
+}
+
+async function load() {
   loading.value = true;
-  error.value = '';
-  success.value = '';
+  loadError.value = '';
   try {
-    dashboard.value = await callApi('attendance_app.lanem_attendance.api.attendance_leaves.get_attendance_leave_dashboard', filters);
+    data.value = await callAttendanceApi(`${AJ}.get_absence_justification_dashboard`, { status: filter.value });
+    if (data.value?.mode === 'student') {
+      const ouvertes = new Set(pending.value.filter((r) => r.selectable).map((r) => r.student_attendance));
+      selected.value = selected.value.filter((id) => ouvertes.has(id));
+      if (!declareForm.from_date) {
+        declareForm.from_date = open.value.declare?.min_date || data.value.today;
+        declareForm.to_date = declareForm.from_date;
+      }
+    }
   } catch (err) {
-    dashboard.value = null;
-    error.value = err.message;
+    data.value = null;
+    loadError.value = err.message;
   } finally {
     loading.value = false;
   }
 }
 
-async function loadAbsenceDashboard() {
-  absenceLoading.value = true;
+async function act(key, fn) {
+  acting.value = key;
+  actionError.value = '';
+  success.value = '';
   try {
-    absenceDashboard.value = await callApi('portal_app.api.absence_justification.get_absence_justification_dashboard', {
-      student: filters.student,
-      student_group: filters.student_group,
-      limit: filters.limit,
-    });
+    await fn();
   } catch (err) {
-    absenceDashboard.value = null;
-    error.value = err.message;
+    actionError.value = err.message;
   } finally {
-    absenceLoading.value = false;
+    acting.value = '';
   }
 }
 
-async function loadPage() {
-  await Promise.all([loadDashboard(), loadAbsenceDashboard()]);
+function openPanel(name) {
+  panel.value = panel.value === name ? '' : name;
+  actionError.value = '';
+  success.value = '';
 }
 
-function resetFilters() {
-  filters.status = 'Submitted';
-  filters.student = '';
-  filters.student_group = '';
-  filters.limit = 100;
-  loadPage();
-}
-
-function openFilePicker() {
-  fileInput.value?.click();
-}
-
-function openAbsenceFilePicker() {
-  absenceFileInput.value?.click();
-}
-
-async function uploadEvidence(event) {
-  const file = event.target?.files?.[0];
+async function onFile(event, form, key) {
+  const file = event.target.files?.[0];
   if (!file) return;
-  uploading.value = true;
-  error.value = '';
-  success.value = '';
+  uploading.value = key;
+  actionError.value = '';
   try {
-    const data = new FormData();
-    data.append('file', file);
-    data.append('is_private', '1');
-    data.append('doctype', 'User');
-    data.append('docname', window.user || '');
+    form.attachment = await uploadPrivateFile(file);
+  } catch (err) {
+    actionError.value = err.message;
+  } finally {
+    uploading.value = '';
+    event.target.value = '';
+  }
+}
 
-    const response = await fetch('/api/method/upload_file', {
-      method: 'POST',
-      headers: {
-        'X-Frappe-CSRF-Token': window.csrf_token || '',
-        Accept: 'application/json',
-      },
-      body: data,
-      credentials: 'same-origin',
+function submitDeclare() {
+  return act('declare', async () => {
+    const out = await callAttendanceApi(open.value.declare.method, {
+      from_date: declareForm.from_date, to_date: declareForm.to_date,
+      reason: declareForm.reason, attachment: declareForm.attachment?.file_url,
     });
-    const payload = await response.json();
-    if (!response.ok) {
-      throw new Error(payload?._server_messages || payload?.exc || payload?.message || `HTTP ${response.status}`);
-    }
-    const uploaded = payload.message || payload;
-    requestForm.evidence_ref = uploaded.file_url || '';
-    uploadedFilename.value = uploaded.file_name || file.name;
-  } catch (err) {
-    error.value = err.message;
-  } finally {
-    uploading.value = false;
-    if (fileInput.value) fileInput.value.value = '';
-  }
+    success.value = out?.message || 'Votre absence prévue est déclarée : la scolarité va décider.';
+    panel.value = '';
+    declareForm.reason = '';
+    declareForm.attachment = null;
+    await load();
+  });
 }
 
-async function uploadAbsenceEvidence(event) {
-  const file = event.target?.files?.[0];
-  if (!file) return;
-  uploadingAbsence.value = true;
-  error.value = '';
-  success.value = '';
-  try {
-    const data = new FormData();
-    data.append('file', file);
-    data.append('is_private', '1');
-    data.append('doctype', absenceForm.linked_attendance ? 'Student Attendance' : 'User');
-    data.append('docname', absenceForm.linked_attendance || window.user || '');
-
-    const response = await fetch('/api/method/upload_file', {
-      method: 'POST',
-      headers: {
-        'X-Frappe-CSRF-Token': window.csrf_token || '',
-        Accept: 'application/json',
-      },
-      body: data,
-      credentials: 'same-origin',
+function submitJustify() {
+  return act('justify', async () => {
+    const out = await callAttendanceApi(open.value.justify.method, {
+      student_attendances: selected.value, reason: justifyForm.reason, attachment: justifyForm.attachment?.file_url,
     });
-    const payload = await response.json();
-    if (!response.ok) {
-      throw new Error(payload?._server_messages || payload?.exc || payload?.message || `HTTP ${response.status}`);
-    }
-    const uploaded = payload.message || payload;
-    absenceForm.attachment = uploaded.file_url || '';
-    absenceUploadedFilename.value = uploaded.file_name || file.name;
-  } catch (err) {
-    error.value = err.message;
-  } finally {
-    uploadingAbsence.value = false;
-    if (absenceFileInput.value) absenceFileInput.value.value = '';
-  }
+    success.value = out?.message || 'Votre justificatif est déposé : la scolarité va décider.';
+    panel.value = '';
+    selected.value = [];
+    justifyForm.reason = '';
+    justifyForm.attachment = null;
+    await load();
+  });
 }
 
-function clearEvidence() {
-  requestForm.evidence_ref = '';
-  uploadedFilename.value = '';
+function runAct(request, a) {
+  return act(`${a.act}:${request.name}`, async () => {
+    const out = await callAttendanceApi(a.method, { name: request.name });
+    success.value = out?.message || `${request.name} : ${a.label}.`;
+    await load();
+  });
 }
 
-function clearAbsenceEvidence() {
-  absenceForm.attachment = '';
-  absenceUploadedFilename.value = '';
+function setFilter(value) {
+  filter.value = value;
+  refusing.value = '';
+  load();
 }
 
-function selectAbsence(row) {
-  absenceForm.linked_attendance = row.name;
-  absenceForm.reason = '';
-  clearAbsenceEvidence();
+function accept(item) {
+  return act(`accept:${item.name}`, async () => {
+    const out = await callAttendanceApi(`${AJ}.review_justification`, { name: item.name, decision: 'Approuvée' });
+    success.value = out?.message || `${item.student_name} : demande acceptée.`;
+    await load();
+  });
 }
 
-async function createLeave() {
-  if (!requestForm.from_date || !requestForm.to_date || !requestForm.reason.trim()) {
-    error.value = 'Période et motif requis pour la demande Leave.';
-    return;
-  }
-  if (!requestForm.evidence_ref) {
-    error.value = 'Justificatif requis pour la demande Leave.';
-    return;
-  }
-
-  creating.value = true;
-  error.value = '';
-  success.value = '';
-  try {
-    const result = await callApi('attendance_app.lanem_attendance.api.attendance_leaves.create_student_leave_request', requestForm);
-    success.value = `Demande ${result.name} soumise`;
-    requestForm.reason = '';
-    requestForm.attendance_sessions = '';
-    requestForm.evidence_ref = '';
-    uploadedFilename.value = '';
-    await loadPage();
-  } catch (err) {
-    error.value = err.message;
-  } finally {
-    creating.value = false;
-  }
+function startRefuse(item) {
+  refusing.value = refusing.value === item.name ? '' : item.name;
+  refuseReason.value = '';
+  actionError.value = '';
 }
 
-async function submitAbsenceJustification() {
-  if (!absenceForm.linked_attendance) {
-    error.value = 'Absence à justifier requise.';
-    return;
-  }
-  if (!absenceForm.reason.trim()) {
-    error.value = 'Motif requis pour la justification.';
-    return;
-  }
-  if (!absenceForm.attachment) {
-    error.value = 'Pièce justificative requise.';
-    return;
-  }
-
-  creatingAbsenceJustification.value = true;
-  error.value = '';
-  success.value = '';
-  try {
-    const result = await callApi('portal_app.api.absence_justification.create_attendance_absence_justification', absenceForm);
-    success.value = `Justification ${result.name} soumise`;
-    absenceForm.linked_attendance = '';
-    absenceForm.reason = '';
-    clearAbsenceEvidence();
-    await loadPage();
-  } catch (err) {
-    error.value = err.message;
-  } finally {
-    creatingAbsenceJustification.value = false;
-  }
-}
-
-async function decideLeave(row, decision) {
-  const reason = window.prompt(decision === 'Approved' ? 'Motif de validation' : 'Motif de rejet');
-  if (!reason?.trim()) return;
-
-  deciding.value = `${row.name}:${decision}`;
-  error.value = '';
-  success.value = '';
-  try {
-    const result = await callApi('attendance_app.lanem_attendance.api.attendance_leaves.decide_student_leave_request', {
-      leave_application: row.name,
-      decision,
-      decision_reason: reason,
+function refuse(item) {
+  return act(`refuse:${item.name}`, async () => {
+    const out = await callAttendanceApi(`${AJ}.review_justification`, {
+      name: item.name, decision: 'Rejetée', decision_reason: refuseReason.value,
     });
-    success.value = `${row.name} · ${result.status}`;
-    await loadPage();
-  } catch (err) {
-    error.value = err.message;
-  } finally {
-    deciding.value = '';
-  }
+    success.value = out?.message || `${item.student_name} : demande refusée.`;
+    refusing.value = '';
+    await load();
+  });
 }
 
-function isDeciding(row, decision) {
-  return deciding.value === `${row.name}:${decision}`;
-}
-
-function toIsoDate(date) {
-  return date.toISOString().slice(0, 10);
-}
-
-function formatCount(value) {
-  return Number(value || 0).toLocaleString('fr-FR');
-}
-
-function formatDate(value) {
-  if (!value) return 'N/A';
-  return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short' }).format(new Date(String(value).replace(' ', 'T')));
-}
-
-function statusVisual(status) {
-  if (status === 'Approved') return 'validated';
-  if (status === 'Rejected') return 'failed';
-  return 'pending';
-}
+const inputClass = 'mt-2 min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 '
+  + 'focus:border-ln-blue-600 focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25';
+const primaryClass = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md-ln bg-ln-blue-800 px-4 py-2 '
+  + 'text-sm font-semibold text-white hover:bg-ln-blue-900 disabled:cursor-not-allowed disabled:opacity-50 '
+  + 'focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25';
+const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md-ln border border-ln-gray-200 '
+  + 'bg-white px-4 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-600 hover:text-ln-blue-900 '
+  + 'disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25';
 </script>
 
 <template>
   <div class="space-y-6">
     <header class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-      <div>
+      <div class="min-w-0">
         <h1 class="text-2xl font-bold text-ln-gray-900">Absences justifiées</h1>
-        <p class="mt-1 text-sm text-ln-gray-600">
-          Demandes justifiées et décisions pédagogiques.
+        <p v-if="mode === 'student'" class="mt-1 text-sm text-ln-gray-600">
+          Déclarez une absence prévue, ou justifiez une absence constatée. La scolarité décide ; vous êtes averti dans
+          l’espace.
+        </p>
+        <p v-else-if="mode === 'staff'" class="mt-1 text-sm text-ln-gray-600">
+          Les demandes des étudiants : acceptez, ou refusez en disant pourquoi — l’étudiant lira votre motif.
+          <span class="block text-xs text-ln-gray-500">Vous décidez en tant que : {{ data.reviewer_label }}</span>
         </p>
       </div>
-      <button
-        type="button"
-        class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md-ln border border-ln-gray-200 bg-white px-4 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-500 hover:text-ln-blue-900 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
-        :disabled="loading"
-        @click="loadPage"
-      >
-        <RefreshCw class="h-4 w-4" :class="{ 'motion-safe:animate-spin': loading }" />
-        Actualiser
-      </button>
+      <div class="flex flex-wrap gap-2">
+        <button
+          v-if="mode === 'student' && open.declare?.available"
+          type="button"
+          :class="primaryClass"
+          :aria-expanded="panel === 'declare'"
+          @click="openPanel('declare')"
+        >
+          <CalendarPlus class="h-4 w-4" />
+          Déclarer une absence prévue
+        </button>
+        <button type="button" :class="secondaryClass" :disabled="loading" @click="load">
+          <RefreshCw class="h-4 w-4" :class="{ 'motion-safe:animate-spin': loading }" />
+          Actualiser
+        </button>
+      </div>
     </header>
 
-    <AlertBlock
-      v-if="success"
-      severity="success"
-      title="Leave mis à jour"
-      :description="success"
-    />
+    <AlertBlock v-if="success" severity="success" title="C’est fait" :description="success" />
+    <AlertBlock v-if="actionError" severity="error" title="Action refusée" :description="actionError" />
+    <AlertBlock v-if="loadError" severity="error" title="Page indisponible" :description="loadError"
+      action-label="Réessayer" :on-action="load" />
 
-    <BlockError
-      v-if="error"
-      title="Leaves indisponibles"
-      :message="error"
-      :retry="loadPage"
-    />
-
-    <section class="rounded-md-ln border border-ln-gray-200 bg-white p-4">
-      <form class="grid gap-3 md:grid-cols-2 xl:grid-cols-[150px_minmax(0,1fr)_minmax(0,1fr)_110px_auto]" @submit.prevent="loadPage">
-        <label class="block">
-          <span class="text-sm font-semibold text-ln-gray-900">Statut</span>
-          <select
-            v-model="filters.status"
-            class="mt-2 min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
-          >
-            <option v-for="option in statusOptions" :key="option || 'all'" :value="option">
-              {{ option || 'Tous' }}
-            </option>
-          </select>
-        </label>
-        <label class="block">
-          <span class="text-sm font-semibold text-ln-gray-900">Étudiant</span>
-          <input
-            v-model="filters.student"
-            type="text"
-            class="mt-2 min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
-            placeholder="ETU-..."
-          />
-        </label>
-        <label class="block">
-          <span class="text-sm font-semibold text-ln-gray-900">Groupe</span>
-          <input
-            v-model="filters.student_group"
-            type="text"
-            class="mt-2 min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
-            placeholder="GRP-..."
-          />
-        </label>
-        <label class="block">
-          <span class="text-sm font-semibold text-ln-gray-900">Limite</span>
-          <input
-            v-model="filters.limit"
-            type="number"
-            min="1"
-            max="500"
-            class="mt-2 min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
-          />
-        </label>
-        <div class="flex items-end gap-2">
-          <button
-            type="submit"
-            class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md-ln bg-ln-blue-800 px-3 py-2 text-sm font-semibold text-white hover:bg-ln-blue-900 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
-            :disabled="loading"
-            aria-label="Filtrer les leaves"
-          >
-            <Search class="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white px-3 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-500 hover:text-ln-blue-900 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
-            :disabled="loading"
-            @click="resetFilters"
-          >
-            Réinitialiser
-          </button>
-        </div>
-      </form>
-    </section>
-
-    <div v-if="loading" class="grid gap-4 md:grid-cols-3">
-      <BlockSkeleton v-for="idx in 3" :key="idx" :lines="3" :show-title="false" />
+    <div v-if="loading && !data" class="space-y-4">
+      <BlockSkeleton :lines="4" />
+      <BlockSkeleton :lines="3" />
     </div>
 
-    <section v-else-if="dashboard" class="grid gap-4 md:grid-cols-3">
-      <article class="rounded-md-ln border border-ln-gray-200 bg-white p-4">
-        <div class="text-xs font-semibold uppercase text-ln-gray-500">Total</div>
-        <div class="mt-2 text-2xl font-bold text-ln-gray-900">{{ formatCount(summary.total) }}</div>
-      </article>
-      <article class="rounded-md-ln border border-ln-gray-200 bg-white p-4">
-        <div class="text-xs font-semibold uppercase text-ln-gray-500">Soumis</div>
-        <div class="mt-2 text-2xl font-bold text-ln-warning">{{ formatCount(summary.submitted) }}</div>
-      </article>
-      <article class="rounded-md-ln border border-ln-gray-200 bg-white p-4">
-        <div class="text-xs font-semibold uppercase text-ln-gray-500">Validés</div>
-        <div class="mt-2 text-2xl font-bold text-ln-success">{{ formatCount(summary.approved) }}</div>
-      </article>
-    </section>
-
-    <section v-if="absenceDashboard" class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-      <div class="overflow-hidden rounded-md-ln border border-ln-gray-200 bg-white">
-        <div class="flex items-center justify-between gap-3 border-b border-ln-gray-100 px-4 py-3">
-          <h2 class="text-sm font-semibold text-ln-gray-900">Absences à justifier</h2>
-          <span class="text-xs font-semibold uppercase text-ln-gray-500">{{ formatCount(absenceSummary.pending_absences) }}</span>
+    <!-- ═══════════ L'ÉTUDIANT ═══════════ -->
+    <template v-if="mode === 'student'">
+      <!-- E-F2 : déclarer une absence prévue -->
+      <section
+        v-if="panel === 'declare'"
+        class="rounded-md-ln border border-ln-blue-600 bg-white p-4"
+        aria-labelledby="titre-prevue"
+        data-panel="prevue"
+      >
+        <div class="flex items-start justify-between gap-3">
+          <h2 id="titre-prevue" class="text-base font-semibold text-ln-gray-900">Déclarer une absence prévue</h2>
+          <button type="button" class="p-2 text-ln-gray-500 hover:text-ln-gray-900" aria-label="Fermer" @click="panel = ''">
+            <X class="h-4 w-4" />
+          </button>
         </div>
-        <div v-if="absenceLoading" class="p-4">
-          <BlockSkeleton :lines="4" :show-title="false" />
+        <p class="mt-1 text-sm text-ln-gray-600">{{ open.declare.note }}</p>
+        <form class="mt-4 grid gap-4 md:grid-cols-2" @submit.prevent="submitDeclare">
+          <label class="block">
+            <span class="text-sm font-semibold text-ln-gray-900">Du</span>
+            <input v-model="declareForm.from_date" type="date" :min="open.declare.min_date" required :class="inputClass" />
+          </label>
+          <label class="block">
+            <span class="text-sm font-semibold text-ln-gray-900">Au</span>
+            <input v-model="declareForm.to_date" type="date" :min="declareForm.from_date || open.declare.min_date" required
+              :class="inputClass" />
+          </label>
+          <label class="block md:col-span-2">
+            <span class="text-sm font-semibold text-ln-gray-900">Motif <span class="font-normal text-ln-gray-500">(obligatoire)</span></span>
+            <textarea v-model="declareForm.reason" rows="3" required :class="inputClass"
+              placeholder="Ex. : convocation au tribunal, compétition sportive, rendez-vous médical…" />
+          </label>
+          <div class="md:col-span-2">
+            <span id="piece-prevue-aide" class="text-sm font-semibold text-ln-gray-900">Pièce <span class="font-normal text-ln-gray-500">(facultative : une convocation, si vous l’avez)</span></span>
+            <div class="mt-2 flex flex-wrap items-center gap-3">
+              <label :class="secondaryClass" class="cursor-pointer focus-within:ring-2 focus-within:ring-ln-blue-600">
+                <Upload class="h-4 w-4" />
+                {{ uploading === 'declare' ? 'Envoi…' : 'Choisir un fichier' }}
+                <input type="file" class="sr-only" accept=".pdf,.jpg,.jpeg,.png" data-piece="prevue"
+                  aria-label="Joindre une pièce à l’absence prévue" aria-describedby="piece-prevue-aide"
+                  @change="onFile($event, declareForm, 'declare')" />
+              </label>
+              <span v-if="declareForm.attachment" class="inline-flex items-center gap-1 text-sm text-ln-gray-700">
+                <Paperclip class="h-4 w-4" /> {{ declareForm.attachment.file_name }}
+              </span>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2 md:col-span-2">
+            <button type="submit" :class="primaryClass" :disabled="!canDeclare || acting === 'declare'">
+              {{ acting === 'declare' ? 'Envoi…' : 'Envoyer la déclaration' }}
+            </button>
+            <button type="button" :class="secondaryClass" @click="panel = ''">Annuler</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- E-F1 : mes absences à justifier -->
+      <section class="overflow-hidden rounded-md-ln border border-ln-gray-200 bg-white" aria-labelledby="titre-a-justifier">
+        <div class="flex items-center justify-between gap-3 border-b border-ln-gray-100 px-4 py-3">
+          <h2 id="titre-a-justifier" class="text-sm font-semibold text-ln-gray-900">Mes absences à justifier</h2>
+          <span class="text-xs font-semibold text-ln-gray-500">{{ pending.length }}</span>
         </div>
         <EmptyState
-          v-else-if="pendingAbsences.length === 0"
-          icon="FileText"
-          label="Aucune absence"
-          description="Aucune absence en attente de justification."
+          v-if="pending.length === 0"
+          icon="Calendar"
+          label="Aucune absence à justifier"
+          description="Une absence constatée apparaît ici, avec le délai pour la justifier."
         />
-        <div v-else class="divide-y divide-ln-gray-100">
-          <article v-for="row in pendingAbsences" :key="row.name" class="grid gap-3 p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+        <template v-else>
+          <ul class="divide-y divide-ln-gray-100">
+            <li v-for="row in pending" :key="row.student_attendance" class="flex gap-3 p-4">
+              <input
+                :id="`abs-${row.student_attendance}`"
+                v-model="selected"
+                type="checkbox"
+                :value="row.student_attendance"
+                :disabled="!row.selectable"
+                class="mt-1 h-5 w-5 flex-shrink-0 rounded border-ln-gray-300 text-ln-blue-800 disabled:opacity-40"
+              />
+              <label :for="`abs-${row.student_attendance}`" class="grid min-w-0 flex-1 gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-start">
+                <span class="min-w-0">
+                  <span class="block text-sm font-semibold text-ln-gray-900">
+                    {{ formatDay(row.date) }}<template v-if="row.from_time"> · {{ formatSlot(row.from_time, row.to_time) }}</template>
+                  </span>
+                  <span v-if="seanceLine(row)" class="mt-0.5 block text-sm text-ln-gray-700">{{ seanceLine(row) }}</span>
+                  <span v-if="ouLigne(row)" class="block text-xs text-ln-gray-500">{{ ouLigne(row) }}</span>
+                  <span v-if="row.active_request" class="mt-1 block text-xs font-semibold"
+                    :class="row.active_request.status === 'Rejetée' ? 'text-ln-error' : 'text-ln-blue-700'">
+                    {{ row.active_request.note }}
+                  </span>
+                </span>
+                <span class="text-sm md:text-right">
+                  <span class="block text-ln-gray-600">{{ row.deadline.label }} {{ formatDay(row.deadline.due_on) }}</span>
+                  <span class="block font-semibold" :class="row.deadline.days_remaining <= 3 ? 'text-ln-error' : 'text-ln-gray-900'">
+                    {{ row.deadline.days_remaining }} {{ row.deadline.unit }} restant{{ row.deadline.days_remaining > 1 ? 's' : '' }}
+                  </span>
+                </span>
+              </label>
+            </li>
+          </ul>
+          <div class="flex flex-col gap-3 border-t border-ln-gray-100 p-4 md:flex-row md:items-center md:justify-between">
+            <p class="text-xs text-ln-gray-500">{{ atTerm }}</p>
+            <button
+              type="button"
+              :class="primaryClass"
+              :disabled="selectedRows.length === 0 || !open.justify?.available"
+              :aria-expanded="panel === 'justify'"
+              @click="openPanel('justify')"
+            >
+              <FileCheck2 class="h-4 w-4" />
+              Justifier {{ selectedRows.length > 1 ? `les ${selectedRows.length} absences cochées` : selectedRows.length === 1 ? 'l’absence cochée' : 'les absences cochées' }}
+            </button>
+          </div>
+        </template>
+      </section>
+
+      <!-- E-F2 : justifier une absence constatée -->
+      <section
+        v-if="panel === 'justify' && selectedRows.length"
+        class="rounded-md-ln border border-ln-blue-600 bg-white p-4"
+        aria-labelledby="titre-justificatif"
+        data-panel="justificatif"
+      >
+        <div class="flex items-start justify-between gap-3">
+          <h2 id="titre-justificatif" class="text-base font-semibold text-ln-gray-900">
+            Justifier {{ selectedRows.length > 1 ? `${selectedRows.length} absences` : 'une absence' }}
+          </h2>
+          <button type="button" class="p-2 text-ln-gray-500 hover:text-ln-gray-900" aria-label="Fermer" @click="panel = ''">
+            <X class="h-4 w-4" />
+          </button>
+        </div>
+        <ul class="mt-2 space-y-1 text-sm text-ln-gray-700">
+          <li v-for="row in selectedRows" :key="row.student_attendance">
+            {{ formatDay(row.date) }}<template v-if="row.from_time"> · {{ formatSlot(row.from_time, row.to_time) }}</template><template v-if="seanceLine(row)"> — {{ seanceLine(row) }}</template>
+          </li>
+        </ul>
+        <p class="mt-2 text-sm text-ln-gray-600">{{ open.justify.note }}</p>
+        <form class="mt-4 grid gap-4" @submit.prevent="submitJustify">
+          <label class="block">
+            <span class="text-sm font-semibold text-ln-gray-900">Motif <span class="font-normal text-ln-gray-500">(obligatoire)</span></span>
+            <textarea v-model="justifyForm.reason" rows="3" required :class="inputClass" />
+          </label>
+          <div>
+            <span class="text-sm font-semibold text-ln-gray-900">Pièce justificative <span class="font-normal text-ln-gray-500">(obligatoire)</span></span>
+            <p id="piece-justificatif-aide" class="text-xs text-ln-gray-500">Certificat, attestation, convocation. Elle n’est lue que par vous et la scolarité.</p>
+            <div class="mt-2 flex flex-wrap items-center gap-3">
+              <label :class="secondaryClass" class="cursor-pointer focus-within:ring-2 focus-within:ring-ln-blue-600">
+                <Upload class="h-4 w-4" />
+                {{ uploading === 'justify' ? 'Envoi…' : 'Choisir un fichier' }}
+                <input type="file" class="sr-only" accept=".pdf,.jpg,.jpeg,.png" data-piece="justificatif"
+                  aria-label="Joindre la pièce justificative (obligatoire)" aria-describedby="piece-justificatif-aide"
+                  @change="onFile($event, justifyForm, 'justify')" />
+              </label>
+              <span v-if="justifyForm.attachment" class="inline-flex items-center gap-1 text-sm text-ln-gray-700">
+                <Paperclip class="h-4 w-4" /> {{ justifyForm.attachment.file_name }}
+              </span>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="submit" :class="primaryClass" :disabled="!canJustify || acting === 'justify'">
+              {{ acting === 'justify' ? 'Envoi…' : 'Déposer le justificatif' }}
+            </button>
+            <button type="button" :class="secondaryClass" @click="panel = ''">Annuler</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- E-F1 : mes demandes -->
+      <section class="overflow-hidden rounded-md-ln border border-ln-gray-200 bg-white" aria-labelledby="titre-demandes">
+        <div class="flex items-center justify-between gap-3 border-b border-ln-gray-100 px-4 py-3">
+          <h2 id="titre-demandes" class="text-sm font-semibold text-ln-gray-900">Mes demandes</h2>
+          <span class="text-xs font-semibold text-ln-gray-500">{{ requests.length }}</span>
+        </div>
+        <EmptyState
+          v-if="requests.length === 0"
+          icon="Inbox"
+          label="Aucune demande"
+          description="Vos absences prévues et vos justificatifs apparaîtront ici, avec la décision de la scolarité."
+        />
+        <ul v-else class="divide-y divide-ln-gray-100">
+          <li v-for="req in requests" :key="req.name" class="grid gap-3 p-4 md:grid-cols-[minmax(0,1fr)_auto]">
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
-                <h3 class="text-sm font-semibold text-ln-gray-900">{{ row.name }}</h3>
-                <StatusBadge :status="row.expired ? 'failed' : 'pending'" :label="row.expired ? 'Délai expiré' : 'Pending'" size="sm" />
+                <span class="rounded bg-ln-gray-100 px-2 py-0.5 text-xs font-semibold text-ln-gray-700">{{ req.type_label }}</span>
+                <StatusBadge :status="requestVisual(req.status)" :label="req.status_label" />
+                <span class="text-xs text-ln-gray-500">{{ req.name }}</span>
               </div>
-              <p class="mt-1 text-xs text-ln-gray-500">
-                {{ row.student_name || row.student }} · {{ row.student_group || 'Sans groupe' }} · {{ row.session_id || row.attendance_session || 'Sans séance' }} · {{ formatDate(row.date) }}
+              <div class="mt-2 text-sm font-semibold text-ln-gray-900">{{ req.period_label }}</div>
+              <p class="mt-1 text-sm text-ln-gray-700">« {{ req.reason }} »</p>
+              <p v-if="req.attachment_name" class="mt-1 inline-flex items-center gap-1 text-xs text-ln-gray-500">
+                <Paperclip class="h-3.5 w-3.5" /> {{ req.attachment_name }}
               </p>
-              <p class="mt-1 text-xs text-ln-gray-500">Échéance {{ formatDate(row.deadline_date) }}</p>
+              <p v-if="req.decision_line" class="mt-2 rounded-md-ln px-3 py-2 text-sm"
+                :class="req.status === 'Rejetée' ? 'bg-ln-error-bg text-ln-gray-900' : 'bg-ln-success-bg text-ln-gray-900'">
+                {{ req.decision_line }}
+              </p>
             </div>
-            <button
-              v-if="absenceCapabilities.create_post_absence && !row.expired"
-              type="button"
-              class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white px-3 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-500 hover:text-ln-blue-900 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
-              @click="selectAbsence(row)"
-            >
-              Justifier
-            </button>
-          </article>
-        </div>
-      </div>
-
-      <div v-if="absenceCapabilities.create_post_absence" class="rounded-md-ln border border-ln-gray-200 bg-white p-4">
-        <h2 class="text-sm font-semibold text-ln-gray-900">Justification post-absence</h2>
-        <form class="mt-3 space-y-3" @submit.prevent="submitAbsenceJustification">
-          <label class="block">
-            <span class="text-sm font-semibold text-ln-gray-900">Absence</span>
-            <input
-              v-model="absenceForm.linked_attendance"
-              type="text"
-              class="mt-2 min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
-              placeholder="STUD-ATT-..."
-            />
-          </label>
-          <label class="block">
-            <span class="text-sm font-semibold text-ln-gray-900">Motif</span>
-            <textarea
-              v-model="absenceForm.reason"
-              rows="3"
-              class="mt-2 w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
-            />
-          </label>
-          <div class="flex flex-wrap items-center gap-2">
-            <input ref="absenceFileInput" type="file" class="hidden" @change="uploadAbsenceEvidence" />
-            <button
-              type="button"
-              class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md-ln border border-ln-gray-200 bg-white px-3 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-500 hover:text-ln-blue-900 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
-              :disabled="uploadingAbsence || !absenceForm.linked_attendance"
-              @click="openAbsenceFilePicker"
-            >
-              <Upload class="h-4 w-4" />
-              {{ uploadingAbsence ? 'Envoi...' : 'Pièce' }}
-            </button>
-            <span v-if="absenceForm.attachment" class="text-xs text-ln-gray-500">{{ absenceUploadedFilename || absenceForm.attachment }}</span>
-            <button
-              v-if="absenceForm.attachment"
-              type="button"
-              class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln text-ln-gray-500 hover:bg-ln-gray-50 hover:text-ln-error focus:outline-none focus:ring-2 focus:ring-ln-error/25"
-              aria-label="Retirer la pièce"
-              @click="clearAbsenceEvidence"
-            >
-              <X class="h-4 w-4" />
-            </button>
-          </div>
-          <button
-            type="submit"
-            class="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md-ln bg-ln-blue-800 px-4 py-2 text-sm font-semibold text-white hover:bg-ln-blue-900 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
-            :disabled="creatingAbsenceJustification || !absenceForm.linked_attendance || !absenceForm.attachment"
-          >
-            <CheckCircle2 class="h-4 w-4" />
-            Soumettre
-          </button>
-        </form>
-      </div>
-    </section>
-
-    <section v-if="dashboard && capabilities.create" class="rounded-md-ln border border-ln-gray-200 bg-white p-4">
-      <h2 class="text-sm font-semibold text-ln-gray-900">Nouvelle demande</h2>
-      <form class="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-[150px_150px_minmax(0,1fr)_minmax(0,1fr)_auto]" @submit.prevent="createLeave">
-        <input
-          v-model="requestForm.from_date"
-          type="date"
-          class="min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
-        />
-        <input
-          v-model="requestForm.to_date"
-          type="date"
-          class="min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
-        />
-        <input
-          v-model="requestForm.attendance_sessions"
-          type="text"
-          class="min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
-          placeholder="Séances couvertes"
-        />
-        <input
-          v-model="requestForm.reason"
-          type="text"
-          class="min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
-          placeholder="Motif"
-        />
-        <button
-          type="submit"
-          class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md-ln bg-ln-blue-800 px-4 py-2 text-sm font-semibold text-white hover:bg-ln-blue-900 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
-          :disabled="creating || !requestForm.evidence_ref"
-        >
-          <CheckCircle2 class="h-4 w-4" />
-          Soumettre
-        </button>
-      </form>
-      <div class="mt-3 flex flex-wrap items-center gap-2">
-        <input ref="fileInput" type="file" class="hidden" @change="uploadEvidence" />
-        <button
-          type="button"
-          class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md-ln border border-ln-gray-200 bg-white px-3 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-500 hover:text-ln-blue-900 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
-          :disabled="uploading"
-          @click="openFilePicker"
-        >
-          <Upload class="h-4 w-4" />
-          {{ uploading ? 'Envoi...' : 'Justificatif' }}
-        </button>
-        <span v-if="requestForm.evidence_ref" class="text-xs text-ln-gray-500">{{ uploadedFilename || requestForm.evidence_ref }}</span>
-        <button
-          v-if="requestForm.evidence_ref"
-          type="button"
-          class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln text-ln-gray-500 hover:bg-ln-gray-50 hover:text-ln-error focus:outline-none focus:ring-2 focus:ring-ln-error/25"
-          aria-label="Retirer le justificatif"
-          @click="clearEvidence"
-        >
-          <X class="h-4 w-4" />
-        </button>
-      </div>
-    </section>
-
-    <section v-if="absenceDashboard" class="overflow-hidden rounded-md-ln border border-ln-gray-200 bg-white">
-      <div class="border-b border-ln-gray-100 px-4 py-3">
-        <h2 class="text-sm font-semibold text-ln-gray-900">Justifications d'absence</h2>
-      </div>
-      <EmptyState
-        v-if="absenceJustifications.length === 0"
-        icon="FileText"
-        label="Aucune justification"
-        description="Aucune justification d'absence ne correspond au périmètre."
-      />
-      <div v-else class="divide-y divide-ln-gray-100">
-        <article v-for="row in absenceJustifications" :key="row.name" class="p-4">
-          <div class="flex flex-wrap items-center gap-2">
-            <h3 class="text-sm font-semibold text-ln-gray-900">{{ row.name }}</h3>
-            <StatusBadge :status="statusVisual(row.status === 'Approuvée' ? 'Approved' : row.status === 'Rejetée' || row.status === 'Expirée' ? 'Rejected' : 'Submitted')" :label="row.status" size="sm" />
-          </div>
-          <p class="mt-1 text-xs text-ln-gray-500">
-            {{ row.student_name || row.student }} · {{ row.student_group || 'Sans groupe' }} · {{ row.linked_attendance || 'Sans attendance' }} · {{ formatDate(row.from_date) }}
-          </p>
-          <p class="mt-2 text-sm text-ln-gray-700">{{ row.reason }}</p>
-          <p v-if="row.attachment" class="mt-1 text-xs text-ln-gray-500">{{ row.attachment }}</p>
-        </article>
-      </div>
-    </section>
-
-    <section v-if="dashboard" class="overflow-hidden rounded-md-ln border border-ln-gray-200 bg-white">
-      <div class="border-b border-ln-gray-100 px-4 py-3">
-        <h2 class="text-sm font-semibold text-ln-gray-900">Demandes d’absence justifiée</h2>
-      </div>
-      <EmptyState
-        v-if="rows.length === 0"
-        icon="FileText"
-        label="Aucune demande"
-        description="Aucune demande Leave ne correspond aux filtres."
-      />
-      <div v-else class="divide-y divide-ln-gray-100">
-        <article v-for="row in rows" :key="row.name" class="grid gap-3 p-4 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center">
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-              <h3 class="text-sm font-semibold text-ln-gray-900">{{ row.name }}</h3>
-              <StatusBadge :status="statusVisual(row.status)" :label="row.status" size="sm" />
+            <div class="flex flex-wrap items-start gap-2">
+              <button
+                v-for="a in req.available_acts"
+                :key="a.act"
+                type="button"
+                :class="secondaryClass"
+                :disabled="!!acting"
+                @click="runAct(req, a)"
+              >
+                {{ a.label }}
+              </button>
             </div>
-            <p class="mt-1 text-xs text-ln-gray-500">
-              {{ row.student_name }} · {{ row.student }} · {{ row.student_group || 'Sans groupe' }} · {{ formatDate(row.from_date) }} → {{ formatDate(row.to_date) }}
-            </p>
-            <p class="mt-2 text-sm text-ln-gray-700">{{ row.reason }}</p>
-            <p v-if="row.evidence_ref" class="mt-1 text-xs text-ln-gray-500">{{ row.evidence_ref }}</p>
-          </div>
-          <div v-if="capabilities.decide && row.can_decide" class="flex flex-wrap gap-2">
-            <button
-              type="button"
-              class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md-ln bg-ln-blue-800 px-3 py-2 text-sm font-semibold text-white hover:bg-ln-blue-900 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
-              :disabled="!!deciding"
-              @click="decideLeave(row, 'Approved')"
-            >
-              <CheckCircle2 class="h-4 w-4" />
-              {{ isDeciding(row, 'Approved') ? 'Validation...' : 'Valider' }}
-            </button>
-            <button
-              type="button"
-              class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md-ln border border-ln-error/30 bg-white px-3 py-2 text-sm font-semibold text-ln-error hover:bg-[#FEF2F2] disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-ln-error/25"
-              :disabled="!!deciding"
-              @click="decideLeave(row, 'Rejected')"
-            >
-              <XCircle class="h-4 w-4" />
-              {{ isDeciding(row, 'Rejected') ? 'Rejet...' : 'Rejeter' }}
-            </button>
-          </div>
+          </li>
+        </ul>
+      </section>
+    </template>
+
+    <!-- ═══════════ LA SCOLARITÉ (E-F3) ═══════════ -->
+    <template v-else-if="mode === 'staff'">
+      <section class="grid gap-4 sm:grid-cols-3">
+        <article v-for="c in data.summary_cards" :key="c.key" class="rounded-md-ln border border-ln-gray-200 bg-white p-4">
+          <div class="text-xs font-semibold uppercase text-ln-gray-500">{{ c.label }}</div>
+          <div class="mt-2 text-2xl font-bold" :class="c.key === 'to_decide' ? 'text-ln-warning' : 'text-ln-gray-900'">{{ c.value }}</div>
+          <div v-if="c.note" class="mt-1 text-xs text-ln-gray-500">{{ c.note }}</div>
         </article>
-      </div>
-    </section>
+      </section>
+
+      <nav class="flex flex-wrap gap-2" aria-label="Filtrer les demandes">
+        <button
+          v-for="f in FILTERS"
+          :key="f.value"
+          type="button"
+          class="min-h-[44px] rounded-full border px-4 text-sm font-semibold"
+          :class="filter === f.value ? 'border-ln-blue-800 bg-ln-blue-800 text-white' : 'border-ln-gray-200 bg-white text-ln-gray-700 hover:border-ln-blue-600'"
+          :aria-pressed="filter === f.value"
+          @click="setFilter(f.value)"
+        >
+          {{ f.label }}
+        </button>
+      </nav>
+
+      <section class="overflow-hidden rounded-md-ln border border-ln-gray-200 bg-white">
+        <EmptyState
+          v-if="requests.length === 0"
+          icon="Inbox"
+          label="Rien à décider"
+          description="Aucune demande dans cette liste."
+        />
+        <ul v-else class="divide-y divide-ln-gray-100">
+          <li v-for="item in requests" :key="item.name" class="p-4" :data-demande="item.name">
+            <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-sm font-semibold text-ln-gray-900">{{ item.student_name }}</span>
+                  <span class="text-xs text-ln-gray-500">{{ [item.student, item.student_group].filter(Boolean).join(' · ') }}</span>
+                </div>
+                <div class="mt-1 flex flex-wrap items-center gap-2">
+                  <span class="rounded bg-ln-gray-100 px-2 py-0.5 text-xs font-semibold text-ln-gray-700">{{ item.type_label }}</span>
+                  <StatusBadge :status="requestVisual(item.status)" :label="item.status_label" size="sm" />
+                  <span class="text-xs text-ln-gray-500">{{ item.name }} · déposée le {{ formatShortDate(item.creation) }}</span>
+                </div>
+                <ul class="mt-2 space-y-0.5 text-sm text-ln-gray-700">
+                  <li v-for="s in item.sessions" :key="s.attendance_session">
+                    {{ formatDay(s.date) }}<template v-if="s.from_time"> · {{ formatSlot(s.from_time, s.to_time) }}</template><template v-if="seanceLine(s)"> — {{ seanceLine(s) }}</template><template v-if="s.instructor_name"> ({{ s.instructor_name }})</template>
+                  </li>
+                  <li v-if="!item.sessions?.length">{{ formatPeriod(item.from_date, item.to_date) }}</li>
+                </ul>
+                <p class="mt-2 text-sm text-ln-gray-900">« {{ item.reason }} »</p>
+                <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ln-gray-500">
+                  <a v-if="lienDePiece(item.attachment_link?.url)" :href="lienDePiece(item.attachment_link.url)" target="_blank" rel="noopener"
+                    class="inline-flex min-h-[32px] items-center gap-1 font-semibold text-ln-blue-800 hover:underline">
+                    <Paperclip class="h-3.5 w-3.5" /> {{ item.attachment_link.file_name }}
+                  </a>
+                  <span v-else-if="item.attachment_link" class="inline-flex items-center gap-1">
+                    <Paperclip class="h-3.5 w-3.5" /> {{ item.attachment_link.file_name }}
+                  </span>
+                  <span v-else>Sans pièce</span>
+                  <span v-if="item.deadline_line">{{ item.deadline_line }}</span>
+                </p>
+                <p v-if="item.decision_line" class="mt-2 text-sm text-ln-gray-700">{{ item.decision_line }}</p>
+              </div>
+              <div v-if="item.can_review" class="flex flex-wrap items-start gap-2 lg:justify-end">
+                <button type="button" :class="primaryClass" :disabled="!!acting" @click="accept(item)">
+                  <CheckCircle2 class="h-4 w-4" /> Accepter
+                </button>
+                <button type="button" :class="secondaryClass" :disabled="!!acting" :aria-expanded="refusing === item.name"
+                  @click="startRefuse(item)">
+                  <XCircle class="h-4 w-4" /> Refuser…
+                </button>
+              </div>
+            </div>
+            <p v-if="item.can_review" class="mt-2 text-xs text-ln-gray-500">{{ item.accept_effect }}</p>
+            <form
+              v-if="refusing === item.name"
+              class="mt-3 rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 p-3"
+              @submit.prevent="refuse(item)"
+            >
+              <label class="block">
+                <span class="text-sm font-semibold text-ln-gray-900">Motif du refus <span class="font-normal text-ln-gray-500">(obligatoire ; l’étudiant le lira)</span></span>
+                <textarea v-model="refuseReason" rows="2" required :class="inputClass" />
+              </label>
+              <p class="mt-1 text-xs text-ln-gray-500">{{ item.refuse_effect }}</p>
+              <div class="mt-3 flex flex-wrap gap-2">
+                <button type="submit" :class="primaryClass" :disabled="!refuseReason.trim() || !!acting">Confirmer le refus</button>
+                <button type="button" :class="secondaryClass" @click="refusing = ''">Annuler</button>
+              </div>
+            </form>
+          </li>
+        </ul>
+      </section>
+    </template>
   </div>
 </template>

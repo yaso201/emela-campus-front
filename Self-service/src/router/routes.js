@@ -12,6 +12,12 @@
  * compte, Support — les routes sans garde de profil sont toutes de cette liste. */
 export const PROFILES = ['student', 'dossier', 'instructor', 'director', 'candidate', 'generic', 'employee'];
 
+/** MANDAT-18 (E4) : les profils qu'une route de présences (`meta.attendancePage`) admet. Le SERVEUR dit ensuite si la
+ * page est ouverte au compte (`components/attendance/access.js`) ; sinon sa porte (`AttendancePageGate.vue`) le dit en
+ * une phrase, au lieu d'un renvoi muet à l'accueil. Le candidat et le profil « dossier » (DEC-366) gardent leur espace
+ * réduit : la garde les renvoie, comme avant. */
+export const ATTENDANCE_PROFILES = ['student', 'instructor', 'director', 'generic', 'employee'];
+
 export const routes = [
   {
     path: '/',
@@ -75,60 +81,70 @@ export const routes = [
     component: () => import('@/pages/InsightsPage.vue'),
     meta: { label: 'Pilotage', icon: 'bar-chart', requiresProfile: ['director'] },
   },
+  // MANDAT-18 (E4, Q5, Q6) : chaque route de présences porte `attendancePage` ; le routeur la fait passer par sa porte
+  // (`router/index.js`), qui ne charge la page que si le serveur l'ouvre au compte. En janvier : Absences justifiées,
+  // Corrections, Présences papier, Seuils d'absence ; les indicateurs et les cinq pages de pilotage après MES-1.
   {
     path: '/attendance-paper',
     name: 'attendance-paper',
     component: () => import('@/pages/AttendancePaperPage.vue'),
-    meta: { label: 'Présences papier', icon: 'file-text', requiresProfile: ['instructor', 'director', 'generic', 'employee'] },
+    meta: { label: 'Présences papier', icon: 'file-text', requiresProfile: ATTENDANCE_PROFILES, attendancePage: 'paper' },
   },
   {
     path: '/attendance-kpis',
     name: 'attendance-kpis',
     component: () => import('@/pages/AttendanceKpiPage.vue'),
-    meta: { label: 'Indicateurs de présence', icon: 'bar-chart', requiresProfile: ['director'] },
+    meta: { label: 'Indicateurs de présence', icon: 'bar-chart', requiresProfile: ATTENDANCE_PROFILES, attendancePage: 'kpis' },
   },
   {
     path: '/attendance-corrections',
     name: 'attendance-corrections',
     component: () => import('@/pages/AttendanceCorrectionsPage.vue'),
     // P16 (PC1B) : les libellés en français.
-    meta: { label: 'Corrections de présence', icon: 'file-text', requiresProfile: ['student', 'instructor', 'director', 'generic', 'employee'] },
+    meta: { label: 'Corrections de présence', icon: 'file-text', requiresProfile: ATTENDANCE_PROFILES, attendancePage: 'corrections' },
   },
   {
     path: '/attendance-leaves',
     name: 'attendance-leaves',
     component: () => import('@/pages/AttendanceLeavesPage.vue'),
-    meta: { label: 'Absences justifiées', icon: 'file-text', requiresProfile: ['student', 'director', 'generic', 'employee'] },
+    meta: { label: 'Absences justifiées', icon: 'file-text', requiresProfile: ATTENDANCE_PROFILES, attendancePage: 'leaves' },
+  },
+  // MANDAT-18 (E2, maquette E-F5) : la revue de dépassement du seuil de congés, décidée par la scolarité.
+  {
+    path: '/attendance-thresholds',
+    name: 'attendance-thresholds',
+    component: () => import('@/pages/AttendanceThresholdsPage.vue'),
+    meta: { label: 'Seuils d’absence', icon: 'bar-chart', requiresProfile: ATTENDANCE_PROFILES, attendancePage: 'thresholds' },
   },
   {
     path: '/attendance-antifraud',
     name: 'attendance-antifraud',
     component: () => import('@/pages/AttendanceAntifraudPage.vue'),
-    meta: { label: 'Revue antifraude', icon: 'shield-alert', requiresProfile: ['director', 'generic', 'employee'] },
+    meta: { label: 'Revue antifraude', icon: 'shield-alert', requiresProfile: ATTENDANCE_PROFILES, attendancePage: 'antifraud' },
   },
   {
     path: '/attendance-sync-anomalies',
     name: 'attendance-sync-anomalies',
     component: () => import('@/pages/AttendanceSyncAnomaliesPage.vue'),
-    meta: { label: 'Anomalies de synchronisation', icon: 'refresh-cw', requiresProfile: ['director', 'generic', 'employee'] },
+    meta: { label: 'Anomalies de synchronisation', icon: 'refresh-cw', requiresProfile: ATTENDANCE_PROFILES, attendancePage: 'sync_anomalies' },
   },
   {
     path: '/attendance-pdfs',
     name: 'attendance-pdfs',
     component: () => import('@/pages/AttendancePdfPage.vue'),
-    meta: { label: 'Feuilles de présence (PDF)', icon: 'file-text', requiresProfile: ['student', 'instructor', 'director', 'generic', 'employee'] },
+    meta: { label: 'Feuilles de présence (PDF)', icon: 'file-text', requiresProfile: ATTENDANCE_PROFILES, attendancePage: 'pdfs' },
   },
   {
     path: '/attendance-compliance',
     name: 'attendance-compliance',
     component: () => import('@/pages/AttendanceCompliancePage.vue'),
-    meta: { label: 'Conformité des présences', icon: 'shield-check', requiresProfile: ['director', 'generic', 'employee'] },
+    meta: { label: 'Conformité des présences', icon: 'shield-check', requiresProfile: ATTENDANCE_PROFILES, attendancePage: 'compliance' },
   },
   {
     path: '/attendance-observability',
     name: 'attendance-observability',
     component: () => import('@/pages/AttendanceObservabilityPage.vue'),
-    meta: { label: 'Santé des présences', icon: 'activity', requiresProfile: ['director', 'generic', 'employee'] },
+    meta: { label: 'Santé des présences', icon: 'activity', requiresProfile: ATTENDANCE_PROFILES, attendancePage: 'observability' },
   },
   // Routes enseignant — Zone A (lecture) + Zone B (écriture). Q19 : l'enseignant seul.
   {
@@ -200,7 +216,8 @@ export const routes = [
     path: '/account/security',
     name: 'account-security',
     component: () => import('@/pages/TeacherPinForm.vue'),
-    meta: { label: 'PIN enseignant', requiresProfile: ['instructor'] },
+    // MANDAT-18 (E-F6) : « Mon code PIN », le nom du lien de « Mon compte ».
+    meta: { label: 'Mon code PIN', requiresProfile: ['instructor'] },
   },
   // P23 (PC1B) : la page Congé est une démarche — elle allume « Mes démarches », pas « Mon compte ».
   {
