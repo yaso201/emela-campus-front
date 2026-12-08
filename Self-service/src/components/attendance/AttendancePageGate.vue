@@ -13,7 +13,17 @@ const props = defineProps({
   load: { type: Function, required: true },
 });
 
-const Inner = defineAsyncComponent(props.load);
+// Revue H1 (AC-01) : toutes les routes de présences ont ce même composant, et la vue de la coquille n'a pas de clé :
+// d'une route de présences à une autre, Vue garde cette instance et ne change que ses propriétés. La page se
+// recalcule donc à chaque changement (`load`), et se clé par sa route (`page`) dans le gabarit ; sinon l'ancienne page
+// resterait affichée, et une page fermée s'ouvrirait sous l'adresse d'une page ouverte. Une page déjà chargée n'est
+// pas redéfinie (`PAGES`).
+const PAGES = new Map();
+function pageDe(load) {
+  if (!PAGES.has(load)) PAGES.set(load, defineAsyncComponent(load));
+  return PAGES.get(load);
+}
+const Inner = computed(() => pageDe(props.load));
 const route = useRoute();
 
 onMounted(() => {
@@ -47,7 +57,7 @@ const others = computed(() => openAttendancePages().filter((p) => p.key !== prop
     </button>
   </section>
 
-  <component :is="Inner" v-else-if="acc && acc.open" />
+  <component :is="Inner" v-else-if="acc && acc.open" :key="page" />
 
   <section v-else class="mx-auto max-w-2xl rounded-md-ln border border-ln-gray-200 bg-white p-6" :data-gate="closed ? 'fermee' : 'refusee'">
     <div class="flex items-start gap-3">

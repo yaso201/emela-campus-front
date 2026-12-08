@@ -40,6 +40,9 @@ const uploadingScan = ref(false);
 const scanFileInput = ref(null);
 const scanFilename = ref('');
 const error = ref('');
+// Revue H2 (AC-02) : le refus d'un ACTE (scan, impression, envoi) se dit à part, sans « Réessayer » : celui de
+// `error` recharge la feuille et remplacerait la ressaisie en cours. `error` ne sert qu'aux lectures.
+const actionError = ref('');
 const success = ref('');
 
 const form = reactive({
@@ -138,13 +141,17 @@ async function loadCandidateSessions() {
   }
 }
 
+// Le refus d'un acte vaut pour sa séance : choisir une séance l'efface (pas `loadSession`, que l'impression rappelle
+// après un refus de la fenêtre d'impression).
 async function loadManualSession() {
   const name = manualSessionName.value.trim();
   if (!name) return;
+  actionError.value = '';
   await loadSession(name);
 }
 
 async function selectSession(session) {
+  actionError.value = '';
   await loadSession(session.name);
 }
 
@@ -206,7 +213,7 @@ async function handleScanFileChange(event) {
   const file = event.target?.files?.[0];
   if (!file || !selectedSessionName.value) return;
   uploadingScan.value = true;
-  error.value = '';
+  actionError.value = '';
   success.value = '';
   try {
     const uploaded = await uploadPrivateFile(file, {
@@ -216,7 +223,7 @@ async function handleScanFileChange(event) {
     form.scan_file_url = uploaded.file_url || '';
     scanFilename.value = uploaded.file_name || file.name;
   } catch (err) {
-    error.value = err.message;
+    actionError.value = err.message;
   } finally {
     uploadingScan.value = false;
     if (scanFileInput.value) {
@@ -233,7 +240,7 @@ function clearScanReference() {
 async function printSheet() {
   if (!selectedSessionName.value) return;
   printing.value = true;
-  error.value = '';
+  actionError.value = '';
   success.value = '';
   try {
     const payload = await callApi('generate_paper_sheet', {
@@ -245,7 +252,7 @@ async function printSheet() {
     openPrintableHtml(payload.printable_html);
     await loadSession(selectedSessionName.value);
   } catch (err) {
-    error.value = err.message;
+    actionError.value = err.message;
   } finally {
     printing.value = false;
   }
@@ -254,7 +261,7 @@ async function printSheet() {
 function openPrintableHtml(html) {
   const printWindow = window.open('', 'lanem-attendance-paper');
   if (!printWindow) {
-    error.value = 'Fenêtre impression bloquée par le navigateur.';
+    actionError.value = 'Le navigateur a bloqué la fenêtre d’impression : autorisez les fenêtres de ce site, puis imprimez à nouveau.';
     return;
   }
   printWindow.document.open();
@@ -267,7 +274,7 @@ function openPrintableHtml(html) {
 async function submitRows() {
   if (!canSubmit.value) return;
   saving.value = true;
-  error.value = '';
+  actionError.value = '';
   success.value = '';
   try {
     const payloadEntries = entries.value.map((row) => ({
@@ -286,7 +293,7 @@ async function submitRows() {
     await loadCandidateSessions();
     await loadSession(selectedSessionName.value);
   } catch (err) {
-    error.value = err.message;
+    actionError.value = err.message;
   } finally {
     saving.value = false;
   }
@@ -349,6 +356,13 @@ function fileNameFromUrl(value) {
       severity="success"
       title="Mode papier"
       :description="success"
+    />
+
+    <AlertBlock
+      v-if="actionError"
+      severity="error"
+      title="Action refusée"
+      :description="actionError"
     />
 
     <BlockError

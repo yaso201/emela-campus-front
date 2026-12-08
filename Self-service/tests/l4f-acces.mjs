@@ -82,7 +82,9 @@ test('le routeur pose la porte devant chaque route de présences et attend les d
 
 test('la porte ne charge la page que si le serveur l’ouvre ; sinon sa phrase, et ce qui reste ouvert', () => {
   const porte = lire('components/attendance/AttendancePageGate.vue');
-  assert.match(porte, /const Inner = defineAsyncComponent\(props\.load\);/);
+  // Revue H1 : la page suit la route (calculée, chargée une fois par page), plus figée à la création de la porte.
+  assert.match(porte, /defineAsyncComponent\(load\)/);
+  assert.match(porte, /const Inner = computed\(\(\) => pageDe\(props\.load\)\);/);
   const usages = porte.match(/<component :is="Inner"[^>]*>/g) || [];
   assert.equal(usages.length, 1, 'la page n’est montée qu’à un endroit');
   assert.match(usages[0], /v-else-if="acc && acc\.open"/);
