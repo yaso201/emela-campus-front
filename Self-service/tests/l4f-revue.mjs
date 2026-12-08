@@ -17,6 +17,11 @@
 // - M15 (AC-10) : les lignes disent le nom de l'étudiant, du cours et de la salle ; elles se repèrent par
 //   `data-ligne`, pas par un texte d'identifiants ;
 // - M19 (AC-14) : un lexique — « demande de modification », « accepter / refuser », « J+7 ».
+//
+// Lot 2, « Seuils d'absence » (`AttendanceThresholdsPage.vue`) :
+// - M10 (AC-05) : la ligne de la maquette validée — le dernier et le prochain calcul (`schedule_note`, lu sur
+//   l'ordonnanceur par le serveur) ; chaque revue dit son programme et sa période (`group_label`), et quand elle a été
+//   ouverte (`opened_label`), plus « semestre du … au … ».
 //   Exécution : `node --test tests/l4f-*.mjs`
 
 import { test } from 'node:test';
@@ -143,4 +148,20 @@ test('M19 : le lexique des pages de présences', () => {
   assert.doesNotMatch(texte, /\bTickets?\b|\bticket\b/i, '« ticket » au lieu de « demande de modification »');
   assert.doesNotMatch(texte, /Approuver|Rejeter/, '« approuver / rejeter » au lieu de « accepter / refuser »');
   assert.doesNotMatch(texte, /\bD\+\d/, '« D+… » au lieu de « J+… »');
+});
+
+// ── Lot 2 : « Seuils d'absence » ───────────────────────────────────────────────────────────────────────────────────
+
+const SEUILS = 'AttendanceThresholdsPage.vue';
+
+test('M10 : la page dit le dernier et le prochain calcul, lus sur le serveur', () => {
+  const g = gabarit(page(SEUILS));
+  assert.match(g, /\{\{\s*data\.schedule_note\s*\}\}/, 'le dernier et le prochain calcul ne sont pas dits');
+});
+
+test('M10 : une revue dit son programme, sa période et quand elle a été ouverte, comme la maquette', () => {
+  const g = gabarit(page(SEUILS));
+  assert.match(g, /rv\.group_label/, 'la revue ne dit pas son programme et sa période');
+  assert.match(g, /\{\{\s*rv\.opened_label\s*\}\}/, 'la revue ne dit pas quand elle a été ouverte');
+  assert.doesNotMatch(g, /semestre du \{\{/, 'la ligne de la revue n’est pas celle de la maquette validée');
 });
