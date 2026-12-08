@@ -89,3 +89,15 @@ test('Mon parcours : le libellé du statut vient du serveur, aucune table de lib
   }
   assert.ok(!/\bSUS\b/.test(source), 'SUS n’est plus un statut (DEC-334)');
 });
+
+// MANDAT-16 (D-ACCUEIL-EMPLOYE-CONGES-01, M02 §35) : quand le serveur dit les congés non lisibles ici
+// (`available: false`), le bloc montre SA phrase — ni erreur, ni solde, ni lien de demande ; la phrase n'est pas écrite
+// dans le composant.
+test('Mes congés : à MES-1, la phrase du serveur à la place des congés, sans erreur ni lien', () => {
+  const source = src('components/blocks/LeaveBlock.vue');
+  assert.ok(source.includes('leaveData.data?.available === false'), 'le bloc ne lit pas available');
+  const branche = source.split('v-else-if="indisponible"')[1]?.split('</div>')[0] || '';
+  assert.ok(branche.includes('leaveData.data.message'), 'la branche « indisponible » ne montre pas la phrase du serveur');
+  assert.ok(!/href|BlockError|Demander/.test(branche), 'la branche « indisponible » ne doit offrir ni lien ni erreur');
+  assert.ok(!/ressources humaines/i.test(source), 'la phrase est rendue par le serveur, pas écrite dans le composant');
+});
