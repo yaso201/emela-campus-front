@@ -29,7 +29,9 @@
     </header>
 
     <StateBanner v-if="created" variant="success" lead="Épreuve créée." :text="created" />
-    <section v-if="creating" class="mb-5 rounded-md-ln border border-ln-blue-200 bg-white p-4" aria-label="Nouvelle épreuve">
+    <!-- Audit de conception (lot 7) : une fenêtre en ligne (`role="dialog"`, non modale) — l'observateur des fenêtres
+         lui donne le focus, Échap la ferme par « Annuler » ; le bouton grisé dit ce qui manque. -->
+    <section v-if="creating" class="mb-5 rounded-md-ln border border-ln-blue-200 bg-white p-4" role="dialog" aria-label="Nouvelle épreuve">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 class="text-[15px] font-semibold text-ln-gray-900">Nouvelle épreuve</h2>
@@ -39,7 +41,9 @@
              des modules en dépend, et le contexte de l'écran ne porte pas de filière. -->
         <ProgramPicker />
       </div>
-      <p v-if="optionsError" class="mt-3 rounded-sm-ln bg-ln-error-bg px-3 py-2 text-caption text-ln-error">{{ optionsError }}</p>
+      <p v-if="optionsError" role="alert" class="mt-3 rounded-sm-ln bg-ln-error-bg px-3 py-2 text-caption text-ln-error">{{ optionsError }}</p>
+      <p v-else-if="!scope.program.value" class="mt-3 text-caption text-ln-gray-600">Choisissez une filière : les modules, les salles et les enseignants se lisent par filière.</p>
+      <p v-else-if="optionsLoading" class="mt-3 text-caption text-ln-gray-500">Chargement des modules, des salles et des enseignants…</p>
       <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label class="text-caption text-ln-gray-600">Module
           <select v-model="form.course" class="mt-1 block w-full rounded-md-ln border border-ln-gray-300 px-2 py-1.5 text-body-sm">
@@ -60,19 +64,20 @@
           <input v-model="form.from_time" type="time" class="mt-1 block w-full rounded-md-ln border border-ln-gray-300 px-2 py-1.5 text-body-sm" /></label>
         <label class="text-caption text-ln-gray-600">À
           <input v-model="form.to_time" type="time" class="mt-1 block w-full rounded-md-ln border border-ln-gray-300 px-2 py-1.5 text-body-sm" /></label>
-        <label class="text-caption text-ln-gray-600">Salle
+        <label class="text-caption text-ln-gray-600">Salle (facultative)
           <select v-model="form.room" class="mt-1 block w-full rounded-md-ln border border-ln-gray-300 px-2 py-1.5 text-body-sm">
             <option value="" disabled>Choisir une salle</option>
             <option v-for="r in options.rooms" :key="r.room" :value="r.room">{{ r.room_name || r.room }}</option>
           </select></label>
-        <label class="text-caption text-ln-gray-600">Surveillant (enseignant)
+        <label class="text-caption text-ln-gray-600">Surveillant (enseignant, facultatif)
           <select v-model="form.examiner" class="mt-1 block w-full rounded-md-ln border border-ln-gray-300 px-2 py-1.5 text-body-sm">
             <option value="" disabled>Choisir un enseignant</option>
             <option v-for="i in options.instructors" :key="i.instructor" :value="i.instructor">{{ i.instructor_name || i.instructor }}</option>
           </select></label>
       </div>
-      <p v-if="createError" class="mt-3 rounded-sm-ln bg-ln-error-bg px-3 py-2 text-caption text-ln-error">{{ createError }}</p>
-      <div class="mt-3 flex flex-wrap justify-end gap-2">
+      <p v-if="createError" role="alert" class="mt-3 rounded-sm-ln bg-ln-error-bg px-3 py-2 text-caption text-ln-error">{{ createError }}</p>
+      <div class="mt-3 flex flex-wrap items-center justify-end gap-2">
+        <p v-if="createMissing" class="mr-auto text-caption text-ln-gray-600">{{ createMissing }}</p>
         <button type="button" class="ln-btn-secondary" @click="creating = false">Annuler</button>
         <button type="button" class="ln-btn-primary" :disabled="!canCreate || createBusy" @click="createExam">Créer l’épreuve</button>
       </div>
@@ -462,14 +467,26 @@ const canCreate = computed(() => {
   const f = form.value;
   return !!(f.course && f.exam_type && f.schedule_date && f.from_time && f.to_time && f.to_time > f.from_time);
 });
+// Audit de conception (lot 7) : le bouton grisé dit ce qui manque (patron de la saisie des reliquats).
+const createMissing = computed(() => {
+  const f = form.value;
+  const manque = [!f.course && 'le module', !f.schedule_date && 'la date', !f.from_time && 'l’heure de début',
+    !f.to_time && 'l’heure de fin'].filter(Boolean);
+  if (manque.length) return 'À choisir : ' + manque.join(', ') + '.';
+  if (f.to_time <= f.from_time) return 'L’heure de fin vient après l’heure de début.';
+  return '';
+});
+const optionsLoading = ref(false);
 
 async function loadExamOptions() {
   optionsError.value = '';
   options.value = { courses: [], rooms: [], instructors: [] };
   if (!scope.program.value) return;
+  optionsLoading.value = true;
   try {
     options.value = await listExamOptions({ program: scope.program.value });
   } catch (e) { optionsError.value = e.message || 'Les choix du formulaire n’ont pas pu être lus.'; }
+  finally { optionsLoading.value = false; }
 }
 async function openCreate() {
   created.value = ''; createError.value = '';

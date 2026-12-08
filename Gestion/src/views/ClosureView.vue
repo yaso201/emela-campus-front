@@ -7,10 +7,16 @@
     </header>
 
     <StateBanner v-if="done" variant="success" lead="Acte enregistré." :text="done" />
-    <StateBanner v-if="actError" variant="warning" lead="Acte refusé." :text="actError" />
+    <!-- Audit de conception (lot 7) : l'erreur d'un acte se dit À CÔTÉ de sa confirmation (role="alert") ; le
+         bandeau du haut ne sert plus qu'à un acte sans confirmation ouverte. -->
+    <StateBanner v-if="actError && !mode" variant="warning" lead="Acte refusé." :text="actError" />
 
-    <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state" title="Aucune année"
-                message="Aucune année académique n’est désignée dans le contexte." :rows="3" :row-height="56"
+    <!-- Audit de conception (lot 7, haut) : le titre et la phrase suivent l'état — une lecture en panne ne se dit pas
+         « Aucune année ». -->
+    <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
+                :title="state === 'error' ? 'L’état de l’année ne se lit pas' : 'Aucune année'"
+                :message="state === 'error' ? 'La lecture a échoué ; rien n’a été modifié. Réessayez dans un instant.'
+                  : 'Aucune année académique n’est désignée dans le contexte.'" :rows="3" :row-height="56"
                 :skeleton-widths="[220, 300, 160]" @retry="reload" />
 
     <div v-else class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[1fr_420px]">
@@ -62,33 +68,57 @@
 
     <!-- La clôture (ordinaire ou anticipée) nomme l'année qui devient courante (`new_current_year`, exigé par le
          serveur), choisie parmi les autres années du contexte — jamais devinée. -->
-    <div v-if="(mode === 'cloturer' || mode === 'anticipee') && state === 'ready'" class="mt-5 max-w-[760px]">
-      <label class="mb-3 flex flex-col gap-1">
-        <span class="text-caption font-semibold text-ln-gray-700">Année qui devient courante</span>
-        <select v-model="newCurrentYear" :disabled="busy" class="h-10 rounded-sm-ln border border-ln-gray-300 bg-white px-2 text-body-sm">
-          <option value="" disabled>Choisir l’année…</option>
-          <option v-for="y in otherYears" :key="y.id" :value="y.id">{{ y.label }}</option>
-        </select>
-      </label>
-      <section v-if="mode === 'cloturer'" class="rounded-md-ln border border-ln-blue-200 bg-ln-blue-50 p-4" role="group" aria-label="Confirmer la clôture">
+    <div v-if="mode === 'cloturer' && state === 'ready'" class="mt-5 max-w-[760px]">
+      <section class="rounded-md-ln border border-ln-blue-200 bg-ln-blue-50 p-4" role="alertdialog" aria-label="Confirmer la clôture">
+        <label class="mb-3 flex flex-col gap-1">
+          <span class="text-caption font-semibold text-ln-gray-700">Année qui devient courante</span>
+          <select v-model="newCurrentYear" :disabled="busy" class="h-10 rounded-sm-ln border border-ln-gray-300 bg-white px-2 text-body-sm">
+            <option value="" disabled>Choisir l’année…</option>
+            <option v-for="y in otherYears" :key="y.id" :value="y.id">{{ y.label }}</option>
+          </select>
+        </label>
         <p class="text-body-sm text-ln-gray-900">
           Clôturer <b class="font-semibold">{{ d.academic_year }}</b> : ses résultats ne s’écriront plus, et
           <b class="font-semibold">{{ libelleAnnee(newCurrentYear) || 'l’année choisie' }}</b> devient l’année courante.
         </p>
-        <div class="mt-3 flex flex-wrap justify-end gap-2">
+        <p v-if="actError" role="alert" class="mt-3 rounded-sm-ln bg-ln-error-bg px-3 py-2 text-caption text-ln-error">Acte refusé. {{ actError }}</p>
+        <div class="mt-3 flex flex-wrap items-center justify-end gap-2">
+          <p v-if="!newCurrentYear" class="mr-auto text-caption text-ln-gray-600">Choisissez l’année qui devient courante.</p>
           <button type="button" class="ln-btn-secondary" :disabled="busy" @click="mode = ''">Revenir</button>
           <button type="button" class="ln-btn-danger" :disabled="busy || !newCurrentYear" @click="cloturer">Clôturer l’année</button>
         </div>
       </section>
     </div>
 
+    <!-- Audit de conception (lot 7) : la clôture anticipée, l'acte le plus lourd de l'écran, dit son effet et choisit
+         l'année DANS son étape ; l'acte reste inerte tant que l'année manque (`confirmDisabled`). -->
     <div v-if="(mode === 'rouvrir' || mode === 'anticipee') && state === 'ready'" class="mt-5 max-w-[760px]">
       <ReasonStep :title="mode === 'rouvrir' ? 'Rouvrir l’année ' + d.academic_year : 'Clôture anticipée de ' + d.academic_year"
                   :subtitle="mode === 'rouvrir' ? 'La réouverture rend l’année de nouveau modifiable ; elle est tracée au registre.' : 'Des semestres courent encore : la clôture les arrête.'"
                   name="cloture-motif" reason-label="Raison" :reason-groups="mode === 'rouvrir' ? raisonsReouverture : raisonsAnticipee"
                   detail-label="Motif" detail-hint="Le motif est inscrit au registre avec l’acte."
                   :confirm-label="mode === 'rouvrir' ? 'Rouvrir l’année' : 'Clôturer par anticipation'" confirm-kind="danger"
-                  :modal="false" :busy="busy" @submit="motive" @cancel="mode = ''" />
+                  :confirm-disabled="mode === 'anticipee' && !newCurrentYear"
+                  :footnote="mode === 'anticipee' && !newCurrentYear ? 'Choisissez l’année qui devient courante.' : ''"
+                  :modal="false" :busy="busy" @submit="motive" @cancel="mode = ''">
+        <template v-if="mode === 'anticipee'" #before>
+          <label class="flex flex-col gap-1">
+            <span class="text-caption font-semibold text-ln-gray-700">Année qui devient courante</span>
+            <select v-model="newCurrentYear" :disabled="busy" class="h-10 rounded-sm-ln border border-ln-gray-300 bg-white px-2 text-body-sm">
+              <option value="" disabled>Choisir l’année…</option>
+              <option v-for="y in otherYears" :key="y.id" :value="y.id">{{ y.label }}</option>
+            </select>
+          </label>
+          <p class="text-body-sm text-ln-gray-900">
+            Clôturer <b class="font-semibold">{{ d.academic_year }}</b> par anticipation : les semestres en cours s’arrêtent,
+            ses résultats ne s’écriront plus, et <b class="font-semibold">{{ libelleAnnee(newCurrentYear) || 'l’année choisie' }}</b>
+            devient l’année courante. Le registre porte l’acte « Clôture anticipée » avec son motif.
+          </p>
+        </template>
+        <template #after>
+          <p v-if="actError" role="alert" class="rounded-sm-ln bg-ln-error-bg px-3 py-2 text-caption text-ln-error">Acte refusé. {{ actError }}</p>
+        </template>
+      </ReasonStep>
     </div>
   </div>
 </template>
@@ -133,7 +163,9 @@ const libelleAnnee = (id) => ((years.value || []).find((y) => y.id === id) || {}
 const fr = (iso, an = false) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00')
   .toLocaleDateString('fr-FR', an ? { day: 'numeric', month: 'long', year: 'numeric' } : { day: 'numeric', month: 'long' })
   .replace(/^1 /, '1er ') : '—');
-const subtitle = computed(() => (state.value !== 'ready' ? 'Chargement'
+const subtitle = computed(() => (state.value === 'error' ? 'Lecture impossible'
+  : state.value === 'empty' ? 'Aucune année désignée'
+  : state.value !== 'ready' ? 'Chargement'
   : d.value.closed ? 'Close · ' + d.value.history.length + ' acte' + (d.value.history.length > 1 ? 's' : '') + ' au registre'
     : 'En cours · ' + d.value.running_terms.length + ' semestre' + (d.value.running_terms.length > 1 ? 's' : '') + ' en cours'));
 

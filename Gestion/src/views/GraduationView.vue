@@ -327,18 +327,19 @@ const hint = computed(() => {
     + 'décision. « Ajourné » et « Non attribué » exigent un motif.';
 });
 
-function select(id) { selectedId.value = id; }
+// Audit de conception (lot 7) : le bandeau d'un dossier ne survit pas au choix d'un autre dossier.
+function select(id) { selectedId.value = id; pending.value = ''; }
 
 function act(key) {
-  const verbs = {
-    diplome: '`decide_graduation`', ajourne: '`decide_graduation`',
-    non_attribue: '`decide_graduation`', reopen: '`reopen_after_adjournment`',
-    emettre: '`issue_graduation_document`', felicitations: '`award_felicitations`',
+  // MANDAT-16 : le chemin de chaque acte est connu (`api/graduation.js`) ; ce qui manque, c'est son branchement sur
+  // cet écran (D-FRONT-DIPLOMATION-ACTES-01, Q21). Audit de conception (lot 7) : la phrase nomme l'acte comme
+  // l'utilisateur le lit, jamais par le nom d'une fonction du serveur.
+  const actes = {
+    diplome: 'La décision « Diplômé »', ajourne: 'La décision « Ajourné »',
+    non_attribue: 'La décision « Non attribué »', reopen: 'La réouverture après ajournement',
+    emettre: 'L’émission du document', felicitations: 'L’attribution des félicitations',
   };
-  // MANDAT-16 : la phrase disait le chemin « inconnu » — il est connu (`api/graduation.js`).
-  // Ce qui manque, c'est le branchement de l'acte sur cet écran (D-FRONT-DIPLOMATION-ACTES-01).
-  pending.value = 'Cet acte appelle ' + verbs[key] + ' — il n’est pas encore branché sur cet écran. '
-    + 'Rien n’a été enregistré.';
+  pending.value = (actes[key] || 'Cet acte') + ' n’est pas encore disponible sur cet écran. Rien n’a été enregistré.';
 }
 
 function reload() { res.load({ ...params.value }); }

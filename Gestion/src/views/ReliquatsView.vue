@@ -14,10 +14,13 @@
     </header>
 
     <StateBanner v-if="done" variant="success" lead="Acte enregistré." :text="done" />
-    <StateBanner v-if="actError" variant="warning" lead="Acte refusé." :text="actError" />
+    <!-- Audit de conception (lot 7) : l'erreur d'un acte se dit À CÔTÉ de son formulaire (role="alert") ; le bandeau
+         du haut ne sert plus que lorsqu'aucun formulaire n'est ouvert. -->
+    <StateBanner v-if="actError && !mode && !prescribing" variant="warning" lead="Acte refusé." :text="actError" />
 
-    <!-- G-E2 · LA PRESCRIPTION (GA) — après le jury, d'après sa décision (DEC-370 (1)). -->
-    <section v-if="prescribing" class="mb-5 rounded-md-ln border border-ln-blue-200 bg-white" aria-label="Enregistrer les reliquats d'un jury">
+    <!-- G-E2 · LA PRESCRIPTION (GA) — après le jury, d'après sa décision (DEC-370 (1)). Une fenêtre en ligne
+         (`role="dialog"`, non modale) : l'observateur des fenêtres lui donne le focus et Échap la ferme. -->
+    <section v-if="prescribing" class="mb-5 rounded-md-ln border border-ln-blue-200 bg-white" role="dialog" aria-label="Enregistrer les reliquats d'un jury">
       <header class="border-b border-ln-gray-200 bg-ln-blue-50 px-4 py-3">
         <h2 class="text-[15px] font-semibold text-ln-gray-900">Enregistrer les reliquats d’après un jury</h2>
         <p class="mt-0.5 text-caption leading-relaxed text-ln-gray-600">
@@ -27,17 +30,23 @@
       </header>
       <div class="px-4 py-4">
         <p v-if="delibState === 'loading'" class="mb-4 text-caption text-ln-gray-500">Chargement des délibérations closes…</p>
+        <p v-else-if="delibState === 'error'" role="alert" class="mb-4 rounded-sm-ln bg-ln-error-bg px-3 py-2 text-caption text-ln-error">
+          Les délibérations closes ne se lisent pas : {{ lectureErreur }} Rien n’a été enregistré ; fermez puis rouvrez pour réessayer.
+        </p>
         <p v-else-if="!delibs.length" class="mb-4 text-body-sm text-ln-gray-700">
           Aucun jury clos n’a prononcé de passage avec reliquats ni de passage conditionnel : les reliquats
           s’enregistrent d’après un jury clos.
         </p>
         <label v-else class="mb-4 block text-caption text-ln-gray-600">Délibération close
           <select v-model="delibChoisie" :disabled="busy" @change="chargerCandidats"
-                  class="mt-1 block w-full max-w-[560px] rounded-md-ln border border-ln-gray-300 px-3 py-2 text-body-sm text-ln-gray-900">
+                  class="mt-1 block w-full rounded-md-ln border border-ln-gray-300 px-3 py-2 text-body-sm text-ln-gray-900">
             <option v-for="d in delibs" :key="d.name" :value="d.name">{{ libelleDelib(d) }}</option>
           </select>
         </label>
         <p v-if="candState === 'loading'" class="mb-4 text-caption text-ln-gray-500">Chargement des décisions du jury…</p>
+        <p v-else-if="candState === 'error'" role="alert" class="mb-4 rounded-sm-ln bg-ln-error-bg px-3 py-2 text-caption text-ln-error">
+          Les décisions de ce jury ne se lisent pas : {{ lectureErreur }} Choisissez de nouveau la délibération pour réessayer.
+        </p>
         <template v-else-if="candState === 'ready'">
           <p class="mb-4 rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 px-3 py-2 text-caption leading-relaxed text-ln-gray-700">
             <b class="font-semibold text-ln-gray-900">Échéance par défaut.</b> {{ candidats.deadline_source }}
@@ -90,11 +99,12 @@
                       </select>
                       <template v-else>
                         <select v-model="saisiePrescription[d.ue_result].route" :disabled="busy"
+                                :aria-label="'Voie — ' + d.ue_label + ', ' + c.student_name"
                                 class="rounded-md-ln border border-ln-gray-300 px-2 py-1 text-body-sm">
                           <option v-for="v in VOIES" :key="v">{{ v }}</option>
                         </select>
                         <textarea v-if="saisiePrescription[d.ue_result].route === 'Condition'" v-model="saisiePrescription[d.ue_result].condition_text"
-                                  rows="2" :disabled="busy"
+                                  rows="2" :disabled="busy" :aria-label="'Condition fixée par le jury — ' + d.ue_label + ', ' + c.student_name"
                                   class="mt-1 block w-full rounded-md-ln border border-ln-gray-300 px-2 py-1 text-caption"
                                   placeholder="La condition fixée par le jury (un module, un projet, un niveau d’anglais…)"></textarea>
                       </template>
@@ -103,6 +113,7 @@
                       <input v-if="d.prescribed" type="date" disabled :value="d.deadline"
                              class="rounded-md-ln border border-ln-gray-300 px-2 py-1 text-body-sm" />
                       <input v-else type="date" :disabled="busy" :value="echeanceDe(d)"
+                             :aria-label="'Échéance — ' + d.ue_label + ', ' + c.student_name"
                              @input="saisiePrescription[d.ue_result].deadline = $event.target.value"
                              class="rounded-md-ln border border-ln-gray-300 px-2 py-1 text-body-sm" />
                     </td>
@@ -112,9 +123,10 @@
             </div>
           </article>
         </template>
+        <p v-if="actError" role="alert" class="mt-4 rounded-sm-ln bg-ln-error-bg px-3 py-2 text-caption text-ln-error">Acte refusé. {{ actError }}</p>
         <div class="mt-4 flex flex-wrap items-center justify-end gap-2">
           <p v-if="prescriptionIncomplete" class="mr-auto text-caption text-ln-gray-600">{{ prescriptionIncomplete }}</p>
-          <button type="button" class="ln-btn-secondary" :disabled="busy" @click="prescribing = false">Fermer sans enregistrer</button>
+          <button type="button" class="ln-btn-secondary" data-dialog-cancel :disabled="busy" @click="fermerPrescription">Fermer sans enregistrer</button>
           <button type="button" class="ln-btn-primary" :disabled="busy || !!prescriptionIncomplete" @click="prescrire">
             Enregistrer les reliquats cochés
           </button>
@@ -122,9 +134,12 @@
       </div>
     </section>
 
+    <!-- Audit de conception (lot 7, haut) : le titre et la phrase suivent l'état — une lecture en panne ne se dit pas
+         « Aucun reliquat » (la direction croirait n'avoir rien à valider ni à prononcer). -->
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                title="Aucun reliquat"
-                message="Aucun étudiant n’a d’UE en dette après un jury. Un passage avec reliquats ou un passage conditionnel s’enregistre ici, d’après le procès-verbal."
+                :title="state === 'error' ? 'Les reliquats ne se lisent pas' : 'Aucun reliquat'"
+                :message="state === 'error' ? 'La lecture a échoué ; rien n’a été modifié. Les échéances courent toujours : réessayez dans un instant.'
+                  : 'Aucun étudiant n’a d’UE en dette après un jury. Un passage avec reliquats ou un passage conditionnel s’enregistre ici, d’après le procès-verbal.'"
                 :rows="4" :row-height="56" :skeleton-widths="[180, 240, 120]" @retry="reload" />
 
     <div v-else class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[392px_1fr]">
@@ -177,7 +192,7 @@
                      state-message="Choisissez un reliquat dans la file pour voir où il en est." />
 
         <!-- G-E3 · LA SAISIE DU RÉSULTAT (EM) — elle n'écrit rien sur le résultat de l'UE : elle attend la validation. -->
-        <section v-if="mode === 'saisir' && r" class="mt-5 rounded-md-ln border border-ln-blue-200 bg-white p-4" aria-label="Saisir le résultat">
+        <section v-if="mode === 'saisir' && r" class="mt-5 rounded-md-ln border border-ln-blue-200 bg-white p-4" role="dialog" aria-label="Saisir le résultat">
           <h3 class="text-[15px] font-semibold text-ln-gray-900">Saisir le résultat — {{ r.student_name }}, {{ r.ue_label }}</h3>
           <p class="mt-1 text-caption text-ln-gray-600">La saisie n’écrit rien sur le résultat de l’UE : elle attend la validation d’une autre personne de la direction.</p>
           <fieldset class="mt-3"><legend class="text-caption text-ln-gray-600">Issue</legend>
@@ -201,6 +216,7 @@
             <input type="file" :disabled="busy" class="mt-1 block text-body-sm" @change="saisie.file = $event.target.files[0] || null" /></label>
           <label class="mt-3 block text-caption text-ln-gray-600">Motif (obligatoire)
             <textarea v-model="saisie.reason" rows="2" :disabled="busy" class="mt-1 block w-full rounded-md-ln border border-ln-gray-300 px-2 py-1 text-body-sm" placeholder="Ce qui a été fait, évalué par qui, et quand."></textarea></label>
+          <p v-if="actError" role="alert" class="mt-3 rounded-sm-ln bg-ln-error-bg px-3 py-2 text-caption text-ln-error">Acte refusé. {{ actError }}</p>
           <div class="mt-3 flex flex-wrap items-center justify-end gap-2">
             <p v-if="saisieIncomplete" class="mr-auto text-caption text-ln-gray-600">{{ saisieIncomplete }}</p>
             <button type="button" class="ln-btn-secondary" :disabled="busy" @click="mode = ''">Revenir</button>
@@ -209,7 +225,7 @@
         </section>
 
         <!-- G-E4 · LA VALIDATION (DE, Direction) — la confirmation dit ce qui sera écrit, calculé à blanc par le serveur. -->
-        <section v-if="mode === 'valider' && r" class="mt-5 rounded-md-ln border border-ln-blue-200 bg-ln-blue-50 p-4" role="group" aria-label="Confirmer la validation">
+        <section v-if="mode === 'valider' && r" class="mt-5 rounded-md-ln border border-ln-blue-200 bg-ln-blue-50 p-4" role="alertdialog" aria-label="Confirmer la validation">
           <p v-if="r.effect && r.effect.is_validated" class="text-body-sm text-ln-gray-900">
             Valider le résultat saisi par <b class="font-semibold">{{ r.entered_by_name }}</b> : l’UE <b class="font-semibold">{{ r.ue_label }}</b>
             de {{ r.academic_year }} passera <b class="font-semibold">validée {{ PAR_VOIE[r.route] }}</b> — grade {{ r.effect.ects_grade }},
@@ -222,7 +238,8 @@
             Valider la saisie de <b class="font-semibold">{{ r.entered_by_name }}</b> : l’UE <b class="font-semibold">{{ r.ue_label }}</b>
             de {{ r.academic_year }} n’est <b class="font-semibold">pas validée</b> ; rien n’est écrit sur son résultat.
           </p>
-          <p v-if="r.effect" class="mt-2 text-body-sm text-ln-gray-900"><b class="font-semibold">Statut :</b> {{ r.effect.status_change }}</p>
+          <p v-if="r.effect" class="mt-2 text-body-sm text-ln-gray-900"><b class="font-semibold">Statut de l’étudiant.</b> {{ r.effect.status_change }}</p>
+          <p v-if="actError" role="alert" class="mt-3 rounded-sm-ln bg-ln-error-bg px-3 py-2 text-caption text-ln-error">Acte refusé. {{ actError }}</p>
           <div class="mt-3 flex flex-wrap justify-end gap-2">
             <button type="button" class="ln-btn-secondary" :disabled="busy" @click="mode = ''">Revenir</button>
             <button type="button" class="ln-btn-primary" :disabled="busy" @click="valider">Confirmer la validation</button>
@@ -235,11 +252,15 @@
                       :reason-groups="mode === 'renvoyer' ? renvoiGroups : retraitGroups"
                       detail-label="Motif" detail-hint="Le motif est tracé avec l’acte."
                       :confirm-label="mode === 'renvoyer' ? 'Renvoyer à la saisie' : 'Retirer la prescription'" confirm-kind="danger"
-                      :modal="false" :busy="busy" @submit="motive" @cancel="mode = ''" />
+                      :modal="false" :busy="busy" @submit="motive" @cancel="mode = ''">
+            <template #after>
+              <p v-if="actError" role="alert" class="rounded-sm-ln bg-ln-error-bg px-3 py-2 text-caption text-ln-error">Acte refusé. {{ actError }}</p>
+            </template>
+          </ReasonStep>
         </div>
 
         <!-- G-E5 · LA CONSÉQUENCE (DE, Direction) — jamais automatique (DEC-370 (3)). -->
-        <section v-if="mode === 'consequence' && r && r.consequence_if_pronounced" class="mt-5 rounded-md-ln border border-[#F3C6C6] bg-ln-error-bg p-4" role="group" aria-label="Prononcer la conséquence">
+        <section v-if="mode === 'consequence' && r && r.consequence_if_pronounced" class="mt-5 rounded-md-ln border border-[#F3C6C6] bg-ln-error-bg p-4" role="alertdialog" aria-label="Prononcer la conséquence">
           <p class="text-body-sm text-[#7A2020]">
             L’échéance du {{ fr(r.deadline, true) }} est passée sans validation. Prononcer la conséquence :
             <b class="font-semibold">{{ r.consequence_if_pronounced.consequence }}</b> ; statut {{ r.consequence_if_pronounced.status_change }}.
@@ -248,6 +269,7 @@
           <label class="mt-3 block text-caption text-[#7A2020]">Motif (obligatoire)
             <textarea v-model="motifConsequence" rows="2" :disabled="busy" class="mt-1 block w-full rounded-md-ln border border-[#F3C6C6] bg-white px-2 py-1 text-body-sm text-ln-gray-900"
                       placeholder="Ce qui a été constaté à l’échéance."></textarea></label>
+          <p v-if="actError" role="alert" class="mt-3 rounded-sm-ln bg-white px-3 py-2 text-caption text-ln-error">Acte refusé. {{ actError }}</p>
           <div class="mt-3 flex flex-wrap justify-end gap-2">
             <button type="button" class="ln-btn-secondary" :disabled="busy" @click="mode = ''">Revenir</button>
             <button type="button" class="ln-btn-danger" :disabled="busy || !motifConsequence.trim()" @click="prononcer">Prononcer la conséquence</button>
@@ -312,6 +334,9 @@ const queueItems = computed(() => (data.value.items || []).map((x) => ({
 const r = computed(() => (data.value.items || []).find((x) => x.name === selectedId.value) || null);
 
 const subtitle = computed(() => {
+  // Audit de conception (lot 7) : un sous-titre par état — l'écran ne dit plus « Chargement » à côté d'« Aucun ».
+  if (state.value === 'empty') return 'Aucun reliquat enregistré';
+  if (state.value === 'error') return 'Lecture impossible';
   if (state.value !== 'ready') return 'Chargement des reliquats';
   const c = data.value.counts || {};
   const n = (k) => c[k] || 0;
@@ -355,6 +380,8 @@ const delibChoisie = ref('');
 const candidats = ref({ items: [], default_deadlines: {} });
 const candState = ref('');
 const saisiePrescription = ref({});
+// L'erreur d'une LECTURE de la prescription (jurys, décisions) : dite dans la section, pas comme un « acte refusé ».
+const lectureErreur = ref('');
 
 const libelleDelib = (d) => [d.program_label || d.program, d.academic_level_label || d.academic_level, d.academic_term,
   d.deliberation_date ? 'jury du ' + fr(d.deliberation_date, true) : null].filter(Boolean).join(' · ');
@@ -362,9 +389,10 @@ const echeanceDe = (d) => saisiePrescription.value[d.ue_result]?.deadline
   || candidats.value.default_deadlines?.[saisiePrescription.value[d.ue_result]?.route] || '';
 
 async function ouvrirPrescription() {
-  done.value = ''; actError.value = '';
+  done.value = ''; actError.value = ''; lectureErreur.value = '';
   prescribing.value = true;
   delibState.value = 'loading';
+  candState.value = '';
   try {
     // Revue du lot 7 : la lecture des reliquats (les jurys clos à PRE ou PCO), que le gestionnaire académique a ;
     // `deliberation.list_deliberations` lui était refusée — l'écran ne pouvait pas prescrire.
@@ -372,11 +400,19 @@ async function ouvrirPrescription() {
     delibState.value = 'ready';
     if (delibs.value.length && !delibChoisie.value) delibChoisie.value = delibs.value[0].name;
     if (delibChoisie.value) await chargerCandidats();
-  } catch (e) { delibState.value = 'error'; actError.value = e.message; }
+  } catch (e) { delibs.value = []; delibState.value = 'error'; lectureErreur.value = e.message; }
+}
+
+function fermerPrescription() {
+  prescribing.value = false; actError.value = ''; lectureErreur.value = '';
 }
 
 async function chargerCandidats() {
   candState.value = 'loading';
+  lectureErreur.value = '';
+  // Audit de conception (lot 7) : les cases du jury précédent ne survivent pas au changement de jury — sans quoi
+  // « Enregistrer » enverrait, pendant le chargement ou après un échec, des UE qui ne sont plus affichées.
+  saisiePrescription.value = {};
   try {
     const c = await listDebtCandidates({ deliberation: delibChoisie.value });
     // Une UE neuve : cochée, la voie proposée par défaut (un passage conditionnel → Condition), l'échéance du serveur.
@@ -391,12 +427,15 @@ async function chargerCandidats() {
     saisiePrescription.value = s;
     candidats.value = c;
     candState.value = 'ready';
-  } catch (e) { candState.value = 'error'; actError.value = e.message; }
+  } catch (e) { candState.value = 'error'; lectureErreur.value = e.message; }
 }
 
 const cochees = computed(() => Object.entries(saisiePrescription.value).filter(([, v]) => v.on));
 const prescriptionIncomplete = computed(() => {
-  if (candState.value !== 'ready') return '';
+  // Audit de conception (lot 7) : l'acte reste inerte tant que les décisions du jury ne sont pas lues.
+  if (delibState.value === 'loading' || candState.value === 'loading') return 'Les décisions du jury se chargent.';
+  if (delibState.value === 'error' || candState.value === 'error') return 'Les décisions du jury ne se lisent pas.';
+  if (candState.value !== 'ready') return 'Aucun jury clos à enregistrer.';
   if (!cochees.value.length) return 'Aucune UE cochée.';
   if (cochees.value.some(([, v]) => v.route === 'Condition' && !v.condition_text.trim())) {
     return 'Une condition se rédige : celle que le jury a fixée.';

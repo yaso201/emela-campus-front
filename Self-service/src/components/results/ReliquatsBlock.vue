@@ -7,8 +7,12 @@
 // Revue du lot 7 : la phrase d'en-tête nomme TOUTES les années des reliquats (elle ne nommait que la première) ;
 // « dans 0 jour » devient « c'est aujourd'hui » ; une échéance absente ne s'écrit pas « Invalid Date » ; une lecture
 // refusée ou en échec se DIT (avant, le bloc disparaissait : l'étudiant croyait n'avoir rien à valider).
+//
+// Audit de conception (lot 7) : l'échec se dit par `BlockError` (role="alert", le bouton du système) ; une échéance
+// passée se dit « échéance passée le … », jamais « Avant le … » (le serveur rend `deadline_passed`).
 import { computed } from 'vue';
 import { useFrappeCall } from '@/composables/useFrappeCall';
+import BlockError from '@/components/ui/BlockError.vue';
 
 const resource = useFrappeCall('portal_app.api.academic.ue_debt.get_my_debts');
 const items = computed(() => resource.data?.items || []);
@@ -27,11 +31,9 @@ const reste = (n) => (n === 0 ? 'c’est aujourd’hui' : `dans ${n} jour${n > 1
 </script>
 
 <template>
-  <section v-if="echec" class="rounded-lg border border-ln-gray-200 bg-white p-4 md:p-5" aria-labelledby="reliquats-titre">
-    <h2 id="reliquats-titre" class="text-base font-semibold text-ln-gray-900">Ce qu’il vous reste à valider</h2>
-    <p class="mt-1 text-sm text-ln-gray-700">Vos UE à valider après le jury n’ont pas pu être lues.
-      <button type="button" class="font-semibold text-ln-blue-700 underline" @click="resource.reload()">Réessayer</button></p>
-  </section>
+  <BlockError v-if="echec" title="Ce qu’il vous reste à valider ne se lit pas"
+              message="Vos UE à valider après le jury n’ont pas pu être lues. Rien n’a changé de votre côté."
+              :retry="() => resource.reload()" />
   <section v-else-if="items.length" class="rounded-lg border border-ln-warning/40 bg-ln-warning-bg/40 p-4 md:p-5"
            aria-labelledby="reliquats-titre">
     <h2 id="reliquats-titre" class="text-base font-semibold text-ln-gray-900">Ce qu’il vous reste à valider</h2>
@@ -47,7 +49,10 @@ const reste = (n) => (n === 0 ? 'c’est aujourd’hui' : `dans ${n} jour${n > 1
         </div>
         <p class="mt-1 text-sm text-ln-gray-700">{{ d.route_label }}</p>
         <p v-if="d.condition_text" class="mt-0.5 text-sm text-ln-gray-700">{{ d.condition_text }}</p>
-        <p v-if="fr(d.deadline)" class="mt-1 text-sm" :class="d.days_left !== null && d.days_left <= 30 ? 'font-semibold text-ln-warning' : 'text-ln-gray-600'">
+        <p v-if="fr(d.deadline) && d.deadline_passed" class="mt-1 text-sm font-semibold text-ln-warning">
+          Échéance passée le {{ fr(d.deadline) }}.
+        </p>
+        <p v-else-if="fr(d.deadline)" class="mt-1 text-sm" :class="d.days_left !== null && d.days_left <= 30 ? 'font-semibold text-ln-warning' : 'text-ln-gray-600'">
           Avant le {{ fr(d.deadline) }}<template v-if="d.days_left !== null && d.days_left >= 0"> — {{ reste(d.days_left) }}</template>.
         </p>
         <p class="mt-0.5 text-xs text-ln-gray-500">{{ d.at_term }}</p>
