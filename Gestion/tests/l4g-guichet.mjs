@@ -10,7 +10,11 @@
 //    can('write:groups') …, { immediate: true })`, jamais dans `onMounted`), l'issue dite par `outcome` (jamais par
 //    `status`), la confirmation `alertdialog` avec son propre « Annuler », le refus gardé local (`localDenial`), la
 //    section et son bouton sous le seul `can('write:groups')`, « Rien n'a été rejoué » réservé au 4xx.
-//   Exécution : `node --test tests/l4g-guichet.mjs` (mord sur `2beb64e` : les exports n'existent pas).
+// 5. La revue adversariale du front (10/12) : en erreur, les tables disent l'erreur et non la phrase de l'état vide ;
+//    le badge « À reprendre » compte aussi les refus du pont ; une liste pleine (LISTE_LIMITE) le dit ; une issue sans
+//    journal ni dossier ne s'écrit pas « null ».
+//   Exécution : `node --test tests/l4g-guichet.mjs` (mord sur `2beb64e` : les exports n'existent pas). Le `package.json`
+//   n'est pas dans le write-set du mandat : pas de script `npm test` — la ligne ci-dessus est la commande.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -127,11 +131,15 @@ test('une ligne du guichet : le dossier tient lieu de titre, le motif et les ten
   assert.equal(row.status, 'renvoyee');
   assert.equal(row.log_status, 'Rejeté');
   assert.equal(row.replayable, true);
-  const reprise = failedIntegrationToRow({ name: 'L', status: 'En reprise', source_name: 'ADM-1', pivots: {} });
+  // Le SERVEUR décide du rejeu (`replayable`, enrollment_mgmt.py) ; l'écran ne déduit rien du statut : un journal
+  // « En reprise » est rejouable si le serveur le dit, et sans son mot il n'y a pas de bouton.
+  const reprise = failedIntegrationToRow({ name: 'L', status: 'En reprise', source_name: 'ADM-1', pivots: {}, replayable: true });
   assert.equal(reprise.title, 'ADM-1');
   assert.equal(reprise.subtitle, 'Sans motif enregistré');
   assert.equal(reprise.status, 'propose');
-  assert.equal(reprise.replayable, false);
+  assert.equal(reprise.replayable, true);
+  assert.equal(failedIntegrationToRow({ name: 'L2', status: 'Rejeté', source_name: 'ADM-2', pivots: {} }).replayable, false,
+    'sans le mot du serveur, pas de bouton');
 });
 
 /* ── 4. Les contrats de source de la vue ───────────────────────────────────── */
@@ -175,6 +183,43 @@ test('l’issue se dit par outcome, jamais par status', () => {
   for (const key of ['traite', 'partiel', 'rejete', 'en_reprise', 'absent', 'inconnu']) {
     assert.ok(new RegExp('\\b' + key + ': \\{ variant:').test(view), 'issue sans bandeau : ' + key);
   }
+});
+
+/* ── 5. La revue adversariale du front (10/12) ─────────────────────────────── */
+
+test('en erreur, chaque table dit l’erreur et la phrase du serveur — jamais la phrase de l’état vide', () => {
+  assert.ok(view.includes(':state-title="replayBloc.title"') && view.includes(':state-message="replayBloc.message"'));
+  assert.ok(view.includes(':state-title="refusalsBloc.title"') && view.includes(':state-message="refusalsBloc.message"'));
+  assert.ok(!/\sstate-title="/.test(view), 'un titre d’état fixe subsiste : une panne passerait pour une liste vide');
+  assert.ok(view.includes("if (state.value !== 'error') return vide;"));
+  assert.ok(view.includes("res.error.value?.message || 'La lecture a échoué.'"));
+});
+
+test('le badge « À reprendre » compte les reprises ET les refus du pont ; une liste pleine le dit', () => {
+  assert.ok(view.includes('count: replays.value.length + refusals.value.length'));
+  assert.ok(view.includes('const LISTE_LIMITE = 50;'));
+  assert.ok(view.includes('refusalsRes.load({ limit: LISTE_LIMITE })') && view.includes('replayRes.load({ limit: LISTE_LIMITE })'));
+  assert.ok(view.includes('v-if="refusals.length >= LISTE_LIMITE"') && view.includes('v-if="replays.length >= LISTE_LIMITE"'));
+  assert.ok(!/limit: 50 \}/.test(view), 'une limite en dur subsiste dans la vue');
+});
+
+test('une issue sans journal ni dossier ne s’écrit pas « null »', () => {
+  // Les textes de l'ISSUE vivent dans la vue (le write-set n'ouvre pas de module pour eux) ; ce sont des fonctions
+  // pures : le bloc `const ISSUE = { … };` est extrait de la source et évalué tel quel.
+  const start = view.indexOf('const ISSUE = {');
+  const end = view.indexOf('\n};', start) + 3;
+  assert.ok(start > 0 && end > start, 'le bloc ISSUE manque');
+  const ISSUE = new Function(view.slice(start, end) + ' return ISSUE;')();
+  const r = { title: 'ADM-2027-00412' };
+  for (const key of Object.keys(ISSUE)) {
+    const text = ISSUE[key].text({ outcome: key, source: key === 'rejete' ? 'cascade' : null, log: null, message: '',
+      student: null, dossier: null }, r);
+    assert.ok(!/null|undefined/.test(text), key + ' : « ' + text + ' »');
+  }
+  assert.ok(ISSUE.traite.text({ dossier: null, student: null, log: null }, r).includes('ADM-2027-00412'), 'le dossier retombe sur la ligne');
+  assert.equal(ISSUE.rejete.text({ source: 'pont', message: '', log: null }, r), 'Refusé par le pont.');
+  assert.equal(ISSUE.traite.text({ dossier: 'ADM-1', student: 'E1', log: 'LOG-1' }, r),
+    'Le dossier ADM-1 est inscrit (E1) ; journal de la cascade LOG-1.');
 });
 
 test('« Rien n’a été rejoué » est réservé au 4xx ; sinon l’issue est inconnue et la liste relue', () => {
