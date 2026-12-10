@@ -182,10 +182,19 @@
            SM) ; sa lecture est gardée par ce même rôle au serveur, d'où un refus gardé LOCAL : il ne remplace pas la
            page des inscriptions pour un lecteur qui n'a pas l'acte. -->
       <section v-if="can('write:groups')" class="mt-6" data-guichet="refus-du-pont">
+        <!-- Critique de design (10/12) : le titre porte le compte — sous l'état vide de la file des reprises, qui domine la
+             page, une ligne à rejouer passait pour « rien à faire ». -->
         <h4 class="mb-2 text-micro font-bold uppercase tracking-wider text-ln-gray-500">
-          Refus du pont de l’admission
+          Refus du pont de l’admission<span v-if="refusals.length" class="tabular ml-2 rounded-full bg-ln-gray-100 px-2 py-0.5 text-ln-gray-700">{{ refusals.length }}</span>
         </h4>
-        <StateBanner v-if="refusalIssue" :variant="refusalIssue.variant" :lead="refusalIssue.lead" :text="refusalIssue.text" />
+        <!-- Critique de design (10/12) : une issue qui nomme un journal de la cascade l'OUVRE — le rapport ligne à ligne est
+             l'onglet voisin, et le bandeau seul laissait le gestionnaire le chercher. Un journal du pont (refus avant la
+             cascade) n'est pas un rapport : pas de lien. -->
+        <StateBanner v-if="refusalIssue" :variant="refusalIssue.variant" :lead="refusalIssue.lead">
+          {{ refusalIssue.text }}
+          <button v-if="refusalIssue.cascade" type="button" class="ml-1 font-semibold underline underline-offset-2"
+                  @click="pickedLog = refusalIssue.cascade; tab = 'report'">Voir le rapport de la cascade</button>
+        </StateBanner>
         <!-- Revue adversariale (MANDAT-20) : en erreur, le titre et la phrase sont ceux de l'erreur (voir la table du haut). -->
         <DenseTable class="mt-2" :state="refusalsState === 'denied' ? 'loading' : refusalsState" :row-height="44"
                     :skeleton-widths="[150, 260, 140, 110]" max-height="none"
@@ -201,7 +210,10 @@
             </tr>
           </template>
           <template #body>
-            <tr v-for="r in refusals" :key="r.id" class="hover:bg-ln-gray-50">
+            <!-- Critique de design (10/12) : la ligne dont la confirmation est ouverte se distingue — la fenêtre est sous
+                 le tableau, loin du bouton cliqué. -->
+            <tr v-for="r in refusals" :key="r.id"
+                :class="replayFor && replayFor.id === r.id ? 'bg-ln-blue-100/40' : 'hover:bg-ln-gray-50'">
               <td :class="bodyTd" class="!text-left font-mono text-[11.5px]">{{ r.id }}</td>
               <td :class="bodyTd" class="!h-auto min-w-[320px] max-w-[560px] !whitespace-normal !py-2 !text-left leading-snug">
                 <b class="font-semibold">{{ r.title }}</b>
@@ -584,7 +596,9 @@ async function runAdmissionReplay(r) {
   try {
     const issue = await replayAdmissionInscription({ integration_log: r.id });
     const rule = ISSUE[issue.outcome] || ISSUE.inconnu;
-    refusalIssue.value = { variant: rule.variant, lead: rule.lead, text: rule.text(issue, r) };
+    // `cascade` : le journal de la cascade à ouvrir dans le rapport — jamais un journal du pont (source « pont »).
+    refusalIssue.value = { variant: rule.variant, lead: rule.lead, text: rule.text(issue, r),
+      cascade: issue.source === 'cascade' ? issue.log : null };
   } catch (err) {
     const refused = !!err && err.status >= 400 && err.status < 500;
     refusalIssue.value = refused

@@ -222,6 +222,13 @@ test('une issue sans journal ni dossier ne s’écrit pas « null »', () => {
     'Le dossier ADM-1 est inscrit (E1) ; journal de la cascade LOG-1.');
 });
 
+test('critique de design : une issue qui nomme un journal de la cascade l’ouvre dans le rapport, jamais un journal du pont', () => {
+  assert.ok(view.includes("cascade: issue.source === 'cascade' ? issue.log : null"));
+  assert.ok(view.includes('v-if="refusalIssue.cascade"'));
+  assert.ok(view.includes("@click=\"pickedLog = refusalIssue.cascade; tab = 'report'\">Voir le rapport de la cascade</button>"));
+  assert.ok(view.includes('<span v-if="refusals.length"'), 'le titre de la section porte le compte');
+});
+
 test('« Rien n’a été rejoué » est réservé au 4xx ; sinon l’issue est inconnue et la liste relue', () => {
   assert.ok(view.includes('err.status >= 400 && err.status < 500'));
   const branch = view.slice(view.indexOf('const refused ='), view.indexOf('} finally {', view.indexOf('const refused =')));
