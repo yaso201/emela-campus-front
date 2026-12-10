@@ -167,6 +167,67 @@
           <button type="button" class="ln-btn-primary" :disabled="busy" @click="runPedagogical(pedagogicalFor)">Compléter</button>
         </div>
       </div>
+
+      <!-- MANDAT-20 (L4-G, E5 ; D7) : LES REFUS DU PONT DE L'ADMISSION — les envois refusés AVANT la cascade (S-16),
+           rejoués une fois la cause corrigée au campus. La table n'existe que pour qui reprend (`write:groups` : GA,
+           SM) ; sa lecture est gardée par ce même rôle au serveur, d'où un refus gardé LOCAL : il ne remplace pas la
+           page des inscriptions pour un lecteur qui n'a pas l'acte. -->
+      <section v-if="can('write:groups')" class="mt-6" data-guichet="refus-du-pont">
+        <h4 class="mb-2 text-micro font-bold uppercase tracking-wider text-ln-gray-500">
+          Refus du pont de l’admission
+        </h4>
+        <StateBanner v-if="refusalIssue" :variant="refusalIssue.variant" :lead="refusalIssue.lead" :text="refusalIssue.text" />
+        <DenseTable class="mt-2" :state="refusalsState === 'denied' ? 'loading' : refusalsState" :row-height="44"
+                    :skeleton-widths="[150, 260, 140, 110]" max-height="none"
+                    state-title="Aucun refus du pont"
+                    state-message="Aucun envoi de l’admission n’attend d’être rejoué. Ce n’est pas un écran vide : c’est une liste vide."
+                    @retry="loadRefusals">
+          <template #head>
+            <tr>
+              <th :class="headTh" class="!text-left">Journal</th>
+              <th :class="headTh" class="!text-left">Dossier et cause</th>
+              <th :class="headTh" class="!text-left">État du journal</th>
+              <th :class="headTh" class="!text-left">Rejeu</th>
+            </tr>
+          </template>
+          <template #body>
+            <tr v-for="r in refusals" :key="r.id" class="hover:bg-ln-gray-50">
+              <td :class="bodyTd" class="!text-left font-mono text-[11.5px]">{{ r.id }}</td>
+              <td :class="bodyTd" class="!h-auto min-w-[320px] max-w-[560px] !whitespace-normal !py-2 !text-left leading-snug">
+                <b class="font-semibold">{{ r.title }}</b>
+                <span class="ml-1.5 text-caption text-ln-gray-500">{{ r.subtitle }}</span>
+              </td>
+              <td :class="bodyTd" class="!text-left"><StatusPill :status="r.status" :label="r.log_status" /></td>
+              <td :class="bodyTd" class="!text-left">
+                <!-- Le serveur décide (garde GA/SM de l'acte) ; ici, le bouton n'existe que dans une section que seul
+                     le droit ouvre, et il se tait pendant l'appel. -->
+                <button v-if="r.replayable" type="button"
+                        class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2.5 text-caption font-semibold text-ln-gray-700"
+                        :disabled="replaying" @click="replayFor = r">Rejouer…</button>
+                <span v-else class="text-caption text-ln-gray-500">Sans reprise</span>
+              </td>
+            </tr>
+          </template>
+          <template #legend>
+            <span>Un refus du pont a été arrêté <b class="font-semibold text-ln-gray-900">avant la cascade</b> : rien
+              n’est écrit au campus. Le rejeu retraite l’envoi reçu, tel quel — corriger la cause d’abord.</span>
+          </template>
+        </DenseTable>
+
+        <!-- La confirmation (Q8), HORS du tableau, avec son propre « Annuler ». -->
+        <div v-if="replayFor" class="mt-3 rounded-md-ln border border-ln-gray-300 bg-white p-4" role="alertdialog">
+          <p class="text-body-sm font-semibold text-ln-gray-900">Rejouer l’envoi du dossier {{ replayFor.title }} ?</p>
+          <p class="mt-1 text-caption leading-relaxed text-ln-gray-500">
+            Le contenu reçu de l’admission est retraité tel quel, sous le client du pont qui l’avait envoyé. Si la
+            cause (code catalogue du programme, niveau, année, personne) n’est pas corrigée au campus, le même refus
+            revient. Rien n’est dupliqué : un dossier déjà inscrit est lu, pas réinscrit.
+          </p>
+          <div class="mt-3 flex gap-2">
+            <button type="button" class="ln-btn-secondary" @click="replayFor = null">Annuler</button>
+            <button type="button" class="ln-btn-primary" :disabled="replaying" @click="runAdmissionReplay(replayFor)">Rejouer</button>
+          </div>
+        </div>
+      </section>
     </template>
 
     <!-- ══ Les orphelins ══════════════════════════════════════════════════ -->
@@ -244,8 +305,8 @@ import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
 import {
-  getEnrollmentLog, listIncompleteEnrollments, listMoodleOrphans, replayEnrollment,
-  runPedagogicalEnrollment,
+  getEnrollmentLog, listAdmissionRefusals, listIncompleteEnrollments, listMoodleOrphans, replayAdmissionInscription,
+  replayEnrollment, runPedagogicalEnrollment,
 } from '../api/groups.js';
 import MhcPanel from './groupes/MhcPanel.vue';
 
@@ -426,6 +487,73 @@ async function runPedagogical(r) {
     loadReplays();
   } catch (e) { pending.value = e.message || 'Complétion refusée.'; }
   finally { busy.value = false; }
+}
+
+/*
+ * MANDAT-20 (L4-G, E5 ; D7) — le guichet des refus du pont (S-16) et son rejeu.
+ *
+ * ⚠️ CHARGEMENT RÉACTIF AU DROIT, pas au montage : la session s'ouvre dans l'`onMounted` de la coquille, APRÈS celui
+ * de la vue (`App.vue`), donc `can('write:groups')` y est encore faux. Un `if (can(…))` dans `onMounted` ne
+ * chargerait jamais et laisserait un squelette perpétuel à qui ouvre la page par son URL. L'observateur suit le
+ * droit ; `localDenial` garde le refus du serveur (la lecture est au rôle qui reprend) dans ce panneau, sans
+ * remplacer la page.
+ */
+const refusalsRes = useResource(listAdmissionRefusals, { localDenial: true });
+const refusalsState = refusalsRes.state;
+const refusals = computed(() => refusalsRes.data.value?.items || []);
+function loadRefusals() { refusalsRes.load({ limit: 50 }); }
+watch(() => can('write:groups'), (ok) => ok && loadRefusals(), { immediate: true });
+
+const replayFor = ref(null);
+const replaying = ref(false);
+/** Le bandeau de l'issue, `{ variant, lead, text }`, choisi par l'ISSUE que l'adaptateur a lue (`outcome`). */
+const refusalIssue = ref(null);
+const ISSUE = {
+  traite: { variant: 'success', lead: 'Rejeu traité.',
+    text: (i) => 'Le dossier ' + i.dossier + ' est inscrit' + (i.student ? ' (' + i.student + ')' : '')
+      + ' ; journal de la cascade ' + i.log + '.' },
+  partiel: { variant: 'warning', lead: 'Rejeu partiel.',
+    text: (i) => 'L’étudiant est créé et inscrit ; une étape se complète depuis la file « À reprendre » (journal '
+      + i.log + ').' },
+  rejete: { variant: 'error', lead: 'Rejeu refusé.',
+    text: (i) => (i.source === 'cascade'
+      ? 'Le pont a accepté l’envoi, la cascade a échoué' + (i.message ? ' (' + i.message + ')' : '')
+        + ' : journal de la cascade ' + i.log + ', à reprendre depuis la file « À reprendre ».'
+      : (i.message || 'Refusé par le pont.') + (i.log ? ' Journal ' + i.log + '.' : '')) },
+  en_reprise: { variant: 'info', lead: 'Reprise en cours.',
+    text: (i) => 'La cascade du dossier ' + i.dossier + ' n’a pas conclu : le journal ' + i.log + ' attend sa fin.' },
+  absent: { variant: 'info', lead: 'Déjà inscrit.',
+    text: (i) => 'Le dossier ' + i.dossier + ' est déjà inscrit et aucun journal de cascade ne le porte : rien n’a été rejoué.' },
+  inconnu: { variant: 'warning', lead: 'Résultat inconnu : la liste a été relue.',
+    text: () => 'Le serveur a répondu dans une forme que l’écran ne lit pas.' },
+};
+
+/**
+ * ⚠️ ACTE D'ÉCRITURE, sur un clic confirmé seulement. « Rien n'a été rejoué » ne se dit que pour un 4xx (la garde,
+ * ou un refus avant toute écriture) ; un échec réseau ou un 5xx peut suivre un commit du serveur : l'issue est alors
+ * inconnue, et la liste relue le dit. Les deux listes sont relues dans tous les cas : un rejeu traité quitte le
+ * guichet, une cascade partielle entre dans la file des reprises.
+ */
+async function runAdmissionReplay(r) {
+  pending.value = '';
+  refusalIssue.value = null;
+  replaying.value = true;
+  try {
+    const issue = await replayAdmissionInscription({ integration_log: r.id });
+    const rule = ISSUE[issue.outcome] || ISSUE.inconnu;
+    refusalIssue.value = { variant: rule.variant, lead: rule.lead, text: rule.text(issue) };
+  } catch (err) {
+    const refused = !!err && err.status >= 400 && err.status < 500;
+    refusalIssue.value = refused
+      ? { variant: 'error', lead: 'Rien n’a été rejoué.', text: r.id + ' — ' + (err.message || 'refusé par le serveur') }
+      : { variant: 'warning', lead: 'Résultat inconnu : la liste a été relue.',
+        text: r.id + ' — ' + ((err && err.message) || 'le serveur n’a pas répondu') };
+  } finally {
+    replaying.value = false;
+    replayFor.value = null;
+    loadRefusals();
+    loadReplays();
+  }
 }
 
 /**
