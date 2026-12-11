@@ -103,10 +103,13 @@
 
       <!-- C-4 (MANDAT-10) : l'encart « cet écran n'est pas branché » est retiré — la reprise est branchée
            (`enrollment_mgmt.replay_enrollment`, GA/SM) et le bouton n'est rendu qu'à qui la porte. -->
+      <!-- Revue adversariale (MANDAT-20) : en ERREUR, le bloc dit l'erreur et la phrase du serveur — pas la phrase de
+           l'état vide. Avec un titre fixe, « Aucune inscription à reprendre » s'affichait sur fond rouge : une panne
+           passait pour une file vide (même défaut que CohortResultsPanel avant le lot 7 bis). -->
       <DenseTable class="mt-4" :state="replayState === 'denied' ? 'loading' : replayState" :row-height="44"
                   :skeleton-widths="[150, 260, 140, 130]" max-height="none"
-                  state-title="Aucune inscription à reprendre"
-                  state-message="Aucune inscription en échec ni partielle n'attend de reprise. Ce n'est pas un écran vide : c'est une liste vide."
+                  :state-title="replayBloc.title"
+                  :state-message="replayBloc.message"
                   @retry="loadReplays">
         <template #head>
           <tr>
@@ -135,6 +138,7 @@
               <span v-if="can('write:groups')" class="flex flex-wrap gap-1.5">
                 <button type="button"
                         class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2.5 text-caption font-semibold text-ln-gray-700"
+                        :aria-label="'Rejouer l’inscription ' + r.id"
                         @click="runReplay(r.id)">Rejouer…</button>
                 <!-- MANDAT-12 (M7) : un PARTIEL dont l'étudiant existe se complète par la seule partie
                      pédagogique (modules, groupes) — idempotente, sans recréer ni l'étudiant ni son inscription. -->
@@ -151,12 +155,17 @@
           <span>Un journal <b class="font-semibold text-ln-gray-900">rejeté</b> a été arrêté avant toute
             écriture : rien n'est à défaire. Un journal <b class="font-semibold text-ln-gray-900">partiel</b>
             a créé l'étudiant — c'est celui-là que la reprise complète.</span>
+          <!-- Revue adversariale (MANDAT-20) : la liste est demandée à LISTE_LIMITE lignes ; pleine, elle le dit —
+               une troncature muette passe pour « tout est là ». -->
+          <span v-if="replays.length >= LISTE_LIMITE" class="font-semibold text-ln-gray-900">{{ LISTE_LIMITE }} journaux
+            affichés au plus : il peut y en avoir d'autres. Un journal repris quitte la file.</span>
         </template>
       </DenseTable>
 
       <!-- La confirmation, HORS du tableau (C4) : elle ne l'élargit pas. -->
-      <div v-if="pedagogicalFor" class="mt-3 rounded-md-ln border border-ln-gray-300 bg-white p-4" role="alertdialog">
-        <p class="text-body-sm font-semibold text-ln-gray-900">Compléter les inscriptions pédagogiques de {{ pedagogicalFor.student }} ?</p>
+      <div v-if="pedagogicalFor" class="mt-3 rounded-md-ln border border-ln-gray-300 bg-white p-4" role="alertdialog"
+           aria-labelledby="pedagogique-titre">
+        <p id="pedagogique-titre" class="text-body-sm font-semibold text-ln-gray-900">Compléter les inscriptions pédagogiques de {{ pedagogicalFor.student }} ?</p>
         <p class="mt-1 text-caption leading-relaxed text-ln-gray-500">
           Les inscriptions aux modules et aux groupes manquantes sont posées ; celles qui existent sont laissées telles
           quelles. L'étudiant et son inscription au programme ne sont pas recréés. Le compte et le badge ne relèvent pas
@@ -167,6 +176,84 @@
           <button type="button" class="ln-btn-primary" :disabled="busy" @click="runPedagogical(pedagogicalFor)">Compléter</button>
         </div>
       </div>
+
+      <!-- MANDAT-20 (L4-G, E5 ; D7) : LES REFUS DU PONT DE L'ADMISSION — les envois refusés AVANT la cascade (S-16),
+           rejoués une fois la cause corrigée au campus. La table n'existe que pour qui reprend (`write:groups` : GA,
+           SM) ; sa lecture est gardée par ce même rôle au serveur, d'où un refus gardé LOCAL : il ne remplace pas la
+           page des inscriptions pour un lecteur qui n'a pas l'acte. -->
+      <section v-if="can('write:groups')" class="mt-6" data-guichet="refus-du-pont">
+        <!-- Critique de design (10/12) : le titre porte le compte — sous l'état vide de la file des reprises, qui domine la
+             page, une ligne à rejouer passait pour « rien à faire ». -->
+        <h4 class="mb-2 text-micro font-bold uppercase tracking-wider text-ln-gray-500">
+          Refus du pont de l’admission<span v-if="refusals.length" class="tabular ml-2 rounded-full bg-ln-gray-100 px-2 py-0.5 text-ln-gray-700">{{ refusals.length }}</span>
+        </h4>
+        <!-- Critique de design (10/12) : une issue qui nomme un journal de la cascade l'OUVRE — le rapport ligne à ligne est
+             l'onglet voisin, et le bandeau seul laissait le gestionnaire le chercher. Un journal du pont (refus avant la
+             cascade) n'est pas un rapport : pas de lien. -->
+        <StateBanner v-if="refusalIssue" :variant="refusalIssue.variant" :lead="refusalIssue.lead">
+          {{ refusalIssue.text }}
+          <button v-if="refusalIssue.cascade" type="button" class="ml-1 font-semibold underline underline-offset-2"
+                  @click="pickedLog = refusalIssue.cascade; tab = 'report'">Voir le rapport de la cascade</button>
+        </StateBanner>
+        <!-- Revue adversariale (MANDAT-20) : en erreur, le titre et la phrase sont ceux de l'erreur (voir la table du haut). -->
+        <DenseTable class="mt-2" :state="refusalsState === 'denied' ? 'loading' : refusalsState" :row-height="44"
+                    :skeleton-widths="[150, 260, 140, 110]" max-height="none"
+                    :state-title="refusalsBloc.title"
+                    :state-message="refusalsBloc.message"
+                    @retry="loadRefusals">
+          <template #head>
+            <tr>
+              <th :class="headTh" class="!text-left">Journal</th>
+              <th :class="headTh" class="!text-left">Dossier et cause</th>
+              <th :class="headTh" class="!text-left">État du journal</th>
+              <th :class="headTh" class="!text-left">Rejeu</th>
+            </tr>
+          </template>
+          <template #body>
+            <!-- Critique de design (10/12) : la ligne dont la confirmation est ouverte se distingue — la fenêtre est sous
+                 le tableau, loin du bouton cliqué. -->
+            <tr v-for="r in refusals" :key="r.id"
+                :class="replayFor && replayFor.id === r.id ? 'bg-ln-blue-100/40' : 'hover:bg-ln-gray-50'">
+              <td :class="bodyTd" class="!text-left font-mono text-[11.5px]">{{ r.id }}</td>
+              <td :class="bodyTd" class="!h-auto min-w-[320px] max-w-[560px] !whitespace-normal !py-2 !text-left leading-snug">
+                <b class="font-semibold">{{ r.title }}</b>
+                <span class="ml-1.5 text-caption text-ln-gray-500">{{ r.subtitle }}</span>
+              </td>
+              <td :class="bodyTd" class="!text-left"><StatusPill :status="r.status" :label="r.log_status" /></td>
+              <td :class="bodyTd" class="!text-left">
+                <!-- Le serveur décide (garde GA/SM de l'acte) ; ici, le bouton n'existe que dans une section que seul
+                     le droit ouvre, et il se tait pendant l'appel. -->
+                <button v-if="r.replayable" type="button"
+                        class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2.5 text-caption font-semibold text-ln-gray-700"
+                        :aria-label="'Rejouer l’envoi du dossier ' + r.title"
+                        :disabled="replaying" @click="replayFor = r">Rejouer…</button>
+                <span v-else class="text-caption text-ln-gray-500">Sans reprise</span>
+              </td>
+            </tr>
+          </template>
+          <template #legend>
+            <span>Un refus du pont a été arrêté <b class="font-semibold text-ln-gray-900">avant la cascade</b> : rien
+              n’est écrit au campus. Le rejeu retraite l’envoi reçu, tel quel — corriger la cause d’abord.</span>
+            <span v-if="refusals.length >= LISTE_LIMITE" class="font-semibold text-ln-gray-900">{{ LISTE_LIMITE }} refus
+              affichés au plus : il peut y en avoir d’autres. Un rejeu traité quitte le guichet.</span>
+          </template>
+        </DenseTable>
+
+        <!-- La confirmation (Q8), HORS du tableau, avec son propre « Annuler ». -->
+        <div v-if="replayFor" class="mt-3 rounded-md-ln border border-ln-gray-300 bg-white p-4" role="alertdialog"
+             aria-labelledby="rejeu-pont-titre">
+          <p id="rejeu-pont-titre" class="text-body-sm font-semibold text-ln-gray-900">Rejouer l’envoi du dossier {{ replayFor.title }} ?</p>
+          <p class="mt-1 text-caption leading-relaxed text-ln-gray-500">
+            Le contenu reçu de l’admission est retraité tel quel, sous le client du pont qui l’avait envoyé. Si la
+            cause (code catalogue du programme, niveau, année, personne) n’est pas corrigée au campus, le même refus
+            revient. Rien n’est dupliqué : un dossier déjà inscrit est lu, pas réinscrit.
+          </p>
+          <div class="mt-3 flex gap-2">
+            <button type="button" class="ln-btn-secondary" @click="replayFor = null">Annuler</button>
+            <button type="button" class="ln-btn-primary" :disabled="replaying" @click="runAdmissionReplay(replayFor)">Rejouer</button>
+          </div>
+        </div>
+      </section>
     </template>
 
     <!-- ══ Les orphelins ══════════════════════════════════════════════════ -->
@@ -244,8 +331,8 @@ import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
 import {
-  getEnrollmentLog, listIncompleteEnrollments, listMoodleOrphans, replayEnrollment,
-  runPedagogicalEnrollment,
+  getEnrollmentLog, listAdmissionRefusals, listIncompleteEnrollments, listMoodleOrphans, replayAdmissionInscription,
+  replayEnrollment, runPedagogicalEnrollment,
 } from '../api/groups.js';
 import MhcPanel from './groupes/MhcPanel.vue';
 
@@ -369,7 +456,9 @@ const refusedContract = computed(() => toContract(refused.value?.lines));
 
 const tabs = computed(() => [
   { key: 'report', label: 'Rapport d’inscription' },
-  { key: 'replay', label: 'À reprendre', count: replays.value.length },
+  // Revue adversariale (MANDAT-20) : le badge compte TOUT ce que l'onglet porte — les reprises et les refus du pont.
+  // Un badge « 0 » devant trois refus à rejouer disait au gestionnaire qu'il n'avait rien à faire.
+  { key: 'replay', label: 'À reprendre', count: replays.value.length + refusals.value.length },
   { key: 'orphans', label: 'Orphelins',
     count: orphanFamilies.value.reduce((n, f) => n + (f.items?.length || 0), 0) },
   // MANDAT-14 (G-M1) : l'onglet n'existe que pour qui lit les MHC (`read:mhc` : EM, GA, DE).
@@ -428,6 +517,102 @@ async function runPedagogical(r) {
   finally { busy.value = false; }
 }
 
+/*
+ * MANDAT-20 (L4-G, E5 ; D7) — le guichet des refus du pont (S-16) et son rejeu.
+ *
+ * ⚠️ CHARGEMENT RÉACTIF AU DROIT, pas au montage : la session s'ouvre dans l'`onMounted` de la coquille, APRÈS celui
+ * de la vue (`App.vue`), donc `can('write:groups')` y est encore faux. Un `if (can(…))` dans `onMounted` ne
+ * chargerait jamais et laisserait un squelette perpétuel à qui ouvre la page par son URL. L'observateur suit le
+ * droit ; `localDenial` garde le refus du serveur (la lecture est au rôle qui reprend) dans ce panneau, sans
+ * remplacer la page.
+ */
+const refusalsRes = useResource(listAdmissionRefusals, { localDenial: true });
+const refusalsState = refusalsRes.state;
+const refusals = computed(() => refusalsRes.data.value?.items || []);
+/**
+ * Revue adversariale (MANDAT-20) : les deux listes de l'onglet sont demandées à LISTE_LIMITE lignes (le serveur plafonne à
+ * 200). Une liste PLEINE le dit dans sa légende — sans ce mot, une troncature passait pour « tout est là ».
+ */
+const LISTE_LIMITE = 50;
+function loadRefusals() { refusalsRes.load({ limit: LISTE_LIMITE }); }
+watch(() => can('write:groups'), (ok) => ok && loadRefusals(), { immediate: true });
+
+/**
+ * Revue adversariale (MANDAT-20) — le titre et la phrase d'un bloc d'état suivent l'ÉTAT : en erreur, l'erreur et la
+ * phrase du serveur ; sinon la phrase de la liste vide. Un titre fixe mettait « Aucun refus du pont » sur fond rouge.
+ */
+function etatBloc(state, res, vide, titreErreur) {
+  if (state.value !== 'error') return vide;
+  return { title: titreErreur, message: res.error.value?.message || 'La lecture a échoué.' };
+}
+const replayBloc = computed(() => etatBloc(replayState, replayRes, {
+  title: 'Aucune inscription à reprendre',
+  message: 'Aucune inscription en échec ni partielle n’attend de reprise. Ce n’est pas un écran vide : c’est une liste vide.',
+}, 'Les inscriptions à reprendre ne se lisent pas'));
+const refusalsBloc = computed(() => etatBloc(refusalsState, refusalsRes, {
+  title: 'Aucun refus du pont',
+  message: 'Aucun envoi de l’admission n’attend d’être rejoué. Ce n’est pas un écran vide : c’est une liste vide.',
+}, 'Les refus du pont ne se lisent pas'));
+
+const replayFor = ref(null);
+const replaying = ref(false);
+/**
+ * Le bandeau de l'issue, `{ variant, lead, text }`, choisi par l'ISSUE que l'adaptateur a lue (`outcome`).
+ * Revue adversariale (MANDAT-20) : un journal ou un dossier absent de la réponse ne s'écrit pas « null » — la phrase
+ * se passe du journal, et le dossier retombe sur celui de la ligne rejouée (`r.title`).
+ */
+const refusalIssue = ref(null);
+const ISSUE = {
+  traite: { variant: 'success', lead: 'Rejeu traité.',
+    text: (i, r) => 'Le dossier ' + (i.dossier || r.title) + ' est inscrit' + (i.student ? ' (' + i.student + ')' : '')
+      + (i.log ? ' ; journal de la cascade ' + i.log + '.' : '.') },
+  partiel: { variant: 'warning', lead: 'Rejeu partiel.',
+    text: (i) => 'L’étudiant est créé et inscrit ; une étape se complète depuis la file « À reprendre »'
+      + (i.log ? ' (journal ' + i.log + ').' : '.') },
+  rejete: { variant: 'error', lead: 'Rejeu refusé.',
+    text: (i) => (i.source === 'cascade'
+      ? 'Le pont a accepté l’envoi, la cascade a échoué' + (i.message ? ' (' + i.message + ')' : '')
+        + (i.log ? ' : journal de la cascade ' + i.log + ',' : ' :') + ' à reprendre depuis la file « À reprendre ».'
+      : (i.message || 'Refusé par le pont.') + (i.log ? ' Journal ' + i.log + '.' : '')) },
+  en_reprise: { variant: 'info', lead: 'Reprise en cours.',
+    text: (i, r) => 'La cascade du dossier ' + (i.dossier || r.title) + ' n’a pas conclu : '
+      + (i.log ? 'le journal ' + i.log + ' attend sa fin.' : 'son journal attend sa fin.') },
+  absent: { variant: 'info', lead: 'Déjà inscrit.',
+    text: (i, r) => 'Le dossier ' + (i.dossier || r.title) + ' est déjà inscrit et aucun journal de cascade ne le porte : rien n’a été rejoué.' },
+  inconnu: { variant: 'warning', lead: 'Résultat inconnu : la liste a été relue.',
+    text: () => 'Le serveur a répondu dans une forme que l’écran ne lit pas.' },
+};
+
+/**
+ * ⚠️ ACTE D'ÉCRITURE, sur un clic confirmé seulement. « Rien n'a été rejoué » ne se dit que pour un 4xx (la garde,
+ * ou un refus avant toute écriture) ; un échec réseau ou un 5xx peut suivre un commit du serveur : l'issue est alors
+ * inconnue, et la liste relue le dit. Les deux listes sont relues dans tous les cas : un rejeu traité quitte le
+ * guichet, une cascade partielle entre dans la file des reprises.
+ */
+async function runAdmissionReplay(r) {
+  pending.value = '';
+  refusalIssue.value = null;
+  replaying.value = true;
+  try {
+    const issue = await replayAdmissionInscription({ integration_log: r.id });
+    const rule = ISSUE[issue.outcome] || ISSUE.inconnu;
+    // `cascade` : le journal de la cascade à ouvrir dans le rapport — jamais un journal du pont (source « pont »).
+    refusalIssue.value = { variant: rule.variant, lead: rule.lead, text: rule.text(issue, r),
+      cascade: issue.source === 'cascade' ? issue.log : null };
+  } catch (err) {
+    const refused = !!err && err.status >= 400 && err.status < 500;
+    refusalIssue.value = refused
+      ? { variant: 'error', lead: 'Rien n’a été rejoué.', text: r.id + ' — ' + (err.message || 'refusé par le serveur') }
+      : { variant: 'warning', lead: 'Résultat inconnu : la liste a été relue.',
+        text: r.id + ' — ' + ((err && err.message) || 'le serveur n’a pas répondu') };
+  } finally {
+    replaying.value = false;
+    replayFor.value = null;
+    loadRefusals();
+    loadReplays();
+  }
+}
+
 /**
  * Le journal affiché est celui que la file des reprises désigne — le premier par
  * défaut, un autre sur sélection. Aucun identifiant n'est inventé par l'écran :
@@ -445,7 +630,7 @@ function loadRefused() { if (refusedLog.value) refusedRes.load({ integration_log
  * C-2 (MANDAT-10) : la file n'est pas contextuelle — `list_incomplete_enrollments(limit)` ne connaît
  * que `limit`. Un journal en échec attend quelle que soit l'année ouverte à l'écran.
  */
-function loadReplays() { replayRes.load({ limit: 50 }); }
+function loadReplays() { replayRes.load({ limit: LISTE_LIMITE }); }
 function loadOrphans() { orphansRes.load(params.value); }
 
 // La file d'abord : c'est elle qui nomme les journaux. Les deux lectures suivent.

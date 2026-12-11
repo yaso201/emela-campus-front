@@ -308,6 +308,85 @@ export const runPedagogicalEnrollment = (p) =>
 export const createProgramEnrollment = (p) =>
   call(ENROLL + 'create_program_enrollment', p);
 
+/* ─── S-16 · les refus du pont de l'admission et leur rejeu (MANDAT-20, L4-G, E5) ── */
+
+/** L'issue d'un rejeu, par l'état de la cascade que le pont rapporte (`cascade.status`). */
+const CASCADE_OUTCOME = {
+  created: 'traite', partial: 'partiel', rejected: 'rejete', en_reprise: 'en_reprise', absent: 'absent',
+};
+
+/**
+ * L'ISSUE d'un rejeu du pont — adaptateur PUR sur les formes que le serveur rend (`admission_bridge/inscription.traiter`) :
+ *   1. un refus du pont (`status` : error | not_found ; `code`, `message`, `integration_log`) → `rejete`, depuis le
+ *      pont, le journal du pont et le motif rédigé par le serveur ;
+ *   2. accepté, cascade jouée (`status` : created_and_ins | ok) et `cascade.status` : created → `traite`, partial →
+ *      `partiel` (une étape se complète depuis la file des reprises), rejected → `rejete` depuis la cascade, avec le
+ *      journal DE LA CASCADE (`cascade.integration_log`), puisque celui du pont est clos ;
+ *   3. déjà inscrit (`already_ins`) : la cascade est LUE sur son journal, rien n'est rejoué — `en_reprise` quand elle
+ *      n'a pas conclu, `absent` quand aucun journal ne la porte ;
+ *   4. une forme inconnue → `inconnu`, sans journal : l'écran relit la liste et le dit.
+ * Rend `{ outcome, source, log, message, student, dossier }` ; `log` est null quand aucun journal n'est à nommer.
+ */
+export function admissionReplayToOutcome(d) {
+  const r = d || {};
+  const dossier = r.dossier_id || null;
+  if (r.status === 'error' || r.status === 'not_found') {
+    return { outcome: 'rejete', source: 'pont', log: r.integration_log || null,
+      message: r.message || r.code || 'Refusé par le pont.', student: null, dossier };
+  }
+  const cascade = r.cascade || null;
+  if (cascade && Object.prototype.hasOwnProperty.call(CASCADE_OUTCOME, cascade.status)) {
+    return { outcome: CASCADE_OUTCOME[cascade.status], source: 'cascade', log: cascade.integration_log || null,
+      message: (cascade.errors || []).filter(Boolean).join(' ; '), student: r.student || null, dossier };
+  }
+  return { outcome: 'inconnu', source: null, log: null, message: '', student: r.student || null, dossier };
+}
+
+/** Une ligne du guichet (forme serveur de `list_failed_integrations`) → une ligne d'écran : le dossier de l'admission
+ * tient lieu de titre (le journal ne porte pas la personne), le motif et les tentatives de sous-titre. */
+export function failedIntegrationToRow(r) {
+  const pivots = r.pivots || {};
+  const motive = String(r.motive || 'Sans motif enregistré');
+  const attempts = r.attempt_count ? ' · ' + r.attempt_count + ' tentative' + (r.attempt_count > 1 ? 's' : '') : '';
+  return {
+    id: r.name,
+    title: pivots.dossier_id || r.source_name,
+    subtitle: (motive.length > 140 ? motive.slice(0, 137) + '…' : motive) + attempts,
+    status: LOG_PILL[r.status] || 'brouillon',
+    log_status: r.status,
+    failure_kind: r.failure_kind || null,
+    last_attempt: r.last_attempt || null,
+    replayable: !!r.replayable,
+  };
+}
+
+/**
+ * Les refus du pont de l'admission — les envois que `receive_inscription` a refusés AVANT la cascade (programme,
+ * niveau, année, personne inconnue, conflit), à rejouer une fois la cause corrigée au campus.
+ * 🟢 `enrollment_mgmt.py:90` — `list_failed_integrations(object_type, limit)`, appelé sur le seul flux
+ * `admission_inscription` ; le serveur rend `{ count, flows[], items[], note }`, l'écran lit `{ count, items[] }`.
+ *
+ * ⚠️ Une LECTURE gardée par le rôle qui REPREND (`PE_ROLES` : GA, SM) : la vue ne la lance que sous
+ * `can('write:groups')` et garde son refus pour elle (`localDenial`) — un 403 ne remplace pas la page.
+ */
+export const listAdmissionRefusals = (p = {}) =>
+  call(ENROLL + 'list_failed_integrations', { object_type: 'admission_inscription', limit: p.limit || 50 })
+    .then((d) => {
+      const items = (d && d.items) || [];
+      return { count: items.length, items: items.map(failedIntegrationToRow) };
+    });
+
+/**
+ * LE REJEU d'un refus du pont (S-16 ; MANDAT-20, E5).
+ * 🟢 `enrollment_mgmt.py:69` — `replay_admission_inscription(integration_log)` [GA/SM], POST seulement.
+ *
+ * ⚠️ ACTE D'ÉCRITURE : le contenu reçu est retraité tel quel, sous l'utilisateur d'intégration du client du pont qui
+ * l'avait envoyé, et le journal dit qui a rejoué. Il ne part que d'un clic confirmé, jamais d'un cycle de vie. Le
+ * serveur rend la réponse du pont ; `admissionReplayToOutcome` en fait l'issue que l'écran affiche.
+ */
+export const replayAdmissionInscription = (p) =>
+  call(ENROLL + 'replay_admission_inscription', { integration_log: p.integration_log }).then(admissionReplayToOutcome);
+
 /* ─── Ce qui manque, nommé ───────────────────────────────────────────────── */
 
 /**

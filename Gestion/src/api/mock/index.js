@@ -348,6 +348,31 @@ const HANDLERS = {
   // La LECTURE du journal — c'est elle que l'écran du rapport consomme.
   // 🟢 RF-G-01 — apparié au chemin réel (le point d'appel est traduit).
   'portal_app.api.academic.enrollment_mgmt.get_enrollment_log': (p) => G.enrollmentLog(p),
+  // MANDAT-20 (L4-G, E5) — le guichet des refus du pont (S-16) et son rejeu, forme serveur en ligne (Q9) : un refus
+  // « program_unknown » à rejouer ; le rejeu rend la réponse du pont, cascade jouée et créée.
+  [EN + 'list_failed_integrations']: (p) => ({
+    count: p.__empty ? 0 : 1,
+    flows: [{ key: 'admission_inscription', replayable: true,
+      label: 'Inscription définitive reçue de l’admission, refusée avant la cascade (pont)' }],
+    items: p.__empty ? [] : [{
+      name: 'LOG-2027-0452', flow: 'admission_inscription',
+      flow_label: 'Inscription définitive reçue de l’admission, refusée avant la cascade (pont)',
+      source_doctype: 'Admission Applicant', source_name: 'ADM-2027-00412', status: 'Rejeté', failure_kind: 'critique',
+      motive: 'program_unknown : Le programme « LIS-X » est inconnu du catalogue du campus.', attempt_count: 1,
+      replay_reference: null, last_actor: 'pont@admission.invalid', last_attempt: '2027-03-15 08:40:00',
+      created: '2027-03-15 08:40:00',
+      pivots: { dossier_id: 'ADM-2027-00412', person_id: 'PERS-00412', client: 'ADMISSION-PONT',
+        code: 'program_unknown', field: 'program' },
+      replayable: true, replay_path: 'portal_app.api.academic.enrollment_mgmt.replay_admission_inscription',
+    }],
+    note: 'Guichet des flux en échec (DEC-342) : la reprise est un acte séparé — ce guichet ne rejoue rien.',
+  }),
+  [EN + 'replay_admission_inscription']: (p) => ({
+    status: 'created_and_ins', dossier_id: 'ADM-2027-00412', event_id: 'inscription:ADM-2027-00412',
+    student_applicant: 'EDU-APP-2027-00412', replayed_log: p.integration_log,
+    cascade: { status: 'created', integration_log: 'LOG-2027-0453', errors: [] },
+    student: 'E27P500412A', program_enrollment: 'PE-00412', code_inscription: '2627-LIS-L1-P-01',
+  }),
 
   // ─── Grappe 5 · planning et examens ─────────────────────────────────────
   [PL + 'list_schedules']: (p) => P.schedules(p),

@@ -300,6 +300,9 @@
  "portal_app.api.academic.enrollment_mgmt.list_moodle_orphans": [
   "limit"
  ],
+ "portal_app.api.academic.enrollment_mgmt.replay_admission_inscription": [
+  "integration_log"
+ ],
  "portal_app.api.academic.enrollment_mgmt.replay_enrollment": [
   "integration_log"
  ],
