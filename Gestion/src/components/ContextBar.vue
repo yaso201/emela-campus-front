@@ -1,8 +1,20 @@
 <template>
-  <div class="sticky top-14 z-[29] flex h-11 items-center gap-4 border-b border-ln-gray-200 bg-ln-gray-50 px-5 text-body-sm">
+  <div class="sticky top-14 z-[29] flex min-h-11 items-center gap-4 border-b border-ln-gray-200 bg-ln-gray-50 px-5 text-body-sm">
     <span class="text-micro font-semibold uppercase tracking-wider text-ln-gray-500">Contexte</span>
 
-    <template v-if="loading">
+    <!-- MANDAT-24 (E2) : un contexte illisible se dit — plus de squelette perpétuel — et se relit d'un geste. -->
+    <template v-if="failure">
+      <p role="alert" class="min-w-0 flex-1 py-1 text-body-sm text-ln-error">
+        <b class="font-semibold">{{ failure.title }}</b> — {{ failure.phrase }}
+      </p>
+      <button type="button" class="ln-btn-secondary min-h-[44px]" :disabled="retrying" :aria-busy="retrying ? 'true' : 'false'"
+              @click="retry">Réessayer</button>
+    </template>
+
+    <!-- MANDAT-24 (E2) : un contexte REFUSÉ n'a pas de squelette : c'est la coquille qui dit le refus. -->
+    <template v-else-if="denied"></template>
+
+    <template v-else-if="loading">
       <span class="ln-skeleton h-[30px] w-40 rounded-sm-ln"></span>
       <span class="ln-skeleton h-[30px] w-28 rounded-sm-ln"></span>
     </template>
@@ -35,7 +47,17 @@
  * Props : year · term · note · loading
  * Événement : pick('year'|'term')
  */
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import { useAcademicContext } from '../composables/useAcademicContext.js';
+
+// MANDAT-24 (E2) : l'échec et le refus du contexte se lisent au module partagé (la coquille, `App.vue`, ne change pas).
+const { failure, denied, retry: relire } = useAcademicContext();
+const retrying = ref(false);
+async function retry() {
+  if (retrying.value) return;
+  retrying.value = true;
+  try { await relire(); } finally { retrying.value = false; }
+}
 
 const props = defineProps({
   year: { type: Object, default: null },

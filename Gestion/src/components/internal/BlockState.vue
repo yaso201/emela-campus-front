@@ -22,6 +22,19 @@
     <slot name="action" />
   </div>
 
+  <!-- MANDAT-24 (E2, Q-24-8) : UN ÉTAT DE PLUS, « le contexte est illisible ». Une erreur pendant que le contexte (année
+       et semestre) ou la liste des filières n'a pas pu être lu dit CET échec, sa phrase et sa reprise — jamais le texte de
+       l'état vide de la vue. Sans échec posé, les trois états d'origine ci-dessous ne changent pas. -->
+  <div v-else-if="state === 'error' && failure" data-etat="erreur" data-contexte="illisible"
+       class="rounded-md-ln border border-[#F3C6C6] bg-ln-error-bg px-6 py-8 text-center" role="alert">
+    <h4 class="text-h3 text-ln-error">{{ failure.title }}</h4>
+    <p class="mx-auto mt-1.5 max-w-md text-body-sm leading-relaxed text-[#7A2020]">{{ failure.phrase }}</p>
+    <div class="mt-5 flex justify-center gap-2">
+      <button type="button" class="ln-btn-secondary" @click="failure.retry()">Réessayer</button>
+      <slot name="action" />
+    </div>
+  </div>
+
   <!-- ERREUR — jamais de code technique au premier plan, toujours une phrase
        sur ce qui est sauf : c'est la seule question de quelqu'un qui travaillait. -->
   <div v-else-if="state === 'error'" data-etat="erreur" class="rounded-md-ln border border-[#F3C6C6] bg-ln-error-bg px-6 py-8 text-center" role="alert">
@@ -43,6 +56,10 @@
  * deux façons d'afficher un état vide — exactement ce que l'inventaire interdit.
  */
 import { computed } from 'vue';
+import { contextFailure, scopeFailure } from '../../composables/useResource.js';
+
+// MANDAT-24 (E2, Q-24-8) : l'échec du contexte posé (`{ title, phrase, retry }`), l'année et le semestre d'abord.
+const failure = computed(() => contextFailure.value || scopeFailure.value);
 
 const props = defineProps({
   state: { type: String, required: true },            // 'loading' | 'empty' | 'error'

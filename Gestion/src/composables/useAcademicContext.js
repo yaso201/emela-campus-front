@@ -8,7 +8,18 @@
 import { computed, readonly, ref, shallowRef } from 'vue';
 import { academicContext } from '../api/session.js';
 import { isDenied } from '../api/client.js';
-import { denial } from './useResource.js';
+import { contextFailure, denial } from './useResource.js';
+
+/**
+ * MANDAT-24 (E2) : la phrase d'un contexte illisible, rédigée ICI d'après le statut, jamais d'après `err.message` —
+ * `client.js` laisse passer le `TypeError` anglais du navigateur (« Failed to fetch ») et l'`exception` Python.
+ */
+export function contextFailurePhrase(err) {
+  const status = Number(err?.status) || 0;
+  if (!status) return 'Le serveur ne répond pas : vérifiez votre connexion, puis réessayez.';
+  if (status >= 500) return 'Le serveur n’a pas pu lire l’année et le semestre en cours : réessayez dans un instant.';
+  return 'L’année et le semestre en cours n’ont pas pu être lus : réessayez.';
+}
 
 const years = shallowRef([]);
 const terms = shallowRef([]);
@@ -17,6 +28,8 @@ const yearId = ref(null);
 const termId = ref(null);
 const ready = ref(false);
 const candidates = shallowRef([]);
+// MANDAT-24 (E2) : le contexte a été REFUSÉ (la coquille dit le refus) : le bandeau ne montre plus de squelette.
+const denied = ref(false);
 
 let started = null;
 
@@ -47,9 +60,16 @@ async function load() {
       ctx = await academicContext();
     } catch (err) {
       started = null;
-      if (isDenied(err)) { err.globalDenial = true; denial.value = err; return; }
-      throw err;
+      if (isDenied(err)) { err.globalDenial = true; denial.value = err; denied.value = true; return; }
+      // MANDAT-24 (E2, D-GESTION-CONTEXTE-ILLISIBLE-01) : un échec qui n'est pas un refus SE DIT — le bandeau et
+      // l'écran qui attend ses paramètres le disent (`contextFailure`) — et ne se relance plus : `load()` ne rejette
+      // plus (avant : une promesse rejetée sans être captée, et un squelette perpétuel). L'échec reste jusqu'à la
+      // reprise réussie (`retry`).
+      contextFailure.value = { title: 'Contexte illisible', phrase: contextFailurePhrase(err), retry };
+      return;
     }
+    contextFailure.value = null;
+    denied.value = false;
     years.value = ctx.years || [];
     terms.value = ctx.terms || [];
     note.value = ctx.note || '';
@@ -64,6 +84,11 @@ async function load() {
     ready.value = true;
   })();
   return started;
+}
+
+/** MANDAT-24 (E2) : relit le contexte après un échec ; l'échec reste posé jusqu'à la reprise réussie. */
+function retry() {
+  return load();
 }
 
 const year = computed(() => years.value.find((y) => y.id === yearId.value) || null);
@@ -83,6 +108,9 @@ export function useAcademicContext() {
     candidateTerms: computed(() => terms.value.filter((t) => candidates.value.includes(t.id))),
     needsTermChoice: computed(() => !termId.value && candidates.value.length > 1),
     ready: readonly(ready),
-    load, setYear, setTerm,
+    // MANDAT-24 (E2) : l'échec de la lecture (`{ title, phrase, retry }` ou null) et le refus, lus par le bandeau.
+    failure: computed(() => contextFailure.value),
+    denied: readonly(denied),
+    load, retry, setYear, setTerm,
   };
 }
