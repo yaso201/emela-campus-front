@@ -2,8 +2,8 @@
 // Q-24-1, MOA, 17/12 12 h 00, `447d9af`). « Avant le 20 décembre » laisse croire que le 20 est hors délai ; le serveur
 // compte le jour de l'échéance dans le délai.
 // Le contrat lit le GABARIT seul : le commentaire d'en-tête du composant cite « Avant le … » pour dire qu'il n'est plus.
-// Le jour J garde « c'est aujourd'hui », la seule forme validée, tant que Q-24-1 bis (« c'est le dernier jour ») n'est
-// pas tranchée par la MOA.
+// Le jour J dit « Jusqu'au … inclus — c'est le dernier jour. » (Q-24-1 bis, tranchée par la MOA le 17/12 à 17 h 55 ;
+// addendum de VERDICT-MANDAT-24-PC1, `b9195a1`) : « c'est aujourd'hui » ne disait pas que le délai finit ce jour-là.
 // Sur main (ddf71fd) : rouge — le gabarit dit « Avant le ».
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,8 +28,11 @@ test('E7 : les deux autres libellés du bloc ne changent pas', () => {
   assert.match(gabarit, /Échéance passée le \{\{ fr\(d\.deadline\) \}\}\./);
 });
 
-test('E7 (Q-24-1 bis, en attente de la MOA) : le jour J garde « c’est aujourd’hui »', () => {
+test('E7 (Q-24-1 bis, MOA 17/12 17 h 55) : le jour J dit « Jusqu’au … inclus — c’est le dernier jour. »', () => {
   const reste = source.match(/const reste = \(n\) => \(n === 0 \? '([^']*)'/);
   assert.ok(reste, 'la fonction des jours qui restent est introuvable');
-  assert.equal(reste[1], 'c’est aujourd’hui');
+  assert.equal(reste[1], 'c’est le dernier jour', 'le jour J ne dit pas « c’est le dernier jour »');
+  assert.ok(!/aujourd[’']hui/.test(reste[1]), 'le jour J dit encore « aujourd’hui »');
+  // La phrase entière : la date, « inclus », le tiret, les jours qui restent, le point final.
+  assert.match(gabarit, /Jusqu[’']au \{\{ fr\(d\.deadline\) \}\} inclus<template v-if="[^"]*"> — \{\{ reste\(d\.days_left\) \}\}<\/template>\./);
 });

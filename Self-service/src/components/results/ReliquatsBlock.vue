@@ -27,7 +27,8 @@ const jurys = computed(() => {
 
 const fr = (iso) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00')
   .toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ') : null);
-const reste = (n) => (n === 0 ? 'c’est aujourd’hui' : `dans ${n} jour${n > 1 ? 's' : ''}`);
+// MANDAT-24 (E7, Q-24-1 bis, MOA 17/12 17 h 55) : le jour J, « Jusqu'au … inclus — c'est le dernier jour. ».
+const reste = (n) => (n === 0 ? 'c’est le dernier jour' : `dans ${n} jour${n > 1 ? 's' : ''}`);
 </script>
 
 <template>
