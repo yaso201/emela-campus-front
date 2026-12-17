@@ -48,6 +48,8 @@ export const DISCARD_CONFIRMATION = {
   boxClass: 'w-full max-w-md rounded-md-ln border border-ln-gray-200 bg-white p-5 shadow-lg',
   keepClass: 'ln-btn-primary',
   discardClass: 'ln-btn-danger',
+  // Audit G4 : la cible tactile du projet (44 px), sur les deux boutons.
+  targetClass: 'min-h-[44px]',
 };
 
 /**
@@ -132,6 +134,7 @@ function removeConfirmation(source) {
   confirmations.delete(source);
   opened.delete(c.dialog);
   c.overlay.remove();
+  source.inert = false;
 }
 
 /** MANDAT-24 (E4) : la confirmation, posée hors des nœuds de Vue, au-dessus de la fenêtre source. */
@@ -157,11 +160,11 @@ function confirmDiscard(source, escape) {
   const text = make('p', 'mt-1.5 text-body-sm text-ln-gray-600', C.description);
   text.id = `ln-confirmation-texte-${n}`;
   const actions = make('div', 'mt-5 flex flex-wrap justify-end gap-2');
-  const keep = make('button', C.keepClass, C.keep);
+  const keep = make('button', `${C.keepClass} ${C.targetClass}`, C.keep);
   keep.type = 'button';
   keep.setAttribute('data-dialog-cancel', '');
   keep.setAttribute('autofocus', '');
-  const discard = make('button', C.discardClass, C.discard);
+  const discard = make('button', `${C.discardClass} ${C.targetClass}`, C.discard);
   discard.type = 'button';
   actions.append(keep, discard);
   box.append(title, text, actions);
@@ -173,14 +176,23 @@ function confirmDiscard(source, escape) {
     if (returnTo && document.contains(returnTo) && typeof returnTo.focus === 'function') returnTo.focus({ preventScroll: true });
   });
   // « Fermer sans enregistrer » : l'échappée d'origine est déclenchée — la fenêtre se ferme par SON geste.
+  // Audit G4 (B1) : la saisie n'est oubliée qu'à la fermeture (`close`) ; si l'échappée n'a pas fermé la fenêtre
+  // (désactivée, ou un « Retour » qui change de section), le focus y revient, et le prochain Échap demande encore.
   discard.addEventListener('click', () => {
     removeConfirmation(source);
-    touched.delete(source);
     if (!escape.disabled) escape.click();
+    setTimeout(() => {
+      const ouverte = document.contains(source) && source.getClientRects().length > 0;
+      if (!ouverte) { touched.delete(source); return; }   // fermée (ou masquée par `v-show`) : la saisie est jetée
+      if (returnTo && source.contains(returnTo) && typeof returnTo.focus === 'function') returnTo.focus({ preventScroll: true });
+    }, 0);
   });
 
   confirmations.set(source, { overlay, dialog: box });
   document.body.append(overlay);
+  // Audit G4 : la fenêtre source est inerte sous la confirmation (VoiceOver et Safari ne respectent pas toujours
+  // `aria-modal` seul) ; `removeConfirmation` la rend active.
+  source.inert = true;
   open(box);   // la fenêtre du dessus : le focus va à « Continuer la saisie »
 }
 

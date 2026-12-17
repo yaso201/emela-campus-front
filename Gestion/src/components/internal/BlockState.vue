@@ -28,9 +28,9 @@
   <div v-else-if="state === 'error' && failure" data-etat="erreur" data-contexte="illisible"
        class="rounded-md-ln border border-[#F3C6C6] bg-ln-error-bg px-6 py-8 text-center" role="alert">
     <h4 class="text-h3 text-ln-error">{{ failure.title }}</h4>
-    <p class="mx-auto mt-1.5 max-w-md text-body-sm leading-relaxed text-[#7A2020]">{{ failure.phrase }}</p>
+    <p class="mx-auto mt-1.5 max-w-md text-body-sm leading-relaxed text-[#7A2020]">{{ failure.phrase }}<template v-if="sansReponse"> {{ sansReponse }}</template></p>
     <div class="mt-5 flex justify-center gap-2">
-      <button type="button" class="ln-btn-secondary" @click="failure.retry()">Réessayer</button>
+      <button type="button" class="ln-btn-secondary" :aria-disabled="reprise ? 'true' : 'false'" @click="reprendre">{{ reprise ? 'Nouvelle tentative…' : 'Réessayer' }}</button>
       <slot name="action" />
     </div>
   </div>
@@ -55,7 +55,7 @@
  * components/index.js et aucune page ne l'importe. Le rendre public créerait
  * deux façons d'afficher un état vide — exactement ce que l'inventaire interdit.
  */
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { contextFailure, scopeFailure } from '../../composables/useResource.js';
 
 // MANDAT-24 (E2, Q-24-8) : l'échec du contexte posé (`{ title, phrase, retry }`), l'année et le semestre d'abord.
@@ -74,6 +74,36 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['retry']);
+
+// MANDAT-24 (E2, audit G4 — H1) : la panne levée, par ce bloc ou par le bandeau, relance la lecture de la vue (`retry`).
+// Sans cela, une vue qui ne lit qu'au montage (Documents, les résultats de cohorte) restait au squelette pour toujours :
+// sa lecture, court-circuitée pendant la panne, n'était jamais rejouée. Une panne qui passe du contexte aux filières
+// n'est pas levée : rien n'est relancé.
+let panneMontree = false;
+watch(() => props.state === 'error' && !!failure.value, (montree) => { if (montree) panneMontree = true; },
+  { immediate: true });
+watch(failure, (f) => {
+  if (!f && panneMontree) { panneMontree = false; emit('retry'); }
+}, { flush: 'post' });
+
+// A1 : le bouton garde le focus pendant la tentative (`aria-disabled`, jamais `disabled`) et dit ce qu'il fait.
+// M2 et A2 : une tentative sans réponse relance quand même la lecture propre de la vue (une ressource en échec pour sa
+// raison se relit), et se dit dans l'alerte, avec son heure : le texte change, le lecteur d'écran l'annonce.
+const reprise = ref(false);
+const sansReponse = ref('');
+const heure = () => new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ')
+  .replace(/^0/, '');
+async function reprendre() {
+  const f = failure.value;
+  if (reprise.value || !f) return;
+  reprise.value = true;
+  sansReponse.value = '';
+  try { await f.retry(); } finally { reprise.value = false; }
+  if (failure.value) {
+    sansReponse.value = `Nouvelle tentative à ${heure()} : toujours sans réponse.`;
+    emit('retry');
+  }
+}
 
 const rowStyle = computed(() => ({ height: props.rowHeight + 'px' }));
 function widthStyle(w) {

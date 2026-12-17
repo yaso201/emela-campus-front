@@ -126,7 +126,8 @@ test('E2 (Q-24-2) : la liste des filières illisible pose `scopeFailure` et reje
   R.scopeFailure.value = { title: 't', phrase: 'p', retry() {} };
   R.clearScopeFailure();
   assert.equal(R.scopeFailure.value, null);
-  assert.match(src('router.js'), /router\.afterEach\(\s*\(\)\s*=>\s*clearScopeFailure\(\)\s*\)/,
+  // Le geste exact (une navigation réussie vers une autre page, audit G4 M1) est contrôlé par `l4i-reprise.mjs`.
+  assert.match(src('router.js'), /router\.afterEach\([^\n]*clearScopeFailure\(\)/,
     'le routeur n\'efface pas l\'échec des filières au changement de route');
 });
 
@@ -141,7 +142,10 @@ test('E2 : le bandeau dit l\'échec (role="alert", « Réessayer ») et n\'a pas
 test('E2 (Q-24-8) : BlockState a un état de plus ; ses trois états d\'origine ne bougent pas', () => {
   const s = src('components/internal/BlockState.vue');
   assert.match(s, /v-else-if="state === 'error' && failure" data-etat="erreur" data-contexte="illisible"/);
-  assert.match(s, /@click="failure\.retry\(\)"/, 'la reprise n\'appelle pas retry() de l\'échec');
+  // Audit G4 (H1, M2) : la reprise passe par `reprendre`, qui appelle `retry()` de l'échec puis relance la vue
+  // (comportement contrôlé par `l4i-reprise.mjs`).
+  assert.match(s, /@click="reprendre"/, 'la reprise n\'a pas de gestionnaire');
+  assert.match(s, /await f\.retry\(\)/, 'la reprise n\'appelle pas retry() de l\'échec');
   // Les trois états d'origine, leurs repères et leur reprise : inchangés.
   assert.match(s, /<div v-if="state === 'loading'" data-etat="chargement"/);
   assert.match(s, /<div v-else-if="state === 'empty'" data-etat="vide"/);

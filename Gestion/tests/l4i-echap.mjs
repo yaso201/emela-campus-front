@@ -72,6 +72,20 @@ test('E4 (Q-24-7) : la confirmation est celle du système — textes, rôle, jet
   }
 });
 
+test('E4, audit G4 : cibles de 44 px, fenêtre source inerte sous la confirmation, saisie gardée si l\'échappée ne ferme pas', () => {
+  const C = D.DISCARD_CONFIRMATION;
+  assert.equal(C.targetClass, 'min-h-[44px]', 'les deux boutons de la confirmation n\'ont pas la cible tactile du projet');
+  const s = lire('composables/dialogFocus.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  assert.match(s, /\.inert\s*=\s*true/, 'la fenêtre source reste active sous la confirmation');
+  assert.match(s, /\.inert\s*=\s*false/, 'la fenêtre source n\'est jamais rendue active');
+  const jeter = /discard\.addEventListener\('click',[\s\S]*?\n  \}\);/.exec(s);
+  assert.ok(jeter, 'le geste « Fermer sans enregistrer » est introuvable');
+  const avant = jeter[0].slice(0, jeter[0].indexOf('escape.click()'));
+  assert.ok(jeter[0].includes('escape.click()'), 'l\'échappée d\'origine n\'est pas déclenchée');
+  assert.ok(!/touched\.delete/.test(avant), 'la saisie est oubliée avant que la fenêtre se ferme');
+  assert.match(jeter[0], /getClientRects\(\)\.length/, 'la fenêtre restée ouverte n\'est pas vérifiée');
+});
+
 test('E4 : les invariants du § 8 bis restent — ESCAPE_LABEL inchangé, l\'écouteur posé et retiré par installDialogFocus', () => {
   assert.equal(D.ESCAPE_LABEL.source, '^(annuler|fermer|revenir|retour|fermer le rapport)$');
   assert.equal(D.ESCAPE_LABEL.flags, 'i');

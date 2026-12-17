@@ -5,10 +5,12 @@
     <!-- MANDAT-24 (E2) : un contexte illisible se dit — plus de squelette perpétuel — et se relit d'un geste. -->
     <template v-if="failure">
       <p role="alert" class="min-w-0 flex-1 py-1 text-body-sm text-ln-error">
-        <b class="font-semibold">{{ failure.title }}</b> — {{ failure.phrase }}
+        <b class="font-semibold">{{ failure.title }}</b> — {{ failure.phrase }}<template v-if="sansReponse"> {{ sansReponse }}</template>
       </p>
-      <button type="button" class="ln-btn-secondary min-h-[44px]" :disabled="retrying" :aria-busy="retrying ? 'true' : 'false'"
-              @click="retry">Réessayer</button>
+      <!-- Audit G4 (A1, A2) : le bouton garde le focus pendant la tentative (`aria-disabled`) et dit ce qu'il fait ; une
+           tentative sans réponse change le texte de l'alerte, que le lecteur d'écran annonce. -->
+      <button type="button" class="ln-btn-secondary min-h-[44px]" :aria-disabled="retrying ? 'true' : 'false'"
+              @click="retry">{{ retrying ? 'Nouvelle tentative…' : 'Réessayer' }}</button>
     </template>
 
     <!-- MANDAT-24 (E2) : un contexte REFUSÉ n'a pas de squelette : c'est la coquille qui dit le refus. -->
@@ -20,7 +22,7 @@
     </template>
 
     <template v-else>
-      <button type="button" class="ln-ctx-pick" @click="emit('pick', 'year')">
+      <button ref="annee" type="button" class="ln-ctx-pick" @click="emit('pick', 'year')">
         {{ yearLabel }} <span class="text-[10px] text-ln-gray-400">▾</span>
       </button>
       <button v-if="term" type="button" class="ln-ctx-pick" @click="emit('pick', 'term')">
@@ -47,16 +49,28 @@
  * Props : year · term · note · loading
  * Événement : pick('year'|'term')
  */
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 
 // MANDAT-24 (E2) : l'échec et le refus du contexte se lisent au module partagé (la coquille, `App.vue`, ne change pas).
 const { failure, denied, retry: relire } = useAcademicContext();
 const retrying = ref(false);
+const sansReponse = ref('');
+const annee = ref(null);
+const heure = () => new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ')
+  .replace(/^0/, '');
 async function retry() {
   if (retrying.value) return;
   retrying.value = true;
+  sansReponse.value = '';
   try { await relire(); } finally { retrying.value = false; }
+  if (failure.value) {
+    sansReponse.value = `Nouvelle tentative à ${heure()} : toujours sans réponse.`;
+  } else {
+    // Audit G4 (A1) : la panne levée, le bouton disparaît ; le focus va au sélecteur de l'année, pas au corps de la page.
+    await nextTick();
+    annee.value?.focus();
+  }
 }
 
 const props = defineProps({

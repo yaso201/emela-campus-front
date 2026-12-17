@@ -73,4 +73,6 @@ export const router = createRouter({ history: createWebHashHistory(), routes });
 
 // MANDAT-24 (E2) : l'échec de la liste des filières appartient à la PAGE qui l'a lue — il tombe au changement de route,
 // et la page suivante relit la liste. L'échec de l'année et du semestre, lui, appartient à la session : il reste.
-router.afterEach(() => clearScopeFailure());
+// Audit G4 (M1) : seulement sur une navigation RÉUSSIE vers une autre page. Le même menu recliqué (navigation
+// dupliquée) ou une navigation échouée effaçait la panne sans que rien ne relise la liste : squelette perpétuel.
+router.afterEach((to, from, failure) => { if (!failure && to.path !== from.path) clearScopeFailure(); });
