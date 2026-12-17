@@ -27,6 +27,17 @@ export function clearDenial() {
   denial.value = null;
 }
 
+/**
+ * MANDAT-24 (E3) : l'empreinte stable des paramètres d'un chargement — récursive, clés triées, `undefined` écartés —
+ * pour reconnaître une relecture du MÊME objet, quel que soit l'ordre des clés.
+ */
+function fingerprint(value) {
+  if (value === null || typeof value !== 'object' || value instanceof Date) return JSON.stringify(value) ?? 'undefined';
+  if (Array.isArray(value)) return '[' + value.map(fingerprint).join(',') + ']';
+  return '{' + Object.keys(value).filter((k) => value[k] !== undefined).sort()
+    .map((k) => JSON.stringify(k) + ':' + fingerprint(value[k])).join(',') + '}';
+}
+
 export function useResource(loader, options = {}) {
   const {
     isEmpty = (data) => !data || (Array.isArray(data.items) && data.items.length === 0),
@@ -48,21 +59,31 @@ export function useResource(loader, options = {}) {
   // réponse ARRIVÉE gagnait : une demande lancée sans filtre, revenue après la
   // bonne, réécrivait l'écran (6 groupes au lieu de 0, deux boutons de trop).
   let latest = 0;
+  // MANDAT-24 (E3, D-FRONT-RELECTURE-SQUELETTE-01) : l'empreinte des paramètres du dernier chargement RÉUSSI.
+  let lastOk = null;
 
   async function load(params = {}) {
     const seq = ++latest;
-    state.value = 'loading';
+    const key = fingerprint(params);
+    // MANDAT-24 (E3, Q-24-5 a) : le squelette ne revient qu'au premier chargement D'UN MÊME OBJET. Une relecture aux
+    // mêmes paramètres garde l'écran — l'état, la donnée, le succès partiel — jusqu'à la réponse. D'autres paramètres
+    // (une autre année, une autre filière) repassent au squelette : jamais les lignes de A sous le contexte B.
+    const relecture = key === lastOk && (state.value === 'ready' || state.value === 'empty');
+    if (!relecture) {
+      state.value = 'loading';
+      partial.value = '';
+    }
     error.value = null;
-    partial.value = '';
     try {
       const result = await loader(params);
       if (seq !== latest) return;      // réponse périmée : un chargement plus récent fait foi
       data.value = result;
       // Le décompte avant chargement : « 100 étudiants » annoncé séparément.
       if (result && result.count != null) expected.value = result.count;
-      // Succès partiel : le serveur dit ce qui est passé et ce qui ne l'est pas.
-      if (result && result.partial_message) partial.value = result.partial_message;
+      // Succès partiel : le serveur dit ce qui est passé et ce qui ne l'est pas (la réponse le pose ou l'efface).
+      partial.value = (result && result.partial_message) || '';
       state.value = isEmpty(result) ? 'empty' : 'ready';
+      lastOk = key;
     } catch (err) {
       if (seq !== latest) return;      // l'échec d'un chargement dépassé n'efface pas le récent
       if (isDenied(err)) {
