@@ -151,6 +151,10 @@ test('E2 (Q-24-8) : BlockState a un état de plus ; ses trois états d\'origine 
   assert.match(s, /<div v-else-if="state === 'empty'" data-etat="vide"/);
   assert.match(s, /<div v-else-if="state === 'error'" data-etat="erreur"[^>]*>\s*<h4 class="text-h3 text-ln-error">\{\{ title \}\}<\/h4>/);
   assert.match(s, /@click="emit\('retry'\)"/);
+  // G3 (jetons `ln-*` seuls) : la branche de plus n'écrit aucune couleur brute. Celles de la branche d'origine (`#F3C6C6`,
+  // `#7A2020`, seize fois dans la gestion, sans jeton) n'y sont pas recopiées. Rouge sur `79e2279`.
+  const branche = s.slice(s.indexOf('data-contexte="illisible"'), s.indexOf('<div v-else-if="state === \'error\'" data-etat="erreur"'));
+  assert.ok(!/\[#[0-9A-Fa-f]{3,8}\]/.test(branche), 'la branche de plus écrit une couleur brute, hors des jetons ln-*');
   // L'état de plus passe AVANT l'erreur d'origine (sinon il ne s'afficherait jamais).
   assert.ok(s.indexOf('data-contexte="illisible"') < s.indexOf('<div v-else-if="state === \'error\'" data-etat="erreur"'));
   const props = [...(s.match(/defineProps\(\{([\s\S]*?)\n\}\);/)?.[1] || '').matchAll(/^\s*(\w+):/gm)].map((m) => m[1]);
