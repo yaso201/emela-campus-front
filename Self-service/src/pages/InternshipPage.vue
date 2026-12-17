@@ -324,7 +324,7 @@ function goBack() {
         v-if="nextAction"
         severity="info"
         :title="nextAction.label"
-        :description="nextAction.route ? 'Cliquez ci-dessous pour accéder à la page concernée.' : ''"
+        :description="nextAction.route ? 'Utilisez « Accéder » pour ouvrir la page concernée.' : ''"
         :action-label="nextAction.route ? 'Accéder' : ''"
         :on-action="nextAction.route ? () => router.push(nextAction.route) : null"
       />

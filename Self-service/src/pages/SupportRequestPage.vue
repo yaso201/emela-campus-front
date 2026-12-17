@@ -543,7 +543,8 @@ onMounted(async () => {
       >
         <MessageCircle class="w-8 h-8 text-ln-gray-300 mb-3" aria-hidden="true" />
         <p class="text-sm font-medium text-ln-gray-500">Aucune demande en cours</p>
-        <p class="text-xs text-ln-gray-500 mt-1">Posez votre première question ci-dessus.</p>
+        <!-- MANDAT-24 (E8) : le contrôle se nomme par son libellé, jamais par sa place. -->
+        <p class="text-xs text-ln-gray-500 mt-1">Posez votre première question depuis l’onglet « Nouvelle demande ».</p>
         <button
           type="button"
           class="mt-4 text-sm text-ln-blue-900 underline min-h-[44px] px-2"
