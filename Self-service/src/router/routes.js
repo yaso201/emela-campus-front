@@ -352,6 +352,11 @@ export function routeRefusal(route, { status, profile } = {}) {
   }
   const audiences = [...new Set(admitted.map((p) => AUDIENCES[p]).filter(Boolean))];
   const compte = PROFILE_LABELS[profile] || 'Utilisateur';
+  // Audit G4 (D4) : au-delà de deux publics, la liste ne se lit plus, et « aux utilisateurs » se contredit (le compte
+  // refusé en est un) : la phrase nomme alors le seul compte.
+  if (audiences.length > 2 || admitted.includes('generic')) {
+    return { kind: 'refused', sentence: `Cette page n’est pas ouverte à votre compte (${compte}).` };
+  }
   return {
     kind: 'refused',
     sentence: `Cette page est réservée ${enumerer(audiences)} : votre compte (${compte}) n’y a pas accès.`,
@@ -378,7 +383,9 @@ export function matchRoute(path) {
   return routes.find((r) => {
     if (r.redirect) return false;
     const pattern = r.path.split('/').filter(Boolean);
+    // MANDAT-24 (audit G4, B3) : les segments fixes se comparent sans la casse, comme `vue-router` (`sensitive: false`) :
+    // `/Results` ouvre la page des résultats, la page du refus doit la retrouver aussi.
     return pattern.length === segments.length
-      && pattern.every((p, i) => p.startsWith(':') || p === segments[i]);
+      && pattern.every((p, i) => p.startsWith(':') || p.toLowerCase() === segments[i].toLowerCase());
   }) || null;
 }

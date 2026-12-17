@@ -97,8 +97,17 @@ test('E5 : un corps non JSON (la page HTML d’un 502) ne s’affiche jamais', a
   const err = await refusFromResponse(html);
   assert.equal(err.message, PHRASES[500]);
   assert.equal(err.status, 502);
-  assert.deepEqual(await readPayload(new Response('pas du json', { status: 200 })), {});
+  assert.deepEqual(await readPayload(new Response('pas du json', { status: 500 })), {});
   assert.deepEqual(await readPayload(new Response(null, { status: 204 })), {});
+  // Audit G4 (B4) : un 2xx illisible (la page d'un portail captif, d'un mandataire) n'est jamais un succès — sur
+  // `ddf71fd`, `response.json()` levait ; `{}` ferait afficher un succès que le serveur n'a pas confirmé.
+  for (const corps of ['<html><body>Connexion au réseau Wi-Fi</body></html>', '']) {
+    await assert.rejects(readPayload(new Response(corps, { status: 200 })), (e) => {
+      assert.equal(e.message, PHRASES.illisible);
+      assert.equal(e.status, 200);
+      return true;
+    }, `un 200 au corps « ${corps.slice(0, 20)} » passe pour un succès`);
+  }
   const refus = await refusFromResponse(new Response(JSON.stringify(GRILLE[6][2]), { status: 403 }));
   assert.equal(refus.message, PHRASES[403]);
   assert.equal(refus.category, 'forbidden');

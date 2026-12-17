@@ -27,6 +27,9 @@ export const PHRASES = {
   reseau: 'Le serveur ne répond pas : vérifiez votre connexion, puis réessayez.',
   // Un autre refus (400, 409, 413, 417…) sans phrase du serveur : il n'est pas un défaut de droit (403).
   refus: 'Le serveur a refusé cette action : vérifiez la saisie, puis réessayez.',
+  // Audit G4 (B4) : un 2xx au corps illisible (la page d'un portail captif ou d'un mandataire) : rien ne dit que l'action
+  // a abouti.
+  illisible: 'La réponse du serveur n’a pas pu être lue : rien ne confirme que l’action a abouti. Rechargez la page pour vérifier.',
 };
 
 // Les refus de Frappe dont le message est anglais, ou nomme un type de document, se disent selon leur type.
@@ -115,20 +118,30 @@ export function refusFromPayload(status, payload, overrides = {}) {
   return new Refus(refusalSentence(status, payload, overrides), { status });
 }
 
-/** Le corps d'une réponse, lu une fois : un JSON, ou `{}` (la page HTML d'un 502 ne s'affiche jamais). */
+/**
+ * Le corps d'une réponse, lu une fois : un JSON, ou `{}` pour un échec (la page HTML d'un 502 ne s'affiche jamais : la
+ * phrase vient du statut). Un SUCCÈS illisible (2xx, corps vide ou non JSON, hors 204) lève un `Refus` : il ne passe
+ * jamais pour un succès (audit G4, B4).
+ */
 export async function readPayload(response) {
+  const illisible = () => {
+    if (response.ok && response.status !== 204) {
+      throw new Refus(PHRASES.illisible, { status: response.status });
+    }
+    return {};
+  };
   let text = '';
   try {
     text = await response.text();
   } catch {
-    return {};
+    return illisible();
   }
-  if (!text) return {};
+  if (!text) return illisible();
   try {
     const parsed = JSON.parse(text);
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    return parsed && typeof parsed === 'object' ? parsed : illisible();
   } catch {
-    return {};
+    return illisible();
   }
 }
 

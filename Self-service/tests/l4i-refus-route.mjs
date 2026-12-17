@@ -148,3 +148,46 @@ test('E1 : la page du refus a un titre de niveau 1, pas de <main>, un retour et 
   assert.equal((page.match(/min-h-\[44px\]/g) || []).length, 2, 'le bouton et le lien font 44 px');
   assert.match(page, /routeRefusal\(/, 'la page lit la phrase de routes.js');
 });
+
+// ── Constats de l'audit G4 (17/12) ──────────────────────────────────────
+
+test('G4 (D4) : au-delà de deux publics, ou « aux utilisateurs », la phrase ne liste plus : elle nomme le compte', () => {
+  const { routeRefusal, PROFILE_LABELS } = table;
+  let longues = 0;
+  for (const route of GARDEES) {
+    for (const profile of table.PROFILES) {
+      if (routeAdmits(route, profile)) continue;
+      const r = routeRefusal(route, etat(profile));
+      if (r.kind !== 'refused') continue;
+      assert.ok(!/aux utilisateurs/.test(r.sentence), `${route.path} · ${profile} : « aux utilisateurs » — ${r.sentence}`);
+      assert.ok((r.sentence.match(/, /g) || []).length === 0, `${route.path} · ${profile} : une liste — ${r.sentence}`);
+      if (/n’est pas ouverte à votre compte/.test(r.sentence)) {
+        longues += 1;
+        assert.equal(r.sentence, `Cette page n’est pas ouverte à votre compte (${PROFILE_LABELS[profile]}).`);
+      }
+    }
+  }
+  assert.ok(longues > 0, 'aucun cas à plus de deux publics joué');
+  const candidat = routeRefusal(matchRoute('/attendance-kpis'), etat('candidate'));
+  assert.equal(candidat.sentence, 'Cette page n’est pas ouverte à votre compte (Candidat).');
+});
+
+test('G4 (B3) : la page retrouve la route quelle que soit la casse, comme vue-router', () => {
+  assert.equal(matchRoute('/Results')?.path, '/results');
+  assert.equal(matchRoute('/INSIGHTS')?.path, matchRoute('/insights')?.path);
+  assert.equal(matchRoute('/students/ETU%201')?.path, '/students/:id', 'les paramètres gardent leur casse');
+});
+
+test('G4 (A3, A1, D3) : la page s\'annonce, garde le focus en réessayant, et ne montre le refus qu\'au refus', () => {
+  const page = lire('src/router/RouteRefusee.vue');
+  const gabarit = page.slice(page.indexOf('<template>'));
+  assert.match(gabarit, /<h1\b[^>]*tabindex="-1"/, 'le titre ne reçoit pas le focus');
+  assert.match(page, /onMounted\([^)]*\)/, 'le focus n\'est pas posé au montage');
+  assert.match(gabarit, /<p\b[^>]*role="status"/, 'la phrase n\'est pas une région annoncée permanente');
+  assert.ok(!/:role="refusal\.kind === 'loading'/.test(gabarit), 'la région n\'existe que pendant la lecture');
+  assert.match(page, /page non accessible/, 'le titre d\'un refus nomme la page comme ouverte');
+  assert.ok(!/:disabled="retrying"/.test(gabarit), '« Réessayer » se désactive et renvoie le focus au corps');
+  assert.match(gabarit, /:aria-disabled="retrying/);
+  assert.match(gabarit, /<ShieldX v-else-if="refusal\.kind === 'refused' \|\| refusal\.kind === 'reduced'"/,
+    'le bouclier barré s\'affiche pendant la lecture du profil');
+});
