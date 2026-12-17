@@ -184,7 +184,13 @@ function confirmDiscard(source, escape) {
     setTimeout(() => {
       const ouverte = document.contains(source) && source.getClientRects().length > 0;
       if (!ouverte) { touched.delete(source); return; }   // fermée (ou masquée par `v-show`) : la saisie est jetée
-      if (returnTo && source.contains(returnTo) && typeof returnTo.focus === 'function') returnTo.focus({ preventScroll: true });
+      // Revue (17/12) : un « Retour » qui change de section ôte le champ ; le focus va alors au premier contrôle de la
+      // fenêtre (ou à la fenêtre elle-même, comme `open`), jamais au corps de la page.
+      const cible = returnTo && source.contains(returnTo) && typeof returnTo.focus === 'function'
+        ? returnTo : focusables(source)[0];
+      if (cible) { cible.focus({ preventScroll: true }); return; }
+      if (!source.hasAttribute('tabindex')) source.setAttribute('tabindex', '-1');
+      source.focus({ preventScroll: true });
     }, 0);
   });
 

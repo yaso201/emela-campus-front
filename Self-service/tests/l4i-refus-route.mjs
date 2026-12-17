@@ -191,3 +191,12 @@ test('G4 (A3, A1, D3) : la page s\'annonce, garde le focus en réessayant, et ne
   assert.match(gabarit, /<ShieldX v-else-if="refusal\.kind === 'refused' \|\| refusal\.kind === 'reduced'"/,
     'le bouclier barré s\'affiche pendant la lecture du profil');
 });
+
+// Revue des commits d'après l'audit (17/12) : la vue du routeur de la coquille n'a pas de clé (`AppShell.vue`, hors du
+// bloc). D'une adresse refusée ou inconnue à une autre (précédent, suivant), la page est réutilisée : le focus posé au
+// seul montage ne revient pas, et rien ne s'annonce. Rouge sur `5265d48`.
+test('Revue (A3) : d\'une adresse refusée à une autre, le titre reprend le focus', () => {
+  const page = lire('src/router/RouteRefusee.vue').replace(/^\s*\/\/.*$/gm, '');
+  assert.match(page, /watch\(\s*\(\)\s*=>\s*route\.fullPath\s*,[^;]*titre\.value\?\.focus\(\)/,
+    'le focus n\'est posé qu\'au montage : une page réutilisée ne s\'annonce pas');
+});

@@ -225,6 +225,23 @@ test('F1-d : la phrase d’une tentative manquée ne passe pas à la panne suiva
   m.demonter();
 });
 
+// Revue (17/12) : une alerte se relit ENTIÈRE à chaque changement (`role="alert"` vaut `aria-atomic="true"`). Le libellé
+// du bouton change pendant la tentative : dans la région, il faisait relire toute l'alerte au clic, puis au retour.
+// Rouge sur `5265d48`.
+test('Revue (A1, A2) : seule la phrase de la panne est annoncée ; le bouton reste hors de la région', async () => {
+  R.contextFailure.value = panne(async () => {});
+  const m = monter('error');
+  await attendre();
+  const b = bouton(m.racine, 'Réessayer');
+  assert.ok(b);
+  for (let n = b.parent; n; n = n.parent) assert.notEqual(n.props.role, 'alert', 'le bouton est dans la région annoncée');
+  const alerte = trouver(m.racine, (n) => n.props && n.props.role === 'alert');
+  assert.ok(alerte, 'la panne n’est plus annoncée');
+  assert.match(texte(alerte), /Contexte illisible.*Le serveur ne répond pas/s);
+  R.contextFailure.value = null;
+  m.demonter();
+});
+
 test('M1 : le routeur n\'efface la panne des filières que sur une navigation réussie vers une autre page', () => {
   const routeur = readFileSync(path.join(SRC, 'router.js'), 'utf8').replace(/\/\/.*$/gm, '');
   const m = /router\.afterEach\(\(([^)]*)\)\s*=>\s*\{?([^;]*clearScopeFailure\(\)[^;]*)/.exec(routeur);

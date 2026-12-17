@@ -26,9 +26,13 @@
        et semestre) ou la liste des filières n'a pas pu être lu dit CET échec, sa phrase et sa reprise — jamais le texte de
        l'état vide de la vue. Sans échec posé, les trois états d'origine ci-dessous ne changent pas. -->
   <div v-else-if="state === 'error' && failure" data-etat="erreur" data-contexte="illisible"
-       class="rounded-md-ln border border-[#F3C6C6] bg-ln-error-bg px-6 py-8 text-center" role="alert">
-    <h4 class="text-h3 text-ln-error">{{ failure.title }}</h4>
-    <p class="mx-auto mt-1.5 max-w-md text-body-sm leading-relaxed text-[#7A2020]">{{ failure.phrase }}<template v-if="sansReponse"> {{ sansReponse }}</template></p>
+       class="rounded-md-ln border border-[#F3C6C6] bg-ln-error-bg px-6 py-8 text-center">
+    <!-- Revue (17/12) : seule la phrase est annoncée. Une alerte se relit entière à chaque changement ; le libellé du
+         bouton, qui change pendant la tentative, reste hors de la région (comme dans le bandeau du contexte). -->
+    <div role="alert">
+      <h4 class="text-h3 text-ln-error">{{ failure.title }}</h4>
+      <p class="mx-auto mt-1.5 max-w-md text-body-sm leading-relaxed text-[#7A2020]">{{ failure.phrase }}<template v-if="sansReponse"> {{ sansReponse }}</template></p>
+    </div>
     <div class="mt-5 flex justify-center gap-2">
       <button type="button" class="ln-btn-secondary" :aria-disabled="reprise ? 'true' : 'false'" @click="reprendre">{{ reprise ? 'Nouvelle tentative…' : 'Réessayer' }}</button>
       <slot name="action" />

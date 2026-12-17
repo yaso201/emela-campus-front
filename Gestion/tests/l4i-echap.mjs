@@ -86,6 +86,16 @@ test('E4, audit G4 : cibles de 44 px, fenêtre source inerte sous la confirmatio
   assert.match(jeter[0], /getClientRects\(\)\.length/, 'la fenêtre restée ouverte n\'est pas vérifiée');
 });
 
+// Revue des commits d'après l'audit (17/12) : un « Retour » qui change de section ôte le champ d'où partait Échap ; le
+// focus tombait alors au corps de la page, quand le commentaire promettait la fenêtre. Rouge sur `5265d48`.
+test('Revue (B1) : la fenêtre restée ouverte reprend le focus même si le champ a disparu', () => {
+  const s = lire('composables/dialogFocus.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const jeter = /discard\.addEventListener\('click',[\s\S]*?\n  \}\);/.exec(s);
+  assert.ok(jeter, 'le geste « Fermer sans enregistrer » est introuvable');
+  assert.match(jeter[0], /focusables\(source\)\[0\]/, 'sans le champ, aucun contrôle de la fenêtre ne reprend le focus');
+  assert.match(jeter[0], /source\.focus\(/, 'une fenêtre sans contrôle ne reprend pas le focus');
+});
+
 test('E4 : les invariants du § 8 bis restent — ESCAPE_LABEL inchangé, l\'écouteur posé et retiré par installDialogFocus', () => {
   assert.equal(D.ESCAPE_LABEL.source, '^(annuler|fermer|revenir|retour|fermer le rapport)$');
   assert.equal(D.ESCAPE_LABEL.flags, 'i');

@@ -3,7 +3,7 @@
 // — ou un profil illisible ; l'attrape-tout y mène une adresse inconnue (Q-24-6). Elle dit LEQUEL des cas, en une
 // phrase (`routeRefusal`, `routes.js`) : jamais un renvoi muet à l'accueil (le patron d'`AttendancePageGate.vue`).
 // Un profil illisible n'est jamais un refus : « Réessayer » relit le profil, puis rejoue l'adresse tapée.
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { AlertCircle, Loader2, RefreshCw, SearchX, ShieldX } from 'lucide-vue-next';
 import { useProfileStore } from '@/stores/profile';
@@ -31,6 +31,9 @@ watch([() => route.path, label], ([path, t]) => setPageTitle(path, t), { immedia
 // Audit G4 (A3) : une navigation dans l'application n'annonce rien d'elle-même ; le titre reçoit le focus au montage.
 const titre = ref(null);
 onMounted(() => titre.value?.focus());
+// Revue (17/12) : la vue du routeur de la coquille n'a pas de clé (`AppShell.vue`, hors du bloc). D'une adresse refusée
+// ou inconnue à une autre (précédent, suivant), la page est réutilisée : le titre reprend le focus à chaque adresse.
+watch(() => route.fullPath, () => nextTick(() => titre.value?.focus()));
 
 const retrying = ref(false);
 const sansReponse = ref('');
