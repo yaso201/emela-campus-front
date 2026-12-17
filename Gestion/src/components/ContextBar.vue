@@ -1,14 +1,28 @@
 <template>
-  <div class="sticky top-14 z-[29] flex h-11 items-center gap-4 border-b border-ln-gray-200 bg-ln-gray-50 px-5 text-body-sm">
+  <div class="sticky top-14 z-[29] flex min-h-11 items-center gap-4 border-b border-ln-gray-200 bg-ln-gray-50 px-5 text-body-sm">
     <span class="text-micro font-semibold uppercase tracking-wider text-ln-gray-500">Contexte</span>
 
-    <template v-if="loading">
+    <!-- MANDAT-24 (E2) : un contexte illisible se dit — plus de squelette perpétuel — et se relit d'un geste. -->
+    <template v-if="failure">
+      <p role="alert" class="min-w-0 flex-1 py-1 text-body-sm text-ln-error">
+        <b class="font-semibold">{{ failure.title }}</b> — {{ failure.phrase }}<template v-if="sansReponse"> {{ sansReponse }}</template>
+      </p>
+      <!-- Audit G4 (A1, A2) : le bouton garde le focus pendant la tentative (`aria-disabled`) et dit ce qu'il fait ; une
+           tentative sans réponse change le texte de l'alerte, que le lecteur d'écran annonce. -->
+      <button type="button" class="ln-btn-secondary min-h-[44px]" :aria-disabled="retrying ? 'true' : 'false'"
+              @click="retry">{{ retrying ? 'Nouvelle tentative…' : 'Réessayer' }}</button>
+    </template>
+
+    <!-- MANDAT-24 (E2) : un contexte REFUSÉ n'a pas de squelette : c'est la coquille qui dit le refus. -->
+    <template v-else-if="denied"></template>
+
+    <template v-else-if="loading">
       <span class="ln-skeleton h-[30px] w-40 rounded-sm-ln"></span>
       <span class="ln-skeleton h-[30px] w-28 rounded-sm-ln"></span>
     </template>
 
     <template v-else>
-      <button type="button" class="ln-ctx-pick" @click="emit('pick', 'year')">
+      <button ref="annee" type="button" class="ln-ctx-pick" @click="emit('pick', 'year')">
         {{ yearLabel }} <span class="text-[10px] text-ln-gray-400">▾</span>
       </button>
       <button v-if="term" type="button" class="ln-ctx-pick" @click="emit('pick', 'term')">
@@ -35,7 +49,29 @@
  * Props : year · term · note · loading
  * Événement : pick('year'|'term')
  */
-import { computed } from 'vue';
+import { computed, nextTick, ref } from 'vue';
+import { useAcademicContext } from '../composables/useAcademicContext.js';
+
+// MANDAT-24 (E2) : l'échec et le refus du contexte se lisent au module partagé (la coquille, `App.vue`, ne change pas).
+const { failure, denied, retry: relire } = useAcademicContext();
+const retrying = ref(false);
+const sansReponse = ref('');
+const annee = ref(null);
+const heure = () => new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ')
+  .replace(/^0/, '');
+async function retry() {
+  if (retrying.value) return;
+  retrying.value = true;
+  sansReponse.value = '';
+  try { await relire(); } finally { retrying.value = false; }
+  if (failure.value) {
+    sansReponse.value = `Nouvelle tentative à ${heure()} : toujours sans réponse.`;
+  } else {
+    // Audit G4 (A1) : la panne levée, le bouton disparaît ; le focus va au sélecteur de l'année, pas au corps de la page.
+    await nextTick();
+    annee.value?.focus();
+  }
+}
 
 const props = defineProps({
   year: { type: Object, default: null },

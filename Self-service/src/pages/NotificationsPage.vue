@@ -2,6 +2,7 @@
 // NotificationsPage — vue dédiée notifications
 import { Archive, Check, RefreshCw } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
+import { fetchWithRefusal, readPayload, refusFromPayload } from '@/utils/refus.js';
 import BlockError from '@/components/ui/BlockError.vue';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
@@ -23,7 +24,7 @@ async function callApi(method, params = {}) {
     if (value !== undefined && value !== null) formData.append(key, value);
   });
 
-  const response = await fetch(`/api/method/${method}`, {
+  const response = await fetchWithRefusal(`/api/method/${method}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
@@ -34,11 +35,10 @@ async function callApi(method, params = {}) {
     credentials: 'same-origin',
   });
 
-  const text = await response.text();
-  const payload = text ? JSON.parse(text) : {};
-  if (!response.ok) {
-    throw new Error(payload?._server_messages || payload?.exc || payload?.message || `HTTP ${response.status}`);
-  }
+  // MANDAT-24 (E5) : le corps se lit une fois, sans `JSON.parse` nu (un corps non JSON vaut `{}`) ; un refus se dit en
+  // une phrase française par le décodage commun.
+  const payload = await readPayload(response);
+  if (!response.ok) throw refusFromPayload(response.status, payload);
   return Object.prototype.hasOwnProperty.call(payload, 'message') ? payload.message : payload;
 }
 

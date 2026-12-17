@@ -15,12 +15,18 @@ const props = defineProps({
   onAction: { type: Function, default: null },
 });
 
+// MANDAT-24 (E6) : le nom accessible du pictogramme est français (« Erreur » exactement : les harnais de preuve le
+// cherchent), jamais la valeur brute de `severity`.
+const LIBELLES = { error: 'Erreur', warning: 'Attention', info: 'Information', success: 'Réussite' };
+
+// MANDAT-24 (E6, Q-24-11) : l'anneau de focus du bouton prend la couleur de la sévérité, sur un offset blanc (3:1 ou
+// plus contre le fond du bloc et contre l'offset ; tests/l4i-contraste.mjs le mesure).
 const severityClasses = computed(() => {
   const map = {
-    error:   { bg: 'bg-ln-error-bg',   border: 'border-l-ln-error',   text: 'text-ln-error',   btn: 'bg-ln-error hover:bg-ln-error' },
-    warning: { bg: 'bg-ln-warning-bg', border: 'border-l-ln-warning', text: 'text-ln-warning', btn: 'bg-ln-warning hover:bg-ln-warning' },
-    info:    { bg: 'bg-ln-blue-100',    border: 'border-l-ln-blue-600',    text: 'text-ln-blue-700',    btn: 'bg-ln-blue-600 hover:bg-ln-blue-700' },
-    success: { bg: 'bg-ln-success-bg', border: 'border-l-ln-success', text: 'text-ln-success', btn: 'bg-ln-success hover:bg-ln-success' },
+    error:   { bg: 'bg-ln-error-bg',   border: 'border-l-ln-error',   text: 'text-ln-error',   btn: 'bg-ln-error hover:bg-ln-error focus:ring-ln-error' },
+    warning: { bg: 'bg-ln-warning-bg', border: 'border-l-ln-warning', text: 'text-ln-warning', btn: 'bg-ln-warning hover:bg-ln-warning focus:ring-ln-warning' },
+    info:    { bg: 'bg-ln-blue-100',    border: 'border-l-ln-blue-600',    text: 'text-ln-blue-700',    btn: 'bg-ln-blue-600 hover:bg-ln-blue-700 focus:ring-ln-blue-600' },
+    success: { bg: 'bg-ln-success-bg', border: 'border-l-ln-success', text: 'text-ln-success', btn: 'bg-ln-success hover:bg-ln-success focus:ring-ln-success' },
   };
   return map[props.severity];
 });
@@ -40,7 +46,7 @@ const severityClasses = computed(() => {
       class="flex-shrink-0 mt-0.5"
       :class="severityClasses.text"
       role="img"
-      :aria-label="severity"
+      :aria-label="LIBELLES[severity]"
     >
       <circle
         v-if="severity === 'error' || severity === 'info'"
@@ -93,14 +99,16 @@ const severityClasses = computed(() => {
     </svg>
     <div class="flex-1 min-w-0">
       <div class="text-sm font-semibold" :class="severityClasses.text">{{ title }}</div>
-      <div v-if="description" class="text-xs mt-0.5 opacity-80" :class="severityClasses.text">
+      <!-- MANDAT-24 (E6) : la description garde la couleur pleine de la sévérité (4,5:1 ou plus) ; sa petite taille
+           la distingue du titre, pas une opacité. -->
+      <div v-if="description" class="text-xs mt-0.5" :class="severityClasses.text">
         {{ description }}
       </div>
     </div>
     <button
       v-if="actionLabel && onAction"
       type="button"
-      class="flex-shrink-0 text-xs font-semibold text-white px-3.5 py-1.5 rounded-sm whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-white min-h-[44px]"
+      class="flex-shrink-0 text-xs font-semibold text-white px-3.5 py-1.5 rounded-sm whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-offset-white min-h-[44px]"
       :class="severityClasses.btn"
       @click="onAction"
     >

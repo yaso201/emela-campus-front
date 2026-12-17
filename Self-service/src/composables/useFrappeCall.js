@@ -3,6 +3,7 @@
 // Utilisé par FinancesBlock, AttendanceBlock, PlanningPage et NotificationsBlock (Phase 5).
 // Mime l'API de useCockpitBlock (.loading, .error, .data, .reload()).
 import { reactive, onMounted } from 'vue';
+import { fetchWithRefusal, refusFromResponse } from '@/utils/refus.js';
 
 /**
  * @param {string} method — dotted path, ex: 'portal_app.api.finance_summary.get_student_finance_summary'
@@ -31,7 +32,7 @@ export function useFrappeCall(method, params = {}, options = {}) {
         }
       }
 
-      const response = await fetch(`/api/method/${method}`, {
+      const response = await fetchWithRefusal(`/api/method/${method}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
@@ -42,26 +43,12 @@ export function useFrappeCall(method, params = {}, options = {}) {
         credentials: 'same-origin',
       });
 
-      if (!response.ok) {
-        const text = await response.text();
-        let message = `HTTP ${response.status}`;
-        try {
-          const json = JSON.parse(text);
-          message = json._server_messages || json.exc || json.message || message;
-        } catch {
-          // keep status code
-        }
-        const err = new Error(message);
-        err.status = response.status;
-        // P3: classification explicite pour les appelants
-        // 'auth' = 401 (session expirée, géré globalement par useAuth)
-        // 'forbidden' = 403 (interdit métier, à gérer localement)
-        // 'error' = autre erreur serveur
-        err.category = response.status === 401 ? 'auth'
-          : response.status === 403 ? 'forbidden'
-          : 'error';
-        throw err;
-      }
+      // MANDAT-24 (E5) : une phrase française par le décodage commun, jamais la trace ni « HTTP n ».
+      // Le refus garde `status` et la classification P3 pour les appelants :
+      // 'auth' = 401 (session expirée, géré globalement par useAuth)
+      // 'forbidden' = 403 (interdit métier, à gérer localement)
+      // 'error' = autre erreur serveur ; 'network' = le serveur n'a pas répondu
+      if (!response.ok) throw await refusFromResponse(response);
 
       const json = await response.json();
       resource.data = json.message !== undefined ? json.message : json;

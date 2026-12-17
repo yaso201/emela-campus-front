@@ -27,7 +27,8 @@ const jurys = computed(() => {
 
 const fr = (iso) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00')
   .toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ') : null);
-const reste = (n) => (n === 0 ? 'c’est aujourd’hui' : `dans ${n} jour${n > 1 ? 's' : ''}`);
+// MANDAT-24 (E7, Q-24-1 bis, MOA 17/12 17 h 55) : le jour J, « Jusqu'au … inclus — c'est le dernier jour. ».
+const reste = (n) => (n === 0 ? 'c’est le dernier jour' : `dans ${n} jour${n > 1 ? 's' : ''}`);
 </script>
 
 <template>
@@ -56,8 +57,9 @@ const reste = (n) => (n === 0 ? 'c’est aujourd’hui' : `dans ${n} jour${n > 1
         <p v-else-if="fr(d.deadline) && d.deadline_passed" class="mt-1 text-sm font-semibold text-ln-warning">
           Échéance passée le {{ fr(d.deadline) }}.
         </p>
+        <!-- MANDAT-24 (E7, Q-24-1) : le jour de l'échéance est dans le délai — « Jusqu'au … inclus ». -->
         <p v-else-if="fr(d.deadline)" class="mt-1 text-sm" :class="d.days_left !== null && d.days_left <= 30 ? 'font-semibold text-ln-warning' : 'text-ln-gray-600'">
-          Avant le {{ fr(d.deadline) }}<template v-if="d.days_left !== null && d.days_left >= 0"> — {{ reste(d.days_left) }}</template>.
+          Jusqu’au {{ fr(d.deadline) }} inclus<template v-if="d.days_left !== null && d.days_left >= 0"> — {{ reste(d.days_left) }}</template>.
         </p>
         <p class="mt-0.5 text-xs text-ln-gray-500">{{ d.at_term }}</p>
       </li>

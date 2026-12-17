@@ -15,7 +15,8 @@ export const PROFILES = ['student', 'dossier', 'instructor', 'director', 'candid
 /** MANDAT-18 (E4) : les profils qu'une route de présences (`meta.attendancePage`) admet. Le SERVEUR dit ensuite si la
  * page est ouverte au compte (`components/attendance/access.js`) ; sinon sa porte (`AttendancePageGate.vue`) le dit en
  * une phrase, au lieu d'un renvoi muet à l'accueil. Le candidat et le profil « dossier » (DEC-366) gardent leur espace
- * réduit : la garde les renvoie, comme avant. */
+ * réduit : la garde les refuse. MANDAT-24 (E1, Q-24-10) : ce refus se dit lui aussi, à l'adresse tapée (`refusalTarget`,
+ * `routeRefusal`), au lieu d'un renvoi à l'accueil. */
 export const ATTENDANCE_PROFILES = ['student', 'instructor', 'director', 'generic', 'employee'];
 
 export const routes = [
@@ -263,12 +264,104 @@ export const routes = [
     component: () => import('@/pages/DisciplinePage.vue'),
     meta: { label: 'Discipline', requiresProfile: ['student', 'dossier'] },
   },
-  // Route catch-all — redirection vers cockpit (C-004)
+  // Route catch-all (C-004). MANDAT-24 (E1, Q-24-6) : une adresse inconnue ne renvoie plus à l'accueil sans un mot ; elle
+  // mène, sous l'adresse tapée, à la page qui le dit (« Cette adresse ne mène à aucune page »).
   {
     path: '/:pathMatch(.*)*',
-    redirect: { name: 'cockpit' },
+    redirect: (to) => refusalTarget(to),
   },
 ];
+
+/** MANDAT-24 (E1) : la route nommée de la page du refus. `index.js` l'ajoute APRÈS cette table (elle n'est ni dans la
+ * table, ni dans un menu, ni dans `matchRoute`) ; son chemin, l'attrape-tout, reproduit l'adresse tapée. */
+export const REFUSAL_ROUTE = 'route-refusee';
+
+/** L'enregistrement de la route du refus, que `index.js` ajoute après la table (et un test, avec un composant factice). */
+export function refusalRoute(component) {
+  return { path: '/:pathMatch(.*)*', name: REFUSAL_ROUTE, component, meta: { label: 'Page non accessible' } };
+}
+
+/**
+ * MANDAT-24 (E1) : la cible d'un refus — la page du refus, SOUS L'ADRESSE TAPÉE (chemin, requête, ancre). Les segments
+ * sont décodés : `vue-router` les réencode ; sans cela, `/students/ETU%201` deviendrait `/students/ETU%25201`.
+ */
+export function refusalTarget(to) {
+  const decode = (segment) => {
+    try { return decodeURIComponent(segment); } catch { return segment; }
+  };
+  return {
+    name: REFUSAL_ROUTE,
+    params: { pathMatch: String(to.path).split('/').slice(1).map(decode) },
+    query: to.query,
+    hash: to.hash,
+  };
+}
+
+/** Les libellés des comptes, ceux de la coquille (`stores/profile.js`, hors du bloc de MANDAT-24 : recopiés ici). */
+export const PROFILE_LABELS = {
+  student: 'Étudiant',
+  dossier: 'Étudiant',
+  instructor: 'Enseignant',
+  director: 'Direction',
+  candidate: 'Candidat',
+  generic: 'Utilisateur',
+  employee: 'Personnel',
+};
+
+// À qui une page est réservée. `student` et `dossier` disent tous deux « aux étudiants » : la phrase les dédoublonne.
+const AUDIENCES = {
+  student: 'aux étudiants',
+  dossier: 'aux étudiants',
+  instructor: 'aux enseignants',
+  director: 'à la direction',
+  candidate: 'aux candidats',
+  generic: 'aux utilisateurs',
+  employee: 'au personnel',
+};
+
+const enumerer = (items) => (items.length < 2 ? items.join('')
+  : `${items.slice(0, -1).join(', ')} et ${items[items.length - 1]}`);
+
+/** Les phrases de la page du refus (MANDAT-24, E1). */
+export const ROUTE_REFUSAL_SENTENCES = {
+  unknown: 'Cette adresse ne mène à aucune page. Vérifiez-la, ou repartez de votre accueil.',
+  unreadable: 'Votre profil n’a pas pu être lu. Réessayez dans un instant.',
+  loading: 'Lecture de votre profil…',
+  reduced: 'Cette page n’est pas ouverte avec votre accès actuel. Votre accueil dit votre situation et ce qui reste ouvert.',
+};
+
+/**
+ * MANDAT-24 (E1) : ce que la page du refus dit pour la route demandée (`matchRoute` de l'adresse tapée, `null` si
+ * aucune) et l'état du profil (`{ status, profile }` du store). Le cas :
+ *   - `unknown` : l'adresse ne mène à aucune page ;
+ *   - `unreadable` : le profil n'a pas été lu — ce n'est JAMAIS un refus (la page offre « Réessayer ») ;
+ *   - `loading` : le profil se lit ;
+ *   - `reduced` : le profil `dossier` (DEC-366) sur une page ouverte aux étudiants — jamais « réservée aux étudiants » ;
+ *   - `refused` : la page est réservée à d'autres profils, nommés une fois chacun ;
+ *   - `admitted` : la garde admet la route (la page rejoue alors l'adresse).
+ * Le nom évite l'homonyme `refusalSentence` des présences (`components/attendance/api.js`).
+ */
+export function routeRefusal(route, { status, profile } = {}) {
+  if (!route) return { kind: 'unknown', sentence: ROUTE_REFUSAL_SENTENCES.unknown };
+  if (status === 'error') return { kind: 'unreadable', sentence: ROUTE_REFUSAL_SENTENCES.unreadable };
+  if (status !== 'loaded') return { kind: 'loading', sentence: ROUTE_REFUSAL_SENTENCES.loading };
+  if (routeAdmits(route, profile)) return { kind: 'admitted', sentence: '' };
+  const admitted = route.meta.requiresProfile;
+  if (profile === 'dossier' && admitted.includes('student')) {
+    return { kind: 'reduced', sentence: ROUTE_REFUSAL_SENTENCES.reduced };
+  }
+  const audiences = [...new Set(admitted.map((p) => AUDIENCES[p]).filter(Boolean))];
+  const compte = PROFILE_LABELS[profile] || 'Utilisateur';
+  // Audit G4 (D4) : au-delà de deux publics, la liste ne se lit plus, et « aux utilisateurs » se contredit (le compte
+  // refusé en est un) : la phrase nomme alors le seul compte.
+  if (audiences.length > 2 || admitted.includes('generic')) {
+    return { kind: 'refused', sentence: `Cette page n’est pas ouverte à votre compte (${compte}).` };
+  }
+  return {
+    kind: 'refused',
+    sentence: `Cette page est réservée ${enumerer(audiences)} : votre compte (${compte}) n’y a pas accès.`,
+  };
+}
 
 /**
  * LA garde de profil (P8) : une route sans `requiresProfile` admet tout profil connecté ;
@@ -290,7 +383,9 @@ export function matchRoute(path) {
   return routes.find((r) => {
     if (r.redirect) return false;
     const pattern = r.path.split('/').filter(Boolean);
+    // MANDAT-24 (audit G4, B3) : les segments fixes se comparent sans la casse, comme `vue-router` (`sensitive: false`) :
+    // `/Results` ouvre la page des résultats, la page du refus doit la retrouver aussi.
     return pattern.length === segments.length
-      && pattern.every((p, i) => p.startsWith(':') || p === segments[i]);
+      && pattern.every((p, i) => p.startsWith(':') || p.toLowerCase() === segments[i].toLowerCase());
   }) || null;
 }

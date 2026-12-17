@@ -9,6 +9,7 @@
 
 import { computed, onMounted, ref } from 'vue';
 import { MessageCircle, ChevronRight } from 'lucide-vue-next';
+import { fetchWithRefusal, refusFromResponse } from '@/utils/refus.js';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import BlockError from '@/components/ui/BlockError.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
@@ -42,7 +43,7 @@ async function loadRecentRequests() {
   error.value = null;
 
   try {
-    const response = await fetch(
+    const response = await fetchWithRefusal(
       '/api/method/portal_app.api.cockpit.get_recent_support_requests',
       {
         method: 'GET',
@@ -54,17 +55,8 @@ async function loadRecentRequests() {
       }
     );
 
-    if (!response.ok) {
-      const text = await response.text();
-      let message = `HTTP ${response.status}`;
-      try {
-        const json = JSON.parse(text);
-        message = json._server_messages || json.exc || json.message || message;
-      } catch {
-        // keep HTTP status
-      }
-      throw new Error(message);
-    }
+    // MANDAT-24 (E5) : une phrase française par le décodage commun, jamais la trace ni « HTTP n ».
+    if (!response.ok) throw await refusFromResponse(response);
 
     const json = await response.json();
     const data = json.message || json;

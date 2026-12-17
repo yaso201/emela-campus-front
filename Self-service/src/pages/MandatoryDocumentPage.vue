@@ -223,7 +223,8 @@ const secondaryButtonClasses =
                 Télécharger le document (PDF)
               </a>
               <p class="text-xs text-ln-gray-500">
-                Après lecture, cochez la case ci-dessous pour continuer.
+                <!-- MANDAT-24 (E8) : la case se nomme par son libellé, jamais par sa place. -->
+                Après lecture, cochez « J'ai lu ce document en entier » pour continuer.
               </p>
             </div>
 
@@ -275,7 +276,8 @@ const secondaryButtonClasses =
           <div class="p-4 md:p-6 border-b border-ln-gray-200">
             <h2 class="text-base font-semibold text-ln-gray-900">Vérification de lecture</h2>
             <p class="text-sm text-ln-gray-500 mt-1">
-              Répondez aux 2 questions ci-dessous pour valider votre lecture.
+              <!-- MANDAT-24 (E8) : sans renvoi de place, ni nombre écrit en dur (le serveur en rend au moins deux). -->
+              Répondez aux questions de la vérification pour valider votre lecture.
             </p>
           </div>
 

@@ -10,6 +10,7 @@ import { ArrowLeft, Briefcase, Calendar, MapPin, User } from 'lucide-vue-next';
 import { useFrappeCall } from '@/composables/useFrappeCall';
 import { useInternship } from '@/composables/useInternship';
 import { useProfileStore } from '@/stores/profile';
+import { fetchWithRefusal, isRefusalPayload, readPayload, refusFromPayload } from '@/utils/refus.js';
 
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import BlockError from '@/components/ui/BlockError.vue';
@@ -147,7 +148,7 @@ async function submitForm() {
       }
     });
 
-    const response = await fetch(
+    const response = await fetchWithRefusal(
       '/api/method/internship_app.api.portal_internship.submit_internship_form',
       {
         method: 'POST',
@@ -161,10 +162,10 @@ async function submitForm() {
       },
     );
 
-    const json = await response.json();
-    if (!response.ok || json.exc) {
-      throw new Error(json.message || json.exc || `HTTP ${response.status}`);
-    }
+    // MANDAT-24 (E5) : le corps se lit sans `SyntaxError` (un corps non JSON vaut `{}`) ; un refus se dit en une phrase
+    // française par le décodage commun, jamais la trace.
+    const json = await readPayload(response);
+    if (!response.ok || isRefusalPayload(json)) throw refusFromPayload(response.status, json);
 
     submitSuccess.value = json.message || json;
     // Recharger le stage après soumission réussie
@@ -323,7 +324,7 @@ function goBack() {
         v-if="nextAction"
         severity="info"
         :title="nextAction.label"
-        :description="nextAction.route ? 'Cliquez ci-dessous pour accéder à la page concernée.' : ''"
+        :description="nextAction.route ? 'Utilisez « Accéder » pour ouvrir la page concernée.' : ''"
         :action-label="nextAction.route ? 'Accéder' : ''"
         :on-action="nextAction.route ? () => router.push(nextAction.route) : null"
       />

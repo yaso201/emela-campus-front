@@ -8,13 +8,18 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { useProfileStore } from '@/stores/profile';
 import { loadAttendanceAccess } from '@/components/attendance/access.js';
-import { routes as table, routeAdmits } from './routes.js';
+import { routes as table, routeAdmits, refusalRoute, refusalTarget } from './routes.js';
 
 const AttendancePageGate = () => import('@/components/attendance/AttendancePageGate.vue');
 
-const routes = table.map((r) => (r.meta?.attendancePage
-  ? { ...r, component: AttendancePageGate, props: { page: r.meta.attendancePage, load: r.component } }
-  : r));
+// MANDAT-24 (E1) : la page du refus, ajoutée APRÈS la table. À score égal, l'attrape-tout de la table (inséré avant)
+// apparie seul une adresse inconnue, puis y mène par son nom ; la garde y mène un refus de profil.
+const routes = [
+  ...table.map((r) => (r.meta?.attendancePage
+    ? { ...r, component: AttendancePageGate, props: { page: r.meta.attendancePage, load: r.component } }
+    : r)),
+  refusalRoute(() => import('./RouteRefusee.vue')),
+];
 
 const router = createRouter({
   history: createWebHistory('/app-emela'),
@@ -54,9 +59,10 @@ router.beforeEach(async (to, from, next) => {
     return;
   }
 
-  // Profil non autorisé pour cette route → cockpit
+  // MANDAT-24 (E1) : un profil que la route n'admet pas — ou un profil illisible — mène à la page du refus, SOUS
+  // L'ADRESSE TAPÉE ; elle dit lequel des cas, jamais un renvoi muet à l'accueil (le patron de la porte des présences).
   if (!routeAdmits(to, profile.profile)) {
-    return next('/');
+    return next(refusalTarget(to));
   }
 
   next();

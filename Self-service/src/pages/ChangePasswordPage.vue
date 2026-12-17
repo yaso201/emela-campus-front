@@ -3,6 +3,7 @@
 // UX-AUTH — Phase 3
 import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
+import { fetchWithRefusal, isRefusalPayload, readPayload, refusFromPayload } from '@/utils/refus.js';
 import { Lock, Eye, EyeOff, Check, AlertCircle, Home } from 'lucide-vue-next';
 import Card from '@/components/ui/Card.vue';
 
@@ -62,22 +63,9 @@ const canSubmit = computed(() => {
     !loading.value;
 });
 
-function parseServerMessage(payload) {
-  let message = payload?._server_messages || payload?.exception || payload?.exc || payload?.message || '';
-
-  if (typeof message === 'string' && message.startsWith('[')) {
-    try {
-      const entries = JSON.parse(message);
-      message = entries
-        .map((entry) => (typeof entry === 'string' ? (JSON.parse(entry).message || entry) : entry))
-        .join(' — ');
-    } catch {
-      // garder le message brut
-    }
-  }
-
-  return String(message || '').trim();
-}
+// MANDAT-24 (E5) : Frappe répond au mot de passe actuel faux par un 401 (`AuthenticationError`, message « Incorrect
+// password », `frappe/auth.py`) : sur cette page, ce 401 est un refus métier, pas une session expirée.
+const MOT_DE_PASSE_ACTUEL_FAUX = { 401: 'Le mot de passe actuel est incorrect.' };
 
 function normalizeErrorMessage(message) {
   const raw = String(message || '').trim();
@@ -120,7 +108,7 @@ async function submit() {
 
   loading.value = true;
   try {
-    const response = await fetch('/api/method/frappe.core.doctype.user.user.update_password', {
+    const response = await fetchWithRefusal('/api/method/frappe.core.doctype.user.user.update_password', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -134,11 +122,10 @@ async function submit() {
       credentials: 'same-origin',
     });
 
-    const data = await response.json().catch(() => ({}));
-    const serverMessage = parseServerMessage(data);
-
-    if (!response.ok || data.exc || data.exception) {
-      throw new Error(normalizeErrorMessage(serverMessage));
+    // Le refus se dit par le décodage commun (une phrase française) ; `normalizeErrorMessage` garde ses traductions.
+    const data = await readPayload(response);
+    if (!response.ok || isRefusalPayload(data)) {
+      throw refusFromPayload(response.status, data, MOT_DE_PASSE_ACTUEL_FAUX);
     }
 
     success.value = true;

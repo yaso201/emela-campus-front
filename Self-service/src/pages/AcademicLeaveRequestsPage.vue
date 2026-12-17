@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { AlertCircle, ArrowLeft, CheckCircle2, RefreshCw, Send } from 'lucide-vue-next';
 import { RouterLink } from 'vue-router';
+import { fetchWithRefusal, refusFromPayload } from '@/utils/refus.js';
 // MANDAT-14 (C-3.2, P1) : la lecture rend `{student, items, open}` ; les actes de chaque demande et l'ouverture
 // d'une nouvelle viennent du serveur — l'écran ne garde plus de machine (`canCancel` retiré).
 import ActesServeur from '@/components/demarches/ActesServeur.vue';
@@ -40,7 +41,7 @@ async function callApi(method, params = {}) {
     }
   });
 
-  const response = await fetch(`/api/method/${method}`, {
+  const response = await fetchWithRefusal(`/api/method/${method}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
@@ -61,13 +62,9 @@ async function callApi(method, params = {}) {
     }
   }
 
-  if (!response.ok) {
-    let message = payload?._server_messages || payload?.exc || payload?.message || `HTTP ${response.status}`;
-    try {
-      message = JSON.parse(payload._server_messages).map((m) => JSON.parse(m).message).join(' ');
-    } catch { /* message brut */ }
-    throw new Error(Array.isArray(message) ? message.join(' ') : String(message));
-  }
+  // MANDAT-24 (E5) : un refus se dit en une phrase française par le décodage commun — jamais la trace, jamais la page
+  // HTML d'un 502 (le décodage ne lit pas `message`).
+  if (!response.ok) throw refusFromPayload(response.status, payload);
 
   return Object.prototype.hasOwnProperty.call(payload, 'message') ? payload.message : payload;
 }
