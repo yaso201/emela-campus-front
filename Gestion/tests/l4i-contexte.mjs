@@ -143,9 +143,9 @@ test('E2 (Q-24-8) : BlockState a un état de plus ; ses trois états d\'origine 
   const s = src('components/internal/BlockState.vue');
   assert.match(s, /v-else-if="state === 'error' && failure" data-etat="erreur" data-contexte="illisible"/);
   // Audit G4 (H1, M2) : la reprise passe par `reprendre`, qui appelle `retry()` de l'échec puis relance la vue
-  // (comportement contrôlé par `l4i-reprise.mjs`).
+  // (comportement contrôlé par `l4i-reprise.mjs`). Revue du 17/12 (F1) : chaque panne posée, l'une après l'autre.
   assert.match(s, /@click="reprendre"/, 'la reprise n\'a pas de gestionnaire');
-  assert.match(s, /await f\.retry\(\)/, 'la reprise n\'appelle pas retry() de l\'échec');
+  assert.match(s, /await failure\.value\.retry\(\)/, 'la reprise n\'appelle pas retry() de l\'échec');
   // Les trois états d'origine, leurs repères et leur reprise : inchangés.
   assert.match(s, /<div v-if="state === 'loading'" data-etat="chargement"/);
   assert.match(s, /<div v-else-if="state === 'empty'" data-etat="vide"/);

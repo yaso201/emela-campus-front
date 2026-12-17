@@ -154,6 +154,77 @@ test('la panne qui passe du contexte aux filières ne relance rien ; l\'erreur p
   m.demonter();
 });
 
+// Revue des commits d'après l'audit (17/12, F1) : avec deux pannes posées, la reprise réussie du contexte laissait la
+// panne des filières se dire « toujours sans réponse » alors que le serveur avait répondu, sans que la liste soit relue ;
+// et la phrase d'une tentative manquée passait d'une panne à la suivante. La panne se nomme par sa SOURCE (le contexte,
+// la liste des filières), jamais par son objet : une tentative manquée en pose un neuf.
+//   Rouges sur `4df1109` : F1-a, F1-b, F1-d. F1-c garde la forme juste (elle tombe si l'on compare les objets).
+const panneFilieres = (retry) => ({ title: 'Filières illisibles', phrase: 'La liste des filières n’a pas pu être lue : réessayez.', retry });
+
+test('F1-a : deux pannes, le serveur revient — un clic relit le contexte PUIS la liste, rien ne se dit « sans réponse »', async () => {
+  const m = monter('error');
+  const appels = [];
+  R.scopeFailure.value = panneFilieres(async () => { appels.push('filieres'); R.scopeFailure.value = null; });
+  R.contextFailure.value = panne(async () => { appels.push('contexte'); R.contextFailure.value = null; });
+  await attendre();
+  bouton(m.racine, 'Réessayer').props.onClick();
+  await attendre();
+  m.etat.value = 'loading';
+  await attendre();
+  assert.deepEqual(appels, ['contexte', 'filieres'], 'la liste des filières n’est pas relue dans le même clic');
+  assert.doesNotMatch(texte(m.racine), /toujours sans réponse/);
+  assert.equal(m.relances.length, 1, `relances : ${m.relances.length}`);
+  R.contextFailure.value = null; R.scopeFailure.value = null;
+  m.demonter();
+});
+
+test('F1-b : le contexte revient, la liste reste illisible — « toujours sans réponse » se dit de la liste, relue', async () => {
+  const m = monter('error');
+  const appels = [];
+  const relireFilieres = async () => { appels.push('filieres'); R.scopeFailure.value = panneFilieres(relireFilieres); };
+  R.scopeFailure.value = panneFilieres(relireFilieres);
+  R.contextFailure.value = panne(async () => { appels.push('contexte'); R.contextFailure.value = null; });
+  await attendre();
+  bouton(m.racine, 'Réessayer').props.onClick();
+  await attendre();
+  assert.deepEqual(appels, ['contexte', 'filieres']);
+  assert.match(texte(m.racine), /Filières illisibles.*Nouvelle tentative à \d{1,2} h \d{2} : toujours sans réponse\./s);
+  R.scopeFailure.value = null;
+  m.demonter();
+});
+
+test('F1-c : une tentative manquée pose une panne NEUVE (un autre objet) — elle se dit toujours « sans réponse »', async () => {
+  const m = monter('error');
+  let appels = 0;
+  const relire = async () => { appels += 1; R.contextFailure.value = panne(relire); };
+  R.contextFailure.value = panne(relire);
+  await attendre();
+  bouton(m.racine, 'Réessayer').props.onClick();
+  await attendre();
+  assert.equal(appels, 1, 'la même panne est reprise une seule fois par clic');
+  assert.match(texte(m.racine), /Contexte illisible.*toujours sans réponse\./s);
+  assert.equal(m.relances.length, 1);
+  R.contextFailure.value = null;
+  m.demonter();
+});
+
+test('F1-d : la phrase d’une tentative manquée ne passe pas à la panne suivante', async () => {
+  const m = monter('error');
+  R.scopeFailure.value = panneFilieres(async () => {});
+  R.contextFailure.value = panne(async () => {});
+  await attendre();
+  bouton(m.racine, 'Réessayer').props.onClick();
+  await attendre();
+  assert.match(texte(m.racine), /Contexte illisible.*toujours sans réponse/s);
+  // Le bandeau reprend le contexte ; la liste des filières, elle, n'a pas été relue.
+  R.contextFailure.value = null;
+  await attendre();
+  assert.match(texte(m.racine), /Filières illisibles/);
+  assert.doesNotMatch(texte(m.racine), /toujours sans réponse/, 'la liste n’a pas été relue : rien ne dit qu’elle est sans réponse');
+  R.scopeFailure.value = null;
+  m.demonter();
+});
+
 test('M1 : le routeur n\'efface la panne des filières que sur une navigation réussie vers une autre page', () => {
   const routeur = readFileSync(path.join(SRC, 'router.js'), 'utf8').replace(/\/\/.*$/gm, '');
   const m = /router\.afterEach\(\(([^)]*)\)\s*=>\s*\{?([^;]*clearScopeFailure\(\)[^;]*)/.exec(routeur);

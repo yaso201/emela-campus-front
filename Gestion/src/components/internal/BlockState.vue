@@ -93,12 +93,23 @@ const reprise = ref(false);
 const sansReponse = ref('');
 const heure = () => new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ')
   .replace(/^0/, '');
+// Revue des commits d'après l'audit (17/12, F1) : la panne se nomme par sa SOURCE, jamais par son objet (une tentative
+// manquée en pose un neuf). Un clic reprend chaque panne posée une fois, le contexte d'abord, puis la liste des filières
+// s'il en reste une : le contexte revenu ne laisse plus la liste se dire « toujours sans réponse » sans l'avoir relue.
+// La phrase d'une tentative manquée ne passe pas à la panne suivante. Contrat : tests/l4i-reprise.mjs (F1-a à F1-d).
+const source = computed(() => (contextFailure.value ? 'contexte' : scopeFailure.value ? 'filieres' : null));
+watch(source, () => { sansReponse.value = ''; });
 async function reprendre() {
-  const f = failure.value;
-  if (reprise.value || !f) return;
+  if (reprise.value || !failure.value) return;
   reprise.value = true;
   sansReponse.value = '';
-  try { await f.retry(); } finally { reprise.value = false; }
+  const reprises = new Set();
+  try {
+    while (failure.value && !reprises.has(source.value)) {
+      reprises.add(source.value);
+      await failure.value.retry();
+    }
+  } finally { reprise.value = false; }
   if (failure.value) {
     sansReponse.value = `Nouvelle tentative à ${heure()} : toujours sans réponse.`;
     emit('retry');
