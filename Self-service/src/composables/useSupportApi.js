@@ -4,6 +4,7 @@
 //        DEC-097, DEC-119, DEC-122, DEC-127, DEC-140.
 
 import { ref, reactive, computed } from 'vue';
+import { fetchWithRefusal, refusFromResponse } from '@/utils/refus.js';
 
 const BASE = '/api/method/portal_app.api.support';
 
@@ -22,7 +23,7 @@ async function callApi(methodName, params = {}, { method = 'POST' } = {}) {
 
   if (method === 'GET') {
     const qs = new URLSearchParams(params).toString();
-    const response = await fetch(qs ? `${url}?${qs}` : url, options);
+    const response = await fetchWithRefusal(qs ? `${url}?${qs}` : url, options);
     return unwrap(response);
   }
 
@@ -32,32 +33,13 @@ async function callApi(methodName, params = {}, { method = 'POST' } = {}) {
   }
   options.headers['Content-Type'] = 'application/x-www-form-urlencoded';
   options.body = body.toString();
-  const response = await fetch(url, options);
+  const response = await fetchWithRefusal(url, options);
   return unwrap(response);
 }
 
 async function unwrap(response) {
-  if (!response.ok) {
-    const text = await response.text();
-    let message = `HTTP ${response.status}`;
-    try {
-      const json = JSON.parse(text);
-      message = json._server_messages || json.exc || json.message || message;
-      if (typeof message === 'string' && message.startsWith('[')) {
-        try {
-          const arr = JSON.parse(message);
-          message = arr
-            .map((m) => (typeof m === 'string' ? (JSON.parse(m).message || m) : m))
-            .join(' — ');
-        } catch {
-          // keep raw message
-        }
-      }
-    } catch {
-      // not JSON → keep HTTP status
-    }
-    throw new Error(message);
-  }
+  // MANDAT-24 (E5) : une phrase française par le décodage commun, jamais la trace ni « HTTP n ».
+  if (!response.ok) throw await refusFromResponse(response);
   const json = await response.json();
   return json.message !== undefined ? json.message : json;
 }
@@ -67,7 +49,7 @@ async function uploadAttachment(file) {
   formData.append('file', file, file.name);
   formData.append('is_private', '1');
 
-  const response = await fetch('/api/method/upload_file', {
+  const response = await fetchWithRefusal('/api/method/upload_file', {
     method: 'POST',
     headers: {
       'X-Frappe-CSRF-Token': window.csrf_token || '',

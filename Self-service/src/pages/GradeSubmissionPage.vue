@@ -12,6 +12,9 @@ import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import BlockError from '@/components/ui/BlockError.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
 import GradeModificationModal from '@/components/ui/GradeModificationModal.vue';
+// MANDAT-24 (E5, X1) : chaque échec se dit en une phrase française par le décodage commun — un refus 417 de la
+// soumission garde la phrase du serveur (jamais « HTTP 417 »), le réseau coupé n'affiche pas « Failed to fetch ».
+import { fetchWithRefusal, refusFromResponse } from '@/utils/refus.js';
 
 const route = useRoute();
 const courseId = ref(route.params.course);
@@ -60,7 +63,7 @@ async function loadGroups() {
     const formData = new URLSearchParams();
     formData.append('course', courseId.value);
 
-    const response = await fetch(
+    const response = await fetchWithRefusal(
       '/api/method/portal_app.api.instructor_api.list_my_groups_for_course',
       {
         method: 'POST',
@@ -74,7 +77,7 @@ async function loadGroups() {
       },
     );
 
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) throw await refusFromResponse(response);
     const json = await response.json();
     groups.value = json.message || [];
 
@@ -100,7 +103,7 @@ async function loadClassList() {
     formData.append('student_group', selectedGroup.value);
     formData.append('evaluation_component', selectedComponent.value);
 
-    const response = await fetch(
+    const response = await fetchWithRefusal(
       '/api/method/portal_app.api.grade_submission_api.get_class_roster',
       {
         method: 'POST',
@@ -114,7 +117,7 @@ async function loadClassList() {
       },
     );
 
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) throw await refusFromResponse(response);
     const json = await response.json();
     const data = json.message;
     courseName.value = data.course_name;
@@ -136,7 +139,7 @@ async function loadSubmissions() {
   formData.append('course', courseId.value);
 
   try {
-    const response = await fetch(
+    const response = await fetchWithRefusal(
       '/api/method/portal_app.api.grade_submission_api.get_my_grade_submissions',
       {
         method: 'POST',
@@ -150,7 +153,7 @@ async function loadSubmissions() {
       },
     );
 
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) throw await refusFromResponse(response);
     const json = await response.json();
     submissions.value = json.message?.submissions || [];
   } catch {
@@ -216,7 +219,7 @@ async function saveDraft() {
     formData.append('action', 'save_draft');
     formData.append('grades', _gradePayload());
 
-    const response = await fetch(
+    const response = await fetchWithRefusal(
       '/api/method/portal_app.api.grade_submission_api.submit_grades',
       {
         method: 'POST',
@@ -230,7 +233,7 @@ async function saveDraft() {
       },
     );
 
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) throw await refusFromResponse(response);
     await loadSubmissions();
   } catch (err) {
     error.value = err.message;
@@ -257,7 +260,7 @@ async function submitGrades() {
     formData.append('action', 'submit');
     formData.append('grades', _gradePayload());
 
-    const response = await fetch(
+    const response = await fetchWithRefusal(
       '/api/method/portal_app.api.grade_submission_api.submit_grades',
       {
         method: 'POST',
@@ -271,7 +274,7 @@ async function submitGrades() {
       },
     );
 
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) throw await refusFromResponse(response);
     await loadSubmissions();
   } catch (err) {
     error.value = err.message;
@@ -284,7 +287,7 @@ async function loadModRequests() {
   const formData = new URLSearchParams();
   formData.append('course', courseId.value);
   try {
-    const response = await fetch(
+    const response = await fetchWithRefusal(
       '/api/method/portal_app.api.grade_modification_api.get_my_modification_requests',
       {
         method: 'POST',
@@ -321,7 +324,7 @@ async function downloadCsv() {
     formData.append('student_group', selectedGroup.value);
     formData.append('evaluation_component', selectedComponent.value);
 
-    const response = await fetch(
+    const response = await fetchWithRefusal(
       '/api/method/portal_app.api.grade_submission_api.download_class_list',
       {
         method: 'POST',
@@ -335,7 +338,7 @@ async function downloadCsv() {
       },
     );
 
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) throw await refusFromResponse(response);
     const json = await response.json();
     const { filename, content } = json.message;
 
@@ -369,7 +372,7 @@ async function importCsv(event) {
       formData.append('csv_content', csvContent);
       formData.append('action', 'save_draft');
 
-      const response = await fetch(
+      const response = await fetchWithRefusal(
         '/api/method/portal_app.api.grade_submission_api.import_grades_from_csv',
         {
           method: 'POST',
@@ -383,7 +386,7 @@ async function importCsv(event) {
         },
       );
 
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) throw await refusFromResponse(response);
       const json = await response.json();
       const result = json.message;
 

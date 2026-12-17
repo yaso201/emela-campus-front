@@ -4,6 +4,7 @@
 // Respecte DEC-127 : pas de frappe.call() direct, utilise fetch API
 
 import { reactive, computed, readonly } from 'vue';
+import { fetchWithRefusal, refusFromResponse } from '@/utils/refus.js';
 
 /**
  * Mapping des statuts Internship vers les phases du processus (D04 §5)
@@ -166,7 +167,7 @@ export function useInternship() {
       }
     }
 
-    const response = await fetch(`/api/method/${method}`, {
+    const response = await fetchWithRefusal(`/api/method/${method}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
@@ -177,19 +178,8 @@ export function useInternship() {
       credentials: 'same-origin',
     });
 
-    if (!response.ok) {
-      const text = await response.text();
-      let message = `HTTP ${response.status}`;
-      try {
-        const json = JSON.parse(text);
-        message = json._server_messages || json.exc || json.message || message;
-      } catch {
-        // garder status code
-      }
-      const err = new Error(message);
-      err.status = response.status;
-      throw err;
-    }
+    // MANDAT-24 (E5) : une phrase française par le décodage commun (le refus garde `status`).
+    if (!response.ok) throw await refusFromResponse(response);
 
     const json = await response.json();
     return json.message ?? json;

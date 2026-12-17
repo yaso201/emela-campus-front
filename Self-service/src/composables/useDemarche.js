@@ -3,13 +3,14 @@
 // les actes possibles MAINTENANT (`available_acts`, avec leur chemin) et ceux qui ne le sont pas, avec la phrase de
 // la garde (`blocked_acts`) ; et l'ouverture d'une démarche (`open`). L'écran rend ce que le serveur dit.
 import { nextTick, ref, watch } from 'vue';
+import { fetchWithRefusal, refusFromPayload } from '@/utils/refus.js';
 
 export async function callApi(method, params = {}) {
   const body = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null && String(value).trim() !== '') body.append(key, value);
   });
-  const response = await fetch(`/api/method/${method}`, {
+  const response = await fetchWithRefusal(`/api/method/${method}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
@@ -24,14 +25,9 @@ export async function callApi(method, params = {}) {
   if (text) {
     try { payload = JSON.parse(text); } catch { payload = { message: text }; }
   }
-  if (!response.ok) {
-    let message = payload?._server_messages || payload?.exc || payload?.message || `HTTP ${response.status}`;
-    try {
-      const list = JSON.parse(payload._server_messages);
-      message = list.map((m) => JSON.parse(m).message).join(' ');
-    } catch { /* message brut */ }
-    throw new Error(Array.isArray(message) ? message.join(' ') : String(message));
-  }
+  // MANDAT-24 (E5) : un refus se dit en une phrase française par le décodage commun — jamais la trace, jamais la page
+  // HTML d'un 502 (le décodage ne lit pas `message`).
+  if (!response.ok) throw refusFromPayload(response.status, payload);
   return Object.prototype.hasOwnProperty.call(payload, 'message') ? payload.message : payload;
 }
 

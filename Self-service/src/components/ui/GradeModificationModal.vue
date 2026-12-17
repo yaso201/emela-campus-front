@@ -3,6 +3,9 @@
 // Réf : D10-NRM-Enseignant.md §4, F-NRM-008/F-NRM-010
 import { ref, computed, watch } from 'vue';
 import { X, AlertCircle } from 'lucide-vue-next';
+import {
+  fetchWithRefusal, isRefusalPayload, readPayload, refusFromPayload, refusFromResponse,
+} from '@/utils/refus.js';
 
 const props = defineProps({
   isOpen: { type: Boolean, required: true },
@@ -55,7 +58,7 @@ async function loadRoster() {
     formData.append('student_group', props.submission.student_group);
     formData.append('evaluation_component', props.submission.evaluation_component);
 
-    const response = await fetch(
+    const response = await fetchWithRefusal(
       '/api/method/portal_app.api.grade_submission_api.get_class_roster',
       {
         method: 'POST',
@@ -68,7 +71,8 @@ async function loadRoster() {
         credentials: 'same-origin',
       },
     );
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    // MANDAT-24 (E5) : une phrase française par le décodage commun, jamais « HTTP n ».
+    if (!response.ok) throw await refusFromResponse(response);
     const json = await response.json();
     students.value = json.message?.students || [];
   } catch (e) {
@@ -92,7 +96,7 @@ async function submit() {
     formData.append('reason', reason.value.trim());
     formData.append('case_type', 'Correction');
 
-    const response = await fetch(
+    const response = await fetchWithRefusal(
       '/api/method/portal_app.api.grade_modification_api.create_grade_modification_request',
       {
         method: 'POST',
@@ -106,11 +110,9 @@ async function submit() {
       },
     );
 
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || data.exc) {
-      const msg = data._server_messages || data.exception || data.exc || 'Erreur lors de la soumission.';
-      throw new Error(String(msg).replace(/^\["|"\]$/g, ''));
-    }
+    // MANDAT-24 (E5) : le refus se dit par le décodage commun (une phrase française, jamais le JSON échappé).
+    const data = await readPayload(response);
+    if (!response.ok || isRefusalPayload(data)) throw refusFromPayload(response.status, data);
 
     emit('submitted', data.message);
     emit('close');
