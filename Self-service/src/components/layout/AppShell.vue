@@ -13,8 +13,9 @@
 // UI PWA désactivée (DEC-128) — VitePWA est retiré et l'ancien SW Workbox
 // est neutralisé par le killswitch L11 côté build.
 
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useProfileStore } from '@/stores/profile';
+import { etatCoquille, profilIllisible } from '@/utils/coquille';
 import { useAuth } from '@/composables/useAuth';
 import { useSessionTimeout } from '@/composables/useSessionTimeout';
 import TopBar from './TopBar.vue';
@@ -41,12 +42,14 @@ const onMq = (e) => { desktop.value = e.matches; };
 onMounted(() => mq?.addEventListener('change', onMq));
 onBeforeUnmount(() => mq?.removeEventListener('change', onMq));
 
-// Shell privé : 2 états seulement (bootstrap, authenticated)
-// Pas de branche guest — élimine structurellement le crash nextSibling null
-const shellState = computed(() => {
-  if (profile.status === 'loaded') return 'authenticated';
-  return 'bootstrap';
-});
+// Shell privé : pas de branche guest — élimine structurellement le crash nextSibling null.
+// MANDAT-24 (Q-24-16, X2 de VERDICT-MANDAT-24-PC2) : trois états (bootstrap, illisible, authenticated). Un profil
+// illisible n'est plus une amorce muette : la page du refus le dit et propose « Réessayer ». Une relecture garde cette
+// page, jamais l'amorce. La page est chargée à la demande, comme dans la table des routes. Contrat : l4i-coquille.
+const RouteRefusee = defineAsyncComponent(() => import('@/router/RouteRefusee.vue'));
+const illisible = ref(false);
+watch(() => profile.status, (s) => { illisible.value = profilIllisible(s, illisible.value); }, { immediate: true });
+const shellState = computed(() => etatCoquille(profile.status, illisible.value));
 
 onMounted(async () => {
   await profile.fetchProfile();
@@ -138,6 +141,13 @@ function closeSideNav() {
     </div>
   </div>
 
+  <!-- MANDAT-24 (Q-24-16, X2) : profil illisible. La page du refus le dit, sous l'adresse tapée, avec « Réessayer ».
+       Sans menu : les menus suivent le profil. Pas de router-view : sans profil, la page demandée ne s'ouvre pas, même
+       une page que la garde n'exige pas. -->
+  <main v-else-if="shellState === 'illisible'" id="main-content" class="min-h-screen bg-white px-4 py-10 md:px-10">
+    <RouteRefusee />
+  </main>
+
   <!-- Layout authentifié -->
   <div v-else class="min-h-screen bg-white">
     <!-- SideNav mobile overlay -->
@@ -188,9 +198,10 @@ function closeSideNav() {
     @dismiss="dismissWarning"
   />
 
-  <!-- Onboarding (première connexion) -->
+  <!-- Onboarding (première connexion). MANDAT-24 (Q-24-16) : seulement dans l'espace ouvert, jamais par-dessus la page
+       du profil illisible. -->
   <OnboardingModal
-    :is-open="showOnboarding"
+    :is-open="showOnboarding && shellState === 'authenticated'"
     @close="showOnboarding = false"
   />
   </div>

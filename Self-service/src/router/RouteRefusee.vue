@@ -8,6 +8,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { AlertCircle, Loader2, RefreshCw, SearchX, ShieldX } from 'lucide-vue-next';
 import { useProfileStore } from '@/stores/profile';
 import { setPageTitle } from '@/composables/usePageTitle';
+import { profilIllisible, statutLu } from '@/utils/coquille';
 import { matchRoute, routeRefusal } from './routes.js';
 
 const route = useRoute();
@@ -16,7 +17,11 @@ const profile = useProfileStore();
 
 // La route que l'adresse tapée demandait (`null` : aucune).
 const requested = computed(() => matchRoute(route.path));
-const refusal = computed(() => routeRefusal(requested.value, { status: profile.status, profile: profile.profile }));
+// MANDAT-24 (Q-24-16) : pendant la relecture d'un profil illisible, la page garde « profil illisible » et son
+// « Réessayer », qui dit « Nouvelle tentative… » et garde le focus (A1). Sans cela, `loading` ôtait le bouton.
+const illisible = ref(profile.status === 'error');
+watch(() => profile.status, (s) => { illisible.value = profilIllisible(s, illisible.value); });
+const refusal = computed(() => routeRefusal(requested.value, { status: statutLu(profile.status, illisible.value), profile: profile.profile }));
 const label = computed(() => (refusal.value.kind === 'unknown'
   ? 'Page introuvable'
   : requested.value?.meta?.label || route.meta?.label || 'Page non accessible'));
