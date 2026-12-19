@@ -73,10 +73,11 @@ const others = computed(() => openAttendancePages().filter((p) => p.key !== prop
     role="alert"
     data-gate="session-expiree"
   >
-    <p class="text-sm text-ln-gray-900">Votre session a expiré : reconnectez-vous pour continuer.</p>
+    <p class="text-sm text-ln-gray-900">Votre session a expiré&nbsp;: reconnectez-vous pour continuer.</p>
+    <!-- Audit de conception (MANDAT-28) : l'anneau de focus est opaque, sur un offset blanc (le patron d'AlertBlock). -->
     <a
       :href="reconnexion"
-      class="inline-flex min-h-[44px] flex-shrink-0 items-center justify-center rounded-md-ln bg-ln-blue-800 px-4 py-2 text-sm font-semibold text-white hover:bg-ln-blue-900 focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25"
+      class="inline-flex min-h-[44px] flex-shrink-0 items-center justify-center rounded-md-ln bg-ln-blue-800 px-4 py-2 text-sm font-semibold text-white hover:bg-ln-blue-900 focus:outline-none focus:ring-2 focus:ring-ln-blue-800 focus:ring-offset-2 focus:ring-offset-white"
     >
       Se reconnecter
     </a>

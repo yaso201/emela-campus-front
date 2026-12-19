@@ -106,7 +106,8 @@ async function submit() {
 
     <div v-if="statusLoading && !pinStatus" class="mb-4" role="status" aria-live="polite" data-pin-chargement>
       <span class="sr-only">Lecture de votre code PIN…</span>
-      <BlockSkeleton :lines="2" />
+      <!-- Audit de conception (MANDAT-28) : une seule région annonce la lecture ; le squelette se tait. -->
+      <BlockSkeleton :lines="2" aria-hidden="true" />
     </div>
 
     <!-- Le statut n'a pas pu être lu : la phrase du serveur, hors du formulaire (il est fermé). -->
@@ -118,7 +119,7 @@ async function submit() {
       <AlertCircle class="w-4 h-4 flex-shrink-0 mt-0.5" />
       <span>
         {{ error }}
-        <a v-if="estSessionExpiree(error)" :href="adresseDeReconnexion()" class="ml-1 font-semibold underline">Se reconnecter</a>
+        <a v-if="estSessionExpiree(error)" :href="adresseDeReconnexion()" class="ml-1 inline-flex min-h-[44px] items-center font-semibold underline focus:outline-none focus:ring-2 focus:ring-ln-error">Se reconnecter</a>
       </span>
     </div>
 
@@ -206,13 +207,14 @@ async function submit() {
               placeholder="••••••"
               class="min-h-[44px] w-full border border-ln-gray-300 rounded-lg px-3 py-2.5 pr-12 text-sm focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25 focus:border-ln-blue-600 tracking-widest"
             />
-            <!-- MANDAT-28 (AC-22) : une cible de 44 px, pas de 28. -->
+            <!-- MANDAT-28 (AC-22) : une cible de 44 px, pas de 28. Audit de conception : un bouton bascule garde son
+                 libellé, `aria-pressed` dit l'état ; l'anneau de focus est opaque (3:1 au moins sur le blanc). -->
             <button
               type="button"
-              :aria-label="showPin ? 'Masquer le PIN' : 'Afficher le PIN'"
+              aria-label="Afficher le PIN"
               :aria-pressed="showPin"
               @click="showPin = !showPin"
-              class="absolute right-0 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 items-center justify-center text-ln-gray-500 hover:text-ln-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25"
+              class="absolute right-0 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 items-center justify-center text-ln-gray-500 hover:text-ln-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-ln-blue-600"
             >
               <Eye v-if="!showPin" class="w-4 h-4" />
               <EyeOff v-else class="w-4 h-4" />
@@ -241,10 +243,10 @@ async function submit() {
             />
             <button
               type="button"
-              :aria-label="showConfirm ? 'Masquer la confirmation' : 'Afficher la confirmation'"
+              aria-label="Afficher la confirmation"
               :aria-pressed="showConfirm"
               @click="showConfirm = !showConfirm"
-              class="absolute right-0 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 items-center justify-center text-ln-gray-500 hover:text-ln-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25"
+              class="absolute right-0 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 items-center justify-center text-ln-gray-500 hover:text-ln-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-ln-blue-600"
             >
               <Eye v-if="!showConfirm" class="w-4 h-4" />
               <EyeOff v-else class="w-4 h-4" />
@@ -264,7 +266,7 @@ async function submit() {
           <AlertCircle class="w-4 h-4 flex-shrink-0 mt-0.5" />
           <span>
             {{ error }}
-            <a v-if="estSessionExpiree(error)" :href="adresseDeReconnexion()" class="ml-1 font-semibold underline">Se reconnecter</a>
+            <a v-if="estSessionExpiree(error)" :href="adresseDeReconnexion()" class="ml-1 inline-flex min-h-[44px] items-center font-semibold underline focus:outline-none focus:ring-2 focus:ring-ln-error">Se reconnecter</a>
           </span>
         </div>
 

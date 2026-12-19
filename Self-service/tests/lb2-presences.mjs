@@ -11,6 +11,8 @@
 // - D-PRESENCE-FINITIONS-ECRAN-01 (AC-22, AC-23) : le 401 propose de se reconnecter ; le menu annonce les présences
 //   qui se chargent ; « Au » avant « Du » se dit et bloque l'envoi ; les filtres sont un groupe ; « Refuser… »
 //   nomme ce qu'il ouvre ; les boutons œil du PIN font 44 px ; « Actualiser » désactivé se voit.
+// - L'audit de conception du lot (G5) : l'anneau de focus des boutons du lot est opaque (3:1 mesuré sur son fond) ;
+//   les boutons œil gardent leur libellé ; le panneau « Décider… » des seuils (AC-22) a le traitement des autres.
 //
 //   Exécution : `node --test tests/lb2-*.mjs`
 
@@ -258,9 +260,10 @@ test('D-PRESENCE-ANNULATION-CONFIRMATION-01 : la confirmation est dans la carte,
   assert.deepEqual(boutons.map(surClic), ['confirmAct(req, a)', 'keepRequest(req, a)']);
   assert.match(liaison(boutons[1], 'id'), /garder-/);
   assert.match(page.scriptSetup.content, /focusById\(`garder-\$\{req\.name\}`\)/);
-  // Les mots de la maquette accordée (Q-28-8).
-  for (const mot of ['Annuler cette demande ?', 'Confirmer l’annulation', 'Garder la demande',
-    'Elle ne pourra pas être reprise : il faudra en déposer une nouvelle.']) {
+  // Les mots de la maquette accordée (Q-28-8), avec leurs espaces typographiques (audit de conception) : U+202F
+  // avant « ? », U+00A0 avant « : ».
+  for (const mot of ['Annuler cette demande ?', 'Confirmer l’annulation', 'Garder la demande',
+    'Elle ne pourra pas être reprise : il faudra en déposer une nouvelle.']) {
     assert.ok(page.scriptSetup.content.includes(mot), mot);
   }
   // Un refus du serveur se lit DANS la confirmation.
@@ -363,4 +366,83 @@ test('AC-23 : « Actualiser » des seuils se voit désactivé', () => {
   const bouton = elements(page).find((el) => el.tag === 'button' && surClic(el) === 'load');
   assert.equal(liaison(bouton, 'disabled'), 'loading');
   assert.match(page.scriptSetup.content, /const secondaryClass = [^;]*disabled:cursor-not-allowed disabled:opacity-50/s);
+});
+
+// ── L'audit de conception du lot (G5) ────────────────────────────────────────────────────────────────────────────
+
+// Les jetons de couleur (`ln-blue: {600: …}` devient `ln-blue-600`) et le contraste WCAG 2.x, comme
+// tests/l4i-contraste.mjs (MANDAT-24, E6) : l'anneau de focus se MESURE, il ne se lit pas à l'œil.
+const { default: tailwind } = await import(new URL('../tailwind.config.js', import.meta.url));
+const JETONS = { white: '#FFFFFF', black: '#000000' };
+(function aplatir(objet, prefixe) {
+  for (const [cle, valeur] of Object.entries(objet)) {
+    const nom = cle === 'DEFAULT' ? prefixe : (prefixe ? `${prefixe}-${cle}` : cle);
+    if (typeof valeur === 'string') JETONS[nom] = valeur;
+    else aplatir(valeur, nom);
+  }
+})(tailwind.theme.extend.colors, '');
+const rvb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const lin = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+const luminance = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+const contraste = (a, b) => {
+  const [x, y] = [luminance(rvb(a)), luminance(rvb(b))].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+/** Les classes `focus:ring-<couleur>[/alpha]` d'un élément : seules celles qui nomment un jeton de couleur. */
+const anneaux = (el) => [...classes(el).matchAll(/(?:^|\s)focus:ring-([a-z0-9-]+)(?:\/(\d+))?(?=\s|$)/g)]
+  .filter(([, jeton]) => JETONS[jeton])
+  .map(([, jeton, alpha]) => ({ jeton, alpha }));
+
+test('AC-22 (audit de conception) : les boutons œil gardent leur libellé ; l’anneau de focus des boutons du lot est opaque, 3:1 sur son fond', () => {
+  const pin = sfc('pages/TeacherPinForm.vue');
+  const oeils = elements(pin).filter((el) => el.tag === 'button' && /show(Pin|Confirm) = !/.test(surClic(el) || ''));
+  assert.equal(oeils.length, 2);
+  for (const el of oeils) {
+    // un bouton bascule : le libellé ne change pas, `aria-pressed` dit l'état
+    assert.equal(liaison(el, 'aria-label'), undefined, 'le libellé change avec l’état');
+    assert.match(attribut(el, 'aria-label') || '', /^Afficher /);
+  }
+  const bandeau = elements(sfc('components/attendance/AttendancePageGate.vue'))
+    .find((el) => attribut(el, 'data-gate') === 'session-expiree');
+  const reconnexion = bandeau && [...noeuds(bandeau)].find((n) => n.type === ELEMENT && n.tag === 'a');
+  assert.ok(reconnexion, '« Se reconnecter » manque au bandeau');
+  for (const [el, fonds, nom] of [
+    [oeils[0], ['white'], 'œil du PIN'],
+    [oeils[1], ['white'], 'œil de la confirmation'],
+    [reconnexion, ['white', 'ln-error-bg'], '« Se reconnecter »'],
+  ]) {
+    const trouves = anneaux(el);
+    assert.equal(trouves.length, 1, `${nom} : un anneau de focus coloré`);
+    assert.equal(trouves[0].alpha, undefined, `${nom} : l’anneau est translucide (/${trouves[0].alpha})`);
+    for (const fond of fonds) {
+      const r = contraste(JETONS[trouves[0].jeton], JETONS[fond]);
+      assert.ok(r >= 3, `${nom} : ${trouves[0].jeton} sur ${fond} = ${r.toFixed(2)}:1`);
+    }
+  }
+});
+
+test('AC-22 (audit de conception) : « Décider… » des seuils — le premier champ reçoit le focus, le formulaire est nommé, son erreur se lit en lui, le compteur se dit', () => {
+  const page = sfc('pages/AttendanceThresholdsPage.vue');
+  const els = elements(page);
+  const decider = els.find((el) => el.tag === 'button' && surClic(el) === 'start(rv)');
+  const formulaire = els.find((el) => el.tag === 'form' && /decide\(rv\)/.test(
+    el.props.find((p) => p.type === DIRECTIVE && p.name === 'on')?.exp?.content || '',
+  ));
+  assert.ok(decider && formulaire, '« Décider… » ou son formulaire manque');
+  assert.ok(liaison(decider, 'aria-controls'), 'aria-controls');
+  assert.equal(liaison(decider, 'aria-controls'), liaison(formulaire, 'id'));
+  // À l'ouverture, le focus va au premier champ (« Suite donnée »).
+  const suite = [...noeuds(formulaire)].find((n) => n.type === ELEMENT && n.tag === 'select');
+  const idSuite = liaison(suite, 'id');
+  assert.ok(idSuite, '« Suite donnée » n’a pas d’identifiant');
+  assert.ok(page.scriptSetup.content.includes(`focusById(${idSuite.replace('rv.', 'review.')})`), 'le focus à l’ouverture');
+  // L'erreur d'une décision se lit dans le formulaire ; en haut seulement s'il n'est plus à l'écran.
+  assert.equal(erreursDans(formulaire).length, 1, 'l’erreur dans le formulaire');
+  const toutes = els.filter((el) => el.tag === 'AlertBlock' && /actionError/.test(siDe(el)));
+  assert.equal(toutes.length, 2);
+  assert.equal(toutes.filter((el) => /!formOuvert/.test(siDe(el))).length, 1, 'l’erreur en haut, formulaire fermé');
+  // Le compteur « Revues ouvertes » se lit avec son nom.
+  const caches = els.filter((el) => /sr-only/.test(classes(el)) && /reviews\.length/.test(texte(el)));
+  assert.equal(caches.length, 1);
+  assert.match(texte(caches[0]), /revue/);
 });

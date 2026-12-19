@@ -58,8 +58,9 @@ const canDeclare = computed(() => declareForm.from_date && declareForm.to_date &
 // de la demande, sans fenêtre. Le libellé de l'acte vient du serveur ; la question et les deux boutons, de la page.
 const CONFIRMATIONS = {
   cancel: {
-    question: 'Annuler cette demande ?',
-    detail: 'Elle ne pourra pas être reprise : il faudra en déposer une nouvelle.',
+    // Audit de conception : U+202F avant « ? », U+00A0 avant « : » (D-PRESENCE-FINITIONS-ECRAN-01, part 1).
+    question: 'Annuler cette demande ?',
+    detail: 'Elle ne pourra pas être reprise : il faudra en déposer une nouvelle.',
     confirm: 'Confirmer l’annulation',
     keep: 'Garder la demande',
   },
@@ -361,12 +362,13 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
             <X class="h-4 w-4" />
           </button>
         </div>
-        <p class="mt-1 text-sm text-ln-gray-600">{{ open.declare.note }}</p>
+        <p id="prevue-note" class="mt-1 text-sm text-ln-gray-600">{{ open.declare.note }}</p>
         <form class="mt-4 grid gap-4 md:grid-cols-2" @submit.prevent="submitDeclare">
           <label class="block">
             <span class="text-sm font-semibold text-ln-gray-900">Du</span>
+            <!-- Audit de conception : le premier champ, qui reçoit le focus, fait lire la règle du serveur. -->
             <input id="prevue-du" v-model="declareForm.from_date" type="date" :min="open.declare.min_date" required
-              :class="inputClass" />
+              aria-describedby="prevue-note" :class="inputClass" />
           </label>
           <label class="block">
             <span class="text-sm font-semibold text-ln-gray-900">Au</span>
@@ -375,7 +377,7 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
           </label>
           <p v-if="datesInversees" id="prevue-dates-inversees" role="alert" class="text-sm font-semibold text-ln-error md:col-span-2"
             data-dates-inversees>
-            La date « Au » précède la date « Du » : choisissez un dernier jour égal ou postérieur au premier.
+            La date «&nbsp;Au&nbsp;» précède la date «&nbsp;Du&nbsp;»&nbsp;: choisissez un dernier jour égal ou postérieur au premier.
           </p>
           <label class="block md:col-span-2">
             <span class="text-sm font-semibold text-ln-gray-900">Motif <span class="font-normal text-ln-gray-500">(obligatoire)</span></span>
@@ -490,11 +492,12 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
             {{ formatDay(row.date) }}<template v-if="row.from_time"> · {{ formatSlot(row.from_time, row.to_time) }}</template><template v-if="seanceLine(row)"> — {{ seanceLine(row) }}</template>
           </li>
         </ul>
-        <p class="mt-2 text-sm text-ln-gray-600">{{ open.justify.note }}</p>
+        <p id="justificatif-note" class="mt-2 text-sm text-ln-gray-600">{{ open.justify.note }}</p>
         <form class="mt-4 grid gap-4" @submit.prevent="submitJustify">
           <label class="block">
             <span class="text-sm font-semibold text-ln-gray-900">Motif <span class="font-normal text-ln-gray-500">(obligatoire)</span></span>
-            <textarea id="justificatif-motif" v-model="justifyForm.reason" rows="3" required :class="inputClass" />
+            <textarea id="justificatif-motif" v-model="justifyForm.reason" rows="3" required
+              aria-describedby="justificatif-note" :class="inputClass" />
           </label>
           <div>
             <span class="text-sm font-semibold text-ln-gray-900">Pièce justificative <span class="font-normal text-ln-gray-500">(obligatoire)</span></span>
@@ -576,6 +579,7 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
                 :id="confirmId(req)"
                 role="group"
                 :aria-labelledby="`${confirmId(req)}-question`"
+                :aria-describedby="`${confirmId(req)}-detail`"
                 class="rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 p-3 md:col-span-2"
                 data-confirmation="annulation"
                 @keydown.esc="keepRequest(req, a)"
@@ -583,10 +587,12 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
                 <p :id="`${confirmId(req)}-question`" class="text-sm font-semibold text-ln-gray-900">
                   {{ CONFIRMATIONS[a.act].question }}
                 </p>
-                <p class="mt-1 text-sm text-ln-gray-700">{{ CONFIRMATIONS[a.act].detail }}</p>
+                <!-- Audit de conception : ce qui ne se reprend pas se lit avec le groupe et avec « Confirmer ». -->
+                <p :id="`${confirmId(req)}-detail`" class="mt-1 text-sm text-ln-gray-700">{{ CONFIRMATIONS[a.act].detail }}</p>
                 <AlertBlock v-if="actionError && actionErrorAt === `${a.act}:${req.name}`" class="mt-3" severity="error" title="Action refusée" :description="actionError" />
                 <div class="mt-3 flex flex-wrap gap-2">
-                  <button type="button" :class="primaryClass" :disabled="!!acting" @click="confirmAct(req, a)">
+                  <button type="button" :class="primaryClass" :disabled="!!acting" :aria-describedby="`${confirmId(req)}-detail`"
+                    @click="confirmAct(req, a)">
                     {{ acting === `${a.act}:${req.name}` ? 'Annulation…' : CONFIRMATIONS[a.act].confirm }}
                   </button>
                   <button :id="`garder-${req.name}`" type="button" :class="secondaryClass" :disabled="!!acting"
