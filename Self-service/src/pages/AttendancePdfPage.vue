@@ -386,7 +386,7 @@ function formatDate(value) {
           <div class="min-w-0">
             <h3 class="truncate text-sm font-semibold text-ln-gray-900">{{ version.pdf_document_id }}</h3>
             <p class="mt-1 text-xs text-ln-gray-500">
-              {{ formatDate(version.generated_at) }} · {{ version.generated_by }} · {{ version.generation_source }}
+              {{ formatDate(version.generated_at) }} · {{ version.generated_by_name || version.generated_by }} · {{ version.generation_source }}
             </p>
             <p class="mt-2 break-all font-mono text-xs text-ln-gray-600">{{ version.sha256_hash }}</p>
           </div>

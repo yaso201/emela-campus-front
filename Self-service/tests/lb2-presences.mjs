@@ -1,0 +1,332 @@
+// tests/lb2-presences.mjs — les dettes d'écran des présences du lot B2 (MANDAT-28).
+//
+// Sur le comportement, jamais sur une ligne citée (V-LEARN-M24-08) : les fonctions de l'appelant et du menu sont
+// appelées ; les pages sont lues par l'arbre de leur gabarit (`@vue/compiler-sfc`), pas par leur texte. Les clics,
+// sur la version servie, complètent la preuve (RAPPORT-MANDAT-28, G2).
+//
+// - D-PRESENCE-ANNULATION-CONFIRMATION-01 : « Annuler la demande » ouvre une confirmation dans la carte ; l'acte ne part
+//   que de « Confirmer l'annulation » ; « Garder la demande » reçoit le focus.
+// - D-PAPIER-LISTE-GAUCHE-360-01 : aucune phrase de la page papier ne situe la liste (« de gauche »).
+// - D-LIBELLES-PRESENCES-NOM-01 : les pages PDF et conformité disent le nom, l'identifiant en repli.
+// - D-PRESENCE-FINITIONS-ECRAN-01 (AC-22, AC-23) : le 401 propose de se reconnecter ; le menu annonce les présences
+//   qui se chargent ; « Au » avant « Du » se dit et bloque l'envoi ; les filtres sont un groupe ; « Refuser… »
+//   nomme ce qu'il ouvre ; les boutons œil du PIN font 44 px ; « Actualiser » désactivé se voit.
+//
+//   Exécution : `node --test tests/lb2-*.mjs`
+
+import { test, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { parse } from '@vue/compiler-sfc';
+// Les modules s'importent entiers : sur `main`, un symbole neuf manque, et chaque test tombe seul, en échec, plutôt
+// que le fichier à l'import (V-LEARN-M25-03, pour le front).
+import * as api from '../src/components/attendance/api.js';
+import { attendanceAccess } from '../src/components/attendance/access.js';
+import * as nav from '../src/components/layout/navItems.js';
+
+const { callAttendanceApi, refusalSentence } = api;
+const { SIDE_NAV_ITEMS, navItemsFor } = nav;
+const estSessionExpiree = (phrase) => typeof api.estSessionExpiree === 'function' && api.estSessionExpiree(phrase);
+function adresseDeReconnexion(loc) {
+  assert.equal(typeof api.adresseDeReconnexion, 'function', 'adresseDeReconnexion manque');
+  return api.adresseDeReconnexion(loc);
+}
+function withAttendanceLoading(items, visible, profile) {
+  assert.equal(typeof nav.withAttendanceLoading, 'function', 'withAttendanceLoading manque');
+  return nav.withAttendanceLoading(items, visible, profile);
+}
+
+const SRC = new URL('../src/', import.meta.url);
+const sfc = (rel) => parse(readFileSync(new URL(rel, SRC), 'utf8'), { filename: rel }).descriptor;
+
+// ── L'arbre d'un gabarit ─────────────────────────────────────────────────────────────────────────────────────────
+
+const ELEMENT = 1;
+const TEXTE = 2;
+const INTERPOLATION = 5;
+const ATTRIBUT = 6;
+const DIRECTIVE = 7;
+
+function* noeuds(node) {
+  yield node;
+  for (const enfant of node.children || []) yield* noeuds(enfant);
+  for (const branche of node.branches || []) yield* noeuds(branche);
+}
+
+const elements = (descriptor) => [...noeuds(descriptor.template.ast)].filter((n) => n.type === ELEMENT);
+
+function attribut(el, nom) {
+  const a = el.props.find((p) => p.type === ATTRIBUT && p.name === nom);
+  return a ? (a.value?.content ?? '') : undefined;
+}
+
+function liaison(el, nom) {
+  const d = el.props.find((p) => p.type === DIRECTIVE && p.name === 'bind' && p.arg?.content === nom);
+  return d ? d.exp?.content : undefined;
+}
+
+function surClic(el) {
+  const d = el.props.find((p) => p.type === DIRECTIVE && p.name === 'on' && p.arg?.content === 'click');
+  return d ? d.exp?.content : undefined;
+}
+
+function texte(el) {
+  return [...noeuds(el)]
+    .map((n) => (n.type === TEXTE ? n.content : n.type === INTERPOLATION ? `{{${n.content.content}}}` : ''))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const classes = (el) => `${attribut(el, 'class') || ''} ${liaison(el, 'class') || ''}`;
+
+// ── L'appelant : le 401 propose de se reconnecter ────────────────────────────────────────────────────────────────
+
+const fetchReel = globalThis.fetch;
+// Une valeur de test, pas un secret (le patron de tests/l4f-refus.mjs).
+const JETON_DE_TEST = 'valeur-de-test';
+afterEach(() => {
+  globalThis.fetch = fetchReel;
+  delete globalThis.window;
+});
+
+function fenetre() {
+  const evenements = [];
+  globalThis.window = {
+    csrf_token: JETON_DE_TEST,
+    location: { pathname: '/app-emela/attendance-leaves', search: '?filtre=a decider', hash: '#demande' },
+    dispatchEvent: (e) => { evenements.push(e.type); return true; },
+  };
+  return evenements;
+}
+
+test('AC-23 : un 401 signale la session expirée, une fois, et garde sa phrase', async () => {
+  const evenements = fenetre();
+  globalThis.fetch = async () => new Response(JSON.stringify({ exc_type: 'AuthenticationError' }), { status: 401 });
+  await assert.rejects(callAttendanceApi('app.api.m'), (err) => {
+    assert.equal(err.status, 401);
+    assert.ok(estSessionExpiree(err.message), err.message);
+    return true;
+  });
+  assert.ok(api.SESSION_EXPIREE, 'SESSION_EXPIREE manque');
+  assert.deepEqual(evenements, [api.SESSION_EXPIREE]);
+});
+
+test('AC-23 : un autre refus (403, 417, 500) ne dit pas la session expirée', async () => {
+  for (const status of [403, 417, 429, 500]) {
+    const evenements = fenetre();
+    globalThis.fetch = async () => new Response('{}', { status });
+    await assert.rejects(callAttendanceApi('app.api.m'), (err) => !estSessionExpiree(err.message));
+    assert.deepEqual(evenements, [], `statut ${status}`);
+  }
+});
+
+test('AC-23 : sans fenêtre (le serveur, un test), le 401 se dit sans lever autre chose', async () => {
+  globalThis.window = { csrf_token: JETON_DE_TEST };
+  globalThis.fetch = async () => new Response('{}', { status: 401 });
+  await assert.rejects(callAttendanceApi('app.api.m'), (err) => {
+    assert.ok(estSessionExpiree(err.message), err.message);
+    return true;
+  });
+});
+
+test('AC-23 : la connexion ramène à la page ouverte, adresse encodée', () => {
+  const adresse = adresseDeReconnexion({ pathname: '/app-emela/attendance-leaves', search: '?a=1&b=2', hash: '#x' });
+  assert.equal(adresse, `/emela/login?redirect-to=${encodeURIComponent('/app-emela/attendance-leaves?a=1&b=2#x')}`);
+  assert.equal(adresseDeReconnexion(undefined), `/emela/login?redirect-to=${encodeURIComponent('/')}`);
+  assert.ok(estSessionExpiree(refusalSentence(401, {})));
+  assert.ok(!estSessionExpiree(refusalSentence(403, {})));
+});
+
+test('AC-23 : la porte des présences montre « Se reconnecter » quand l’appelant le signale', () => {
+  const porte = sfc('components/attendance/AttendancePageGate.vue');
+  assert.match(porte.scriptSetup.content, /addEventListener\(SESSION_EXPIREE/);
+  assert.match(porte.scriptSetup.content, /removeEventListener\(SESSION_EXPIREE/);
+  const bandeau = elements(porte).find((el) => attribut(el, 'data-gate') === 'session-expiree');
+  assert.ok(bandeau, 'le bandeau de session expirée manque');
+  assert.equal(attribut(bandeau, 'role'), 'alert');
+  const lien = [...noeuds(bandeau)].find((n) => n.type === ELEMENT && n.tag === 'a');
+  assert.ok(lien && liaison(lien, 'href'), 'le bandeau n’a pas de lien');
+  assert.equal(texte(lien), 'Se reconnecter');
+});
+
+// ── Le menu annonce les présences qui se chargent ────────────────────────────────────────────────────────────────
+
+function avecAcces(status, pages, fn) {
+  const avant = { status: attendanceAccess.status, pages: attendanceAccess.pages };
+  attendanceAccess.status = status;
+  attendanceAccess.pages = pages;
+  try {
+    return fn();
+  } finally {
+    attendanceAccess.status = avant.status;
+    attendanceAccess.pages = avant.pages;
+  }
+}
+
+const menu = (profile) => withAttendanceLoading(SIDE_NAV_ITEMS, navItemsFor(SIDE_NAV_ITEMS, profile), profile);
+
+test('AC-23 : pendant la lecture des droits, une entrée d’attente tient la place des présences', () => {
+  avecAcces('loading', {}, () => {
+    for (const profile of ['employee', 'director', 'instructor', 'student']) {
+      const items = menu(profile);
+      const attente = items.filter((i) => i.loading);
+      assert.equal(attente.length, 1, profile);
+      assert.equal(attente[0], nav.ATTENDANCE_MENU_LOADING);
+      // À la place des présences : après ce qui les précède, avant ce qui les suit.
+      const index = items.indexOf(nav.ATTENDANCE_MENU_LOADING);
+      const premiere = SIDE_NAV_ITEMS.findIndex((i) => i.attendancePage);
+      const ordre = (item) => SIDE_NAV_ITEMS.indexOf(item);
+      assert.ok(items.slice(0, index).every((i) => ordre(i) < premiere), profile);
+      assert.ok(items.slice(index + 1).every((i) => ordre(i) > premiere), profile);
+    }
+  });
+});
+
+test('AC-23 : l’entrée d’attente ne mène nulle part, et ne promet rien', () => {
+  assert.ok(nav.ATTENDANCE_MENU_LOADING, 'ATTENDANCE_MENU_LOADING manque');
+  assert.ok(nav.ATTENDANCE_MENU_LOADING.to.startsWith('#'));
+  assert.ok(!nav.ATTENDANCE_MENU_LOADING.attendancePage);
+  const menuLateral = sfc('components/layout/SideNav.vue');
+  const attentes = elements(menuLateral).filter((el) => attribut(el, 'data-nav-presences') === 'chargement');
+  assert.equal(attentes.length, 2, 'les deux menus (bureau, surimpression)');
+  for (const el of attentes) {
+    assert.equal(el.tag, 'div');
+    assert.equal(attribut(el, 'role'), 'status');
+  }
+});
+
+test('AC-23 : sans pages de présences possibles, ou une fois lues, pas d’attente', () => {
+  avecAcces('loading', {}, () => {
+    for (const profile of ['dossier', 'candidate']) {
+      assert.ok(!menu(profile).some((i) => i.loading), profile);
+    }
+  });
+  for (const status of ['idle', 'loaded', 'error']) {
+    avecAcces(status, { leaves: { open: true } }, () => {
+      assert.ok(!menu('employee').some((i) => i.loading), status);
+    });
+  }
+  avecAcces('loaded', { leaves: { open: true } }, () => {
+    assert.ok(menu('employee').some((i) => i.to === '/attendance-leaves'));
+  });
+});
+
+// ── La confirmation de l'annulation (Q-28-8) ─────────────────────────────────────────────────────────────────────
+
+test('D-PRESENCE-ANNULATION-CONFIRMATION-01 : l’acte de la demande ouvre la confirmation, il ne part pas', () => {
+  const page = sfc('pages/AttendanceLeavesPage.vue');
+  const actes = elements(page).filter((el) => el.tag === 'button' && /req\.available_acts/.test(
+    el.props.find((p) => p.type === DIRECTIVE && p.name === 'for')?.exp?.content || '',
+  ));
+  assert.equal(actes.length, 1);
+  const bouton = actes[0];
+  assert.match(surClic(bouton), /^startAct\(/);
+  assert.ok(liaison(bouton, 'aria-expanded'), 'aria-expanded');
+  assert.ok(liaison(bouton, 'aria-controls'), 'aria-controls');
+  // L'annulation se confirme : `startAct` ne rend la main à `runAct` que pour un acte sans confirmation.
+  assert.match(page.scriptSetup.content, /if \(!CONFIRMATIONS\[a\.act\]\) return runAct\(req, a\);/);
+});
+
+test('D-PRESENCE-ANNULATION-CONFIRMATION-01 : la confirmation est dans la carte, deux choix, le focus sur « Garder »', () => {
+  const page = sfc('pages/AttendanceLeavesPage.vue');
+  const groupe = elements(page).find((el) => attribut(el, 'data-confirmation') === 'annulation');
+  assert.ok(groupe, 'la confirmation manque');
+  assert.equal(attribut(groupe, 'role'), 'group');
+  assert.ok(liaison(groupe, 'aria-labelledby'));
+  assert.ok(liaison(groupe, 'id'), 'l’identifiant que nomme aria-controls');
+  const boutons = [...noeuds(groupe)].filter((n) => n.type === ELEMENT && n.tag === 'button');
+  assert.deepEqual(boutons.map(surClic), ['confirmAct(req, a)', 'keepRequest(req, a)']);
+  assert.match(liaison(boutons[1], 'id'), /garder-/);
+  assert.match(page.scriptSetup.content, /focusById\(`garder-\$\{req\.name\}`\)/);
+  // Les mots de la maquette accordée (Q-28-8).
+  for (const mot of ['Annuler cette demande ?', 'Confirmer l’annulation', 'Garder la demande',
+    'Elle ne pourra pas être reprise : il faudra en déposer une nouvelle.']) {
+    assert.ok(page.scriptSetup.content.includes(mot), mot);
+  }
+  // Un refus du serveur se lit DANS la confirmation.
+  assert.ok([...noeuds(groupe)].some((n) => n.type === ELEMENT && n.tag === 'AlertBlock'));
+});
+
+// ── Les finitions de la page des absences (AC-22, AC-23) ─────────────────────────────────────────────────────────
+
+test('AC-22 : les filtres sont un groupe, pas une navigation ; « Refuser… » nomme ce qu’il ouvre', () => {
+  const page = sfc('pages/AttendanceLeavesPage.vue');
+  const els = elements(page);
+  assert.ok(!els.some((el) => el.tag === 'nav'), 'un <nav> reste dans la page');
+  const filtres = els.find((el) => attribut(el, 'aria-label') === 'Filtrer les demandes');
+  assert.equal(attribut(filtres, 'role'), 'group');
+  const refuser = els.find((el) => el.tag === 'button' && /^startRefuse\(/.test(surClic(el) || ''));
+  const formulaire = els.find((el) => el.tag === 'form' && /refuse\(item\)/.test(
+    el.props.find((p) => p.type === DIRECTIVE && p.name === 'on')?.exp?.content || '',
+  ));
+  assert.equal(liaison(refuser, 'aria-controls'), liaison(formulaire, 'id'));
+});
+
+test('AC-22 : les compteurs d’en-tête se lisent avec leur nom', () => {
+  const page = sfc('pages/AttendanceLeavesPage.vue');
+  const caches = elements(page).filter((el) => /sr-only/.test(classes(el)) && /pending\.length|requests\.length/.test(texte(el)));
+  assert.equal(caches.length, 2);
+  assert.ok(caches.some((el) => /à justifier/.test(texte(el))));
+  assert.ok(caches.some((el) => /demande/.test(texte(el))));
+});
+
+test('AC-22 : chaque panneau a son erreur près de lui', () => {
+  const page = sfc('pages/AttendanceLeavesPage.vue');
+  const erreurs = elements(page).filter((el) => el.tag === 'AlertBlock' && /actionError/.test(
+    el.props.find((p) => p.type === DIRECTIVE && p.name === 'if')?.exp?.content || '',
+  ));
+  // en haut (rien d'ouvert), déclarer, justifier, confirmer l'annulation, refuser
+  assert.equal(erreurs.length, 5);
+});
+
+test('AC-23 : « Au » avant « Du » se dit par une phrase de la page et bloque l’envoi', () => {
+  const page = sfc('pages/AttendanceLeavesPage.vue');
+  const phrase = elements(page).find((el) => attribut(el, 'data-dates-inversees') !== undefined);
+  assert.ok(phrase, 'la phrase manque');
+  assert.equal(attribut(phrase, 'role'), 'alert');
+  assert.match(texte(phrase), /« Au » précède la date « Du »/);
+  assert.match(page.scriptSetup.content, /const canDeclare = computed\(\(\) => [^;]*!datesInversees\.value/s);
+});
+
+// ── La page papier, les noms, le PIN, les seuils ─────────────────────────────────────────────────────────────────
+
+test('D-PAPIER-LISTE-GAUCHE-360-01 : aucune phrase de la page papier ne situe la liste', () => {
+  const page = sfc('pages/AttendancePaperPage.vue');
+  const phrases = elements(page).flatMap((el) => [texte(el), ...el.props.filter((p) => p.type === ATTRIBUT).map((p) => p.value?.content || '')]);
+  assert.ok(!phrases.some((p) => /\b(de|à) (gauche|droite)\b/i.test(p)), 'une phrase situe encore un élément');
+  assert.ok(phrases.some((p) => p.includes('Les séances activées apparaissent dans la liste des séances.')));
+});
+
+test('D-LIBELLES-PRESENCES-NOM-01 : le nom, l’identifiant en repli', () => {
+  const lus = (rel) => [...noeuds(sfc(rel).template.ast)].filter((n) => n.type === INTERPOLATION).map((n) => n.content.content.trim());
+  assert.ok(lus('pages/AttendancePdfPage.vue').includes('version.generated_by_name || version.generated_by'));
+  assert.ok(!lus('pages/AttendancePdfPage.vue').includes('version.generated_by'));
+  assert.ok(lus('pages/AttendanceCompliancePage.vue').includes('row.requested_by_name || row.requested_by'));
+  assert.ok(!lus('pages/AttendanceCompliancePage.vue').includes('row.requested_by'));
+});
+
+test('AC-22 : les boutons œil du PIN font 44 px ; AC-23 : la lecture du PIN se voit', () => {
+  const pin = sfc('pages/TeacherPinForm.vue');
+  const oeils = elements(pin).filter((el) => el.tag === 'button' && /show(Pin|Confirm) = !/.test(surClic(el) || ''));
+  assert.equal(oeils.length, 2);
+  for (const el of oeils) {
+    assert.match(classes(el), /\bh-11\b/);
+    assert.match(classes(el), /\bw-11\b/);
+    assert.ok(liaison(el, 'aria-pressed'));
+  }
+  const chargement = elements(pin).find((el) => attribut(el, 'data-pin-chargement') !== undefined);
+  assert.ok(chargement, 'l’état de chargement manque');
+  assert.equal(attribut(chargement, 'role'), 'status');
+  const liens = elements(pin).filter((el) => el.tag === 'a' && /estSessionExpiree\(error\)/.test(
+    el.props.find((p) => p.type === DIRECTIVE && p.name === 'if')?.exp?.content || '',
+  ));
+  assert.equal(liens.length, 2, 'le lien de connexion, dans les deux phrases d’erreur');
+});
+
+test('AC-23 : « Actualiser » des seuils se voit désactivé', () => {
+  const page = sfc('pages/AttendanceThresholdsPage.vue');
+  const bouton = elements(page).find((el) => el.tag === 'button' && surClic(el) === 'load');
+  assert.equal(liaison(bouton, 'disabled'), 'loading');
+  assert.match(page.scriptSetup.content, /const secondaryClass = [^;]*disabled:cursor-not-allowed disabled:opacity-50/s);
+});

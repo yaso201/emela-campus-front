@@ -74,6 +74,29 @@ function messagesDuServeur(payload) {
     .map(sansBalises);
 }
 
+// MANDAT-28 (D-PRESENCE-FINITIONS-ECRAN-01, AC-23) : la phrase du 401 propose de se reconnecter. L'appelant signale
+// la session expirée par un événement de la fenêtre ; la porte des pages de présences (`AttendancePageGate.vue`)
+// l'écoute et montre « Se reconnecter », qui ramène à la page ouverte après la connexion (la convention de
+// `composables/useAuth.js`, `reconnect`).
+export const SESSION_EXPIREE = 'lanem:presences-session-expiree';
+
+/** Vrai quand la phrase est celle d'une session expirée (401). */
+export function estSessionExpiree(phrase) {
+  return phrase === SENTENCES[401];
+}
+
+/** L'adresse de la connexion, qui ramène ensuite à la page ouverte. */
+export function adresseDeReconnexion(loc = globalThis.window?.location) {
+  const ici = loc ? `${loc.pathname || ''}${loc.search || ''}${loc.hash || ''}` || '/' : '/';
+  return `/emela/login?redirect-to=${encodeURIComponent(ici)}`;
+}
+
+function signalerSessionExpiree() {
+  const fenetre = globalThis.window;
+  if (typeof fenetre?.dispatchEvent !== 'function' || typeof globalThis.CustomEvent !== 'function') return;
+  fenetre.dispatchEvent(new globalThis.CustomEvent(SESSION_EXPIREE));
+}
+
 /** La phrase d'un refus, à partir du statut HTTP et du corps rendu par Frappe. Jamais vide, jamais technique. */
 export function refusalSentence(status, payload) {
   if (status === 429) return SENTENCES[429];
@@ -129,7 +152,10 @@ export async function callAttendanceApi(method, params = {}) {
     }
   }
   if (!response.ok) {
-    throw new AttendanceRefusal(refusalSentence(response.status, payload), { status: response.status });
+    if (response.status === 401) signalerSessionExpiree();
+    throw new AttendanceRefusal(refusalSentence(response.status, payload), {
+      status: response.status, kind: response.status === 401 ? 'session' : 'refus',
+    });
   }
   return Object.prototype.hasOwnProperty.call(payload, 'message') ? payload.message : null;
 }

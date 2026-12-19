@@ -93,8 +93,11 @@ const inputClass = 'mt-2 min-h-[44px] w-full rounded-md-ln border border-ln-gray
   + 'focus:border-ln-blue-600 focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25';
 const primaryClass = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md-ln bg-ln-blue-800 px-4 py-2 '
   + 'text-sm font-semibold text-white hover:bg-ln-blue-900 disabled:cursor-not-allowed disabled:opacity-50';
+// MANDAT-28 (D-PRESENCE-FINITIONS-ECRAN-01, AC-23) : un bouton désactivé se voit (curseur, opacité), comme sur les
+// autres pages de présences.
 const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md-ln border border-ln-gray-200 '
-  + 'bg-white px-4 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-600 hover:text-ln-blue-900';
+  + 'bg-white px-4 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-600 hover:text-ln-blue-900 '
+  + 'disabled:cursor-not-allowed disabled:opacity-50';
 </script>
 
 <template>
@@ -104,8 +107,8 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
         <h1 class="text-2xl font-bold text-ln-gray-900">Seuils d’absence</h1>
         <p class="mt-1 text-sm text-ln-gray-600">{{ data?.intro || 'Les étudiants dont les congés dépassent le seuil du semestre.' }}</p>
       </div>
-      <button type="button" :class="secondaryClass" :disabled="loading" @click="load">
-        <RefreshCw class="h-4 w-4" :class="{ 'motion-safe:animate-spin': loading }" /> Actualiser
+      <button type="button" :class="secondaryClass" :disabled="loading" :aria-busy="loading" @click="load">
+        <RefreshCw class="h-4 w-4" :class="{ 'motion-safe:animate-spin': loading }" /> {{ loading ? 'Actualisation…' : 'Actualiser' }}
       </button>
     </header>
 

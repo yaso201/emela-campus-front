@@ -5,7 +5,8 @@
 import { ref, computed, onMounted } from 'vue';
 import { RouterLink } from 'vue-router';
 import { KeyRound, Check, AlertCircle, Eye, EyeOff } from 'lucide-vue-next';
-import { callAttendanceApi } from '@/components/attendance/api.js';
+import { adresseDeReconnexion, callAttendanceApi, estSessionExpiree } from '@/components/attendance/api.js';
+import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import Card from '@/components/ui/Card.vue';
 
 const PIN_API = 'attendance_app.lanem_attendance.api.teacher_pin';
@@ -19,18 +20,24 @@ const error = ref('');
 const success = ref(false);
 const pinStatus = ref(null); // {has_pin, status, status_label, message, locked_until, manage_path} | null
 const showForm = ref(false);
+// MANDAT-28 (D-PRESENCE-FINITIONS-ECRAN-01, AC-23) : la lecture du PIN se voit ; la page n'est plus vide sous son
+// titre le temps de la réponse.
+const statusLoading = ref(true);
 
 onMounted(() => { loadPinStatus(); });
 
 // MANDAT-18 (E4) : l'appelant unique ; (Q10) changer un PIN ACTIF demande l'ancien — un PIN que la scolarité a
 // réinitialisé se pose sans lui.
 async function loadPinStatus() {
+  statusLoading.value = true;
   try {
     pinStatus.value = await callAttendanceApi(`${PIN_API}.get_pin_status`);
     showForm.value = !pinStatus.value?.has_pin;
   } catch (e) {
     error.value = e.message;
     showForm.value = false;
+  } finally {
+    statusLoading.value = false;
   }
 }
 
@@ -97,6 +104,11 @@ async function submit() {
       </RouterLink>
     </header>
 
+    <div v-if="statusLoading && !pinStatus" class="mb-4" role="status" aria-live="polite" data-pin-chargement>
+      <span class="sr-only">Lecture de votre code PIN…</span>
+      <BlockSkeleton :lines="2" />
+    </div>
+
     <!-- Le statut n'a pas pu être lu : la phrase du serveur, hors du formulaire (il est fermé). -->
     <div
       v-if="error && !showForm"
@@ -104,7 +116,10 @@ async function submit() {
       role="alert"
     >
       <AlertCircle class="w-4 h-4 flex-shrink-0 mt-0.5" />
-      <span>{{ error }}</span>
+      <span>
+        {{ error }}
+        <a v-if="estSessionExpiree(error)" :href="adresseDeReconnexion()" class="ml-1 font-semibold underline">Se reconnecter</a>
+      </span>
     </div>
 
     <!-- Statut du PIN -->
@@ -189,13 +204,15 @@ async function submit() {
               inputmode="numeric"
               autocomplete="new-password"
               placeholder="••••••"
-              class="w-full border border-ln-gray-300 rounded-lg px-3 py-2.5 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25 focus:border-ln-blue-600 tracking-widest"
+              class="min-h-[44px] w-full border border-ln-gray-300 rounded-lg px-3 py-2.5 pr-12 text-sm focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25 focus:border-ln-blue-600 tracking-widest"
             />
+            <!-- MANDAT-28 (AC-22) : une cible de 44 px, pas de 28. -->
             <button
               type="button"
               :aria-label="showPin ? 'Masquer le PIN' : 'Afficher le PIN'"
+              :aria-pressed="showPin"
               @click="showPin = !showPin"
-              class="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-ln-gray-500 hover:text-ln-gray-600 rounded-md"
+              class="absolute right-0 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 items-center justify-center text-ln-gray-500 hover:text-ln-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25"
             >
               <Eye v-if="!showPin" class="w-4 h-4" />
               <EyeOff v-else class="w-4 h-4" />
@@ -219,14 +236,15 @@ async function submit() {
               inputmode="numeric"
               autocomplete="new-password"
               placeholder="••••••"
-              class="w-full border border-ln-gray-300 rounded-lg px-3 py-2.5 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25 focus:border-ln-blue-600 tracking-widest"
+              class="min-h-[44px] w-full border border-ln-gray-300 rounded-lg px-3 py-2.5 pr-12 text-sm focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25 focus:border-ln-blue-600 tracking-widest"
               :class="confirmPin && confirmPin !== pin ? 'border-ln-error' : ''"
             />
             <button
               type="button"
               :aria-label="showConfirm ? 'Masquer la confirmation' : 'Afficher la confirmation'"
+              :aria-pressed="showConfirm"
               @click="showConfirm = !showConfirm"
-              class="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-ln-gray-500 hover:text-ln-gray-600 rounded-md"
+              class="absolute right-0 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 items-center justify-center text-ln-gray-500 hover:text-ln-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25"
             >
               <Eye v-if="!showConfirm" class="w-4 h-4" />
               <EyeOff v-else class="w-4 h-4" />
@@ -244,7 +262,10 @@ async function submit() {
           role="alert"
         >
           <AlertCircle class="w-4 h-4 flex-shrink-0 mt-0.5" />
-          <span>{{ error }}</span>
+          <span>
+            {{ error }}
+            <a v-if="estSessionExpiree(error)" :href="adresseDeReconnexion()" class="ml-1 font-semibold underline">Se reconnecter</a>
+          </span>
         </div>
 
         <div class="flex items-center gap-3 pt-1">

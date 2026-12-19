@@ -11,7 +11,7 @@
 // justifiées, Corrections, Présences papier, Seuils d'absence ; les indicateurs et les cinq pages de pilotage après
 // MES-1. `tests/navigation-contracts.mjs` prouve l'inverse de P8 : une page fermée n'est jamais au menu.
 import { findStaticRoute, routeAdmits, ATTENDANCE_PROFILES } from '../../router/routes.js';
-import { attendancePageOpen } from '../attendance/access.js';
+import { attendanceAccess, attendancePageOpen } from '../attendance/access.js';
 
 // DEC-366 (MANDAT-14, X8, E-M11) : `dossier` — l'étudiant à accès réduit ; son menu : Accueil, Mes démarches,
 // Documents, Notifications, Mon compte, Support.
@@ -88,4 +88,29 @@ export function navItemsFor(items, profile, { canAccessDesk = false } = {}) {
       && (!item.attendancePage || attendancePageOpen(item.attendancePage))
       && (!item.requiresDesk || canAccessDesk);
   });
+}
+
+/** L'entrée d'attente des présences : elle n'a pas de route, elle ne se suit pas. */
+export const ATTENDANCE_MENU_LOADING = Object.freeze({ to: '#presences-chargement', label: 'Présences', loading: true });
+
+/**
+ * MANDAT-28 (D-PRESENCE-FINITIONS-ECRAN-01, AC-23) : hors d'une page de présences, les droits de ces pages se lisent
+ * en arrière-plan (`router/index.js`), et leurs entrées arrivaient au menu après la page, sans rien qui l'annonce.
+ * Tant que la lecture est en cours, et si le profil peut avoir de ces pages, une entrée d'attente tient leur place.
+ * Elle ne promet rien : la lecture faite, seules les pages ouvertes au compte s'affichent (`navItemsFor`).
+ */
+export function withAttendanceLoading(items, visible, profile) {
+  if (attendanceAccess.status !== 'loading') return visible;
+  const candidates = items.filter((item) => {
+    if (!item.attendancePage || !item.profiles.includes(profile)) return false;
+    const route = findStaticRoute(item.to);
+    return Boolean(route) && routeAdmits(route, profile);
+  });
+  if (!candidates.length) return visible;
+  const avant = new Set(items.slice(0, items.indexOf(candidates[0])));
+  let position = 0;
+  visible.forEach((item, index) => {
+    if (avant.has(item)) position = index + 1;
+  });
+  return [...visible.slice(0, position), ATTENDANCE_MENU_LOADING, ...visible.slice(position)];
 }

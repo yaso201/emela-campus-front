@@ -311,7 +311,7 @@ function exportStatus(row) {
               </td>
               <td class="px-4 py-3">
                 <div class="font-mono text-xs text-ln-gray-700">{{ shortHash(row.content_sha256) }}...</div>
-                <div class="text-xs text-ln-gray-500">{{ formatDate(row.requested_at) }} · {{ row.requested_by }}</div>
+                <div class="text-xs text-ln-gray-500">{{ formatDate(row.requested_at) }} · {{ row.requested_by_name || row.requested_by }}</div>
               </td>
               <td class="px-4 py-3 text-right text-sm font-semibold text-ln-gray-900">{{ formatCount(row.row_count) }}</td>
             </tr>

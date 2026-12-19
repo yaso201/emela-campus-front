@@ -731,7 +731,7 @@ function fileNameFromUrl(value) {
           <EmptyState
             icon="FileText"
             label="Sélectionnez une séance papier"
-            description="Les séances activées apparaissent dans la liste de gauche."
+            description="Les séances activées apparaissent dans la liste des séances."
           />
         </section>
       </div>

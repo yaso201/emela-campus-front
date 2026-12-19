@@ -2,12 +2,13 @@
 // La porte d'une page de présences (MANDAT-18, E4). Le routeur la pose devant chaque route qui porte
 // `meta.attendancePage` : la page n'est chargée, et ses API appelées, que si le serveur l'ouvre au compte. Sinon :
 // la phrase du serveur, et les pages de présences qui restent ouvertes au compte. Jamais un renvoi muet à l'accueil.
-import { computed, defineAsyncComponent, onMounted } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { Lock, ShieldX, RefreshCw } from 'lucide-vue-next';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import AttendancePageLoadError from './AttendancePageLoadError.vue';
 import { attendanceAccess, loadAttendanceAccess, openAttendancePages, pageAccess } from './access.js';
+import { SESSION_EXPIREE, adresseDeReconnexion } from './api.js';
 
 const props = defineProps({
   page: { type: String, required: true },
@@ -36,8 +37,22 @@ function pageDe(load) {
 const Inner = computed(() => pageDe(props.load));
 const route = useRoute();
 
+// MANDAT-28 (AC-23) : une API de présences a répondu 401 (la porte, ou la page qu'elle ouvre) : la phrase du refus
+// s'accompagne d'un lien vers la connexion, qui ramène à cette page.
+const sessionExpiree = ref(false);
+const reconnexion = ref('/emela/login');
+function surSessionExpiree() {
+  reconnexion.value = adresseDeReconnexion();
+  sessionExpiree.value = true;
+}
+
 onMounted(() => {
+  window.addEventListener(SESSION_EXPIREE, surSessionExpiree);
   if (attendanceAccess.status === 'idle') loadAttendanceAccess();
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener(SESSION_EXPIREE, surSessionExpiree);
 });
 
 const acc = computed(() => pageAccess(props.page));
@@ -47,6 +62,21 @@ const others = computed(() => openAttendancePages().filter((p) => p.key !== prop
 </script>
 
 <template>
+  <div
+    v-if="sessionExpiree"
+    class="mb-4 flex flex-col gap-3 rounded-md-ln border border-ln-gray-200 border-l-[3px] border-l-ln-error bg-ln-error-bg p-4 sm:flex-row sm:items-center sm:justify-between"
+    role="alert"
+    data-gate="session-expiree"
+  >
+    <p class="text-sm text-ln-gray-900">Votre session a expiré : reconnectez-vous pour continuer.</p>
+    <a
+      :href="reconnexion"
+      class="inline-flex min-h-[44px] flex-shrink-0 items-center justify-center rounded-md-ln bg-ln-blue-800 px-4 py-2 text-sm font-semibold text-white hover:bg-ln-blue-900 focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25"
+    >
+      Se reconnecter
+    </a>
+  </div>
+
   <div v-if="attendanceAccess.status === 'loading' || attendanceAccess.status === 'idle'" class="space-y-4">
     <BlockSkeleton :lines="4" />
   </div>
