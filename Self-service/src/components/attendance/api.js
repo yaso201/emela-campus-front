@@ -195,7 +195,11 @@ export async function uploadPrivateFile(file, attachTo = {}) {
   }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || !payload?.message?.file_url) {
-    throw new AttendanceRefusal(refusalSentence(response.status || 500, payload), { status: response.status });
+    // MANDAT-28 (revue G5, lot entier) : un dépôt refusé par un 401 le signale aussi à la porte (AC-23).
+    if (response.status === 401) signalerSessionExpiree();
+    throw new AttendanceRefusal(refusalSentence(response.status || 500, payload), {
+      status: response.status, kind: response.status === 401 ? 'session' : 'refus',
+    });
   }
   return { file_url: payload.message.file_url, file_name: payload.message.file_name || file.name };
 }

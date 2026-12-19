@@ -123,6 +123,22 @@ test('AC-23 : un autre refus (403, 417, 500) ne dit pas la session expirée', as
   }
 });
 
+test('AC-23 (revue G5, lot entier) : le dépôt d’une pièce refusé par un 401 le signale aussi ; un autre refus, non', async () => {
+  assert.equal(typeof api.uploadPrivateFile, 'function');
+  const piece = () => new Blob(['%PDF-'], { type: 'application/pdf' });
+  for (const [status, attendu] of [[401, [api.SESSION_EXPIREE]], [403, []], [500, []]]) {
+    const evenements = fenetre();
+    globalThis.fetch = async () => new Response('{}', { status });
+    await assert.rejects(api.uploadPrivateFile(Object.assign(piece(), { name: 'piece.pdf' })), (err) => {
+      assert.equal(err.status, status);
+      assert.equal(estSessionExpiree(err.message), status === 401, err.message);
+      assert.equal(err.kind, status === 401 ? 'session' : 'refus');
+      return true;
+    });
+    assert.deepEqual(evenements, attendu, `statut ${status}`);
+  }
+});
+
 test('AC-23 : sans fenêtre (le serveur, un test), le 401 se dit sans lever autre chose', async () => {
   globalThis.window = { csrf_token: JETON_DE_TEST };
   globalThis.fetch = async () => new Response('{}', { status: 401 });
