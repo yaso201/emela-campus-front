@@ -161,6 +161,12 @@ test('AC-23 (revue G5) : un 401 des droits, levé avant que la porte soit monté
   // La porte lit les droits que le routeur a attendus avant de la monter.
   const porte = sfc('components/attendance/AttendancePageGate.vue');
   assert.match(porte.scriptSetup.content, /sessionExpireeALaPorte\(attendanceAccess/);
+  // Seule la phrase du 401 (déjà dite par le bandeau) se tait ; une autre raison (le réseau) se lit toujours.
+  const erreur = elements(porte).find((el) => attribut(el, 'data-gate') === 'erreur');
+  const phrase = [...noeuds(erreur)].find((n) => n.type === ELEMENT && /attendanceAccess\.error/.test(texte(n))
+    && n.tag === 'p');
+  assert.ok(phrase, 'la phrase des droits refusés manque');
+  assert.match(siDe(phrase), /estSessionExpiree\(attendanceAccess\.error\)/);
 });
 
 // ── Le menu annonce les présences qui se chargent ────────────────────────────────────────────────────────────────

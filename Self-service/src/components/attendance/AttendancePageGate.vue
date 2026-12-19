@@ -8,7 +8,7 @@ import { Lock, ShieldX, RefreshCw } from 'lucide-vue-next';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import AttendancePageLoadError from './AttendancePageLoadError.vue';
 import { attendanceAccess, loadAttendanceAccess, openAttendancePages, pageAccess } from './access.js';
-import { SESSION_EXPIREE, adresseDeReconnexion, sessionExpireeALaPorte } from './api.js';
+import { SESSION_EXPIREE, adresseDeReconnexion, estSessionExpiree, sessionExpireeALaPorte } from './api.js';
 
 const props = defineProps({
   page: { type: String, required: true },
@@ -92,7 +92,8 @@ const others = computed(() => openAttendancePages().filter((p) => p.key !== prop
     data-gate="erreur"
   >
     <h1 class="text-xl font-bold text-ln-gray-900">{{ title }}</h1>
-    <p v-if="!sessionExpiree" class="mt-3 text-sm text-ln-gray-700">{{ attendanceAccess.error }}</p>
+    <!-- La phrase du 401 est déjà celle du bandeau ; toute autre raison (le réseau, le serveur) se lit ici. -->
+    <p v-if="!estSessionExpiree(attendanceAccess.error)" class="mt-3 text-sm text-ln-gray-700">{{ attendanceAccess.error }}</p>
     <button
       type="button"
       class="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-md-ln border border-ln-gray-200 bg-white px-4 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-600"

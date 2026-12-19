@@ -161,9 +161,10 @@ const errorNearForm = computed(() => {
   return at === confirming.value && confirmationAffichee.value;
 });
 
-// Refermer le formulaire où l'erreur se lisait l'efface : elle ne remonte pas en haut de la page.
-watch([panel, refusing, confirming], () => {
-  if (actionErrorAt.value && formulaireDe(actionErrorAt.value) && !errorNearForm.value) effacerLErreur();
+// Le formulaire où l'erreur se lisait quitte l'écran (refermé, ses cases décochées, sa demande décidée au
+// rechargement) : l'erreur s'efface, elle ne remonte pas en haut de la page.
+watch(errorNearForm, (pres, avant) => {
+  if (avant && !pres && actionErrorAt.value && formulaireDe(actionErrorAt.value)) effacerLErreur();
 });
 
 async function focusById(id) {
