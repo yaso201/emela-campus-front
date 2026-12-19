@@ -1,13 +1,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { expect, request, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-const PASSWORD = process.env.LANEM_ATTENDANCE_TEST_PASSWORD;
-if (!PASSWORD) {
+// MANDAT-28 (Q-28-11 b, VERDICT-MANDAT-28-PC1) : chaque profil se connecte par la clé d'API d'un compte de test
+// (« clé:secret », en-tête `Authorization: token …`), fournie par l'environnement, jamais dans le code ; aucun mot de
+// passe (DEC-346, D-SEC-CLAIR-02). Une clé se révoque après le jeu.
+const PROFILS = ['etudiant', 'enseignant', 'service_peda', 'responsable_formation', 'assistante_peda'];
+const cleDe = (profil) => process.env[`LANEM_ATTENDANCE_TOKEN_${profil.toUpperCase()}`];
+const manquantes = PROFILS.filter((profil) => !cleDe(profil));
+if (manquantes.length) {
   throw new Error(
-    'LANEM_ATTENDANCE_TEST_PASSWORD absent : ce test se connecte avec des comptes de test ; ' +
-    "fournir le mot de passe par l'environnement, jamais dans le code (D-SEC-CLAIR-02).",
+    `LANEM_ATTENDANCE_TOKEN_<PROFIL> absente pour ${manquantes.join(', ')} : ce test se connecte par la clé d'API ` +
+    "d'un compte de test, fournie par l'environnement, jamais dans le code (DEC-346, D-SEC-CLAIR-02).",
   );
 }
 const ARTIFACT_DIR = path.resolve('test-results/attendance-p2-visual');
@@ -22,37 +27,37 @@ const routes = [
     name: 'kpis',
     path: '/app-emela/attendance-kpis',
     heading: 'KPI présences',
-    user: 'service.peda.recette@lanem.test',
+    profil: 'service_peda',
   },
   {
     name: 'corrections',
     path: '/app-emela/attendance-corrections',
     heading: 'Corrections attendance',
-    user: 'enseignant.recette@lanem.test',
+    profil: 'enseignant',
   },
   {
     name: 'leaves',
     path: '/app-emela/attendance-leaves',
     heading: 'Leaves attendance',
-    user: 'etudiant.recette@lanem.test',
+    profil: 'etudiant',
   },
   {
     name: 'antifraud',
     path: '/app-emela/attendance-antifraud',
     heading: 'Revue antifraude',
-    user: 'responsable.formation.recette@lanem.test',
+    profil: 'responsable_formation',
   },
   {
     name: 'sync-anomalies',
     path: '/app-emela/attendance-sync-anomalies',
     heading: 'Anomalies sync',
-    user: 'assistante.peda.recette@lanem.test',
+    profil: 'assistante_peda',
   },
   {
     name: 'paper',
     path: '/app-emela/attendance-paper',
     heading: 'Présences papier',
-    user: 'enseignant.recette@lanem.test',
+    profil: 'enseignant',
   },
 ];
 
@@ -63,10 +68,9 @@ test.beforeAll(() => {
 for (const viewportCase of viewports) {
   for (const route of routes) {
     test(`${viewportCase.name} ${route.name}`, async ({ browser, baseURL }) => {
-      const storageState = await loginAndGetStorageState(baseURL, route.user);
       const context = await browser.newContext({
         baseURL,
-        storageState,
+        extraHTTPHeaders: { Authorization: `token ${cleDe(route.profil)}` },
         viewport: viewportCase.viewport,
       });
       const page = await context.newPage();
@@ -108,20 +112,6 @@ for (const viewportCase of viewports) {
       await context.close();
     });
   }
-}
-
-async function loginAndGetStorageState(baseURL, user) {
-  const api = await request.newContext({ baseURL });
-  const response = await api.post('/api/method/login', {
-    form: {
-      usr: user,
-      pwd: PASSWORD,
-    },
-  });
-  expect(response.ok(), `${user} login`).toBeTruthy();
-  const storageState = await api.storageState();
-  await api.dispose();
-  return storageState;
 }
 
 async function closeOnboardingIfPresent(page) {
