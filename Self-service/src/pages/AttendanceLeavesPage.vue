@@ -582,7 +582,7 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
                 :aria-describedby="`${confirmId(req)}-detail`"
                 class="rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 p-3 md:col-span-2"
                 data-confirmation="annulation"
-                @keydown.esc="keepRequest(req, a)"
+                @keydown.esc="!acting && keepRequest(req, a)"
               >
                 <p :id="`${confirmId(req)}-question`" class="text-sm font-semibold text-ln-gray-900">
                   {{ CONFIRMATIONS[a.act].question }}

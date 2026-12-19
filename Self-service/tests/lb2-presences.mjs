@@ -276,6 +276,13 @@ test('D-PRESENCE-ANNULATION-CONFIRMATION-01 : la confirmation est dans la carte,
   assert.deepEqual(boutons.map(surClic), ['confirmAct(req, a)', 'keepRequest(req, a)']);
   assert.match(liaison(boutons[1], 'id'), /garder-/);
   assert.match(page.scriptSetup.content, /focusById\(`garder-\$\{req\.name\}`\)/);
+  // Pendant l'acte, « Garder » est indisponible ; Échap aussi (revue G5, lot entier) : rien ne dit « gardée » d'une
+  // demande dont l'annulation est partie.
+  assert.equal(liaison(boutons[1], 'disabled'), '!!acting');
+  const echap = groupe.props.find((p) => p.type === DIRECTIVE && p.name === 'on' && p.arg?.content === 'keydown'
+    && p.modifiers.some((m) => (m.content ?? m) === 'esc'));
+  assert.ok(echap, 'Échap ferme la confirmation');
+  assert.match(echap.exp.content, /^!acting && keepRequest\(req, a\)$/);
   // Les mots de la maquette accordée (Q-28-8), avec leurs espaces typographiques (audit de conception) : U+202F
   // avant « ? », U+00A0 avant « : ».
   for (const mot of ['Annuler cette demande ?', 'Confirmer l’annulation', 'Garder la demande',
