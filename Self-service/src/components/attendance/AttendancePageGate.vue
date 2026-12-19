@@ -3,12 +3,12 @@
 // `meta.attendancePage` : la page n'est chargée, et ses API appelées, que si le serveur l'ouvre au compte. Sinon :
 // la phrase du serveur, et les pages de présences qui restent ouvertes au compte. Jamais un renvoi muet à l'accueil.
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { Lock, ShieldX, RefreshCw } from 'lucide-vue-next';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import AttendancePageLoadError from './AttendancePageLoadError.vue';
 import { attendanceAccess, loadAttendanceAccess, openAttendancePages, pageAccess } from './access.js';
-import { SESSION_EXPIREE, adresseDeReconnexion } from './api.js';
+import { SESSION_EXPIREE, adresseDeReconnexion, sessionExpireeALaPorte } from './api.js';
 
 const props = defineProps({
   page: { type: String, required: true },
@@ -37,13 +37,18 @@ function pageDe(load) {
 const Inner = computed(() => pageDe(props.load));
 const route = useRoute();
 
-// MANDAT-28 (AC-23) : une API de présences a répondu 401 (la porte, ou la page qu'elle ouvre) : la phrase du refus
-// s'accompagne d'un lien vers la connexion, qui ramène à cette page.
-const sessionExpiree = ref(false);
-const reconnexion = ref('/emela/login');
+// MANDAT-28 (AC-23) : une API de présences a répondu 401 (la page que la porte ouvre, ou les droits des présences,
+// que le routeur attend avant de monter la porte) : la phrase du refus s'accompagne d'un lien vers la connexion, qui
+// ramène à cette page.
+const signalee = ref(false);
+const sessionExpiree = computed(() => sessionExpireeALaPorte(attendanceAccess, signalee.value));
+// L'adresse suit la route : la porte reste montée d'une page de présences à l'autre.
+const router = useRouter();
+const reconnexion = computed(() => adresseDeReconnexion({
+  pathname: `${router.options.history.base || ''}${route.fullPath}`,
+}));
 function surSessionExpiree() {
-  reconnexion.value = adresseDeReconnexion();
-  sessionExpiree.value = true;
+  signalee.value = true;
 }
 
 onMounted(() => {
@@ -87,7 +92,7 @@ const others = computed(() => openAttendancePages().filter((p) => p.key !== prop
     data-gate="erreur"
   >
     <h1 class="text-xl font-bold text-ln-gray-900">{{ title }}</h1>
-    <p class="mt-3 text-sm text-ln-gray-700">{{ attendanceAccess.error }}</p>
+    <p v-if="!sessionExpiree" class="mt-3 text-sm text-ln-gray-700">{{ attendanceAccess.error }}</p>
     <button
       type="button"
       class="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-md-ln border border-ln-gray-200 bg-white px-4 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-600"

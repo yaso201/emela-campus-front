@@ -7,7 +7,7 @@
 // et les phrases ; l'écran n'en calcule aucun. Un refus du serveur s'affiche en une phrase
 // (`components/attendance/api.js`). C3 : la pièce n'est un lien que dans la vue de la scolarité (`attachment_link`) ;
 // C5 : l'identifiant de l'étudiant s'affiche tel que le serveur le rend.
-import { computed, nextTick, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import {
   CalendarPlus, CheckCircle2, FileCheck2, Paperclip, RefreshCw, Upload, X, XCircle,
 } from 'lucide-vue-next';
@@ -27,6 +27,9 @@ const loading = ref(false);
 const acting = ref('');
 const loadError = ref('');
 const actionError = ref('');
+// MANDAT-28 (AC-22, revue G5) : l'acte qui a levé l'erreur — 'declare', 'justify', `${acte}:${demande}`,
+// `accept:${demande}`, `refuse:${demande}`. L'erreur se lit dans SON formulaire, s'il est à l'écran.
+const actionErrorAt = ref('');
 const success = ref('');
 
 const mode = computed(() => data.value?.mode || '');
@@ -92,6 +95,9 @@ async function load() {
   loadError.value = '';
   try {
     data.value = await callAttendanceApi(`${AJ}.get_absence_justification_dashboard`, { status: filter.value });
+    // Une confirmation ou un refus dont la demande n'offre plus l'acte (décidée, sortie de la liste) se referme.
+    if (confirming.value && !confirmationAffichee.value) confirming.value = '';
+    if (refusing.value && !requests.value.some((r) => r.name === refusing.value && r.can_review)) refusing.value = '';
     if (data.value?.mode === 'student') {
       const ouvertes = new Set(pending.value.filter((r) => r.selectable).map((r) => r.student_attendance));
       selected.value = selected.value.filter((id) => ouvertes.has(id));
@@ -108,23 +114,57 @@ async function load() {
   }
 }
 
+function effacerLErreur() {
+  actionError.value = '';
+  actionErrorAt.value = '';
+}
+
+function erreurDe(key, err) {
+  actionError.value = err.message;
+  actionErrorAt.value = key;
+}
+
 async function act(key, fn) {
   acting.value = key;
-  actionError.value = '';
+  effacerLErreur();
   success.value = '';
   try {
     await fn();
   } catch (err) {
-    actionError.value = err.message;
+    erreurDe(key, err);
   } finally {
     acting.value = '';
   }
 }
 
-// MANDAT-28 (AC-22) : l'erreur d'un acte se lit près du formulaire ouvert, pas en haut de la page, hors de vue.
-const errorNearForm = computed(() => !!(panel.value === 'declare'
-  || (panel.value === 'justify' && selectedRows.value.length)
-  || refusing.value || confirming.value));
+// MANDAT-28 (AC-22) : l'erreur d'un acte se lit près de SON formulaire, pas en haut de la page, hors de vue ; en
+// haut seulement si ce formulaire n'est pas à l'écran (l'acte n'en a pas, ou il s'est refermé).
+const confirmationAffichee = computed(() => {
+  const [acte, ...reste] = confirming.value.split(':');
+  const demande = reste.join(':');
+  return !!(CONFIRMATIONS[acte] && requests.value.some((r) => r.name === demande
+    && (r.available_acts || []).some((a) => a.act === acte)));
+});
+
+function formulaireDe(key) {
+  if (key === 'declare' || key === 'justify') return true;
+  const [acte] = key.split(':');
+  return acte === 'refuse' || !!CONFIRMATIONS[acte];
+}
+
+const errorNearForm = computed(() => {
+  const at = actionErrorAt.value;
+  if (!actionError.value || !at) return false;
+  if (at === 'declare') return panel.value === 'declare';
+  if (at === 'justify') return panel.value === 'justify' && selectedRows.value.length > 0;
+  if (at === `refuse:${refusing.value}`) return requests.value.some((r) => r.name === refusing.value);
+  return at === confirming.value && confirmationAffichee.value;
+});
+
+// Refermer le formulaire où l'erreur se lisait l'efface : elle ne remonte pas en haut de la page.
+watch([panel, refusing, confirming], () => {
+  if (actionErrorAt.value && formulaireDe(actionErrorAt.value) && !errorNearForm.value) effacerLErreur();
+});
 
 async function focusById(id) {
   await nextTick();
@@ -133,7 +173,7 @@ async function focusById(id) {
 
 function openPanel(name) {
   panel.value = panel.value === name ? '' : name;
-  actionError.value = '';
+  effacerLErreur();
   success.value = '';
   // AC-22 : à l'ouverture, le focus va au premier champ du panneau.
   if (panel.value === 'declare') focusById('prevue-du');
@@ -151,7 +191,7 @@ function confirmId(req) {
 function startAct(req, a) {
   if (!CONFIRMATIONS[a.act]) return runAct(req, a);
   const key = `${a.act}:${req.name}`;
-  actionError.value = '';
+  effacerLErreur();
   success.value = '';
   confirming.value = confirming.value === key ? '' : key;
   // Le focus va au choix qui ne change rien.
@@ -174,11 +214,11 @@ async function onFile(event, form, key) {
   const file = event.target.files?.[0];
   if (!file) return;
   uploading.value = key;
-  actionError.value = '';
+  effacerLErreur();
   try {
     form.attachment = await uploadPrivateFile(file);
   } catch (err) {
-    actionError.value = err.message;
+    erreurDe(key, err);
   } finally {
     uploading.value = '';
     event.target.value = '';
@@ -238,7 +278,7 @@ function accept(item) {
 function startRefuse(item) {
   refusing.value = refusing.value === item.name ? '' : item.name;
   refuseReason.value = '';
-  actionError.value = '';
+  effacerLErreur();
   if (refusing.value) focusById(`refus-motif-${item.name}`);
 }
 
@@ -356,7 +396,7 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
               </span>
             </div>
           </div>
-          <AlertBlock v-if="actionError" class="md:col-span-2" severity="error" title="Action refusée" :description="actionError" />
+          <AlertBlock v-if="actionError && actionErrorAt === 'declare'" class="md:col-span-2" severity="error" title="Action refusée" :description="actionError" />
           <div class="flex flex-wrap gap-2 md:col-span-2">
             <button type="submit" :class="primaryClass" :disabled="!canDeclare || acting === 'declare'">
               {{ acting === 'declare' ? 'Envoi…' : 'Envoyer la déclaration' }}
@@ -471,7 +511,7 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
               </span>
             </div>
           </div>
-          <AlertBlock v-if="actionError" severity="error" title="Action refusée" :description="actionError" />
+          <AlertBlock v-if="actionError && actionErrorAt === 'justify'" severity="error" title="Action refusée" :description="actionError" />
           <div class="flex flex-wrap gap-2">
             <button type="submit" :class="primaryClass" :disabled="!canJustify || acting === 'justify'">
               {{ acting === 'justify' ? 'Envoi…' : 'Déposer le justificatif' }}
@@ -543,7 +583,7 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
                   {{ CONFIRMATIONS[a.act].question }}
                 </p>
                 <p class="mt-1 text-sm text-ln-gray-700">{{ CONFIRMATIONS[a.act].detail }}</p>
-                <AlertBlock v-if="actionError" class="mt-3" severity="error" title="Action refusée" :description="actionError" />
+                <AlertBlock v-if="actionError && actionErrorAt === `${a.act}:${req.name}`" class="mt-3" severity="error" title="Action refusée" :description="actionError" />
                 <div class="mt-3 flex flex-wrap gap-2">
                   <button type="button" :class="primaryClass" :disabled="!!acting" @click="confirmAct(req, a)">
                     {{ acting === `${a.act}:${req.name}` ? 'Annulation…' : CONFIRMATIONS[a.act].confirm }}
@@ -646,7 +686,7 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
                 <textarea :id="`refus-motif-${item.name}`" v-model="refuseReason" rows="2" required :class="inputClass" />
               </label>
               <p class="mt-1 text-xs text-ln-gray-500">{{ item.refuse_effect }}</p>
-              <AlertBlock v-if="actionError" class="mt-3" severity="error" title="Action refusée" :description="actionError" />
+              <AlertBlock v-if="actionError && actionErrorAt === `refuse:${item.name}`" class="mt-3" severity="error" title="Action refusée" :description="actionError" />
               <div class="mt-3 flex flex-wrap gap-2">
                 <button type="submit" :class="primaryClass" :disabled="!refuseReason.trim() || !!acting">Confirmer le refus</button>
                 <button type="button" :class="secondaryClass" @click="refusing = ''">Annuler</button>

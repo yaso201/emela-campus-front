@@ -150,6 +150,19 @@ test('AC-23 : la porte des présences montre « Se reconnecter » quand l’appe
   assert.equal(texte(lien), 'Se reconnecter');
 });
 
+test('AC-23 (revue G5) : un 401 des droits, levé avant que la porte soit montée, montre aussi « Se reconnecter »', () => {
+  assert.equal(typeof api.sessionExpireeALaPorte, 'function', 'sessionExpireeALaPorte manque');
+  const aLaPorte = api.sessionExpireeALaPorte;
+  assert.equal(aLaPorte({ status: 'error', error: refusalSentence(401, {}) }), true);
+  assert.equal(aLaPorte({ status: 'error', error: refusalSentence(403, {}) }), false);
+  assert.equal(aLaPorte({ status: 'loaded', error: '' }), false);
+  assert.equal(aLaPorte({ status: 'loaded', error: '' }, true), true);
+  assert.equal(aLaPorte(undefined), false);
+  // La porte lit les droits que le routeur a attendus avant de la monter.
+  const porte = sfc('components/attendance/AttendancePageGate.vue');
+  assert.match(porte.scriptSetup.content, /sessionExpireeALaPorte\(attendanceAccess/);
+});
+
 // ── Le menu annonce les présences qui se chargent ────────────────────────────────────────────────────────────────
 
 function avecAcces(status, pages, fn) {
@@ -271,13 +284,28 @@ test('AC-22 : les compteurs d’en-tête se lisent avec leur nom', () => {
   assert.ok(caches.some((el) => /demande/.test(texte(el))));
 });
 
-test('AC-22 : chaque panneau a son erreur près de lui', () => {
+const siDe = (el) => el.props.find((p) => p.type === DIRECTIVE && p.name === 'if')?.exp?.content || '';
+const erreursDans = (conteneur) => [...noeuds(conteneur)]
+  .filter((n) => n.type === ELEMENT && n.tag === 'AlertBlock' && /actionError/.test(siDe(n)));
+
+test('AC-22 (revue G5) : l’erreur d’un acte se lit dans SON formulaire ; en haut s’il n’est pas à l’écran', () => {
   const page = sfc('pages/AttendanceLeavesPage.vue');
-  const erreurs = elements(page).filter((el) => el.tag === 'AlertBlock' && /actionError/.test(
-    el.props.find((p) => p.type === DIRECTIVE && p.name === 'if')?.exp?.content || '',
-  ));
-  // en haut (rien d'ouvert), déclarer, justifier, confirmer l'annulation, refuser
-  assert.equal(erreurs.length, 5);
+  const els = elements(page);
+  const formulaires = [
+    ["'declare'", els.find((el) => attribut(el, 'data-panel') === 'prevue')],
+    ["'justify'", els.find((el) => attribut(el, 'data-panel') === 'justificatif')],
+    ['`${a.act}:${req.name}`', els.find((el) => attribut(el, 'data-confirmation') === 'annulation')],
+    ['`refuse:${item.name}`', els.find((el) => el.tag === 'form' && /refus-/.test(liaison(el, 'id') || ''))],
+  ];
+  for (const [acte, formulaire] of formulaires) {
+    assert.ok(formulaire, `le formulaire de ${acte} manque`);
+    const erreurs = erreursDans(formulaire);
+    assert.equal(erreurs.length, 1, `une erreur dans le formulaire de ${acte}`);
+    // l'erreur d'un autre acte ne s'y lit pas : la condition nomme l'acte de ce formulaire
+    assert.ok(siDe(erreurs[0]).includes(`actionErrorAt === ${acte}`), `${acte} : ${siDe(erreurs[0])}`);
+  }
+  const enHaut = els.filter((el) => el.tag === 'AlertBlock' && /actionError/.test(siDe(el)) && /!errorNearForm/.test(siDe(el)));
+  assert.equal(enHaut.length, 1, 'l’erreur en haut, quand son formulaire n’est pas à l’écran');
 });
 
 test('AC-23 : « Au » avant « Du » se dit par une phrase de la page et bloque l’envoi', () => {

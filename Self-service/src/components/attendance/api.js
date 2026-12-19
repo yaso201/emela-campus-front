@@ -85,6 +85,15 @@ export function estSessionExpiree(phrase) {
   return phrase === SENTENCES[401];
 }
 
+/**
+ * La porte montre « Se reconnecter » : un appel a signalé la session expirée pendant qu'elle était montée
+ * (`signalee`), ou les droits des présences ont été refusés par un 401 avant qu'elle le soit. Le routeur attend ces
+ * droits avant de charger la porte, et son événement part alors sans personne pour l'entendre (revue G5, lot front 1).
+ */
+export function sessionExpireeALaPorte(acces, signalee = false) {
+  return !!signalee || (acces?.status === 'error' && estSessionExpiree(acces?.error));
+}
+
 /** L'adresse de la connexion, qui ramène ensuite à la page ouverte. */
 export function adresseDeReconnexion(loc = globalThis.window?.location) {
   const ici = loc ? `${loc.pathname || ''}${loc.search || ''}${loc.hash || ''}` || '/' : '/';
