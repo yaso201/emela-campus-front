@@ -116,7 +116,7 @@
                   :reason-groups="returnReasons"
                   detail-label="Précision"
                   detail-hint="Le responsable reçoit la catégorie et la précision."
-                  confirm-label="Renvoyer"
+                  confirm-label="Renvoyer" :busy="busy"
                   footnote="Renvoyer et rejeter sont le même acte serveur."
                   @cancel="returnOpen = false" @submit="submitReturn" />
     </div>
@@ -143,6 +143,7 @@ import ActivityTag from './repartition/ActivityTag.vue';
 import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
+import { useActe } from '../composables/useActe.js';
 import {
   listServiceProposals, getServiceProposal, validateServicePlan, returnServicePlan,
 } from '../api/service.js';
@@ -279,27 +280,28 @@ function preferReturn() { returnOpen.value = true; }
 const pending = ref('');
 const actError = ref('');
 const busy = ref(false);
+// MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture de la file et du détail.
+const { jouer } = useActe(busy);
 const report = ref(null);
 
 /** Les lignes à valider : cochées ET non bloquées par un motif manquant. */
 const checkedNames = computed(() =>
   lines.value.filter((l) => !l.needs_reason && checked[l.id] !== false).map((l) => l.id));
 
+/** La relecture d'un acte : la file, et le détail de la proposition choisie (sans effacer le rapport de l'acte). */
+function relire() { return Promise.all([loadQueue(), selectedId.value ? loadDetail() : null]); }
+
 async function validateAll() {
   actError.value = ''; pending.value = '';
+  if (!detailPret.value) return;
   const names = checkedNames.value;
   if (!names.length) { pending.value = 'Aucune ligne cochée à valider.'; return; }
+  const envoi = { names, ...(derogationReason.value ? { derogation_reason: derogationReason.value } : {}) };
   try {
-    busy.value = true;
-    report.value = await validateServicePlan({
-      names,
-      ...(derogationReason.value ? { derogation_reason: derogationReason.value } : {}),
-    });
-    loadQueue();
-    if (selectedId.value) loadDetail();
+    await jouer(async () => { report.value = await validateServicePlan(envoi); }, relire);
   } catch (e) {
     actError.value = e.message || 'Validation refusée.';
-  } finally { busy.value = false; }
+  }
 }
 
 /**
@@ -308,45 +310,57 @@ async function validateAll() {
  * ligne de la proposition avec le même motif (F : lot front ↔ unitaire serveur).
  */
 async function submitReturn({ reason, detail }) {
-  returnOpen.value = false;
   actError.value = ''; pending.value = '';
+  if (!detailPret.value) { returnOpen.value = false; return; }
   const motif = [reason, detail].filter(Boolean).join(' — ');
   const names = (current.value.lines || []).map((l) => l.id);
   try {
-    busy.value = true;
-    await Promise.all(names.map((name) => returnServicePlan({ name, return_reason: motif })));
-    // P16 (MANDAT-14) : le pluriel s'accorde, sans « (s) ».
-    pending.value = names.length + (names.length >= 2 ? ' lignes renvoyées' : ' ligne renvoyée') + ' au responsable.';
-    loadQueue();
     // Revue adversariale (lot 7) : le détail se relit aussi — les lignes renvoyées restaient affichées « À valider ».
-    if (selectedId.value) loadDetail();
+    await jouer(async () => {
+      await Promise.all(names.map((name) => returnServicePlan({ name, return_reason: motif })));
+      returnOpen.value = false;
+      // P16 (MANDAT-14) : le pluriel s'accorde, sans « (s) ».
+      pending.value = names.length + (names.length >= 2 ? ' lignes renvoyées' : ' ligne renvoyée') + ' au responsable.';
+    }, relire);
   } catch (e) {
+    returnOpen.value = false;
     actError.value = e.message || 'Renvoi refusé.';
-  } finally { busy.value = false; }
-}
-
-function loadQueue() { queueRes.load(params.value); }
-function loadDetail() {
-  Object.keys(motivated).forEach((k) => delete motivated[k]);
-  derogationReason.value = '';
-  report.value = null;
-  // ⚠️ `academic_year` est OBLIGATOIRE pour `list_service_lines` (500 sinon) —
-  // le simulacre l'ignorait, le serveur l'exige. Le passer avec la proposition.
-  if (selectedId.value) {
-    detailRes.load({ proposal: selectedId.value, academic_year: params.value.academic_year });
   }
 }
 
-/** Pendant un acte, la file ne change pas de proposition (le refus ou le succès se dirait sous une autre). */
-function choisir(id) { if (!busy.value) selectedId.value = id; }
+// MANDAT-33 (D-GESTION-APPEL-SANS-CONTEXTE-01) : pas d'appel sans année — l'observateur du contexte ne gardait pas.
+function loadQueue() { return params.value.academic_year ? queueRes.load(params.value) : undefined; }
+/**
+ * MANDAT-33 (Q-33-5, D-FRONT-SUCCES-MUET-01) : la relecture du détail N'EFFACE PLUS le rapport de validation. Avant,
+ * `validateAll` posait le rapport puis relisait le détail, qui l'effaçait dans le même tour : le valideur ne voyait
+ * jamais les lignes refusées. Le rapport tombe sur un geste (« Fermer le rapport », une autre proposition choisie, un
+ * acte suivant) ou un changement de contexte — pas quand la file relue change d'elle-même de proposition.
+ */
+function loadDetail() {
+  Object.keys(motivated).forEach((k) => delete motivated[k]);
+  derogationReason.value = '';
+  // ⚠️ `academic_year` est OBLIGATOIRE pour `list_service_lines` (500 sinon) —
+  // le simulacre l'ignorait, le serveur l'exige. Le passer avec la proposition.
+  if (selectedId.value) {
+    return detailRes.load({ proposal: selectedId.value, academic_year: params.value.academic_year });
+  }
+  return undefined;
+}
 
-onMounted(() => { if (params.value.academic_year) loadQueue(); });  // pas d'appel sans contexte (§5)
+/** Pendant un acte, la file ne change pas de proposition (le refus ou le succès se dirait sous une autre). */
+function choisir(id) {
+  if (busy.value) return;
+  if (id !== selectedId.value) report.value = null;
+  selectedId.value = id;
+}
+
+onMounted(() => { loadQueue(); });  // pas d'appel sans contexte (§5) : `loadQueue` garde
 // Revue adversariale (lot 7) : un changement de contexte ferme la proposition ouverte — ses lignes sont d'une autre
 // année ; la file relue rouvre la première de la nouvelle.
-watch(params, () => { selectedId.value = null; loadQueue(); });
+watch(params, () => { selectedId.value = null; report.value = null; loadQueue(); });
 // La proposition choisie disparue de la file (toute validée, renvoyée, autre année) : la première qui reste, ou rien.
 watch(queueItems, (items) => {
   if (!items.some((i) => i.id === selectedId.value)) selectedId.value = items[0]?.id || null;
 });
-watch(selectedId, loadDetail);
+watch(selectedId, () => { loadDetail(); });
 </script>

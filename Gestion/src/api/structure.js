@@ -134,7 +134,30 @@ function adaptTree(d) {
     // (academic_level est obligatoire à la création). {name, level_name} serveur.
     levels: (d.levels || []).map((l) => ({ id: l.name, label: l.level_name || l.name })),
     maquette: { state, proposed_by, proposed_on, validated_on },
+    // MANDAT-33 (C1) : l'état PAR SEMESTRE, celui que les trois transitions visent (`academic_term`).
+    semestres: (d.terms || []).map((t) => ({ name: t.name, ...etatDesUes(t.ues) })),
   };
+}
+
+/**
+ * MANDAT-33 (C1, D-MAQUETTE-RENVOI-VALIDE-01) : l'état d'un semestre, d'après ses UE PROPRES — une UE partagée
+ * (`is_shared_in`) appartient à une autre filière, qui la propose et la valide. `state` : un seul état s'il est
+ * unanime, « mixte » sinon, « vide » sans UE propre ; `renvoyable` : une UE au moins est « Proposé » (le renvoi au
+ * brouillon ne déplace que celles-là : sur une maquette validée, le serveur le refuse). Borne (T11) : l'arbre ne porte
+ * pas le statut des modules MHC ni des parcours, que les transitions déplacent aussi.
+ */
+export function etatDesUes(ues) {
+  const statuses = new Set((ues || []).filter((u) => !u.is_shared_in)
+    .map((u) => UE_STATUS[u.validation_status] || 'brouillon'));
+  const state = statuses.size === 0 ? 'vide'
+    : statuses.size === 1 ? [...statuses][0] : 'mixte';
+  return { state, renvoyable: statuses.has('propose') };
+}
+
+/** MANDAT-33 (C1) : l'état du semestre `term` dans l'arbre lu — `null` sans semestre, ou s'il n'est pas dans l'arbre. */
+export function etatDuSemestre(arbre, term) {
+  if (!term || !arbre) return null;
+  return (arbre.semestres || []).find((s) => s.name === term) || null;
 }
 
 /** 🟢 get_ue(ue) — UE_TREE_FIELDS + modules(volumes) + shared_programs. */
@@ -148,6 +171,11 @@ export const getUe = (ue) => call(ST + 'get_ue', { ue }).then((d) => d && ({
     code: m.custom_module_code,                    // FORMES : custom_module_code → code
     label: m.course_name,                          // FORMES : course_name → label
     volumes: m.volumes || {},                      // FORMES : volumes serveur (minuscules, types alloués seuls), tels quels
+    // MANDAT-33 (T1, Q-33-3) : ce que « Modifier… » réécrit — le coefficient et la nature DU MODULE
+    // (`custom_coefficient`, pas le coefficient de composition `coefficient`), lus, jamais supposés.
+    coefficient: m.custom_coefficient ?? null,     // FORMES : custom_coefficient serveur → coefficient du formulaire
+    nature: m.custom_module_nature ?? null,        // FORMES : custom_module_nature serveur → nature du formulaire
+    modified: m.modified,                          // MANDAT-35 : la version lue, renvoyée par `updateModule`
   })),
   partners: (d.shared_programs || []).map((sp) => ({
     id: sp.program,
@@ -159,6 +187,18 @@ export const getUe = (ue) => call(ST + 'get_ue', { ue }).then((d) => d && ({
 }));
 
 export const getModule = (course) => call(ST + 'get_module', { course });
+/**
+ * MANDAT-33 (C2) : le module relu pour le formulaire (« Relire », après un 409) — la forme de `getUe().modules[]`.
+ * 🟢 `get_module(course)` rend `MODULE_FIELDS`, `modified` compris (MANDAT-35).
+ */
+export const getModuleForm = (course) => getModule(course).then((m) => m && ({
+  id: m.name,
+  code: m.custom_module_code,
+  label: m.course_name,
+  coefficient: m.custom_coefficient ?? null,
+  nature: m.custom_module_nature ?? null,
+  modified: m.modified,
+}));
 export const getUeSharedPrograms = (ue) => call(ST + 'get_ue_shared_programs', { ue });
 
 /* ─── Maquette · écriture ────────────────────────────────────────────────── */
@@ -166,7 +206,10 @@ export const getUeSharedPrograms = (ue) => call(ST + 'get_ue_shared_programs', {
 export const createUe = (p) => call(ST + 'create_ue', p);
 export const updateUe = (p) => call(ST + 'update_ue', p);
 export const createModule = (p) => call(ST + 'create_module', p);
-export const updateModule = (p) => call(ST + 'update_module', p);
+/** 🟢 `update_module(course, values, modified)` — MANDAT-33 (contrat de MANDAT-35) : `modified`, la version LUE, part au
+ * PREMIER niveau, telle quelle ; la réponse rend la nouvelle ({name, modified}). Changé depuis → 409 (`VersionPerimee`). */
+export const updateModule = ({ course, values, modified }) =>
+  call(ST + 'update_module', { course, values, ...(modified ? { modified } : {}) });
 
 /**
  * S-10 (MANDAT-12) — le catalogue des modules d'une UE : rattachés (`Course.custom_ue`) ou

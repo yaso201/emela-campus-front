@@ -32,13 +32,23 @@
         <p class="text-caption leading-snug text-ln-gray-500">
           Le code du module est attribué par le serveur à partir du sigle de la filière ; il ne se saisit pas.
         </p>
-        <StateBanner v-if="error" variant="error" lead="Enregistrement refusé." :text="error" />
+        <!-- MANDAT-33 (C2, contrat de MANDAT-35) : un module changé ailleurs depuis sa lecture (409) — la phrase du
+             serveur, et « Relire », qui remplit le formulaire des valeurs et de la version relues. -->
+        <StateBanner v-if="error" variant="error" lead="Enregistrement refusé.">
+          {{ error }}
+          <span v-if="perimee" class="mt-2 flex">
+            <button type="button" class="ln-btn-secondary" :disabled="busy || relecture" @click="emit('relire')">
+              {{ relecture ? 'Relecture…' : 'Relire' }}
+            </button>
+          </span>
+        </StateBanner>
       </div>
       <footer class="flex items-center gap-3 border-t border-ln-gray-200 bg-ln-gray-50 px-5 py-4">
         <p class="mr-auto text-caption text-ln-gray-500">{{ initial ? 'Un code déjà utilisé par des notes reste verrouillé.' : 'Le module naît rattaché, non composé.' }}</p>
         <button type="button" class="ln-btn-secondary" @click="emit('cancel')">Annuler</button>
-        <button type="button" class="ln-btn-primary" :disabled="!form.course_name.trim() || busy" @click="emit('submit', { ...form })">
-          {{ initial ? 'Enregistrer' : 'Créer le module' }}
+        <button type="button" class="ln-btn-primary" :disabled="!form.course_name.trim() || busy || relecture"
+                @click="emit('submit', { ...form })">
+          {{ busy ? 'Enregistrement…' : (initial ? 'Enregistrer' : 'Créer le module') }}
         </button>
       </footer>
     </div>
@@ -51,17 +61,28 @@ import { StateBanner } from '../../components/index.js';
 
 const props = defineProps({
   ueLabel: { type: String, default: '' },
+  // Modification : le module LU (`getUe().modules[]` ou `getModuleForm`) — libellé, coefficient, nature, version.
   initial: { type: Object, default: null },
   error: { type: String, default: '' },
   busy: { type: Boolean, default: false },
+  // MANDAT-33 (C2) : le refus est une version périmée (409) — « Relire » est offert.
+  perimee: { type: Boolean, default: false },
+  // MANDAT-33 (C2) : la relecture du module est en cours.
+  relecture: { type: Boolean, default: false },
 });
-const emit = defineEmits(['cancel', 'submit']);
+const emit = defineEmits(['cancel', 'submit', 'relire']);
 // Les natures du champ `Course.custom_module_nature` (fixture emela_core : « Standard », « Stage »).
 const NATURES = ['Standard', 'Stage'];
 const field = 'mt-2 h-11 w-full rounded-sm-ln border border-ln-gray-300 bg-white px-3 text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600';
+/**
+ * MANDAT-33 (T1, Q-33-3) : une MODIFICATION part des valeurs LUES — avant, `coefficient || 2` et `nature ||
+ * 'Standard'` (l'adaptateur ne les gardait pas) : renommer un module de coefficient 3, ou de nature « Stage »,
+ * réécrivait 2 et « Standard », sans un mot. Une valeur absente au serveur reste absente (rien n'est supposé) ; les
+ * défauts ne valent que pour une CRÉATION.
+ */
 const form = reactive({
   course_name: props.initial?.label || '',
-  custom_coefficient: props.initial?.coefficient || 2,
-  custom_module_nature: props.initial?.nature || 'Standard',
+  custom_coefficient: props.initial ? (props.initial.coefficient ?? null) : 2,
+  custom_module_nature: props.initial ? (props.initial.nature ?? null) : 'Standard',
 });
 </script>

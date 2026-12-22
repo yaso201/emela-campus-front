@@ -70,11 +70,27 @@
         </div>
       </div>
 
+      <!-- MANDAT-33 (C4) : le refus se dit DANS la fenêtre — avant, il s'affichait derrière le voile, sur la page. Une
+           version périmée (409) offre « Relire » ; une ligne en double (417) offre « Ouvrir la ligne existante ». -->
+      <div v-if="error" class="px-5">
+        <StateBanner variant="error" lead="Non enregistrée." compact>
+          {{ error.message }}
+          <span v-if="error.version || error.existante" class="mt-2 flex flex-wrap gap-2">
+            <button v-if="error.version" type="button" class="ln-btn-secondary" :disabled="busy"
+                    @click="emit('relire')">Relire</button>
+            <button v-if="error.existante" type="button" class="ln-btn-secondary" :disabled="busy"
+                    @click="emit('ouvrir', error.existante.id)">Ouvrir la ligne existante</button>
+          </span>
+        </StateBanner>
+      </div>
+
       <footer class="flex items-center gap-3 border-t border-ln-gray-200 bg-ln-gray-50 px-5 py-4">
         <p class="mr-auto text-caption text-ln-gray-500">Enregistrée en <b class="font-semibold">Brouillon</b> — modifiable jusqu'à la proposition.</p>
         <button type="button" class="ln-btn-secondary" @click="emit('cancel')">Annuler</button>
-        <button type="button" class="ln-btn-primary" :disabled="!complete" @click="submit">
-          {{ line ? 'Enregistrer' : 'Ajouter la ligne' }}
+        <!-- MANDAT-33 (C4, Q-35-8 (a)) : inactif pendant l'envoi — un second clic enverrait la même ligne deux fois. -->
+        <button type="button" class="ln-btn-primary" :disabled="!complete || busy" :aria-busy="busy ? 'true' : 'false'"
+                @click="submit">
+          {{ busy ? 'Enregistrement…' : (line ? 'Enregistrer' : 'Ajouter la ligne') }}
         </button>
       </footer>
     </div>
@@ -91,18 +107,23 @@
  * engagés, les groupes de la filière).
  */
 import { computed, reactive } from 'vue';
+import { StateBanner } from '../../components/index.js';
 
 const props = defineProps({
-  // édition : la ligne existante (id + valeurs) ; création : null.
+  // édition : la ligne existante (id + valeurs + `modified`, LUE par `getServiceLine`) ; création : null.
   line: { type: Object, default: null },
   // Les listes de choix, LUES du plan (aucun identifiant inventé) :
   //   { courses: [libellés de module], teachers: [{id, name}], groups: [libellés] }
   options: { type: Object, default: () => ({ courses: [], teachers: [], groups: [] }) },
+  // MANDAT-33 (C4) : l'envoi en cours (le drapeau de l'écran, tenu jusqu'à la fin de la relecture).
+  busy: { type: Boolean, default: false },
+  // MANDAT-33 (C4) : le refus du serveur, dit dans la fenêtre — { message, version?: true, existante?: { id } }.
+  error: { type: Object, default: null },
 });
 const courses = computed(() => props.options.courses || []);
 const teachers = computed(() => props.options.teachers || []);
 const groups = computed(() => props.options.groups || []);
-const emit = defineEmits(['submit', 'cancel']);
+const emit = defineEmits(['submit', 'cancel', 'relire', 'ouvrir']);
 
 const ACTIVITIES = [
   { value: 'CM', label: 'CM — Cours magistral' },
@@ -124,7 +145,7 @@ const complete = computed(() =>
   !!form.course && !!form.activity_type && typeof form.hours === 'number' && form.hours > 0);
 
 function submit() {
-  if (!complete.value) return;
+  if (!complete.value || props.busy) return;
   const values = {
     course: form.course,
     activity_type: form.activity_type,
