@@ -65,9 +65,11 @@
                    ici : c'est ce qui garantit que les deux restent proposés. -->
               <!-- Règle 3 (MANDAT-10) : l'avertissement non permis n'est pas RENDU (il était seulement masqué par
                    `v-show`, donc présent au DOM et à l'arbre d'accessibilité). -->
+              <!-- MANDAT-33 (lot E, Q-33-10) : la liste reste à l'écran pendant sa relecture ; ses boutons sont tenus
+                   par le drapeau de l'acte, jusqu'à la ligne relue (l'avertissement d'un étudiant déjà averti). -->
               <button v-for="a in row.acts.filter((x) => x !== 'avertissement' || can('hold:council'))" :key="a"
-                      type="button"
-                      class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 bg-white px-2.5 text-caption font-semibold text-ln-gray-700"
+                      type="button" :disabled="busy"
+                      class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 bg-white px-2.5 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                       @click="doAct(row, a)">{{ ACTS[a] }}</button>
             </span>
           </li>
@@ -148,6 +150,7 @@ import BlockState from '../components/internal/BlockState.vue';
 import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
+import { useActe } from '../composables/useActe.js';
 import { listAbsenceThresholds, pronounceAbsenceWarning } from '../api/council.js';
 
 /** Le libellé de chaque acte dérivé. Une seule table, ici. */
@@ -167,6 +170,8 @@ const state = res.state;
 const pending = ref('');
 const actError = ref('');
 const busy = ref(false);
+// MANDAT-33 (lot E, Q-33-10, VERDICT-MANDAT-33-STOP-E) : l'acte tient son drapeau jusqu'à la fin de la relecture.
+const { jouer } = useActe(busy);
 // Prononcer l'avertissement (motif obligatoire) — DE.
 const pronounceTarget = ref(null);
 const pronounceNote = ref('');
@@ -210,15 +215,13 @@ async function submitPronounce() {
   const row = pronounceTarget.value;
   if (!row || !pronounceNote.value.trim()) return;
   actError.value = '';
+  const envoi = { student: row.student, term: params.value.term, details: pronounceNote.value.trim() };
   try {
-    busy.value = true;
-    await pronounceAbsenceWarning({
-      student: row.student, term: params.value.term, details: pronounceNote.value.trim(),
-    });
-    pronounceTarget.value = null; pronounceNote.value = '';
-    reload();
+    await jouer(async () => {
+      await pronounceAbsenceWarning(envoi);
+      pronounceTarget.value = null; pronounceNote.value = '';
+    }, reload);
   } catch (e) { actError.value = e.message || 'L’avertissement a échoué.'; }
-  finally { busy.value = false; }
 }
 
 function exportList() {
@@ -226,7 +229,8 @@ function exportList() {
     + 'sans cette date se lirait comme un état courant.';
 }
 
-function reload() { res.load({ ...params.value }); }
+// La relecture rend sa promesse : `jouer` l'attend avant de rendre le drapeau.
+function reload() { return res.load({ ...params.value }); }
 // Le contexte arrive APRÈS le mount en mode serveur (stabilisation §5) :
 // même patron que le planning — on ne part pas sans le semestre, et on
 // recharge quand il arrive. (Les signatures serveur du conseil sont

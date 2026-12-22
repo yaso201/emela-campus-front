@@ -6,6 +6,8 @@
 // importés sans faire tomber le fichier : chaque test échoue seul sur `main` (`07eac1b`), où `useActe` n'existe pas,
 // où le drapeau retombe dans un `finally` pendant que la relecture court, et où « Publier », « Reprendre les lignes
 // de… », les deux « Retirer », « Rejouer… » et la barre de maquette n'ont aucun drapeau.
+// Lot E (tests « E : ») : la relecture qui garde l'écran, tenue par ce drapeau ; les deux écrans du conseil (Q-33-10) et
+// le grisé du bouton secondaire (Q-33-11), accordés par VERDICT-MANDAT-33-STOP-E. Rouges sur `main` et sur `a121f9c`.
 //   Exécution : `node --test tests/leg-acte.mjs`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -134,6 +136,80 @@ test('B : les boutons d\'acte hors des corps sont tenus par le drapeau', () => {
     }
   }
   assert.deepEqual(fautifs, []);
+});
+
+// Lot E (D-FRONT-RECHARGE-SQUELETTE-01 ; Q-33-10 (a), VERDICT-MANDAT-33-STOP-E) : la relecture aux mêmes paramètres
+// garde l'écran, donc les boutons d'un acte déjà joué y restent. Ce qui les rend sûrs : le drapeau de l'acte les tient
+// jusqu'à la fin de la relecture. Les deux écrans du conseil levaient le drapeau à la main et ne l'attendaient pas.
+const R = await import('../src/composables/useResource.js');
+const CONSEIL = ['views/CouncilAbsenceView.vue', 'views/CouncilRecommendationsView.vue'];
+
+test('E : l\'écran reste pendant la relecture d\'un acte, et le drapeau de l\'acte le tient jusqu\'à la relecture finie', async () => {
+  assert.equal(typeof A.useActe, 'function', 'useActe manque');
+  const appels = [];
+  const r = R.useResource((p) => new Promise((resolve) => appels.push(resolve)));
+  const busy = ref(false);
+  const { jouer } = A.useActe(busy);
+  r.load({ academic_year: 'A', term: 'S1' });
+  appels[0]({ items: [{ name: 'avant' }] });
+  await tick();
+  let finirActe;
+  const enCours = jouer(() => new Promise((ok) => { finirActe = ok; }), () => r.load({ term: 'S1', academic_year: 'A' }));
+  finirActe();
+  await tick();
+  assert.equal(appels.length, 2, 'l\'acte n\'a pas relu');
+  assert.equal(r.state.value, 'ready', 'la relecture de l\'acte est repassée au squelette : l\'écran n\'est pas gardé');
+  assert.equal(r.data.value.items[0].name, 'avant', 'la donnée tenue a quitté l\'écran pendant la relecture');
+  assert.equal(r.refreshing?.value, true, 'la relecture qui garde l\'écran ne se dit pas');
+  assert.equal(busy.value, true, 'l\'écran est gardé et le drapeau est retombé : le bouton de l\'acte joué est cliquable');
+  appels[1]({ items: [{ name: 'apres' }] });
+  await enCours;
+  assert.equal(busy.value, false, 'la relecture finie, le drapeau retombe');
+  assert.equal(r.data.value.items[0].name, 'apres');
+  assert.equal(r.refreshing.value, false);
+});
+
+test('E : les deux écrans du conseil jouent leurs actes par jouer, et leur relecture rend sa promesse', () => {
+  const fautifs = [];
+  for (const rel of CONSEIL) {
+    const s = script(rel);
+    if (!/\buseActe\(/.test(s)) fautifs.push(rel + ' : n\'emploie pas useActe');
+    if (/busy\.value\s*=\s*true/.test(s)) fautifs.push(rel + ' : lève le drapeau à la main (il retombe avant la relecture)');
+    if (!/function reload\(\)\s*\{\s*return\s+res\.load\(/.test(s)) {
+      fautifs.push(rel + ' : la relecture ne rend pas sa promesse (jouer ne peut pas l\'attendre)');
+    }
+  }
+  assert.deepEqual(fautifs, []);
+});
+
+test('E : leurs boutons d\'acte, restés à l\'écran pendant la relecture, sont tenus par le drapeau', () => {
+  const ATTENDUS = [
+    ['views/CouncilAbsenceView.vue', 'les actes d\'une ligne de seuil (doAct)', (el) => clic(el).startsWith('doAct(')],
+    ['views/CouncilAbsenceView.vue', '« Prononcer »', (el) => clic(el) === 'submitPronounce'],
+    ['views/CouncilRecommendationsView.vue', '« Clôturer… »', (el) => texte(el) === 'Clôturer…'],
+    ['views/CouncilRecommendationsView.vue', '« Poser le constat »', (el) => clic(el) === 'postFinding'],
+    ['views/CouncilRecommendationsView.vue', '« Clôturer » (le dialogue)', (el) => clic(el).startsWith('submitClose(')],
+  ];
+  const fautifs = [];
+  for (const [rel, nom, choisit] of ATTENDUS) {
+    const trouves = elements(gabarit(rel)).filter((el) => el.tag === 'button' && choisit(el));
+    if (!trouves.length) { fautifs.push(`${rel} : aucun bouton ${nom}`); continue; }
+    for (const el of trouves) {
+      const d = liaison(el, 'disabled');
+      if (!d || !/\bbusy\b/.test(d)) fautifs.push(`${rel} : ${nom} sans drapeau (:disabled = ${d || 'absent'})`);
+    }
+  }
+  assert.deepEqual(fautifs, []);
+});
+
+test('E : le bouton secondaire désactivé se voit (Q-33-11), aux jetons ln-gray comme les deux autres', () => {
+  const css = src('assets/buttons.css');
+  const regle = css.match(/\.ln-btn-secondary:disabled\s*\{([^}]*)\}/);
+  assert.ok(regle, '.ln-btn-secondary:disabled n\'a aucune règle : un secondaire tenu par le drapeau paraît actif');
+  assert.match(regle[1], /cursor-not-allowed/);
+  assert.match(regle[1], /\btext-ln-gray-400\b/);
+  assert.ok(css.indexOf('.ln-btn-secondary:disabled') > css.indexOf('.ln-btn-secondary {'),
+    'la règle précède celle du survol, qui la défait');
 });
 
 test('B : la barre de maquette (ActionBar) reçoit ses trois actions grisées par le drapeau', () => {

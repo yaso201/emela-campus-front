@@ -14,6 +14,9 @@
 
   .ln-btn-primary:disabled,
   .ln-btn-danger:disabled { @apply cursor-not-allowed bg-ln-gray-200 text-ln-gray-400; }
+  /* MANDAT-33 (Q-33-11, VERDICT-MANDAT-33-STOP-E) : le secondaire désactivé se voit aussi. Après sa règle de survol,
+     qu'il doit défaire : un bouton inactif ne s'allume pas sous le pointeur. */
+  .ln-btn-secondary:disabled { @apply cursor-not-allowed border-ln-gray-200 bg-white text-ln-gray-400; }
 
   .ln-ctx-pick {
     @apply flex h-[30px] items-center gap-2 rounded-sm-ln border border-ln-gray-200 bg-white px-3 font-semibold text-ln-gray-900 hover:border-ln-blue-600;

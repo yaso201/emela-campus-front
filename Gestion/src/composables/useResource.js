@@ -69,6 +69,22 @@ export function memeContexte(tenus, attendus) {
   return Object.keys(attendus).every((k) => !vide(attendus[k]) && tenus[k] === attendus[k]);
 }
 
+/**
+ * MANDAT-33 (lot E, D-FRONT-RECHARGE-SQUELETTE-01) : l'empreinte des paramètres d'un chargement. Les clés sont triées
+ * à toute profondeur (une relecture qui écrit ses filtres dans un autre ordre vise le même objet) ; l'ordre d'un
+ * tableau compte, une clé de plus ou de moins fait un autre objet, `null` n'est pas l'absence.
+ */
+function fingerprint(params) {
+  const norm = (v) => {
+    if (Array.isArray(v)) return v.map(norm);
+    if (v && typeof v === 'object') {
+      return Object.keys(v).sort().reduce((o, k) => { o[k] = norm(v[k]); return o; }, {});
+    }
+    return v;
+  };
+  return JSON.stringify(norm(params ?? {}));
+}
+
 export function useResource(loader, options = {}) {
   const {
     isEmpty = (data) => !data || (Array.isArray(data.items) && data.items.length === 0),
@@ -85,6 +101,9 @@ export function useResource(loader, options = {}) {
   // n'est jamais vidé (une relecture, ou une relecture en échec, laisse l'ancienne donnée) : c'est `dataParams` qui dit
   // de quelle année, de quelle filière, de quel objet elle est. Lu par `memeContexte`.
   const dataParams = shallowRef(null);
+  // MANDAT-33 (lot E) : l'empreinte des paramètres de la donnée tenue, et le drapeau d'une relecture qui GARDE l'écran.
+  let heldKey = null;
+  const refreshing = ref(false);
   const ownError = shallowRef(null);
   const partial = ref('');               // succès partiel : rédigé serveur
   // MANDAT-24 (E2) : `load()` a-t-il été appelé (et non court-circuité) ? Une ressource jamais chargée rend l'échec
@@ -111,31 +130,44 @@ export function useResource(loader, options = {}) {
     if (waitsForFailedContext(params)) {
       called.value = false;
       own.value = 'loading';
+      refreshing.value = false;
       ownError.value = null;
       partial.value = '';
       return;
     }
     called.value = true;
-    // MANDAT-24 (E3 retirée, VERDICT-MANDAT-24-STOP-E3) : CHAQUE chargement repasse au squelette, relecture comprise,
-    // comme sur `main`. C'est voulu : le squelette ôte de l'écran les boutons d'un acte déjà joué, et le serveur ne
-    // garde pas tous ses actes contre un second clic (un avertissement en double, un transfert vers deux groupes, une
-    // modification défaite). D-FRONT-RECHARGE-SQUELETTE-01 reste ouverte ; elle revient quand le back garde ces actes
-    // (D-BACK-AVERTISSEMENT-DOUBLON-01, D-BACK-TRANSFERT-SOURCE-INACTIVE-01). Contrat : tests/l4i-relecture.mjs.
-    own.value = 'loading';
+    // MANDAT-33 (lot E, D-FRONT-RECHARGE-SQUELETTE-01 ; VERDICT-MANDAT-33-PC1 Q-33-7 (a), qui lève
+    // VERDICT-MANDAT-24-STOP-E3, et VERDICT-MANDAT-33-STOP-E) : une relecture AUX MÊMES PARAMÈTRES que la donnée tenue,
+    // depuis un écran rendu (`ready` ou `empty`), GARDE l'écran : l'état, la donnée et le succès partiel restent, et
+    // `refreshing` le dit le temps de la relecture. Tout le reste repasse au squelette : d'autres paramètres (jamais
+    // l'année A sous le contexte B), un premier chargement, une relecture après une erreur ou un refus.
+    // Ce qui rend ce choix sûr : les gardes du back sont fermées (un second avertissement, un transfert en double), et
+    // chaque acte de la gestion tient son drapeau JUSQU'À LA FIN de sa relecture (`useActe.jouer`) : le bouton d'un acte
+    // déjà joué, resté à l'écran pendant la relecture, est inactif. Contrats : tests/l4i-relecture.mjs, tests/leg-acte.mjs.
+    const key = fingerprint(params);
+    const keep = (own.value === 'ready' || own.value === 'empty') && heldKey === key;
+    refreshing.value = keep;
+    if (!keep) {
+      own.value = 'loading';
+      partial.value = '';
+    }
     ownError.value = null;
-    partial.value = '';
     try {
       const result = await loader(params);
       if (seq !== latest) return;      // réponse périmée : un chargement plus récent fait foi
       data.value = result;
       dataParams.value = { ...params };
+      heldKey = key;
       // Le décompte avant chargement : « 100 étudiants » annoncé séparément.
       if (result && result.count != null) expected.value = result.count;
-      // Succès partiel : le serveur dit ce qui est passé et ce qui ne l'est pas.
-      if (result && result.partial_message) partial.value = result.partial_message;
+      // Succès partiel : le serveur dit ce qui est passé et ce qui ne l'est pas (et rien, s'il ne dit rien).
+      partial.value = (result && result.partial_message) || '';
       own.value = isEmpty(result) ? 'empty' : 'ready';
+      refreshing.value = false;
     } catch (err) {
       if (seq !== latest) return;      // l'échec d'un chargement dépassé n'efface pas le récent
+      refreshing.value = false;
+      partial.value = '';
       if (isDenied(err)) {
         // Règle 5 — la coquille prend la suite (sauf refus local). MANDAT-33 (D-GESTION-CONTEXTE-REFUS-SESSION-01) : un
         // refus de PAGE ne remplace jamais un refus GLOBAL (session, contexte) ; avant, il le remplaçait, la coquille
@@ -149,5 +181,5 @@ export function useResource(loader, options = {}) {
     }
   }
 
-  return { state, data, dataParams, error, partial, expected, label, load };
+  return { state, data, dataParams, refreshing, error, partial, expected, label, load };
 }
