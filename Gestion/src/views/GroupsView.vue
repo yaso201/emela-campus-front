@@ -17,7 +17,11 @@
 
     <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" />
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
-    <StateBanner v-if="sansEffet" variant="info" lead="Rien n'a changé." :text="sansEffet" />
+    <!-- Relecture G4 (A2) : une région d'annonce toujours montée — le bandeau inséré seul se taisait. (D6) : la
+         phrase du serveur dit déjà « rien n’a changé » ; l'en-tête ne le répète pas. -->
+    <div role="status" aria-live="polite">
+      <StateBanner v-if="sansEffet" variant="info" lead="Sans effet." :text="sansEffet" />
+    </div>
 
     <div v-if="report" class="mb-4">
       <BatchReport title="Peuplement du groupe" :report="report"
@@ -108,10 +112,10 @@
                      jamais « effacer ». Offert sur un membre actif seulement. -->
                 <span v-if="can('write:groups') && s.active" class="inline-flex gap-1.5">
                   <button type="button" :disabled="busy"
-                          class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700"
+                          class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                           @click="openTransfer(s)">Transférer…</button>
                   <button type="button" :disabled="busy"
-                          class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700"
+                          class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                           @click="deactivateMember(s)">Retirer</button>
                 </span>
               </td>
@@ -160,7 +164,7 @@
             {{ i.instructor_name }}
             <span class="font-mono text-[11px] text-ln-gray-500">{{ i.instructor }}</span>
             <!-- D-FRONT-LARGEURS-ETROITES-01 : une cible de 24 px au moins. -->
-            <button v-if="can('write:groups')" type="button" class="inline-flex h-6 w-6 items-center justify-center font-semibold text-ln-gray-500 hover:text-ln-error"
+            <button v-if="can('write:groups')" type="button" class="inline-flex h-6 w-6 items-center justify-center font-semibold text-ln-gray-500 hover:text-ln-error disabled:cursor-not-allowed disabled:text-ln-gray-400 disabled:hover:text-ln-gray-400"
                     :disabled="busy" :aria-label="'Retirer ' + i.instructor_name" @click="confirm = { kind: 'unassign', instructor: i }">×</button>
           </span>
           <!-- MANDAT-12 (M1) : S-7 rend les enseignants affectables — la liste vient du serveur. -->
@@ -409,7 +413,10 @@ async function submitEdit(values) {
 /** `fn` rend la réponse de l'acte ; `after(out)` relit (et rend sa promesse) ; `muet(out)` dit ce qui n'a pas eu lieu. */
 async function act(fn, after, muet = () => '') {
   actError.value = ''; pending.value = ''; sansEffet.value = '';
-  try { await jouer(fn, async (out) => { sansEffet.value = muet(out); await after(out); }); }
+  const groupe = selectedId.value;
+  // Relecture G4 (constat 8) : la phrase ne se dit que sous le groupe de l'acte — un autre choisi pendant l'acte
+  // l'aurait reçue.
+  try { await jouer(fn, async (out) => { if (selectedId.value === groupe) sansEffet.value = muet(out); await after(out); }); }
   catch (e) { actError.value = e.message || 'Acte refusé.'; }
 }
 function disableGroup() {
@@ -490,7 +497,7 @@ async function deactivateMember(s) {
   const group = selectedId.value;
   try {
     await jouer(() => deactivateStudentsInGroup({ group, students: [s.student] }), async (out) => {
-      sansEffet.value = phraseRetraitMembres(out, () => s.student_name || s.student);
+      if (selectedId.value === group) sansEffet.value = phraseRetraitMembres(out, () => s.student_name || s.student);
       await loadDetail();
     });
   } catch (e) { actError.value = e.message || 'Retrait refusé.'; }

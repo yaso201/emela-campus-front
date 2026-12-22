@@ -152,10 +152,10 @@
                 <td v-if="can('write:modules') || can('write:structure')" :class="bodyTd">
                   <span class="inline-flex gap-1.5">
                     <button v-if="can('write:modules')" type="button"
-                            class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700"
+                            class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                             :disabled="busy" @click="openModule(m)">Modifier…</button>
                     <button v-if="can('write:structure')" type="button"
-                            class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700"
+                            class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                             :disabled="busy" @click="detachTarget = m">Retirer…</button>
                   </span>
                 </td>

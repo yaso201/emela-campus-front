@@ -151,7 +151,7 @@
                          un Brouillon (une ligne proposée/validée ne se modifie plus ici). -->
                     <span v-if="can('write:service') && line.status === 'brouillon'" class="inline-flex gap-1.5">
                       <button type="button"
-                              class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700"
+                              class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                               aria-label="Modifier la ligne" :disabled="busy || !!lectureLigne"
                               @click="ouvrirLigne(line.id)">Modifier</button>
                       <!-- Relecture G4, D4 : l'avancement se dit au bouton cliqué, pas en haut de page. -->
@@ -159,7 +159,7 @@
                             class="self-center text-caption text-ln-gray-600">Lecture…</span>
                       <!-- MANDAT-12 (M7) : une ligne Brouillon erronée sort par la suppression — la seule. -->
                       <button type="button"
-                              class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700"
+                              class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                               aria-label="Supprimer la ligne" :disabled="busy" @click="deleteTarget = line.id">Supprimer…</button>
                     </span>
                   </td>
@@ -187,7 +187,7 @@
                   <td colspan="4" class="h-9 border-b border-ln-gray-100 px-3 text-left italic">
                     <template v-if="gap.assigned">{{ gap.assigned }} h réparties sur {{ gap.expected }} h prévues — il manque {{ gap.expected - gap.assigned }} h.</template>
                     <template v-else>{{ gap.expected }} h prévues à la maquette, aucune heure répartie.</template>
-                    <button v-if="can('write:service')" type="button" class="ml-1 font-semibold not-italic text-ln-blue-600"
+                    <button v-if="can('write:service')" type="button" class="ml-1 font-semibold not-italic text-ln-blue-600 disabled:cursor-not-allowed disabled:text-ln-gray-400"
                             :disabled="busy" @click="addLine()">Attribuer</button>
                   </td>
                   <td :class="bodyTd"></td>

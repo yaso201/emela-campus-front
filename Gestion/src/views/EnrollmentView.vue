@@ -137,13 +137,13 @@
               <!-- C4 (PC1B) : les deux actes passent à la ligne plutôt que de pousser la colonne « État ». -->
               <span v-if="can('write:groups')" class="flex flex-wrap gap-1.5">
                 <button type="button"
-                        class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2.5 text-caption font-semibold text-ln-gray-700"
+                        class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2.5 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                         :aria-label="'Rejouer l’inscription ' + r.id" :disabled="busy"
                         @click="runReplay(r.id)">Rejouer…</button>
                 <!-- MANDAT-12 (M7) : un PARTIEL dont l'étudiant existe se complète par la seule partie
                      pédagogique (modules, groupes) — idempotente, sans recréer ni l'étudiant ni son inscription. -->
                 <button v-if="r.log_status === 'En attente' && r.student" type="button"
-                        class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2.5 text-caption font-semibold text-ln-gray-700"
+                        class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2.5 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                         aria-label="Compléter les inscriptions pédagogiques"
                         @click="pedagogicalFor = r">Compléter…</button>
               </span>
@@ -224,7 +224,7 @@
                 <!-- Le serveur décide (garde GA/SM de l'acte) ; ici, le bouton n'existe que dans une section que seul
                      le droit ouvre, et il se tait pendant l'appel. -->
                 <button v-if="r.replayable" type="button"
-                        class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2.5 text-caption font-semibold text-ln-gray-700"
+                        class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2.5 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                         :aria-label="'Rejouer l’envoi du dossier ' + r.title"
                         :disabled="replaying" @click="replayFor = r">Rejouer…</button>
                 <span v-else class="text-caption text-ln-gray-500">Sans reprise</span>
@@ -293,7 +293,7 @@
           <span class="flex flex-shrink-0 items-center gap-3">
             <StatusPill :status="o.status" :label="o.status_label" />
             <router-link :to="{ name: 'groups' }"
-                         class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2.5 text-caption font-semibold text-ln-gray-700">
+                         class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2.5 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400">
               Ouvrir les groupes
             </router-link>
           </span>
@@ -540,7 +540,7 @@ const refusals = computed(() => refusalsRes.data.value?.items || []);
  * 200). Une liste PLEINE le dit dans sa légende — sans ce mot, une troncature passait pour « tout est là ».
  */
 const LISTE_LIMITE = 50;
-function loadRefusals() { refusalsRes.load({ limit: LISTE_LIMITE }); }
+function loadRefusals() { return refusalsRes.load({ limit: LISTE_LIMITE }); }
 watch(() => can('write:groups'), (ok) => ok && loadRefusals(), { immediate: true });
 
 /**
@@ -612,10 +612,14 @@ async function runAdmissionReplay(r) {
       : { variant: 'warning', lead: 'Résultat inconnu : la liste a été relue.',
         text: r.id + ' — ' + ((err && err.message) || 'le serveur n’a pas répondu') };
   } finally {
-    replaying.value = false;
     replayFor.value = null;
-    loadRefusals();
-    loadReplays();
+    // Relecture G4 des lots B et C (constat 5) : le drapeau tient jusqu'à la fin des deux relectures — avant, il
+    // retombait pendant qu'elles couraient, et « Rejouer… » se rouvrait sur un refus déjà traité. Une relecture en
+    // échec se dit par sa liste ; elle ne masque pas l'issue du rejeu.
+    const refus = loadRefusals();
+    const rejeux = loadReplays();
+    await Promise.allSettled([refus, rejeux]);
+    replaying.value = false;
   }
 }
 

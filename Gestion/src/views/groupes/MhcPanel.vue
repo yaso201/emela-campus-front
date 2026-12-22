@@ -16,8 +16,8 @@
     </div>
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                :title="state === 'error' ? 'Les inscriptions aux MHC ne se lisent pas' : 'Aucune inscription à un MHC'"
-                :message="state === 'error' ? erreur : 'Aucun étudiant n’est inscrit à un MHC pour ce semestre.'"
+                :title="state === 'error' ? 'Les inscriptions aux MHC ne se lisent pas' : (sansSemestre ? 'Aucun semestre choisi' : 'Aucune inscription à un MHC')"
+                :message="state === 'error' ? erreur : (sansSemestre ? 'Choisissez le semestre dans le bandeau du contexte : les inscriptions aux MHC se lisent par semestre.' : 'Aucun étudiant n’est inscrit à un MHC pour ce semestre.')"
                 :rows="5" :row-height="52" @retry="reload" />
     <!-- P19 (PC1B) : le tableau tient dans sa largeur — colonnes fixes, textes qui passent à la ligne ; le formulaire
          de décision s'ouvre sur une ligne pleine largeur sous l'inscription, il ne déborde plus du bord droit. -->
@@ -60,7 +60,7 @@
                 <p v-else class="text-caption text-ln-gray-500">Aucune décision.</p>
                 <!-- Règle 3 : le bouton n'existe que pour qui porte l'acte (`decide:mhc` et `can_decide` du serveur).
                      Une décision se révise : l'acte reste offert sur toute ligne. -->
-                <button v-if="canDecide && deciding !== r.name" type="button" class="mt-1 text-caption font-semibold text-ln-blue-800"
+                <button v-if="canDecide && deciding !== r.name" type="button" class="mt-1 text-caption font-semibold text-ln-blue-800 disabled:cursor-not-allowed disabled:text-ln-gray-400"
                         :disabled="busy" @click="ouvrir(r)">
                   {{ r.validated_by ? 'Réviser la décision…' : 'Statuer…' }}
                 </button>
@@ -118,7 +118,10 @@ import { listMhcEnrollments, validateMhcEnrollment } from '../../api/mhc.js';
 const { can } = useSession();
 const { params } = useAcademicContext();
 const res = useResource(listMhcEnrollments, { isEmpty: (d) => !d?.items?.length });
-const state = res.state;
+// MANDAT-33 (relecture G4 du lot D, constat 2) : sans semestre, aucune lecture ne part — l'écran le dit, au lieu d'un
+// squelette sans fin (annoncé « Chargement en cours » pour toujours).
+const sansSemestre = computed(() => !params.value?.term);
+const state = computed(() => (sansSemestre.value && res.state.value === 'loading' ? 'empty' : res.state.value));
 // Conception (lot 7 bis) : en erreur, le bloc dit l'erreur et la phrase du serveur — pas la phrase de l'état vide.
 const erreur = computed(() => res.error.value?.message || 'La lecture a échoué.');
 
@@ -160,13 +163,15 @@ async function submit(r) {
   actError.value = ''; done.value = '';
   if (!listeDuSemestre.value) return;
   const envoi = { student: r.student, mhc_module: r.mhc_module, decision: decision.value, comment: comment.value };
+  // Relecture G4 du lot D (constat 3) : l'issue ne se dit que sous le semestre de l'acte.
+  const semestre = params.value?.term;
+  const memeSemestre = () => params.value?.term === semestre;
   try {
     await jouer(async () => {
       await validateMhcEnrollment(envoi);
-      done.value = `${r.student_name} — ${r.mhc_code} : ${envoi.decision}.`;
-      deciding.value = null;
+      if (memeSemestre()) { done.value = `${r.student_name} — ${r.mhc_code} : ${envoi.decision}.`; deciding.value = null; }
     }, reload);
-  } catch (e) { actError.value = e.message; }
+  } catch (e) { if (memeSemestre()) actError.value = e.message; }
 }
 // Le contexte rend `{academic_year, term}` (`useAcademicContext`) : le semestre est `term`.
 // MANDAT-33 (D-GESTION-APPEL-SANS-CONTEXTE-01) : aucun appel sans semestre — `academic_term: null` lisait TOUS les

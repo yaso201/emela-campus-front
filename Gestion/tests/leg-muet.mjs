@@ -63,12 +63,17 @@ test('B2 (Q-33-5) : une affectation déjà posée, un retrait déjà fait se dis
   assert.match(G.phraseRetraitEnseignant({ status: 'not_assigned' }, 'M. Dossou'), /n’était déjà plus affecté/);
 });
 
-test('B2 : groupes et examens disent « Rien n\'a changé. » dans un bandeau d\'information, posé par la réponse', () => {
+// Relecture G4 (A2, D6) : le bandeau vit dans une région d'annonce toujours montée ; son en-tête ne répète pas la
+// phrase du serveur (« … : rien n’a changé. »).
+test('B2 : groupes et examens disent « Sans effet. » dans un bandeau d\'information, annoncé, posé par la réponse', () => {
   for (const [rel, phrase] of [['views/GroupsView.vue', 'phraseRetraitMembres'], ['views/ExamView.vue', 'phraseRetraitCandidats']]) {
     const d = parse(src(rel)).descriptor;
-    const bandeau = elements(d.template.ast).find((el) => el.tag === 'StateBanner'
-      && attribut(el, 'lead') === 'Rien n\'a changé.');
-    assert.ok(bandeau, `${rel} : aucun bandeau « Rien n'a changé. »`);
+    const tous = elements(d.template.ast);
+    const region = tous.find((el) => attribut(el, 'role') === 'status'
+      && elements(el).some((x) => x.tag === 'StateBanner' && attribut(x, 'lead') === 'Sans effet.'));
+    assert.ok(region, `${rel} : le bandeau « Sans effet. » n'est pas dans une région d'annonce`);
+    assert.equal(directive(region, 'if'), undefined, `${rel} : la région d'annonce n'est pas toujours montée`);
+    const bandeau = elements(region).find((x) => x.tag === 'StateBanner');
     assert.equal(attribut(bandeau, 'variant'), 'info', `${rel} : le bandeau n'est pas une information`);
     const cond = directive(bandeau, 'if');
     assert.ok(cond && /sansEffet/.test(cond.exp.content), `${rel} : le bandeau ne suit pas la réponse`);

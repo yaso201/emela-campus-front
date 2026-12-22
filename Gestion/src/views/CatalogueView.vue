@@ -304,17 +304,19 @@ const deactivateReasons = [{
 // « Réactiver » restait cliquable sur l'ancien état de la filière pendant qu'elle se relisait.
 const { jouer } = useActe(busy);
 async function submitDeactivate({ reason, detail }) {
-  deactivateOpen.value = false;
   formError.value = '';
   const name = program.value.name;
   try {
     // MANDAT-33 (T2, Q-33-4) : le motif part enfin au serveur (l'adaptateur le jetait ; le serveur l'exige).
+    // Relecture G4 (D7) : la fenêtre reste ouverte pendant l'envoi (« Envoi… » se voit), comme sur la maquette et le
+    // planning ; elle se ferme sur le succès, ou sur le refus, dit sur la page.
     await jouer(async () => {
       await setProgramActive({ program: name, is_active: 0,
         reason: [DEACTIVATE_LABELS[reason], detail].filter(Boolean).join(' — ') });
+      deactivateOpen.value = false;
       done.value = 'La filière est désactivée ; le motif est tracé sur la filière.';
     }, loadList);
-  } catch (e) { done.value = ''; formError.value = e.message || 'Refusé.'; }
+  } catch (e) { deactivateOpen.value = false; done.value = ''; formError.value = e.message || 'Refusé.'; }
 }
 
 /** Activer ou désactiver : un acte à part (`set_program_active`), pas un champ du formulaire. */

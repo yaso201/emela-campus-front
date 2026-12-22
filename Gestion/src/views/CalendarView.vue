@@ -150,7 +150,7 @@
               <td :class="bodyTd" class="!text-left">{{ h.description }}</td>
               <td v-if="writable" :class="bodyTd">
                 <button type="button" :disabled="busy"
-                        class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700"
+                        class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                         @click="removing = h">Retirer…</button>
               </td>
             </tr>

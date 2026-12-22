@@ -65,6 +65,11 @@
                        class="mt-1 h-10 w-full rounded-sm-ln border border-ln-gray-300 px-2 text-body-sm" />
               </template>
               <p v-if="f.hint" class="mt-1 text-caption text-ln-gray-500">{{ typeof f.hint === 'function' ? f.hint(choices) : f.hint }}</p>
+              <!-- Relecture G4 du lot D (constat 4) : le semestre retiré se dit — le champ est facultatif, l'acte
+                   restait ouvert et partait sans lui sans qu'on le sache. -->
+              <p v-if="f.key === 'covers_academic_term' && semestreRetire" class="mt-1 text-caption text-ln-gray-700" role="status">
+                Le semestre choisi n’appartient plus à l’année lue : choisissez-le à nouveau.
+              </p>
             </div>
           </template>
           <div v-if="a.requires_reason" class="mt-2">
@@ -152,10 +157,13 @@ watch(() => [openAct.value, values.target_academic_year, values.target_level, pr
  * semestre choisi sur la liste d'avant, absent de la nouvelle, est remis à vide — il restait choisi, et « Saisir une
  * reconnaissance d'acquis » l'envoyait (un semestre d'une année quittée).
  */
+const semestreRetire = ref(false);
 watch(() => props.choices.target_terms, (terms) => {
   const v = values.covers_academic_term;
-  if (v && !(terms || []).some((t) => t.value === v)) values.covers_academic_term = '';
+  if (v && !(terms || []).some((t) => t.value === v)) { values.covers_academic_term = ''; semestreRetire.value = true; }
 });
+// Un nouveau choix fait tomber l'avis.
+watch(() => values.covers_academic_term, (v) => { if (v) semestreRetire.value = false; });
 
 // Le libellé d'un acte (vocabulaire d'écran) ; ses issues et l'exigence du motif viennent du SERVEUR.
 const LABEL = {

@@ -209,9 +209,13 @@ function act(key) { done.value = ''; actError.value = ''; newCurrentYear.value =
 async function acte(fn, message) {
   done.value = ''; actError.value = '';
   if (!anneeMontree.value) return;
+  // Relecture G4 du lot D (constat 3) : l'issue d'un acte ne se dit que sous l'année de l'acte — l'observateur de
+  // l'année l'efface au changement, et une réponse arrivée après ne la réécrit plus au-dessus de l'année suivante.
+  const annee = params.value?.academic_year;
+  const memeAnnee = () => params.value?.academic_year === annee;
   try {
-    await jouer(async () => { await fn(); mode.value = ''; done.value = message; }, reload);
-  } catch (e) { actError.value = e.message; }
+    await jouer(async () => { await fn(); if (memeAnnee()) { mode.value = ''; done.value = message; } }, reload);
+  } catch (e) { if (memeAnnee()) actError.value = e.message; }
 }
 
 // L'année visée est celle du CONTEXTE (`params.academic_year`), jamais recomposée de la lecture (MANDAT-14, C10).

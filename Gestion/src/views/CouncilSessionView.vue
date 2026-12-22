@@ -19,8 +19,8 @@
     </StateBanner>
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                title="Aucune séance"
-                message="Aucune séance n’est préparée pour ce semestre. La préparation se fait depuis la liste des candidats."
+                :title="sansSemestre ? 'Aucun semestre choisi' : 'Aucune séance'"
+                :message="sansSemestre ? 'Choisissez le semestre dans le bandeau du contexte : une séance du conseil appartient à un semestre.' : 'Aucune séance n’est préparée pour ce semestre. La préparation se fait depuis la liste des candidats.'"
                 :rows="5" :row-height="56" :skeleton-widths="[180, 240, 120]"
                 @retry="reload" />
 
@@ -199,7 +199,10 @@ import { getCouncilSession, convokeCouncilSession, closeCouncilSession } from '.
 
 const { params } = useAcademicContext();
 const res = useResource(getCouncilSession, { isEmpty: (d) => !d?.agenda?.length });
-const state = res.state;
+// MANDAT-33 (relecture G4 du lot D, constat 2) : sans semestre, aucune lecture ne part — l'écran le dit, au lieu d'un
+// squelette sans fin (annoncé « Chargement en cours » pour toujours).
+const sansSemestre = computed(() => !params.value?.term);
+const state = computed(() => (sansSemestre.value && res.state.value === 'loading' ? 'empty' : res.state.value));
 const selectedId = ref(null);
 const busy = ref(false);
 // MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture de la séance.

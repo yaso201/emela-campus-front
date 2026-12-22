@@ -89,7 +89,11 @@
 
     <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" />
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
-    <StateBanner v-if="sansEffet" variant="info" lead="Rien n'a changé." :text="sansEffet" />
+    <!-- Relecture G4 (A2) : une région d'annonce toujours montée — le bandeau inséré seul se taisait. (D6) : la
+         phrase du serveur dit déjà « rien n’a changé » ; l'en-tête ne le répète pas. -->
+    <div role="status" aria-live="polite">
+      <StateBanner v-if="sansEffet" variant="info" lead="Sans effet." :text="sansEffet" />
+    </div>
 
     <!-- LA PHRASE CENTRALE DE CET ÉCRAN -->
     <StateBanner variant="info" lead="Inscrire n'est pas convoquer.">
@@ -173,7 +177,7 @@
               <td :class="bodyTd" class="!text-left font-mono text-[11.5px] text-ln-gray-500">{{ s.student }}</td>
               <td :class="bodyTd" class="!text-left">
                 <button v-if="can('write:exams')" type="button" :disabled="busy"
-                        class="text-caption font-semibold text-ln-blue-600"
+                        class="text-caption font-semibold text-ln-blue-600 disabled:cursor-not-allowed disabled:text-ln-gray-400"
                         @click="removeCandidate(s)">Retirer</button>
               </td>
             </tr>
@@ -278,7 +282,7 @@
           <span class="ml-auto flex gap-2">
             <button type="button" class="ln-btn-secondary" @click="closePopulate">Fermer</button>
             <button v-if="!report" type="button" class="ln-btn-primary"
-                    :disabled="!sourceGroup || populating" @click="runPopulate">Ajouter</button>
+                    :disabled="!sourceGroup || busy" @click="runPopulate">Ajouter</button>
           </span>
         </footer>
       </section>
@@ -428,8 +432,14 @@ const sourceGroup = computed(() => selectedGroup.value || null);
 async function loadGroupOptions() {
   groupOptions.value = [];
   selectedGroup.value = '';
-  const rows = await listGroups({ program: exam.value?.program });
-  groupOptions.value = (rows?.items || rows || []).map((g) => g.name || g.id);
+  // Relecture G4 (constat 5) : jamais sans filière — sans elle, la liste partait sans borne.
+  const program = exam.value?.program;
+  if (!program) return;
+  try {
+    const rows = await listGroups({ program });
+    if (exam.value?.program !== program) return;   // une autre épreuve a été ouverte pendant la lecture
+    groupOptions.value = (rows?.items || rows || []).map((g) => g.name || g.id);
+  } catch (e) { populateError.value = e.message || 'Les groupes n’ont pas pu être lus.'; }
 }
 
 /**
@@ -437,17 +447,20 @@ async function loadGroupOptions() {
  * close…) laissait le dialogue muet. La phrase serveur est désormais affichée dans le dialogue.
  */
 const populateError = ref('');
-const populating = ref(false);
+/**
+ * Relecture G4 (constat 5) : par `jouer` — le drapeau de l'écran tient jusqu'à la relecture de l'épreuve ; l'épreuve
+ * visée est l'épreuve MONTRÉE (`exam`, gardée par `memeContexte`), plus la sélection vivante.
+ */
 async function runPopulate() {
-  if (!sourceGroup.value) return; // défense en profondeur — le bouton est déjà inerte
+  const examen = exam.value?.name;
+  const groupe = sourceGroup.value;
+  if (!groupe || !examen) return; // défense en profondeur — le bouton est déjà inerte
   populateError.value = '';
   try {
-    populating.value = true;
-    report.value = await populateExamStudentsFromGroup({
-      exam_schedule: selectedId.value, student_group: sourceGroup.value,
-    });
+    await jouer(async () => {
+      report.value = await populateExamStudentsFromGroup({ exam_schedule: examen, student_group: groupe });
+    }, loadExam);
   } catch (e) { populateError.value = e.message || 'Le peuplement a été refusé. Rien n’a été modifié.'; }
-  finally { populating.value = false; }
 }
 function closePopulate() {
   populateOpen.value = false;
@@ -469,11 +482,13 @@ const { jouer } = useActe(busy);
 const sansEffet = ref('');
 async function removeCandidate(row) {
   actError.value = ''; pending.value = ''; sansEffet.value = '';
-  const examSchedule = exam.value?.name || selectedId.value;
+  const examSchedule = exam.value?.name;
+  if (!examSchedule) return;
   try {
     await jouer(() => removeExamStudents({ exam_schedule: examSchedule, students: JSON.stringify([row.student]) }),
       async (out) => {
-        sansEffet.value = phraseRetraitCandidats(out, () => row.student_name || row.student);
+        // Relecture G4 (constat 8) : la phrase ne se dit que sous l'épreuve de l'acte.
+        if (exam.value?.name === examSchedule) sansEffet.value = phraseRetraitCandidats(out, () => row.student_name || row.student);
         await loadExam();
       });
   } catch (e) { actError.value = e.message || 'Retrait refusé.'; }
@@ -573,8 +588,10 @@ async function createExam() {
       + ', ' + f.from_time + ' – ' + f.to_time + (r.room_name ? ', ' + r.room_name : ''),
     'à peupler, puis à publier (' + out.name + ').'].join(' : ');
     creating.value = false;
-    reload();
     selectedId.value = out.name;
+    // Relecture G4 (constat 5) : le drapeau de la création tient jusqu'à la relecture de la liste — avant, il
+    // retombait pendant qu'elle courait.
+    await reload();
   } catch (e) { createError.value = e.message || 'La création a été refusée. Rien n’a été enregistré.'; }
   finally { createBusy.value = false; }
 }
@@ -583,14 +600,19 @@ function dateFr(iso) {
 }
 watch(() => scope.program.value, () => { if (creating.value) loadExamOptions(); });
 
-function reload() { listRes.load({ ...params.value }); }
+function reload() { return listRes.load({ ...params.value }); }
 function loadExam() { return selectedId.value ? examRes.load({ name: selectedId.value }) : undefined; }
 
 onMounted(reload);
 // Revue adversariale (lot 7) : une épreuve d'un autre semestre ne reste pas affichée sous le contexte nouveau.
-watch(params, () => { selectedId.value = null; reload(); });
+// Relecture G4 (constat 5) : le peuplement ouvert visait l'épreuve d'avant — il se ferme avec elle.
+watch(params, () => { selectedId.value = null; populateOpen.value = false; reload(); });
 watch(exams, (e) => { if (e.length && !selectedId.value) selectedId.value = e[0].name; });
-watch(selectedId, () => { sansEffet.value = ''; loadExam(); });
+watch(selectedId, () => {
+  sansEffet.value = '';
+  if (populateOpen.value) { populateOpen.value = false; populateError.value = ''; report.value = null; }
+  loadExam();
+});
 // Le groupe source n'est lu qu'à l'ouverture du peuplement : inutile avant.
 watch(populateOpen, (open) => { if (open) loadGroupOptions(); });
 watch(selectedGroup, (g) => { if (g) groupRes.load({ name: g }); });

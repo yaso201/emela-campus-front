@@ -39,8 +39,8 @@
     </StateBanner>
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                title="Aucun candidat sur ce semestre"
-                message="Aucun étudiant ne relève d’un des trois critères. Ce n’est pas une erreur — c’est un semestre sans signal, et la séance peut ne pas se tenir."
+                :title="sansSemestre ? 'Aucun semestre choisi' : 'Aucun candidat sur ce semestre'"
+                :message="sansSemestre ? 'Choisissez le semestre dans le bandeau du contexte : les candidats au conseil se lisent par semestre.' : 'Aucun étudiant ne relève d’un des trois critères. Ce n’est pas une erreur — c’est un semestre sans signal, et la séance peut ne pas se tenir.'"
                 :rows="6" :row-height="52" :skeleton-widths="[34, 186, 132, 126, 132, 'auto']"
                 @retry="reload" />
 
@@ -207,7 +207,10 @@ import { listCouncilCandidates, prepareCouncilSession, examineCouncilStudent } f
 const { can } = useSession();
 const { params } = useAcademicContext();
 const res = useResource(listCouncilCandidates, { isEmpty: (d) => !d?.items?.length });
-const state = res.state;
+// MANDAT-33 (relecture G4 du lot D, constat 2) : sans semestre, aucune lecture ne part — l'écran le dit, au lieu d'un
+// squelette sans fin (annoncé « Chargement en cours » pour toujours).
+const sansSemestre = computed(() => !params.value?.term);
+const state = computed(() => (sansSemestre.value && res.state.value === 'loading' ? 'empty' : res.state.value));
 const pending = ref('');
 const actError = ref('');
 const busy = ref(false);
@@ -283,6 +286,8 @@ async function submitPrepare() {
   if (!retained.length || !sessionDate.value) return;
   actError.value = '';
   const envoi = { academic_term: params.value.term, session_date: sessionDate.value, prefill_candidates: false };
+  // Relecture G4 du lot D (constat 3) : l'issue ne se dit que sous le semestre de l'acte.
+  const memeSemestre = () => params.value.term === envoi.academic_term;
   try {
     await jouer(async () => {
       const sess = await prepareCouncilSession(envoi);
@@ -290,11 +295,15 @@ async function submitPrepare() {
         name: sess.name,
         examined: retained.map((r) => ({ student: r.student, criteria_snapshot: r.criteria_snapshot })),
       });
+      if (!memeSemestre()) return;
       prepareOpen.value = false; sessionDate.value = '';
+      // Relecture G4 du lot D (constat 6) : la rétention est vidée — sinon « Préparer la séance · N retenus » se
+      // rouvrait, et un second clic délibéré préparait une seconde séance avec les mêmes étudiants.
+      retainedSet.value = new Set();
       pending.value = 'Séance ' + sess.name + ' préparée avec ' + retained.length
         + ' cas retenus. Elle se tient à l’écran de la séance.';
     }, reload);
-  } catch (e) { actError.value = e.message || 'La préparation a échoué.'; }
+  } catch (e) { if (memeSemestre()) actError.value = e.message || 'La préparation a échoué.'; }
 }
 
 function exportList() {
@@ -319,6 +328,7 @@ onMounted(() => { reload(); });
 watch(params, () => {
   retainedSet.value = new Set();
   prepareOpen.value = false;
+  actError.value = ''; pending.value = '';   // relecture G4 du lot D (constat 3) : ils parlaient de l'autre semestre
   reload();
 });
 </script>

@@ -236,9 +236,9 @@
                   <!-- « Suivre » pré-remplit depuis la PROPOSITION serveur si elle existe ;
                        sans proposition, les deux boutons ouvrent le même formulaire vide
                        (jamais un défaut inventé). -->
-                  <button type="button" class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700"
+                  <button type="button" class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                           :disabled="busy" @click="openDecision(r, true)">Suivre</button>
-                  <button type="button" class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700"
+                  <button type="button" class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                           :disabled="busy" @click="openDecision(r, false)">Autre…</button>
                 </span>
               </td>
