@@ -1,0 +1,153 @@
+// tests/leg-acte.mjs — LEG (MANDAT-33) · lot B : l'acte tient son drapeau jusqu'à la fin de sa relecture
+// (D-FRONT-ACTE-AVANT-RELECTURE-01).
+//
+// `useActe.jouer` sous node (le vrai module) ; les douze fichiers de la famille 1 lus par leur script et l'arbre de
+// leur gabarit (`@vue/compiler-sfc`), jamais par un numéro de ligne (V-LEARN-M24-08). Modules importés entiers, et
+// importés sans faire tomber le fichier : chaque test échoue seul sur `main` (`07eac1b`), où `useActe` n'existe pas,
+// où le drapeau retombe dans un `finally` pendant que la relecture court, et où « Publier », « Reprendre les lignes
+// de… », les deux « Retirer », « Rejouer… » et la barre de maquette n'ont aucun drapeau.
+//   Exécution : `node --test tests/leg-acte.mjs`.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parse } from '@vue/compiler-sfc';
+import { ref } from 'vue';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const src = (rel) => readFileSync(path.resolve(__dirname, '..', 'src', rel), 'utf8');
+const A = await import('../src/composables/useActe.js').catch(() => ({}));
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+/** Les éléments d'un arbre de gabarit, à plat. */
+function elements(node, out = []) {
+  for (const child of node.children || []) {
+    if (child.type === 1) { out.push(child); elements(child, out); }
+  }
+  return out;
+}
+/** Le texte STATIQUE d'un élément et de ses descendants, espaces resserrés. */
+function texte(node) {
+  let t = '';
+  for (const c of node.children || []) {
+    if (c.type === 2) t += c.content;
+    else if (c.type === 1) t += ' ' + texte(c) + ' ';
+  }
+  return t.replace(/\s+/g, ' ').trim();
+}
+/** L'expression d'une liaison `:nom`, ou null. */
+function liaison(el, nom) {
+  const p = (el.props || []).find((x) => x.type === 7 && x.name === 'bind' && x.arg && x.arg.content === nom);
+  return p && p.exp ? p.exp.content : null;
+}
+const gabarit = (rel) => parse(src(rel)).descriptor.template.ast;
+const script = (rel) => {
+  const d = parse(src(rel)).descriptor;
+  return (d.scriptSetup || d.script).content;
+};
+/** Le gestionnaire `@click` d'un élément, ou ''. */
+function clic(el) {
+  const p = (el.props || []).find((x) => x.type === 7 && x.name === 'on' && x.arg && x.arg.content === 'click');
+  return p && p.exp ? p.exp.content : '';
+}
+/** Les boutons du gabarit dont le texte statique est `libelle` (exact) ou commence par lui ; `geste` : leur clic. */
+function boutons(rel, libelle, { exact = false, geste = null } = {}) {
+  return elements(gabarit(rel)).filter((el) => el.tag === 'button'
+    && (exact ? texte(el) === libelle : texte(el).startsWith(libelle))
+    && (!geste || clic(el).includes(geste)));
+}
+
+test('B : jouer tient le drapeau jusqu\'à la fin de la RELECTURE, et ignore un second appel', async () => {
+  assert.equal(typeof A.useActe, 'function', 'useActe manque');
+  const busy = ref(false);
+  const { jouer } = A.useActe(busy);
+  let finirActe; let finirRelecture; let actes = 0; let relectures = 0;
+  const acte = () => { actes += 1; return new Promise((r) => { finirActe = r; }); };
+  const relire = (out) => { relectures += 1; assert.equal(out, 'fait', 'la relecture reçoit le rendu de l\'acte'); return new Promise((r) => { finirRelecture = r; }); };
+  const enCours = jouer(acte, relire);
+  assert.equal(busy.value, true, 'le drapeau se lève avec l\'acte');
+  assert.equal(await jouer(acte, relire), undefined, 'un second appel pendant l\'acte est ignoré');
+  assert.equal(actes, 1, 'l\'acte n\'est pas rejoué');
+  finirActe('fait');
+  await tick();
+  assert.equal(relectures, 1);
+  assert.equal(busy.value, true, 'la relecture court : le drapeau tient (il retombait ici)');
+  finirRelecture();
+  assert.equal(await enCours, 'fait', 'jouer rend le rendu de l\'acte');
+  assert.equal(busy.value, false, 'la relecture finie, le drapeau retombe');
+});
+
+test('B : un acte refusé rend son erreur, sans relecture, et le drapeau retombe ; l\'échec d\'une relecture ne masque pas l\'acte', async () => {
+  assert.equal(typeof A.useActe, 'function', 'useActe manque');
+  const busy = ref(false);
+  const { jouer } = A.useActe(busy);
+  let relu = false;
+  await assert.rejects(jouer(() => Promise.reject(new Error('Refusé.')), () => { relu = true; }), /Refusé\./);
+  assert.equal(relu, false, 'un acte refusé ne relit pas');
+  assert.equal(busy.value, false);
+  const out = await jouer(() => Promise.resolve(7), () => Promise.reject(new Error('relecture en panne')));
+  assert.equal(out, 7, 'l\'acte a eu lieu : son rendu est rendu, la panne de relecture se dit par l\'écran qui relit');
+  assert.equal(busy.value, false);
+});
+
+// Les 11 fichiers de la famille 1 et `EnrollmentView` (RAPPORT-MANDAT-33 § 1.5).
+const FAMILLE = [
+  'views/GradeControlView.vue', 'views/notes/CohortResultsPanel.vue', 'views/CalendarView.vue', 'views/CatalogueView.vue',
+  'views/RepartitionView.vue', 'views/StructureView.vue', 'views/PlanningView.vue', 'views/ReliquatsView.vue',
+  'views/GroupsView.vue', 'views/ExamView.vue', 'views/DeliberationView.vue', 'views/EnrollmentView.vue',
+];
+
+test('B : dans les 12 fichiers, chaque acte passe par jouer — aucun drapeau levé à la main', () => {
+  const fautifs = [];
+  for (const rel of FAMILLE) {
+    const s = script(rel);
+    if (!/\buseActe\(/.test(s)) fautifs.push(rel + ' : n\'emploie pas useActe');
+    if (/busy\.value\s*=\s*true/.test(s)) fautifs.push(rel + ' : lève le drapeau à la main (il retombe avant la relecture)');
+  }
+  assert.deepEqual(fautifs, []);
+});
+
+test('B : les boutons d\'acte hors des corps sont tenus par le drapeau', () => {
+  const ATTENDUS = [
+    ['views/PlanningView.vue', 'Publier la semaine'],
+    ['views/PlanningView.vue', 'Publier', { exact: true }],
+    ['views/PlanningView.vue', 'Modifier…', { exact: true }],
+    ['views/PlanningView.vue', 'Annuler la séance…', { exact: true }],
+    ['views/RepartitionView.vue', 'Reprendre les lignes de'],
+    ['views/RepartitionView.vue', '+ Ajouter une ligne', { exact: true }],
+    ['views/RepartitionView.vue', 'Supprimer…', { exact: true }],
+    ['views/GroupsView.vue', 'Retirer', { exact: true }],
+    ['views/ExamView.vue', 'Retirer', { exact: true }],
+    // Le rejeu d'un journal d'inscription (`runReplay`) ; celui du pont d'admission vit dans un corps de table.
+    ['views/EnrollmentView.vue', 'Rejouer…', { exact: true, geste: 'runReplay' }],
+    ['views/CalendarView.vue', 'Désigner comme année courante…', { exact: true }],
+    ['views/DeliberationView.vue', 'Clore la délibération…', { exact: true }],
+  ];
+  const fautifs = [];
+  for (const [rel, libelle, opts] of ATTENDUS) {
+    const trouves = boutons(rel, libelle, opts);
+    if (!trouves.length) { fautifs.push(`${rel} : aucun bouton « ${libelle} »`); continue; }
+    for (const el of trouves) {
+      const d = liaison(el, 'disabled');
+      if (!d || !/\bbusy\b/.test(d)) fautifs.push(`${rel} : « ${libelle} » sans drapeau (:disabled = ${d || 'absent'})`);
+    }
+  }
+  assert.deepEqual(fautifs, []);
+});
+
+test('B : la barre de maquette (ActionBar) reçoit ses trois actions grisées par le drapeau', () => {
+  const s = script('views/StructureView.vue');
+  const debut = s.search(/const actions = computed\(/);
+  assert.ok(debut >= 0, 'les actions de la barre ne sont plus calculées');
+  const bloc = s.slice(debut, s.indexOf(']);', debut));
+  for (const cle of ['propose', 'validate', 'draft']) {
+    const ligne = bloc.slice(bloc.indexOf(`key: '${cle}'`), bloc.indexOf('}', bloc.indexOf(`key: '${cle}'`)));
+    assert.match(ligne, /disabled:\s*busy\.value/, `l'action « ${cle} » n'est pas grisée pendant l'acte`);
+  }
+});
+
+test('B : « Rejouer » dit la phrase juste — « Rien n\'a été modifié » pour un refus du serveur seulement (T9)', () => {
+  const s = script('views/EnrollmentView.vue');
+  assert.match(s, /L’issue n’est pas connue|L'issue n'est pas connue/, 'aucune phrase pour une issue inconnue (panne, 5xx)');
+});

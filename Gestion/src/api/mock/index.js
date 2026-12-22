@@ -300,7 +300,10 @@ const HANDLERS = {
     ],
   }),
   [ST + 'create_module']: () => ({ name: 'INF-299', custom_module_code: 'INF-299' }),
-  [ST + 'update_module']: (p) => ({ name: p.course, modified: MOCK_MODIFIED }),
+  [ST + 'update_module']: (p) => {
+    gardeDeVersion(p && p.modified, PHRASE_VERSION_MODULE);
+    return { name: p.course, modified: MOCK_MODIFIED };
+  },
   [ST + 'attach_module_to_ue']: (p) => ({ name: p.ue, validation_status: 'Brouillon' }),
   [ST + 'detach_module_from_ue']: (p) => ({ name: p.ue, validation_status: 'Brouillon' }),
   [ST + 'propose_maquette']: () => ({ proposed: ['UE-MOCK-0001'], count: 1 }),
@@ -573,6 +576,21 @@ const SVC_ALLOWED = ['instructor', 'course', 'activity_type', 'program',
   'student_group', 'academic_year', 'hours'];
 // MANDAT-33 (contrat de MANDAT-35) : la version que le simulacre rend (non stateful : toujours la même).
 const MOCK_MODIFIED = '2026-12-01 09:00:00.000000';
+// Les phrases du serveur (`structure.py` PHRASE_VERSION_MODULE, `service_allocation.py` PHRASE_VERSION_LIGNE).
+const PHRASE_VERSION_MODULE = 'Ce module a été modifié par quelqu\'un d\'autre depuis que vous l\'avez ouvert : relisez-le, '
+  + 'puis refaites votre modification.';
+const PHRASE_VERSION_LIGNE = 'Cette ligne de service a été modifiée par quelqu\'un d\'autre depuis que vous l\'avez ouverte : '
+  + 'relisez-la, puis refaites votre modification.';
+/**
+ * MANDAT-33 : la garde de version du serveur (`garde_de_version`), au simulacre — une version envoyée AU PREMIER NIVEAU
+ * et différente de la sienne rend un 409 (`VersionPerimee`), avec la phrase du serveur ; sans version, rien n'est
+ * comparé (l'ancien front), comme au serveur. Une version glissée dans `values` n'est pas lue (le serveur l'ignore).
+ */
+function gardeDeVersion(modified, phrase) {
+  if (modified && modified !== MOCK_MODIFIED) {
+    throw Object.assign(new Error(phrase), { code: 'VersionPerimee', status: 409 });
+  }
+}
 
 /* ── MANDAT-33 — la maquette du simulacre au semestre du contexte ; un module relu (`get_module`) ──────── */
 function arbreAuSemestreCourant(d) {
@@ -595,6 +613,7 @@ function moduleLu(course) {
   throw Object.assign(new Error('Module « ' + course + ' » introuvable.'), { code: 'NOT_FOUND', status: 404 });
 }
 function svcUpsert(params = {}) {
+  if (params.name) gardeDeVersion(params.modified, PHRASE_VERSION_LIGNE);
   const values = params.values || {};
   const applied = {};
   for (const f of SVC_ALLOWED) applied[f] = values[f] ?? null;
