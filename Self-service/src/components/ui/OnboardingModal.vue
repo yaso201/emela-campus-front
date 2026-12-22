@@ -88,7 +88,10 @@ const descriptions = [
   '',
   'Votre espace campus unifié pour suivre vos cours, consulter vos résultats et gérer vos démarches.',
   'Accédez facilement à votre planning, vos notes, et tous les services de la vie étudiante.',
-  'Une question ? Utilisez le bouton "Support" pour contacter nos équipes. Nous sommes là pour vous aider.',
+  // MANDAT-34 (D-ESPACE-ONBOARDING-SUPPORT-01) : l'entrée s'appelle « Support » dans le menu et « Aide » dans la barre
+  // basse du téléphone (`navItems.js`) ; ce n'est pas un bouton. U+202F avant « ? », U+00A0 dans les guillemets.
+  'Une question ? Ouvrez « Support » dans le menu, ou « Aide » sur téléphone, pour contacter nos '
+    + 'équipes. Nous sommes là pour vous aider.',
 ];
 </script>
 
