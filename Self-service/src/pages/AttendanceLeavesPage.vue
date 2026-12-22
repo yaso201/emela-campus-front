@@ -195,8 +195,9 @@ const OUVREURS = { declare: 'ouvrir-prevue', justify: 'ouvrir-justificatif' };
 
 async function rendreLeFocus(id, repli) {
   await nextTick();
-  const cible = document.getElementById(id);
-  (cible && !cible.disabled ? cible : document.getElementById(repli))?.focus();
+  // Le dernier recours : le message de l'acte, hors des listes, qu'un rechargement refusé ôte de la page.
+  const cible = [id, repli, MESSAGE].map((x) => document.getElementById(x)).find((el) => el && !el.disabled);
+  cible?.focus();
 }
 
 function carteId(req) {
@@ -204,7 +205,9 @@ function carteId(req) {
 }
 
 // « Fermer », « Annuler », Échap : le panneau se referme, ce qui est tapé reste, et le focus revient à son bouton.
+// Pendant l'envoi, rien : la réponse (et son refus) se lit dans le panneau.
 function fermerPanneau() {
+  if (acting.value) return;
   const ferme = panel.value;
   panel.value = '';
   if (OUVREURS[ferme]) rendreLeFocus(OUVREURS[ferme], 'titre-demandes');
@@ -343,6 +346,7 @@ function startRefuse(item) {
 
 // D4 : « Annuler », Échap — le refus se referme, son motif reste, et le focus revient à « Refuser… ».
 function fermerRefus(item) {
+  if (acting.value) return;
   refusing.value = '';
   rendreLeFocus(`refuser-${item.name}`, MESSAGE);
 }

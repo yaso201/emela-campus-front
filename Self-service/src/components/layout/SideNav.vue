@@ -179,8 +179,9 @@ function close() {
       </router-link>
     </div>
 
-    <!-- Navigation -->
-    <nav class="px-3 flex-1" aria-label="Navigation principale">
+    <!-- Navigation — MANDAT-34 : elle défile, comme dans la surimpression ; le lien Espace gestion et le compte restent
+         à l'écran sur un portable de 768 px. -->
+    <nav class="px-3 flex-1 min-h-0 overflow-y-auto" aria-label="Navigation principale">
       <template v-for="item in visibleItems" :key="item.to">
       <div
         v-if="item.loading"

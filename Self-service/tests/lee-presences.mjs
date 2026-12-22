@@ -183,16 +183,21 @@ test('D-FRONT-ACCEPTATION-INCOMPLETE-VERTE-01 : un seul bloc de message, vert sa
 
 // ── D-PRESENCE-FOCUS-APRES-ACTE-01 — le repli du focus ───────────────────────────────────────────────────────────
 
-test('D3, D4 : le focus va à l’élément, s’il est là et disponible ; sinon au repli', async () => {
+test('D3, D4 : le focus va à l’élément, s’il est là et disponible ; sinon au repli ; en dernier, au message', async () => {
   const nextTick = async () => {};
+  const MESSAGE = 'message-de-l-acte';
   const cas = [
-    [{ cible: false, repli: false }, ['cible']],
+    [{ cible: false, repli: false, [MESSAGE]: false }, ['cible']],
     [{ cible: true, repli: false }, ['repli']],
     [{ repli: false }, ['repli']],
+    // un rechargement refusé ôte les listes (`mode` vide) : le message de l'acte reste
+    [{ cible: true, [MESSAGE]: false }, [MESSAGE]],
+    [{}, []],
   ];
   for (const [presents, attendu] of cas) {
     const { focus, document } = documentSimule(presents);
-    await fonctionDe(ABSENCES, 'rendreLeFocus', ['nextTick', 'document'])(nextTick, document)('cible', 'repli');
+    await fonctionDe(ABSENCES, 'rendreLeFocus', ['nextTick', 'document', 'MESSAGE'])(nextTick, document, MESSAGE)(
+      'cible', 'repli');
     assert.deepEqual(focus, attendu, JSON.stringify(presents));
   }
 });
@@ -309,8 +314,13 @@ test('D4 : refermé, le panneau rend le focus à SON bouton ; le texte tapé res
   for (const nom of ['declare', 'justify']) {
     const panel = ref(nom);
     const vus = [];
-    fonctionDe(ABSENCES, 'fermerPanneau', ['panel', 'OUVREURS', 'rendreLeFocus'])(
-      panel, OUVREURS, (id, repli) => vus.push([id, repli]))();
+    const fermer = (acting) => fonctionDe(ABSENCES, 'fermerPanneau', ['panel', 'OUVREURS', 'rendreLeFocus', 'acting'])(
+      panel, OUVREURS, (id, repli) => vus.push([id, repli]), ref(acting))();
+    // pendant l'envoi, le panneau reste : sa réponse (et son refus) s'y lira
+    fermer(nom);
+    assert.equal(panel.value, nom, 'le panneau se ferme pendant l’envoi');
+    assert.deepEqual(vus, []);
+    fermer('');
     assert.equal(panel.value, '');
     assert.deepEqual(vus, [[OUVREURS[nom], 'titre-demandes']]);
   }
@@ -335,8 +345,11 @@ test('D4 : « Refuser… » se ferme par Échap et « Annuler », rend le focus 
 
   const refusing = ref('AJ-2');
   const vus = [];
-  fonctionDe(ABSENCES, 'fermerRefus', ['refusing', 'rendreLeFocus', 'MESSAGE'])(
-    refusing, (id, repli) => vus.push([id, repli]), 'message-de-l-acte')({ name: 'AJ-2' });
+  const fermer = (acting) => fonctionDe(ABSENCES, 'fermerRefus', ['refusing', 'rendreLeFocus', 'MESSAGE', 'acting'])(
+    refusing, (id, repli) => vus.push([id, repli]), 'message-de-l-acte', ref(acting))({ name: 'AJ-2' });
+  fermer('refuse:AJ-2');
+  assert.equal(refusing.value, 'AJ-2', 'le refus se ferme pendant l’envoi');
+  fermer('');
   assert.equal(refusing.value, '');
   assert.deepEqual(vus, [['refuser-AJ-2', 'message-de-l-acte']]);
 

@@ -72,6 +72,9 @@ test('D-ESPACE-LIEN-DESK-DESKTOP-01 : le menu de bureau a le lien « Espace gest
   const liens = (aside) => elements(aside).filter((el) => el.tag === 'a' && attribut(el, 'href') === '/app');
   assert.equal(liens(BUREAU).length, 1, 'le menu de bureau n’a pas le lien');
   assert.equal(liens(SURIMPRESSION).length, 1, 'la surimpression a perdu le lien');
+  // le menu de bureau (h-screen, collant) défile : le lien ajouté ne repousse pas le compte hors de l'écran
+  const nav = elements(BUREAU).find((el) => el.tag === 'nav');
+  assert.match(attribut(nav, 'class') || '', /(?=.*\bmin-h-0\b)(?=.*\boverflow-y-auto\b)/, 'le menu de bureau ne défile pas');
   for (const [nom, aside] of [['bureau', BUREAU], ['surimpression', SURIMPRESSION]]) {
     const lien = liens(aside)[0];
     // la même condition : le conteneur le plus proche du lien n'existe que pour un compte qui ouvre le Desk
