@@ -32,17 +32,23 @@ function actions(s) {
 }
 const ue = (validation_status, is_shared_in = null) => ({ validation_status, is_shared_in });
 
-test('C1 : l\'état d\'un semestre se lit sur ses UE PROPRES — unanime, mixte, vide ; renvoyable s\'il y a du « Proposé »', () => {
+// Chaque transition du serveur prend SON sous-ensemble du semestre (`_maquette_items`) : `propose_maquette` les
+// « Brouillon », `validate_maquette` et le renvoi les « Proposé » (relecture G4 des lots B et C, constat 1 : un
+// semestre mixte cachait « Proposer » et « Valider »).
+test('C1 : l\'état d\'un semestre se lit sur ses UE PROPRES ; chaque transition s\'offre sur son sous-ensemble', () => {
   assert.equal(typeof ST.etatDesUes, 'function', 'etatDesUes manque');
-  assert.deepEqual(ST.etatDesUes([ue('Brouillon'), ue('Brouillon')]), { state: 'brouillon', renvoyable: false });
-  assert.deepEqual(ST.etatDesUes([ue('Proposé'), ue('Proposé')]), { state: 'propose', renvoyable: true });
-  assert.deepEqual(ST.etatDesUes([ue('Validé')]), { state: 'valide', renvoyable: false },
+  const e = (ues) => { const { state, proposable, validable, renvoyable } = ST.etatDesUes(ues); return { state, proposable, validable, renvoyable }; };
+  assert.deepEqual(e([ue('Brouillon'), ue('Brouillon')]), { state: 'brouillon', proposable: true, validable: false, renvoyable: false });
+  assert.deepEqual(e([ue('Proposé'), ue('Proposé')]), { state: 'propose', proposable: false, validable: true, renvoyable: true });
+  assert.deepEqual(e([ue('Validé')]), { state: 'valide', proposable: false, validable: false, renvoyable: false },
     'un semestre validé n\'est pas renvoyable : le serveur refuse le renvoi');
-  assert.deepEqual(ST.etatDesUes([ue('Validé'), ue('Proposé')]), { state: 'mixte', renvoyable: true });
-  assert.deepEqual(ST.etatDesUes([]), { state: 'vide', renvoyable: false });
-  assert.deepEqual(ST.etatDesUes([ue('Proposé', 'LIC-ECO')]), { state: 'vide', renvoyable: false },
+  assert.deepEqual(e([ue('Validé'), ue('Brouillon')]), { state: 'mixte', proposable: true, validable: false, renvoyable: false },
+    'une UE modifiée dans un semestre validé repasse au brouillon : elle doit pouvoir être reproposée');
+  assert.deepEqual(e([ue('Validé'), ue('Proposé')]), { state: 'mixte', proposable: false, validable: true, renvoyable: true });
+  assert.deepEqual(e([]), { state: 'vide', proposable: false, validable: false, renvoyable: false });
+  assert.deepEqual(e([ue('Proposé', 'LIC-ECO')]), { state: 'vide', proposable: false, validable: false, renvoyable: false },
     'une UE partagée appartient à l\'autre filière');
-  assert.deepEqual(ST.etatDesUes([ue('Brouillon'), ue('Validé', 'LIC-ECO')]), { state: 'brouillon', renvoyable: false });
+  assert.deepEqual(e([ue('Brouillon'), ue('Validé', 'LIC-ECO')]), { state: 'brouillon', proposable: true, validable: false, renvoyable: false });
 });
 
 test('C1 : etatDuSemestre rend l\'état du semestre de travail — null sans semestre ou hors de l\'arbre', () => {
@@ -69,8 +75,8 @@ test('C1 (Q-33-6) : la barre de maquette lit le SEMESTRE, plus l\'agrégat de la
   const a = actions(s);
   assert.ok(a, 'la barre d\'actions est introuvable');
   assert.doesNotMatch(a, /maquetteState/, 'la barre lit encore l\'état agrégé de la filière');
-  assert.match(a, /key:\s*'propose'[^}]*semestre\.value\?\.state\s*===\s*'brouillon'/, '« Proposer » ne suit pas le semestre');
-  assert.match(a, /key:\s*'validate'[^}]*semestre\.value\?\.state\s*===\s*'propose'/, '« Valider » ne suit pas le semestre');
+  assert.match(a, /key:\s*'propose'[^}]*!!semestre\.value\?\.proposable/, '« Proposer » ne suit pas le semestre');
+  assert.match(a, /key:\s*'validate'[^}]*!!semestre\.value\?\.validable/, '« Valider » ne suit pas le semestre');
   assert.match(a, /key:\s*'draft'[^}]*semestre\.value\?\.renvoyable/, '« Renvoyer au brouillon… » s\'offre sur une maquette validée');
   assert.match(s, /etatDuSemestre\(tree\.data\.value,\s*params\.value\.term\)/, 'le semestre n\'est pas celui du contexte');
 });

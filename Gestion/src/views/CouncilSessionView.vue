@@ -205,8 +205,15 @@ const busy = ref(false);
 // MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture de la séance.
 const { jouer } = useActe(busy);
 const contexteCourant = () => ({ academic_year: params.value.academic_year, term: params.value.term });
-/** MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : la séance montrée est-elle celle de l'année et du semestre du contexte ? */
-const seanceDuContexte = computed(() => memeContexte(res.dataParams.value, contexteCourant()));
+/**
+ * MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : la séance montrée est-elle celle de l'année et du semestre du contexte ?
+ * Relecture G4 du lot D (constat haut) : les paramètres envoyés ne suffisent pas — une séance se relit par son NOM
+ * (`get_cps_session`), quel que soit le semestre envoyé ; « Réessayer » sous un semestre neuf relisait la séance
+ * d'avant, et la garde la disait du contexte. La séance lue porte son semestre (`academic_term`) : il doit être celui
+ * du contexte.
+ */
+const seanceDuContexte = computed(() => memeContexte(res.dataParams.value, contexteCourant())
+  && !!res.data.value && res.data.value.academic_term === params.value.term);
 const actError = ref('');
 const attendance = reactive({});
 
@@ -271,7 +278,13 @@ watch(() => [data.value.name, data.value.agenda], ([name, rows]) => {
   for (const a of rows) if (!attendance[a.student]) attendance[a.student] = { presence: a.presence || '', notes: '' };
 }, { immediate: true });
 
-function select(student) { selectedId.value = student; res.load({ ...params.value, name: data.value.name, student }); }
+// MANDAT-33 (relecture G4 du lot D) : un sujet ne se choisit que dans la séance du contexte — sinon, son nom
+// relirait la séance d'un autre semestre sous celui-ci.
+function select(student) {
+  if (!seanceDuContexte.value) { loadForContext(); return; }
+  selectedId.value = student;
+  res.load({ ...params.value, name: data.value.name, student });
+}
 /**
  * MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : la relecture d'un acte vise le contexte d'APRÈS l'acte. Avant : un acte
  * en vol, puis un changement de semestre ; la relecture de l'acte relisait la séance d'avant par son nom, la lecture du
@@ -282,10 +295,17 @@ async function act(fn) {
   actError.value = '';
   if (!seanceDuContexte.value) return;
   const avant = contexteCourant();
+  const seance = data.value.name;
   try {
+    // Relecture G4 du lot D : la séance de l'acte n'est relue par son nom que si le contexte n'a pas bougé ET qu'elle
+    // est encore la séance montrée ; sinon, la séance du semestre courant (un aller-retour de contexte pendant l'acte
+    // laissait une autre séance à l'écran, relue par SON nom sous ce semestre).
     await jouer(async () => { await fn(); confirming.value = ''; },
-      () => (memeContexte(avant, contexteCourant()) ? reload() : loadForContext()));
-  } catch (e) { actError.value = e.message || 'Acte refusé.'; }
+      () => (memeContexte(avant, contexteCourant()) && data.value.name === seance ? reload() : loadForContext()));
+  } catch (e) {
+    // Relecture G4 du lot D (constat 3) : le refus d'un acte sur un autre semestre ne se dit pas sous celui-ci.
+    if (memeContexte(avant, contexteCourant())) actError.value = e.message || 'Acte refusé.';
+  }
 }
 function convoke() {
   const name = data.value.name;
@@ -301,14 +321,18 @@ function hold() {
   }));
   act(() => closeCouncilSession({ name, attendance: presences }));
 }
+// MANDAT-33 (relecture G4 du lot D, constat haut) : la relecture (« Réessayer », après un acte) ne passe le nom de la
+// séance montrée que si elle est celle du contexte ; sinon, la séance du semestre courant.
 function reload() {
   if (!params.value.term) return undefined;
+  if (!seanceDuContexte.value) return loadForContext();
   return res.load({ ...params.value, name: data.value.name || undefined, student: selectedId.value || undefined });
 }
 // Revue adversariale MANDAT-12 (M8) : un CHANGEMENT DE CONTEXTE relit la séance du nouveau semestre — sans le nom
-// de la séance affichée (qui appartient à l'ancien), et sans sujet choisi. MANDAT-33 : jamais sans semestre.
+// de la séance affichée (qui appartient à l'ancien), et sans sujet choisi. MANDAT-33 : jamais sans semestre ; le
+// refus d'un acte sur l'autre semestre se ferme (relecture G4 du lot D, constat 3).
 function loadForContext() {
-  selectedId.value = null; confirming.value = '';
+  selectedId.value = null; confirming.value = ''; actError.value = '';
   if (!params.value.term) return undefined;
   return res.load({ ...params.value });
 }

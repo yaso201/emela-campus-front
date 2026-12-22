@@ -142,16 +142,27 @@ function adaptTree(d) {
 /**
  * MANDAT-33 (C1, D-MAQUETTE-RENVOI-VALIDE-01) : l'état d'un semestre, d'après ses UE PROPRES — une UE partagée
  * (`is_shared_in`) appartient à une autre filière, qui la propose et la valide. `state` : un seul état s'il est
- * unanime, « mixte » sinon, « vide » sans UE propre ; `renvoyable` : une UE au moins est « Proposé » (le renvoi au
- * brouillon ne déplace que celles-là : sur une maquette validée, le serveur le refuse). Borne (T11) : l'arbre ne porte
- * pas le statut des modules MHC ni des parcours, que les transitions déplacent aussi.
+ * unanime, « mixte » sinon, « vide » sans UE propre. Chaque transition du serveur prend SON sous-ensemble du semestre
+ * (`_maquette_items`) : `propose_maquette` les « Brouillon », `validate_maquette` et le renvoi les « Proposé ». D'où
+ * `proposable` (une UE au moins en brouillon), `validable` et `renvoyable` (une UE au moins proposée) : une UE
+ * modifiée dans un semestre validé repasse seule au brouillon (règle Q2 du contrôleur), et doit pouvoir être reproposée
+ * (relecture G4 des lots B et C, constat 1). `trace` : la première trace de proposition des UE propres, pour le
+ * cartouche du semestre. Borne (T11) : l'arbre ne porte pas le statut des modules MHC ni des parcours, que les
+ * transitions déplacent aussi.
  */
 export function etatDesUes(ues) {
-  const statuses = new Set((ues || []).filter((u) => !u.is_shared_in)
-    .map((u) => UE_STATUS[u.validation_status] || 'brouillon'));
+  const propres = (ues || []).filter((u) => !u.is_shared_in);
+  const statuses = new Set(propres.map((u) => UE_STATUS[u.validation_status] || 'brouillon'));
   const state = statuses.size === 0 ? 'vide'
     : statuses.size === 1 ? [...statuses][0] : 'mixte';
-  return { state, renvoyable: statuses.has('propose') };
+  const trace = propres.find((u) => u.proposed_by_name || u.proposed_by) || null;
+  return {
+    state,
+    proposable: statuses.has('brouillon'),
+    validable: statuses.has('propose'),
+    renvoyable: statuses.has('propose'),
+    trace: trace ? { proposed_by: trace.proposed_by_name || trace.proposed_by, proposed_on: trace.proposed_on || null } : null,
+  };
 }
 
 /** MANDAT-33 (C1) : l'état du semestre `term` dans l'arbre lu — `null` sans semestre, ou s'il n'est pas dans l'arbre. */

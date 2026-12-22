@@ -27,8 +27,8 @@
 
     <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" />
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
-    <StateBanner v-if="lectureLigne" variant="info" lead="Lecture de la ligne…"
-                 text="Le formulaire s'ouvre sur la version enregistrée de la ligne." />
+    <!-- Relecture G4, A2 et A4 : une région d'annonce toujours montée — insérée avec son texte, elle se taisait. -->
+    <p class="sr-only" role="status">{{ lectureLigne && !formOpen ? 'Lecture de la ligne…' : '' }}</p>
 
     <!-- Rapport de masse (proposition, reconduction) — ligne à ligne, échec motivé. -->
     <div v-if="report" class="mb-4">
@@ -39,11 +39,13 @@
       <button type="button" class="ln-btn-secondary mt-2" @click="report = null">Fermer le rapport</button>
     </div>
 
-    <!-- MANDAT-33 (C3, C4) : `:key` — une relecture de la ligne (« Relire ») repart des valeurs relues. -->
-    <ServiceLineForm v-if="formOpen" :key="formKey" :line="editLine" :options="formOptions"
-                     :busy="busy" :error="formError"
+    <!-- MANDAT-33 (C3, C4) : une lecture neuve de la ligne (« Relire », « Ouvrir la ligne existante ») fait repartir
+         le formulaire, qui reste monté, des valeurs lues, et le dit (relecture G4, A1 et D2). -->
+    <ServiceLineForm v-if="formOpen" :line="editLine" :options="formOptions"
+                     :busy="busy" :error="formError" :relecture="!!lectureLigne" :note="noteLecture"
                      @cancel="closeForm" @submit="submitLine"
-                     @relire="ouvrirLigne(editLine.id)" @ouvrir="ouvrirLigne" />
+                     @relire="ouvrirLigne(formError && formError.relireId, 'Version enregistrée relue : refaites votre modification.')"
+                     @ouvrir="(id) => ouvrirLigne(id, 'La ligne existante est ouverte : modifiez-la plutôt que d’en ajouter une seconde.')" />
 
     <StateBanner variant="info" lead="Un module se partage.">
       Le cours magistral à l'un, les travaux dirigés à l'autre : plusieurs lignes par module sont la
@@ -152,6 +154,9 @@
                               class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700"
                               aria-label="Modifier la ligne" :disabled="busy || !!lectureLigne"
                               @click="ouvrirLigne(line.id)">Modifier</button>
+                      <!-- Relecture G4, D4 : l'avancement se dit au bouton cliqué, pas en haut de page. -->
+                      <span v-if="lectureLigne === line.id && !formOpen" aria-hidden="true"
+                            class="self-center text-caption text-ln-gray-600">Lecture…</span>
                       <!-- MANDAT-12 (M7) : une ligne Brouillon erronée sort par la suppression — la seule. -->
                       <button type="button"
                               class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700"
@@ -382,13 +387,18 @@ const report = ref(null);
 const reportTitle = ref('');
 const formOpen = ref(false);
 const editLine = ref(null);
-// MANDAT-33 (C4) : le refus de l'enregistrement, dit DANS le formulaire ({ message, version, existante }).
+// MANDAT-33 (C4) : le refus de l'enregistrement, dit DANS le formulaire ({ message, lead?, version, relireId,
+// existante }). `relireId` : la ligne que « Relire » relit — celle du 409, ou celle dont la lecture a échoué.
 const formError = ref(null);
-// MANDAT-33 (C3) : chaque lecture neuve de la ligne remonte le formulaire (ses champs partent de cette lecture).
-const formKey = ref(0);
-// MANDAT-33 (C3) : la ligne est en lecture (« Modifier », « Relire », « Ouvrir la ligne existante »).
-const lectureLigne = ref(false);
+// MANDAT-33 (relecture G4, D2) : ce que le formulaire dit après une lecture neuve (« Relire », « Ouvrir la ligne
+// existante ») — ses champs repartent de la version enregistrée, la saisie d'avant est perdue : il le dit.
+const noteLecture = ref('');
+// MANDAT-33 (C3) : la ligne en lecture (son identifiant), pour « Modifier », « Relire », « Ouvrir la ligne existante ».
+const lectureLigne = ref(null);
 let lectureSeq = 0;
+/** MANDAT-33 (relecture G4, constat 7) : un autre geste (ajouter, fermer, enregistrer) abandonne la lecture en cours —
+ * revenue après lui, elle rouvrait le formulaire sur la ligne lue, par-dessus la saisie. */
+function oublierLecture() { lectureSeq += 1; lectureLigne.value = null; }
 
 // Options des listes du formulaire — LUES du plan (aucun identifiant inventé).
 const formOptions = computed(() => {
@@ -409,9 +419,13 @@ function notBuilt(what) {
 function addLine() {
   pending.value = ''; actError.value = '';
   if (!planDuContexte.value) return;
-  editLine.value = null; formError.value = null; formKey.value += 1; formOpen.value = true;
+  oublierLecture();
+  editLine.value = null; formError.value = null; noteLecture.value = ''; formOpen.value = true;
 }
-function closeForm() { formOpen.value = false; editLine.value = null; formError.value = null; }
+function closeForm() {
+  oublierLecture();
+  formOpen.value = false; editLine.value = null; formError.value = null; noteLecture.value = '';
+}
 
 /**
  * MANDAT-33 (C3, Q-33-2) : « Modifier » ouvre la ligne LUE par `list_service_lines` — avec sa version (`modified`),
@@ -419,11 +433,11 @@ function closeForm() { formOpen.value = false; editLine.value = null; formError.
  * changée ailleurs entre-temps était écrasée sans un mot. Sert aussi « Relire » (après un 409) et « Ouvrir la ligne
  * existante » (après un 417). Une lecture dépassée (contexte changé, autre ligne ouverte) est ignorée.
  */
-async function ouvrirLigne(id) {
+async function ouvrirLigne(id, note = '') {
   pending.value = ''; actError.value = '';
   if (!planDuContexte.value || !id) return;
   const seq = ++lectureSeq;
-  lectureLigne.value = true;
+  lectureLigne.value = id;
   try {
     const ligne = await getServiceLine({ name: id, program: program.value, academic_year: params.value.academic_year });
     if (seq !== lectureSeq) return;
@@ -435,19 +449,22 @@ async function ouvrirLigne(id) {
       loadAll();
       return;
     }
-    editLine.value = ligne; formError.value = null; formKey.value += 1; formOpen.value = true;
+    // Le formulaire reste monté (relecture G4, A1 : le remonter perdait le retour du focus) ; il repart de la ligne lue.
+    editLine.value = ligne; formError.value = null; noteLecture.value = note; formOpen.value = true;
   } catch (e) {
     if (seq !== lectureSeq) return;
-    const phrase = e.message || "La ligne n'a pas pu être relue.";
-    if (formOpen.value) formError.value = { message: phrase, version: true };
+    const phrase = e.message || "La ligne n'a pas pu être lue.";
+    // Relecture G4, constat 4 : « Relire » relit CETTE ligne (pas la ligne ouverte), sous une phrase de lecture.
+    if (formOpen.value) formError.value = { message: phrase, lead: 'Lecture impossible.', version: true, relireId: id };
     else actError.value = phrase;
   } finally {
-    if (seq === lectureSeq) lectureLigne.value = false;
+    if (seq === lectureSeq) lectureLigne.value = null;
   }
 }
 
 async function submitLine(values) {
-  actError.value = ''; formError.value = null;
+  actError.value = ''; formError.value = null; noteLecture.value = '';
+  oublierLecture();
   if (!planDuContexte.value) return;
   const ligne = editLine.value;
   const payload = { ...values, program: program.value, academic_year: params.value.academic_year };
@@ -461,10 +478,15 @@ async function submitLine(values) {
     // MANDAT-33 (contrat de MANDAT-35) : 409, la ligne a changé depuis sa lecture → « Relire » ; 417 sur une clé que
     // porte déjà une ligne du plan lu → « Ouvrir la ligne existante » (Q-33-8). La phrase est celle du serveur.
     const existante = e && e.status === 417 ? ligneEnDouble(groups.value, values, ligne && ligne.id) : null;
+    // Relecture G4, constat 3 : la ligne existante ne s'ouvre que si elle se modifie encore (Brouillon) ; proposée
+    // ou validée, la phrase le dit — l'ouvrir fermait le formulaire, et sa saisie, sur « proposée entre-temps ».
+    const ouvrable = !!existante && existante.status === 'brouillon';
     const refus = {
-      message: e.message || 'Enregistrement refusé.',
+      message: (e.message || 'Enregistrement refusé.') + (existante && !ouvrable
+        ? ' La ligne existante est déjà proposée ou validée : elle ne se modifie plus ici.' : ''),
       version: !!ligne && versionPerimee(e),
-      existante: existante ? { id: existante.id } : null,
+      relireId: ligne ? ligne.id : null,
+      existante: ouvrable ? { id: existante.id } : null,
     };
     if (formOpen.value) formError.value = refus;
     else actError.value = refus.message;
@@ -517,7 +539,6 @@ onMounted(async () => {
 // MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : un changement de contexte ou de filière ferme ce qui visait l'autre
 // plan — le formulaire, la confirmation de suppression, le rapport, une lecture de ligne en cours.
 watch([params, program], () => {
-  lectureSeq += 1; lectureLigne.value = false;
   closeForm(); deleteTarget.value = null; report.value = null;
   loadAll();
 });

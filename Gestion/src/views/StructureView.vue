@@ -213,16 +213,16 @@
       </ObjectPanel>
     </div>
 
-    <!-- MANDAT-33 (C2) : `:key` — une relecture du module (« Relire ») repart des valeurs relues. -->
+    <!-- MANDAT-33 (C2) : `:key` — chaque ouverture monte un formulaire neuf ; « Relire » le garde monté (A1). -->
     <ModuleForm v-if="moduleForm" :key="moduleFormKey" :ue-label="selectedUe?.label || ''" :initial="moduleForm.initial"
-                :error="moduleError" :busy="busy" :perimee="modulePerime" :relecture="relectureModule"
+                :error="moduleError" :busy="busy" :perimee="modulePerime" :relecture="relectureModule" :relu="moduleRelu"
                 @cancel="moduleForm = null" @submit="submitModule" @relire="relireModule" />
 
     <!-- Renvoi au brouillon : un acte à motif, jamais un champ en bas de page -->
     <div v-if="reasonOpen" class="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/30 p-6">
       <ReasonStep class="w-full max-w-2xl" name="maquette-draft"
-                  title="Renvoyer la maquette au brouillon"
-                  subtitle="La maquette redevient modifiable. Les unités déjà servies en aval conservent leur verrou : un renvoi au brouillon ne déverrouille pas un code que des notes utilisent."
+                  :title="'Renvoyer le semestre ' + termLabel + ' au brouillon'"
+                  subtitle="Les unités proposées de ce semestre redeviennent modifiables ; les unités validées ne bougent pas. Les unités déjà servies en aval conservent leur verrou : un renvoi au brouillon ne déverrouille pas un code que des notes utilisent."
                   reason-label="Catégorie du motif"
                   :reason-groups="draftReasons"
                   detail-label="Précision"
@@ -429,26 +429,43 @@ const semestre = computed(() => (arbreDuContexte.value ? etatDuSemestre(tree.dat
  * libellé saisi sur la précédente, pendant la lecture de la nouvelle.) */
 const detailDuChoix = computed(() => memeContexte(detail.dataParams.value, { ue: selectedUeId.value }));
 
-/** Règle 3 : l'action n'est pas rendue. Aucun grisé, aucune fuite. MANDAT-33 : tenue par le drapeau de l'acte. */
+/**
+ * Règle 3 : l'action n'est pas rendue. Aucun grisé, aucune fuite. MANDAT-33 : tenue par le drapeau de l'acte. Chaque
+ * transition s'offre sur SON sous-ensemble du semestre (relecture G4, constat 1) : un semestre mixte — une UE modifiée
+ * dans un semestre validé repasse seule au brouillon — offre « Proposer » pour celle-là.
+ */
 const actions = computed(() => [
   { key: 'propose', label: 'Proposer à la validation', kind: 'primary', disabled: busy.value,
-    visible: can('write:structure') && semestre.value?.state === 'brouillon' },
+    visible: can('write:structure') && !!semestre.value?.proposable },
   { key: 'validate', label: 'Valider la maquette', kind: 'primary', disabled: busy.value,
-    visible: can('validate:structure') && semestre.value?.state === 'propose' },
+    visible: can('validate:structure') && !!semestre.value?.validable },
   // Q-33-6 : le renvoi ne déplace que le « Proposé » — sur un semestre validé, le serveur le refuse.
   { key: 'draft', label: 'Renvoyer au brouillon…', kind: 'secondary', disabled: busy.value,
     visible: can('validate:structure') && !!semestre.value?.renvoyable },
 ]);
-const attribution = computed(() =>
-  maquette.value.proposed_by
-    ? 'Proposée le ' + maquette.value.proposed_on + ' par <b class="font-semibold text-ln-gray-900">' + maquette.value.proposed_by + '</b>'
-    // F3-FORMES arb.4 : l'existant n'est JAMAIS reconstitué — l'écran le dit,
-    // plutôt qu'un vide qui ressemblerait à un oubli.
-    : (maquetteState.value !== 'brouillon' ? 'Cycle antérieur à la trace — non tracé.' : ''));
-const actionHint = computed(() =>
-  maquetteState.value === 'valide'
+/**
+ * MANDAT-33 (relecture G4, D1) : la barre agit sur le semestre de travail, pas sur l'unité ouverte — la trace et la
+ * phrase le nomment. Sans semestre lu, la trace de l'année (comme avant).
+ */
+const attribution = computed(() => {
+  const s = semestre.value;
+  const t = s ? s.trace : maquette.value;
+  if (t && t.proposed_by) {
+    return 'Proposée le ' + t.proposed_on + ' par <b class="font-semibold text-ln-gray-900">' + t.proposed_by + '</b>';
+  }
+  // F3-FORMES arb.4 : l'existant n'est JAMAIS reconstitué — l'écran le dit,
+  // plutôt qu'un vide qui ressemblerait à un oubli.
+  const etat = s ? s.state : maquetteState.value;
+  return etat !== 'brouillon' && etat !== 'vide' ? 'Cycle antérieur à la trace — non tracé.' : '';
+});
+const actionHint = computed(() => {
+  const portee = semestre.value && actions.value.some((a) => a.visible)
+    ? 'Ces actes portent sur tout le semestre de travail (' + termLabel.value + '), pas sur la seule unité ouverte. '
+    : '';
+  return portee + (maquetteState.value === 'valide'
     ? 'Une maquette validée sert de référence aux inscriptions, à la répartition et au planning.'
     : '');
+});
 
 const draftReasons = [{
   key: 'main',
@@ -511,7 +528,7 @@ async function save() {
   const envoi = { ue, values: { ue_name: form.label } };
   try {
     // La relecture porte aussi le détail : sans elle, le formulaire restait « modifié » après l'enregistrement.
-    await jouer(() => updateUe(envoi), () => Promise.all([loadTree(), detail.load({ ue })]));
+    await jouer(() => updateUe(envoi), () => Promise.all([loadTree(), relireUe(ue)]));
   } catch (e) { actError.value = e.message || 'Enregistrement refusé.'; }
 }
 
@@ -519,7 +536,7 @@ async function act(key) {
   if (key === 'draft') { if (semestre.value?.renvoyable) reasonOpen.value = true; return; }
   actError.value = ''; pending.value = '';
   const s = semestre.value;
-  if (!s || (key === 'propose' && s.state !== 'brouillon') || (key === 'validate' && s.state !== 'propose')) return;
+  if (!s || (key === 'propose' && !s.proposable) || (key === 'validate' && !s.validable)) return;
   const base = { program: program.value, academic_term: params.value.term };
   try {
     await jouer(async () => {
@@ -560,9 +577,12 @@ watch([params, program], () => {
   catalogueOpen.value = false; detachTarget.value = null;
   loadTree();
 });
+// MANDAT-33 (relecture G4, D1) : l'unité ouverte d'office est la première du semestre de travail, celui que la barre
+// vise — la première de l'année pouvait être d'un autre semestre, sous « Proposer » qui propose celui du contexte.
 watch(() => tree.data.value, (d) => {
   if (d?.nodes?.length && !selectedId.value) {
-    selectedId.value = (d.nodes.find((n) => n.level === 2) || d.nodes[0]).id;
+    const ues = d.nodes.filter((n) => n.level === 2);
+    selectedId.value = (ues.find((n) => n.parent === params.value.term) || ues[0] || d.nodes[0]).id;
   }
 });
 // On observe l'unité PORTEUSE, pas le nœud cliqué : passer d'un module à l'autre
@@ -582,16 +602,25 @@ const catalogueState = catalogueRes.state;
 const detachTarget = ref(null);
 const moduleForm = ref(null);
 const moduleError = ref('');
-// MANDAT-33 (C2) : le refus est une version périmée (409) ; une relecture du module est en cours ; chaque lecture
-// neuve remonte le formulaire.
+// MANDAT-33 (C2) : le refus est une version périmée (409) ; une relecture du module est en cours ; chaque ouverture
+// monte un formulaire neuf. Relecture G4 (A1, D2) : « Relire » ne le remonte plus (le focus perdait son retour) ; le
+// formulaire repart des valeurs relues et le dit (`moduleRelu`).
 const modulePerime = ref(false);
 const relectureModule = ref(false);
+const moduleRelu = ref(false);
 const moduleFormKey = ref(0);
 // MANDAT-33 (C2) : la version que `update_module` a rendue, par module — un second enregistrement, avant ou sans la
 // relecture du détail, part de celle-ci (la plus récente des deux), pas d'une version que le serveur a déjà dépassée.
 const versionsRendues = reactive({});
 const versionLaPlusRecente = (m) => [m.modified, versionsRendues[m.id]].filter(Boolean).sort().pop();
 function openCatalogue() { catalogueOpen.value = true; catalogueRes.load({ ue: selectedUeId.value }); }
+/**
+ * MANDAT-33 (relecture G4, constat 2) : la relecture d'un acte ne relit l'unité de l'acte que si elle est ENCORE
+ * l'unité choisie. Sinon, lancée après la lecture de la nouvelle, elle gagnait la garde de séquence : le panneau de B
+ * montrait les modules et le libellé de A (et « Retirer… » se taisait).
+ */
+const relireUe = (ue) => (selectedUeId.value === ue ? detail.load({ ue }) : undefined);
+const relireCatalogue = (ue) => (selectedUeId.value === ue && catalogueOpen.value ? catalogueRes.load({ ue }) : undefined);
 async function moduleAct(fn, after) {
   actError.value = '';
   try { await jouer(fn, after); }
@@ -601,21 +630,21 @@ function attach(m) {
   const ue = selectedUeId.value;
   if (!ue) return;
   moduleAct(() => attachModuleToUe({ ue, course: m.course }),
-    () => Promise.all([catalogueRes.load({ ue }), detail.load({ ue })]));
+    () => Promise.all([relireCatalogue(ue), relireUe(ue)]));
 }
 function detach(m) {
   const ue = selectedUeId.value;
   if (!ue || !detailDuChoix.value) return;
   moduleAct(async () => { await detachModuleFromUe({ ue, course: m.id }); detachTarget.value = null; },
-    () => detail.load({ ue }));
+    () => relireUe(ue));
 }
 function openModule(m) {
-  moduleError.value = ''; modulePerime.value = false;
+  moduleError.value = ''; modulePerime.value = false; moduleRelu.value = false;
   moduleForm.value = { initial: m ? { ...m, modified: versionLaPlusRecente(m) } : null };
   moduleFormKey.value += 1;
 }
 async function submitModule(values) {
-  moduleError.value = ''; modulePerime.value = false;
+  moduleError.value = ''; modulePerime.value = false; moduleRelu.value = false;
   const m = moduleForm.value && moduleForm.value.initial;
   const ue = selectedUeId.value;
   if (!m && !ue) return;
@@ -629,7 +658,7 @@ async function submitModule(values) {
         await createModule({ course_name: values.course_name, ue, values });
       }
       moduleForm.value = null;
-    }, () => (ue ? detail.load({ ue }) : undefined));
+    }, () => (ue ? relireUe(ue) : undefined));
   } catch (e) {
     moduleError.value = e.message || 'Enregistrement refusé.';
     modulePerime.value = !!m && versionPerimee(e);
@@ -645,7 +674,7 @@ async function relireModule() {
     if (!moduleForm.value || !moduleForm.value.initial || moduleForm.value.initial.id !== m.id) return;
     moduleError.value = ''; modulePerime.value = false;
     moduleForm.value = { initial: lu };
-    moduleFormKey.value += 1;
+    moduleRelu.value = true;
   } catch (e) {
     moduleError.value = e.message || "Le module n'a pas pu être relu.";
     modulePerime.value = true;

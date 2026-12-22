@@ -190,7 +190,9 @@ function s17Session(p = {}) {
   const convokeState = status !== 'Brouillon' ? [false, 'La séance est déjà convoquée.']
     : isEm ? [true, null] : [false, 'La convocation appartient à l’Education Manager.'];
   return {
-    name: 'PCS-2026-0003', status, academic_term: '2026-2027 (S1)', session_date: date,
+    // MANDAT-33 : la séance porte le semestre du contexte, comme au serveur (l'écran compare la séance LUE au contexte).
+    name: 'PCS-2026-0003', status, academic_term: (F.academicContext.current && F.academicContext.current.term) || 'T-1',
+    session_date: date,
     members: [], examined: [], convoked_on: convokedOn || '', held_on: status === 'Tenue' ? date : '',
     date, convoked: status === 'Brouillon' ? 0 : rows.length,
     examined_count: status === 'Tenue' ? rows.length : 0, agenda, subject,

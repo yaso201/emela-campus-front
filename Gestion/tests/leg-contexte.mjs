@@ -190,10 +190,23 @@ test('D : un changement de contexte ferme ce qui visait l\'autre, et relit', () 
   assert.deepEqual(manque, []);
 });
 
-test('D : la séance relue après un acte est celle du contexte où l\'acte est parti', () => {
+// Relecture G4 du lot D (constat haut) : une séance se relit par son NOM, quel que soit le semestre envoyé. Les
+// paramètres envoyés ne prouvent donc rien : la garde compare le semestre de la séance LUE, et aucune relecture ne
+// passe le nom d'une séance hors du contexte (« Réessayer », choix d'un sujet, relecture d'un acte).
+test('D : la séance montrée est celle du contexte — par son propre semestre, pas par les paramètres envoyés', () => {
   const s = script('views/CouncilSessionView.vue');
-  assert.match(s, /memeContexte\(avant, contexteCourant\(\)\) \? reload\(\) : loadForContext\(\)/,
-    'après un acte, la relecture reprend la séance d\'avant sous un contexte neuf');
+  assert.match(s, /const seanceDuContexte = computed\(\(\) => memeContexte\(res\.dataParams\.value, contexteCourant\(\)\)\s*&& !!res\.data\.value && res\.data\.value\.academic_term === params\.value\.term\)/,
+    'la garde se fie aux paramètres envoyés : « Réessayer » sous un semestre neuf montrait la séance d\'avant, actes ouverts');
+  assert.match(corps(s, 'reload'), /if \(!seanceDuContexte\.value\) return loadForContext\(\);/,
+    'la relecture passe le nom d\'une séance hors du contexte');
+  assert.match(corps(s, 'select'), /if \(!seanceDuContexte\.value\) \{ loadForContext\(\); return; \}/,
+    'le choix d\'un sujet relit par son nom une séance hors du contexte');
+});
+
+test('D : la séance relue après un acte est celle du contexte d\'APRÈS l\'acte, et la même séance', () => {
+  const s = script('views/CouncilSessionView.vue');
+  assert.match(s, /memeContexte\(avant, contexteCourant\(\)\) && data\.value\.name === seance \? reload\(\) : loadForContext\(\)/,
+    'après un acte, la relecture reprend une séance par son nom sous un contexte qui a bougé');
 });
 
 test('D : un acte de dossier ne garde pas un semestre absent de la nouvelle liste', () => {
