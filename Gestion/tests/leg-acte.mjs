@@ -276,3 +276,63 @@ test('B : « Rejouer » dit la phrase juste — « Rien n\'a été modifié » p
   const s = script('views/EnrollmentView.vue');
   assert.match(s, /L’issue n’est pas connue|L'issue n'est pas connue/, 'aucune phrase pour une issue inconnue (panne, 5xx)');
 });
+
+// ── Q-33-12 (T23, VERDICT-MANDAT-33-PC2) : « + Affecter » sur un groupe sans enseignant ──────────────────────────
+/** Le chemin de la racine à l'élément visé (lui compris) : chaque pas avec son parent, ou null. */
+function chemin(node, vise, acc = []) {
+  for (const c of node.children || []) {
+    if (c.type !== 1) continue;
+    const suite = [...acc, { el: c, parent: node }];
+    if (vise(c)) return suite;
+    const r = chemin(c, vise, suite);
+    if (r) return r;
+  }
+  return null;
+}
+/** La directive conditionnelle d'un élément : [« if » | « else-if » | « else », expression], ou null. */
+function condition(el) {
+  const p = (el.props || []).find((x) => x.type === 7 && ['if', 'else-if', 'else'].includes(x.name));
+  return p ? [p.name, p.exp ? p.exp.content : 'true'] : null;
+}
+/** Une expression du gabarit évaluée sur une portée donnée (un nom absent vaut `undefined`). */
+function vaut(expr, portee) {
+  const s = new Proxy(portee, { has: () => true, get: (o, k) => (k === Symbol.unscopables ? undefined : o[k]) });
+  // eslint-disable-next-line no-new-func
+  return Boolean(new Function('s', `with (s) { return (${expr}); }`)(s));
+}
+/** Vrai si le chemin est rendu sous la portée : chaque `v-if`, et pour un `v-else-if` / `v-else`, les branches d'avant
+ *  de sa chaîne toutes fausses. */
+function rendu(pas, portee) {
+  for (const { el, parent } of pas) {
+    const c = condition(el);
+    if (!c) continue;
+    if (c[0] !== 'if') {
+      const freres = (parent.children || []).filter((x) => x.type === 1);
+      for (let i = freres.indexOf(el) - 1; i >= 0; i -= 1) {
+        const avant = condition(freres[i]);
+        if (!avant) break;
+        if (vaut(avant[1], portee)) return false;
+        if (avant[0] === 'if') break;
+      }
+    }
+    if (!vaut(c[1], portee)) return false;
+  }
+  return true;
+}
+
+test('Q-33-12 (T23) : « + Affecter » est offert à un groupe sans enseignant, sous l\'avertissement qui reste', () => {
+  const racine = gabarit('views/GroupsView.vue');
+  const affecter = chemin(racine, (el) => el.tag === 'button' && texte(el) === '+ Affecter');
+  const alerte = chemin(racine, (el) => el.tag === 'b' && texte(el).startsWith('Aucun enseignant n'));
+  assert.ok(affecter, '« + Affecter » absent du gabarit');
+  assert.ok(alerte, 'l\'avertissement « Aucun enseignant n\'est affecté à ce groupe » absent du gabarit');
+  const base = { selected: { name: 'GRP-1' }, detailState: 'ready', can: () => true, busy: false, confirm: null, assignOpen: false };
+  const vide = { ...base, instructors: [] };
+  const un = { ...base, instructors: [{ instructor: 'INS-1', instructor_name: 'Un enseignant' }] };
+  assert.ok(rendu(affecter, vide), 'groupe sans enseignant : « + Affecter » n\'est pas rendu — il n\'en recevra jamais');
+  assert.ok(rendu(alerte, vide), 'groupe sans enseignant : l\'avertissement n\'est plus dit');
+  assert.ok(rendu(affecter, un), 'groupe avec un enseignant : « + Affecter » n\'est plus rendu');
+  assert.ok(!rendu(alerte, un), 'groupe avec un enseignant : l\'avertissement est dit à tort');
+  assert.ok(!rendu(affecter, { ...vide, detailState: 'loading' }), '« + Affecter » rendu avant la lecture du détail');
+  assert.ok(!rendu(affecter, { ...vide, can: () => false }), '« + Affecter » rendu sans write:groups');
+});
