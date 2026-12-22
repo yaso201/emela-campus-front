@@ -92,7 +92,8 @@
               </td>
               <td :class="bodyTd" class="!text-left align-top text-caption text-ln-gray-500">
                 {{ p.granted_on }}
-                <span class="block">par {{ p.granted_by }}</span>
+                <!-- MANDAT-34 (D-LIBELLES-ROLES-NOM-01) : le nom de qui a attribué, le compte en repli. -->
+                <span class="block">par {{ p.granted_by_name || p.granted_by }}</span>
               </td>
             </tr>
           </tbody>
