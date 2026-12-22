@@ -502,15 +502,37 @@ function expressions(el) {
  *  test : jamais une entrée venue d'ailleurs. */
 function fonctionDeLaPage(nom, dependances = []) {
   const m = CORRECTIONS.scriptSetup.content.match(new RegExp(`\\nfunction ${nom}\\((\\w*)\\) \\{\\n([\\s\\S]*?)\\n\\}\\n`));
-  assert.ok(m, `${nom} manque à la page`);
-  return new Function(...dependances, `return function ${nom}(${m[1]}) {\n${m[2]}\n};`);
+  assert.ok(m, `${nom} manque à la page (ou n’a plus la forme \`function ${nom}(x) {…}\`)`);
+  const fabrique = new Function(...dependances, `return function ${nom}(${m[1]}) {\n${m[2]}\n};`);
+  // Une dépendance neuve de la fonction, que le test ne lui donne pas : un échec qui le dit, pas une erreur.
+  return (...valeurs) => {
+    const fonction = fabrique(...valeurs);
+    return (...args) => {
+      try {
+        return fonction(...args);
+      } catch (erreur) {
+        if (erreur instanceof ReferenceError) assert.fail(`${nom} lit une dépendance que le test ne lui donne pas : ${erreur.message}`);
+        throw erreur;
+      }
+    };
+  };
 }
+
+/** Le script de la page, sans ses commentaires. */
+const scriptSansCommentaires = () =>
+  CORRECTIONS.scriptSetup.content.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 
 test('Q-28-18 : deux lignes sans présence ont chacune leur clé, pour la liste, l’acte en cours et la confirmation', () => {
   const cleDeLigne = fonctionDeLaPage('cleDeLigne')();
   const sans = (student) => ({ student_attendance: null, attendance_session: 'S1', student });
   assert.ok(cleDeLigne(sans('E1')), 'une ligne sans présence n’a pas de clé');
   assert.notEqual(cleDeLigne(sans('E1')), cleDeLigne(sans('E2')), 'deux lignes sans présence ont la même clé');
+  // Un congé de plusieurs jours : le même étudiant, sans présence, dans deux séances de la file.
+  assert.notEqual(
+    cleDeLigne(sans('E1')),
+    cleDeLigne({ student_attendance: null, attendance_session: 'S2', student: 'E1' }),
+    'le même étudiant sans présence a la même clé dans deux séances',
+  );
   assert.equal(cleDeLigne({ student_attendance: 'P1', attendance_session: 'S1', student: 'E1' }), 'P1');
 
   const lignes = lignesDesFiles();
@@ -522,7 +544,7 @@ test('Q-28-18 : deux lignes sans présence ont chacune leur clé, pour la liste,
     const autres = expressions(ligne).filter(([nom, exp]) => nom !== 'bind:data-ligne' && /student_attendance/.test(exp));
     assert.deepEqual(autres, [], 'une expression de la ligne lit encore student_attendance');
   }
-  const script = CORRECTIONS.scriptSetup.content.replace(/\nfunction cleDeLigne\([\s\S]*?\n\}\n/, '\n');
+  const script = scriptSansCommentaires().replace(/\nfunction cleDeLigne\([\s\S]*?\n\}\n/, '\n');
   assert.doesNotMatch(script, /row\.student_attendance/, 'un acte se range encore par student_attendance');
 });
 
@@ -550,6 +572,11 @@ test('Q-28-19 : chaque ligne des deux files dit sa présence, sans rien du cong�
     const presence = [...noeuds(ligne)].find((n) => n.type === ELEMENT && attribut(n, 'data-presence-ligne') !== undefined);
     assert.ok(presence, 'la ligne ne dit pas sa présence');
     assert.match(texte(presence), /^Présence : \{\{\s*row\.current_status_label\s*\}\}$/);
-    assert.doesNotMatch(texte(ligne), /cong[ée]|leave/i, 'la ligne parle du congé');
+    // Ni dans son texte, ni dans un attribut (`title`, `aria-label`…), ni dans une expression liée.
+    const attributs = [...noeuds(ligne)]
+      .filter((n) => n.type === ELEMENT)
+      .flatMap((n) => n.props.filter((p) => p.type === ATTRIBUT).map((p) => `${p.name}=${p.value?.content ?? ''}`));
+    const tout = [texte(ligne), ...attributs, ...expressions(ligne).map(([, exp]) => exp)].join(' ');
+    assert.doesNotMatch(tout, /cong[ée]|leave/i, 'la ligne parle du congé');
   }
 });
