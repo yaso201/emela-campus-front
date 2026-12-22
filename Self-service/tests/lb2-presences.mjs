@@ -13,6 +13,9 @@
 //   nomme ce qu'il ouvre ; les boutons œil du PIN font 44 px ; « Actualiser » désactivé se voit.
 // - L'audit de conception du lot (G5) : l'anneau de focus des boutons du lot est opaque (3:1 mesuré sur son fond) ;
 //   les boutons œil gardent leur libellé ; le panneau « Décider… » des seuils (AC-22) a le traitement des autres.
+// - La ligne sans présence de la file des corrections (Q-28-18 a, Q-28-19 a, VERDICT-MANDAT-28-STOP-DIAG) : deux
+//   lignes sans présence n'ont pas la même clé ; leur demande de modification propose « Présent » ; chaque ligne des
+//   deux files dit sa présence (« absent », « non noté »), sans rien du congé (G3).
 //
 //   Exécution : `node --test tests/lb2-*.mjs`
 
@@ -468,4 +471,85 @@ test('AC-22 (audit de conception) : « Décider… » des seuils — le premier 
   const caches = els.filter((el) => /sr-only/.test(classes(el)) && /reviews\.length/.test(texte(el)));
   assert.equal(caches.length, 1);
   assert.match(texte(caches[0]), /revue/);
+});
+
+// ── La ligne sans présence de la file des corrections (Q-28-18 a, Q-28-19 a) ─────────────────────────────────────────
+
+const CORRECTIONS = sfc('pages/AttendanceCorrectionsPage.vue');
+
+function pourChaque(el) {
+  const d = el.props.find((p) => p.type === DIRECTIVE && p.name === 'for');
+  return d ? d.exp?.content : undefined;
+}
+
+/** Les lignes des deux files : l'enseignant (J à J+7) et la scolarité (J+8 à J+14). */
+const lignesDesFiles = () =>
+  elements(CORRECTIONS).filter((el) => el.tag === 'article' && /^row in (teacherRows|adminRows)$/.test(pourChaque(el) || ''));
+
+/** Les expressions d'un élément et de ses enfants : [directive, expression], et ['{{}}', …] pour une interpolation. */
+function expressions(el) {
+  const sortie = [];
+  for (const n of noeuds(el)) {
+    if (n.type === INTERPOLATION) sortie.push(['{{}}', n.content.content]);
+    if (n.type !== ELEMENT) continue;
+    for (const p of n.props) if (p.type === DIRECTIVE && p.exp) sortie.push([`${p.name}:${p.arg?.content ?? ''}`, p.exp.content]);
+  }
+  return sortie;
+}
+
+/** Une fonction du script de la page, appelée pour de vrai : son texte, ses seules dépendances en paramètres. Absente
+ *  (sur `main`), le test tombe en échec, pas en erreur. Le texte compilé est celui de la page du dépôt, lu par le
+ *  test : jamais une entrée venue d'ailleurs. */
+function fonctionDeLaPage(nom, dependances = []) {
+  const m = CORRECTIONS.scriptSetup.content.match(new RegExp(`\\nfunction ${nom}\\((\\w*)\\) \\{\\n([\\s\\S]*?)\\n\\}\\n`));
+  assert.ok(m, `${nom} manque à la page`);
+  return new Function(...dependances, `return function ${nom}(${m[1]}) {\n${m[2]}\n};`);
+}
+
+test('Q-28-18 : deux lignes sans présence ont chacune leur clé, pour la liste, l’acte en cours et la confirmation', () => {
+  const cleDeLigne = fonctionDeLaPage('cleDeLigne')();
+  const sans = (student) => ({ student_attendance: null, attendance_session: 'S1', student });
+  assert.ok(cleDeLigne(sans('E1')), 'une ligne sans présence n’a pas de clé');
+  assert.notEqual(cleDeLigne(sans('E1')), cleDeLigne(sans('E2')), 'deux lignes sans présence ont la même clé');
+  assert.equal(cleDeLigne({ student_attendance: 'P1', attendance_session: 'S1', student: 'E1' }), 'P1');
+
+  const lignes = lignesDesFiles();
+  assert.equal(lignes.length, 2, 'les deux files');
+  for (const ligne of lignes) {
+    assert.equal(liaison(ligne, 'key'), 'cleDeLigne(row)');
+    // `data-ligne` reste la présence (l4f-revue.mjs, M15) ; rien d'autre ne lit `student_attendance`.
+    assert.equal(liaison(ligne, 'data-ligne'), 'row.student_attendance');
+    const autres = expressions(ligne).filter(([nom, exp]) => nom !== 'bind:data-ligne' && /student_attendance/.test(exp));
+    assert.deepEqual(autres, [], 'une expression de la ligne lit encore student_attendance');
+  }
+  const script = CORRECTIONS.scriptSetup.content.replace(/\nfunction cleDeLigne\([\s\S]*?\n\}\n/, '\n');
+  assert.doesNotMatch(script, /row\.student_attendance/, 'un acte se range encore par student_attendance');
+});
+
+test('Q-28-18 : la demande de modification d’une ligne sans présence propose « Présent », le seul statut qu’elle accepte', () => {
+  const ticketForm = { requested_status: 'Leave' };
+  const piece = { value: 'piece.pdf' };
+  const useRowForTicket = fonctionDeLaPage('useRowForTicket', ['ticketForm', 'ticketUploadedFilename'])(ticketForm, piece);
+
+  useRowForTicket({ attendance_session: 'S1', student: 'E1', student_attendance: null, current_status: '' });
+  assert.equal(ticketForm.requested_status, 'Present', 'une ligne sans présence propose un autre statut');
+  assert.equal(ticketForm.attendance_session, 'S1');
+  assert.equal(ticketForm.student, 'E1');
+  assert.equal(piece.value, '');
+
+  useRowForTicket({ attendance_session: 'S1', student: 'E1', student_attendance: 'P1', current_status: 'Absent' });
+  assert.equal(ticketForm.requested_status, 'Present');
+  useRowForTicket({ attendance_session: 'S1', student: 'E1', student_attendance: 'P1', current_status: 'Present' });
+  assert.equal(ticketForm.requested_status, 'Leave');
+});
+
+test('Q-28-19 : chaque ligne des deux files dit sa présence, sans rien du congé (G3)', () => {
+  const lignes = lignesDesFiles();
+  assert.equal(lignes.length, 2, 'les deux files');
+  for (const ligne of lignes) {
+    const presence = [...noeuds(ligne)].find((n) => n.type === ELEMENT && attribut(n, 'data-presence-ligne') !== undefined);
+    assert.ok(presence, 'la ligne ne dit pas sa présence');
+    assert.match(texte(presence), /^Présence : \{\{\s*row\.current_status_label\s*\}\}$/);
+    assert.doesNotMatch(texte(ligne), /cong[ée]|leave/i, 'la ligne parle du congé');
+  }
 });
