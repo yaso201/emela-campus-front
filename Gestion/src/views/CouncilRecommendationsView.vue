@@ -153,19 +153,23 @@
               <p class="text-body-sm font-semibold text-ln-gray-900">
                 Les objectifs ont-ils été atteints ? <span class="font-bold text-ln-error">obligatoire</span>
               </p>
+              <!-- MANDAT-33 (lot E, G4 constat 3) : la saisie est tenue par le drapeau de l'acte, jusqu'à la liste relue.
+                   Sans cela, une saisie refaite pendant la relecture (le panneau encore sur ce contrat) passait au
+                   contrat suivant, et « Poser le constat » posait ce verdict, immuable, sur un autre étudiant. -->
               <div class="flex gap-2">
                 <label v-for="v in VERDICTS" :key="v"
-                       class="flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-sm-ln border px-3 text-caption font-semibold"
-                       :class="v === verdict ? 'border-ln-blue-800 bg-ln-blue-50 text-ln-blue-900' : 'border-ln-gray-300 text-ln-gray-700'">
-                  <input v-model="verdict" type="radio" :value="v" name="verdict" class="sr-only" />
+                       class="flex min-h-[44px] flex-1 items-center justify-center rounded-sm-ln border px-3 text-caption font-semibold"
+                       :class="[v === verdict ? 'border-ln-blue-800 bg-ln-blue-50 text-ln-blue-900' : 'border-ln-gray-300 text-ln-gray-700',
+                                busy ? 'cursor-not-allowed opacity-60' : 'cursor-pointer']">
+                  <input v-model="verdict" type="radio" :value="v" name="verdict" class="sr-only" :disabled="busy" />
                   {{ v }}
                 </label>
               </div>
               <label for="appreciation" class="text-body-sm font-semibold text-ln-gray-900">
                 Appréciation du propriétaire <span class="font-bold text-ln-error">obligatoire</span>
               </label>
-              <textarea id="appreciation" v-model="appreciation" rows="3"
-                        class="w-full rounded-sm-ln border border-ln-gray-300 p-3 text-body-sm leading-normal text-ln-gray-900 outline-none focus:border-ln-blue-600"
+              <textarea id="appreciation" v-model="appreciation" rows="3" :disabled="busy"
+                        class="w-full rounded-sm-ln border border-ln-gray-300 p-3 text-body-sm leading-normal text-ln-gray-900 outline-none focus:border-ln-blue-600 disabled:cursor-not-allowed disabled:bg-ln-gray-50 disabled:text-ln-gray-500"
                         placeholder="Ce que l’accompagnement a produit, et ce qui reste…"></textarea>
             </div>
             <footer class="flex items-center gap-3 border-t border-ln-gray-200 bg-ln-gray-50 px-4 py-3">

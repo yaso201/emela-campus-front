@@ -178,8 +178,10 @@
                        jury voit lesquelles. Un clic ouvre le panneau latéral. -->
                   <td :class="bodyCell" class="!min-w-[104px] !max-w-[104px] !whitespace-normal !leading-tight">
                     <template v-if="sem.unacquired.length">
-                      <button v-for="u in sem.unacquired" :key="u" type="button"
-                              class="mr-1 font-semibold text-ln-error underline decoration-dotted"
+                      <!-- MANDAT-33 (lot E, G4 constat 2) : le tableau reste à l'écran pendant la relecture d'une décision ;
+                           l'unité tout juste décidée, encore rouge, ne rouvre pas son panneau sur la copie d'avant. -->
+                      <button v-for="u in sem.unacquired" :key="u" type="button" :disabled="busy"
+                              class="mr-1 font-semibold text-ln-error underline decoration-dotted disabled:cursor-not-allowed disabled:text-ln-gray-400"
                               @click="openUe(r, u)">{{ u }}</button>
                     </template>
                     <span v-else class="text-ln-gray-400">—</span>

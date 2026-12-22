@@ -144,7 +144,7 @@
                      pédagogique (modules, groupes) — idempotente, sans recréer ni l'étudiant ni son inscription. -->
                 <button v-if="r.log_status === 'En attente' && r.student" type="button"
                         class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2.5 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
-                        aria-label="Compléter les inscriptions pédagogiques"
+                        aria-label="Compléter les inscriptions pédagogiques" :disabled="busy"
                         @click="pedagogicalFor = r">Compléter…</button>
               </span>
               <span v-else class="text-caption text-ln-gray-500">Reprise par la scolarité</span>

@@ -242,9 +242,11 @@
             <label v-for="s in eligible" :key="s.student"
                    class="flex cursor-pointer items-center gap-3 border-b border-ln-gray-100 py-2 text-caption last:border-0">
               <!-- C8 : les cases ne sont rendues qu'à qui peuple (règle 3) ; un lecteur lit la liste. -->
+              <!-- MANDAT-33 (lot E, G4 constat 5) : inactives pendant le peuplement et sa relecture — les membres d'avant
+                   la relecture ne comptent pas encore ceux qu'on vient d'ajouter, qui se recochaient. -->
               <input v-if="can('write:groups')" type="checkbox" class="h-4 w-4 accent-ln-blue-800"
                      :value="s.student" :checked="picked.has(s.student)"
-                     :disabled="memberIds.has(s.student)"
+                     :disabled="memberIds.has(s.student) || busy"
                      @change="togglePick(s.student, $event.target.checked)" />
               <span class="text-ln-gray-900">{{ s.student_name }}</span>
               <span class="font-mono text-[11px] text-ln-gray-500">{{ s.student }}</span>

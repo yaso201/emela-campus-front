@@ -72,7 +72,9 @@ export function memeContexte(tenus, attendus) {
 /**
  * MANDAT-33 (lot E, D-FRONT-RECHARGE-SQUELETTE-01) : l'empreinte des paramètres d'un chargement. Les clés sont triées
  * à toute profondeur (une relecture qui écrit ses filtres dans un autre ordre vise le même objet) ; l'ordre d'un
- * tableau compte, une clé de plus ou de moins fait un autre objet, `null` n'est pas l'absence.
+ * tableau compte, une clé de plus ou de moins fait un autre objet, `null` n'est pas l'absence. Comme en JSON (c'est ce
+ * qui part au serveur), une clé à `undefined` vaut l'absence, et un objet qui n'est pas simple (`Date`, `Map`) ne se
+ * distingue pas : les paramètres de la gestion sont des chaînes, des nombres, `null`, des tableaux et des objets simples.
  */
 function fingerprint(params) {
   const norm = (v) => {
@@ -121,8 +123,26 @@ export function useResource(loader, options = {}) {
   // réponse ARRIVÉE gagnait : une demande lancée sans filtre, revenue après la
   // bonne, réécrivait l'écran (6 groupes au lieu de 0, deux boutons de trop).
   let latest = 0;
+  // MANDAT-33 (lot E, G4 constat 1) : la promesse du chargement le plus récent. Un chargement dépassé ne rend la sienne
+  // qu'une fois le plus récent fini : qui attend une relecture (`useActe.jouer`) attend que l'écran soit relu. Sans
+  // cela, la relecture d'un acte, dépassée par un chargement aux mêmes paramètres (l'étudiant déjà choisi recliqué, un
+  // filtre « Toutes » sans filtre posé), rendait sa promesse dès sa propre réponse, ignorée : le drapeau retombait sur
+  // l'écran gardé d'avant l'acte, et le bouton de l'acte joué se rallumait.
+  let enCours = null;
 
   async function load(params = {}) {
+    const p = charger(params);
+    enCours = p;
+    let attendu = p;
+    await attendu;
+    while (enCours !== attendu) {
+      attendu = enCours;
+      await attendu;
+    }
+  }
+
+  // `charger` ne rejette jamais : l'échec et le refus deviennent des états.
+  async function charger(params) {
     const seq = ++latest;
     // MANDAT-24 (E2) : le court-circuit. Pendant un échec du contexte, un chargement dont les clés du contexte sont
     // présentes et VIDES n'appelle pas l'API (il échouerait, ou lirait sans contexte) : il compte comme jamais appelé,

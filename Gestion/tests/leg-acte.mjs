@@ -169,6 +169,55 @@ test('E : l\'écran reste pendant la relecture d\'un acte, et le drapeau de l\'a
   assert.equal(r.refreshing.value, false);
 });
 
+test('E (G4, constat 1) : une relecture d\'acte dépassée par un chargement de même clé tient le drapeau jusqu\'à l\'écran relu', async () => {
+  assert.equal(typeof A.useActe, 'function', 'useActe manque');
+  const appels = [];
+  const r = R.useResource((p) => new Promise((resolve) => appels.push(resolve)));
+  const busy = ref(false);
+  const { jouer } = A.useActe(busy);
+  r.load({ k: 1 });
+  appels[0]({ items: [{ name: 'avant' }] });
+  await tick();
+  let finirActe;
+  const enCours = jouer(() => new Promise((ok) => { finirActe = ok; }), () => r.load({ k: 1 }));
+  finirActe();
+  await tick();
+  assert.equal(appels.length, 2, 'l\'acte n\'a pas relu');
+  r.load({ k: 1 });                                   // un geste aux mêmes paramètres, pendant la relecture de l'acte
+  appels[1]({ items: [{ name: 'relecture dépassée' }] });
+  await tick();
+  assert.equal(r.data.value.items[0].name, 'avant', 'la réponse dépassée a gagné');
+  assert.equal(busy.value, true,
+    'la relecture de l\'acte, dépassée, a rendu sa promesse : le drapeau est retombé sur l\'écran d\'avant l\'acte');
+  appels[2]({ items: [{ name: 'apres' }] });
+  await enCours;
+  assert.equal(busy.value, false);
+  assert.equal(r.data.value.items[0].name, 'apres');
+});
+
+test('E (G4, constats 2 à 5) : ce que l\'écran gardé laisse voir pendant la relecture est tenu par le drapeau', () => {
+  const ATTENDUS = [
+    ['views/DeliberationView.vue', 'les unités non acquises (openUe)', (el) => el.tag === 'button' && clic(el).startsWith('openUe(')],
+    ['views/EnrollmentView.vue', '« Compléter… »', (el) => el.tag === 'button' && texte(el) === 'Compléter…'],
+    ['views/GroupsView.vue', 'les cases du peuplement', (el) => el.tag === 'input' && /togglePick\(/.test(
+      ((el.props || []).find((x) => x.type === 7 && x.name === 'on' && x.arg && x.arg.content === 'change') || {}).exp?.content || '')],
+    ['views/CouncilRecommendationsView.vue', 'le verdict du constat', (el) => el.tag === 'input'
+      && (el.props || []).some((x) => x.type === 6 && x.name === 'name' && x.value && x.value.content === 'verdict')],
+    ['views/CouncilRecommendationsView.vue', 'l\'appréciation du constat', (el) => el.tag === 'textarea'
+      && (el.props || []).some((x) => x.type === 6 && x.name === 'id' && x.value && x.value.content === 'appreciation')],
+  ];
+  const fautifs = [];
+  for (const [rel, nom, choisit] of ATTENDUS) {
+    const trouves = elements(gabarit(rel)).filter(choisit);
+    if (!trouves.length) { fautifs.push(`${rel} : rien pour ${nom}`); continue; }
+    for (const el of trouves) {
+      const d = liaison(el, 'disabled');
+      if (!d || !/\bbusy\b/.test(d)) fautifs.push(`${rel} : ${nom} sans drapeau (:disabled = ${d || 'absent'})`);
+    }
+  }
+  assert.deepEqual(fautifs, []);
+});
+
 test('E : les deux écrans du conseil jouent leurs actes par jouer, et leur relecture rend sa promesse', () => {
   const fautifs = [];
   for (const rel of CONSEIL) {
