@@ -56,6 +56,19 @@ function waitsForFailedContext(params) {
     && (params[k] === null || params[k] === undefined || params[k] === ''));
 }
 
+/**
+ * MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : l'écran montre-t-il ce que l'acte viserait ? `tenus` sont les paramètres
+ * de la donnée affichée (`dataParams` d'une ressource), `attendus` ceux que l'acte enverrait (le contexte, la filière,
+ * l'objet choisi). Vrai seulement si chaque clé attendue est renseignée et égale à celle de la donnée : aucun acte sans
+ * contexte, aucun acte sur une donnée d'une autre année, d'une autre filière ou d'un autre objet. C'est le patron
+ * `detailCorrespond` de `RepartitionValidationView`, rendu commun.
+ */
+export function memeContexte(tenus, attendus) {
+  if (!tenus || !attendus) return false;
+  const vide = (v) => v === null || v === undefined || v === '';
+  return Object.keys(attendus).every((k) => !vide(attendus[k]) && tenus[k] === attendus[k]);
+}
+
 export function useResource(loader, options = {}) {
   const {
     isEmpty = (data) => !data || (Array.isArray(data.items) && data.items.length === 0),
@@ -68,6 +81,10 @@ export function useResource(loader, options = {}) {
 
   const own = ref('loading');            // loading | ready | empty | error | denied
   const data = shallowRef(null);
+  // MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : les paramètres de la donnée TENUE, posés au succès seulement. `data`
+  // n'est jamais vidé (une relecture, ou une relecture en échec, laisse l'ancienne donnée) : c'est `dataParams` qui dit
+  // de quelle année, de quelle filière, de quel objet elle est. Lu par `memeContexte`.
+  const dataParams = shallowRef(null);
   const ownError = shallowRef(null);
   const partial = ref('');               // succès partiel : rédigé serveur
   // MANDAT-24 (E2) : `load()` a-t-il été appelé (et non court-circuité) ? Une ressource jamais chargée rend l'échec
@@ -111,6 +128,7 @@ export function useResource(loader, options = {}) {
       const result = await loader(params);
       if (seq !== latest) return;      // réponse périmée : un chargement plus récent fait foi
       data.value = result;
+      dataParams.value = { ...params };
       // Le décompte avant chargement : « 100 étudiants » annoncé séparément.
       if (result && result.count != null) expected.value = result.count;
       // Succès partiel : le serveur dit ce qui est passé et ce qui ne l'est pas.
@@ -119,7 +137,10 @@ export function useResource(loader, options = {}) {
     } catch (err) {
       if (seq !== latest) return;      // l'échec d'un chargement dépassé n'efface pas le récent
       if (isDenied(err)) {
-        if (!localDenial) denial.value = err;   // règle 5 — la coquille prend la suite (sauf refus local)
+        // Règle 5 — la coquille prend la suite (sauf refus local). MANDAT-33 (D-GESTION-CONTEXTE-REFUS-SESSION-01) : un
+        // refus de PAGE ne remplace jamais un refus GLOBAL (session, contexte) ; avant, il le remplaçait, la coquille
+        // l'effaçait au changement de route, et le refus global ne se disait plus.
+        if (!localDenial && !denial.value?.globalDenial) denial.value = err;
         own.value = 'denied';
       } else {
         ownError.value = err;
@@ -128,5 +149,5 @@ export function useResource(loader, options = {}) {
     }
   }
 
-  return { state, data, error, partial, expected, label, load };
+  return { state, data, dataParams, error, partial, expected, label, load };
 }

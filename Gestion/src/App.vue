@@ -19,6 +19,15 @@
                   :until-label="denialUntil" :allowed="denialAllowed"
                   :missing-channel="denialChannel" />
 
+    <!-- MANDAT-33 (D-GESTION-APPEL-SANS-CONTEXTE-01) : la vue attend la session et le contexte (lus, refusés ou en
+         échec dit). Avant, elle était montée avant eux et lisait sans année, sans semestre ou sans filière. -->
+    <div v-else-if="!coquillePrete" data-etat="chargement" role="status" aria-live="polite"
+         class="rounded-md-ln border border-ln-gray-200 p-4">
+      <span class="ln-skeleton block h-2.5 w-1/3 rounded-full"></span>
+      <span class="ln-skeleton mt-4 block h-2.5 w-2/3 rounded-full"></span>
+      <span class="sr-only">Lecture de la session et de l’année en cours</span>
+    </div>
+
     <router-view v-else />
 
     <!-- MANDAT-14 (C7) : la recherche du bandeau est BRANCHÉE — étudiants et personnel, par le serveur.
@@ -66,17 +75,23 @@ import PeopleSearch from './components/PeopleSearch.vue';
 import { NAV, BOTTOM_KEYS } from './nav.js';
 import { useSession } from './composables/useSession.js';
 import { closeSession } from './api/session.js';
-import { useAcademicContext } from './composables/useAcademicContext.js';
+import { useAcademicContext, coquilleReglee, relireApresRefus } from './composables/useAcademicContext.js';
 import { denial, clearDenial } from './composables/useResource.js';
 import { workQueueCounts } from './api/queues.js';
 
 const route = useRoute();
 const router = useRouter();
-const { person, roles, spaces, open, can } = useSession();
+const { person, roles, spaces, open, can, ready: sessionReady, failure: sessionFailure } = useSession();
 const {
   year, term, note, params, ready: ctxReady, load: loadCtx, setYear, setTerm, years, terms,
-  candidateTerms, needsTermChoice,
+  candidateTerms, needsTermChoice, failure: ctxFailure, denied: ctxDenied,
 } = useAcademicContext();
+
+/** MANDAT-33 : la vue n'est rendue qu'une fois la session et le contexte réglés (`coquilleReglee`). */
+const coquillePrete = computed(() => coquilleReglee({
+  sessionPrete: sessionReady.value, sessionEchec: !!sessionFailure.value,
+  contextePret: ctxReady.value, contexteEchec: !!ctxFailure.value, contexteRefuse: ctxDenied.value,
+}));
 
 const counts = ref({ total: 0, by_domain: {}, overdue: 0 });
 const width = ref(window.innerWidth);
@@ -109,6 +124,9 @@ const pending = ref('');
 watch(() => route.fullPath, () => {
   clearDenial();
   pending.value = '';
+  // MANDAT-33 (D-GESTION-CONTEXTE-REFUS-SESSION-01) : un refus GLOBAL n'est plus définitif — la session et le contexte
+  // sont relus ; lus, le refus tombe et la vue revient (sans refus global, l'appel ne fait rien).
+  relireApresRefus(open, () => sessionReady.value);
 });
 
 const compact = computed(() => width.value < 768);

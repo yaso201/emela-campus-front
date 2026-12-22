@@ -32,6 +32,8 @@ const candidates = shallowRef([]);
 const denied = ref(false);
 
 let started = null;
+// MANDAT-33 (D-GESTION-CONTEXTE-REFUS-SESSION-01) : le refus que CE module a posé ; une lecture réussie le retire.
+let monRefus = null;
 
 function fromUrl() {
   const q = new URLSearchParams(location.search);
@@ -60,7 +62,7 @@ async function load() {
       ctx = await academicContext();
     } catch (err) {
       started = null;
-      if (isDenied(err)) { err.globalDenial = true; denial.value = err; denied.value = true; return; }
+      if (isDenied(err)) { err.globalDenial = true; denial.value = err; denied.value = true; monRefus = err; return; }
       // MANDAT-24 (E2, D-GESTION-CONTEXTE-ILLISIBLE-01) : un échec qui n'est pas un refus SE DIT — le bandeau et
       // l'écran qui attend ses paramètres le disent (`contextFailure`) — et ne se relance plus : `load()` ne rejette
       // plus (avant : une promesse rejetée sans être captée, et un squelette perpétuel). L'échec reste jusqu'à la
@@ -70,6 +72,9 @@ async function load() {
     }
     contextFailure.value = null;
     denied.value = false;
+    // MANDAT-33 : le contexte est lu ; le refus qu'il avait posé tombe (celui d'un autre, non).
+    if (monRefus && denial.value === monRefus) denial.value = null;
+    monRefus = null;
     years.value = ctx.years || [];
     terms.value = ctx.terms || [];
     note.value = ctx.note || '';
@@ -89,6 +94,30 @@ async function load() {
 /** MANDAT-24 (E2) : relit le contexte après un échec ; l'échec reste posé jusqu'à la reprise réussie. */
 function retry() {
   return load();
+}
+
+/**
+ * MANDAT-33 (D-GESTION-APPEL-SANS-CONTEXTE-01) : la coquille ne rend la vue qu'une fois la session ET le contexte
+ * RÉGLÉS — lus, en échec dit, ou refusés. Avant, la vue était montée avant que la coquille ait lu l'un ou l'autre : son
+ * premier `onMounted` voyait `params` vides, `can()` faux et la portée du RF absente, et partait sans année ou sans
+ * filière. Fonction pure : la coquille lui passe ses drapeaux.
+ */
+export function coquilleReglee({ sessionPrete, sessionEchec, contextePret, contexteEchec, contexteRefuse }) {
+  return Boolean((sessionPrete || sessionEchec) && (contextePret || contexteEchec || contexteRefuse));
+}
+
+/**
+ * MANDAT-33 (D-GESTION-CONTEXTE-REFUS-SESSION-01) : après un refus GLOBAL (session ou contexte refusés au démarrage,
+ * une session expirée), personne ne relisait : le refus tenait pour la session de l'onglet, même après une reconnexion
+ * ailleurs. La coquille appelle ceci au changement de route : la session et le contexte sont relus ; tous deux lus, le
+ * refus d'avant tombe et la vue revient ; encore refusés, le refus neuf est posé et la coquille le dit toujours.
+ */
+export async function relireApresRefus(ouvrirSession, sessionPrete) {
+  const refus = denial.value;
+  if (!refus?.globalDenial) return false;
+  await Promise.allSettled([ouvrirSession(), load()]);
+  if (sessionPrete() && ready.value && !denied.value && denial.value === refus) denial.value = null;
+  return !denial.value;
 }
 
 const year = computed(() => years.value.find((y) => y.id === yearId.value) || null);
