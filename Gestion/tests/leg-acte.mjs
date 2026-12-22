@@ -294,16 +294,31 @@ function condition(el) {
   const p = (el.props || []).find((x) => x.type === 7 && ['if', 'else-if', 'else'].includes(x.name));
   return p ? [p.name, p.exp ? p.exp.content : 'true'] : null;
 }
-/** Une expression du gabarit évaluée sur une portée donnée (un nom absent vaut `undefined`). */
+/** Une expression du gabarit, lue dans le `.vue` du dépôt (pas une entrée extérieure), évaluée sur une portée donnée.
+ *  Un nom absent de la portée lève une erreur qui le nomme : une condition ajoutée plus tard ne passe pas en silence. */
 function vaut(expr, portee) {
-  const s = new Proxy(portee, { has: () => true, get: (o, k) => (k === Symbol.unscopables ? undefined : o[k]) });
+  const s = new Proxy(portee, {
+    has: () => true,
+    get: (o, k) => {
+      if (k === Symbol.unscopables) return undefined;
+      if (!(k in o)) throw new ReferenceError(`« ${String(k)} » (dans « ${expr} ») manque à la portée du test`);
+      return o[k];
+    },
+  });
   // eslint-disable-next-line no-new-func
-  return Boolean(new Function('s', `with (s) { return (${expr}); }`)(s));
+  return new Function('s', `with (s) { return (${expr}); }`)(s);
 }
-/** Vrai si le chemin est rendu sous la portée : chaque `v-if`, et pour un `v-else-if` / `v-else`, les branches d'avant
- *  de sa chaîne toutes fausses. */
+/** Vrai si le chemin est rendu sous la portée : chaque `v-if` ; pour un `v-else-if` / `v-else`, les branches d'avant
+ *  de sa chaîne toutes fausses ; pour un `v-for`, une source non vide. */
 function rendu(pas, portee) {
   for (const { el, parent } of pas) {
+    const boucle = (el.props || []).find((x) => x.type === 7 && x.name === 'for');
+    if (boucle) {
+      const source = (boucle.exp ? boucle.exp.content : '').match(/\s(?:in|of)\s+(.+)$/);
+      assert.ok(source, `v-for illisible : « ${boucle.exp && boucle.exp.content} »`);
+      const v = vaut(source[1], portee);
+      if (!(typeof v === 'number' ? v > 0 : v && v.length > 0)) return false;
+    }
     const c = condition(el);
     if (!c) continue;
     if (c[0] !== 'if') {
@@ -326,13 +341,20 @@ test('Q-33-12 (T23) : « + Affecter » est offert à un groupe sans enseignant, 
   const alerte = chemin(racine, (el) => el.tag === 'b' && texte(el).startsWith('Aucun enseignant n'));
   assert.ok(affecter, '« + Affecter » absent du gabarit');
   assert.ok(alerte, 'l\'avertissement « Aucun enseignant n\'est affecté à ce groupe » absent du gabarit');
-  const base = { selected: { name: 'GRP-1' }, detailState: 'ready', can: () => true, busy: false, confirm: null, assignOpen: false };
+  const bouton = affecter.at(-1).el;
+  assert.match(clic(bouton), /\bopenAssign\b/, '« + Affecter » n\'ouvre plus « Affecter un enseignant »');
+  const ordre = elements(racine);
+  assert.ok(ordre.indexOf(bouton) > ordre.indexOf(alerte.at(-1).el), '« + Affecter » n\'est pas sous l\'avertissement');
+  const ecrit = (d) => d === 'write:groups';
+  const base = { selected: { name: 'GRP-1' }, detailState: 'ready', can: ecrit, busy: false, confirm: null, assignOpen: false };
   const vide = { ...base, instructors: [] };
   const un = { ...base, instructors: [{ instructor: 'INS-1', instructor_name: 'Un enseignant' }] };
   assert.ok(rendu(affecter, vide), 'groupe sans enseignant : « + Affecter » n\'est pas rendu — il n\'en recevra jamais');
   assert.ok(rendu(alerte, vide), 'groupe sans enseignant : l\'avertissement n\'est plus dit');
   assert.ok(rendu(affecter, un), 'groupe avec un enseignant : « + Affecter » n\'est plus rendu');
   assert.ok(!rendu(alerte, un), 'groupe avec un enseignant : l\'avertissement est dit à tort');
-  assert.ok(!rendu(affecter, { ...vide, detailState: 'loading' }), '« + Affecter » rendu avant la lecture du détail');
-  assert.ok(!rendu(affecter, { ...vide, can: () => false }), '« + Affecter » rendu sans write:groups');
+  for (const etat of ['loading', 'error', 'denied', 'empty']) {
+    assert.ok(!rendu(affecter, { ...vide, detailState: etat }), `« + Affecter » rendu sans détail lu (état « ${etat} »)`);
+  }
+  assert.ok(!rendu(affecter, { ...vide, can: (d) => d === 'read:groups' }), '« + Affecter » rendu sans write:groups');
 });

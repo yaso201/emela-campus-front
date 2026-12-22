@@ -160,7 +160,7 @@
         </div>
         <!-- MANDAT-33 (Q-33-12, T23) : la liste et « + Affecter » sont rendues aussi sous l'avertissement — en
              `v-else-if`, un groupe sans enseignant n'offrait pas « + Affecter » et n'en recevait jamais. -->
-        <div v-if="detailState === 'ready'" class="flex flex-wrap gap-2" :class="{ 'mt-3': !instructors.length }">
+        <div v-if="detailState === 'ready'" class="flex flex-wrap gap-2" :class="{ 'mt-3': !instructors.length && can('write:groups') }">
           <span v-for="i in instructors" :key="i.instructor"
                 class="inline-flex items-center gap-2 rounded-sm-ln border border-ln-gray-300 px-3 py-1.5 text-caption">
             {{ i.instructor_name }}
