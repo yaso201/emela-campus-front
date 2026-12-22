@@ -55,7 +55,7 @@ export const listRoleGrants = async (p) => {
       programsList: ((h.scope_report || {}).programs) || [],
       reason: (h.scope_report || {}).note,
     },
-    granted_on: h.granted_on, granted_by: h.granted_by,
+    granted_on: h.granted_on, granted_by: h.granted_by, granted_by_name: h.granted_by_name,
     status: anomalous.has(h.user) ? 'anomalie' : null,
     warnings: [],
   }));

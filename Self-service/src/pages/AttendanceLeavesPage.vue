@@ -31,6 +31,10 @@ const actionError = ref('');
 // `accept:${demande}`, `refuse:${demande}`. L'erreur se lit dans SON formulaire, s'il est à l'écran.
 const actionErrorAt = ref('');
 const success = ref('');
+// MANDAT-34 (D-FRONT-ACCEPTATION-INCOMPLETE-VERTE-01) : une acceptation dont des présences restent à requalifier
+// (`seances_non_requalifiees`, MANDAT-25 E3) ne se dit pas « C’est fait » : la phrase du serveur, qui les nomme, se
+// lit en avertissement.
+const aReprendre = ref('');
 
 const mode = computed(() => data.value?.mode || '');
 const pending = computed(() => data.value?.absences_to_justify || []);
@@ -79,6 +83,8 @@ const FILTERS = [
 const filter = ref('to_decide');
 const refusing = ref('');
 const refuseReason = ref('');
+// La demande dont `refuseReason` est le motif : refermé (Échap, « Annuler »), le refus garde ce qui est tapé.
+const motifPour = ref('');
 
 onMounted(load);
 
@@ -125,10 +131,15 @@ function erreurDe(key, err) {
   actionErrorAt.value = key;
 }
 
+function effacerLeMessage() {
+  success.value = '';
+  aReprendre.value = '';
+}
+
 async function act(key, fn) {
   acting.value = key;
   effacerLErreur();
-  success.value = '';
+  effacerLeMessage();
   try {
     await fn();
   } catch (err) {
@@ -136,6 +147,9 @@ async function act(key, fn) {
   } finally {
     acting.value = '';
   }
+  // MANDAT-34 (D-PRESENCE-FOCUS-APRES-ACTE-01, D3) : le refus du serveur reçoit le focus là où il se lit — dans son
+  // formulaire, ou en haut de la page ; le bouton de l'acte, désactivé pendant l'envoi, l'avait perdu.
+  if (actionError.value) focusById(errorNearForm.value ? `erreur-${key}` : 'erreur-page');
 }
 
 // MANDAT-28 (AC-22) : l'erreur d'un acte se lit près de SON formulaire, pas en haut de la page, hors de vue ; en
@@ -173,10 +187,36 @@ async function focusById(id) {
   document.getElementById(id)?.focus();
 }
 
+// MANDAT-34 (D-PRESENCE-FOCUS-APRES-ACTE-01, D3 et D4) : après un acte, ou un panneau refermé, le focus va à ce qui
+// reste à l'écran, jamais à la page : `id`, s'il est là et disponible ; sinon le repli nommé (le titre de la liste, le
+// message de l'acte), focalisable par programme (`tabindex="-1"`).
+const MESSAGE = 'message-de-l-acte';
+const OUVREURS = { declare: 'ouvrir-prevue', justify: 'ouvrir-justificatif' };
+
+async function rendreLeFocus(id, repli) {
+  await nextTick();
+  // Le dernier recours : le message de l'acte, hors des listes, qu'un rechargement refusé ôte de la page.
+  const cible = [id, repli, MESSAGE].map((x) => document.getElementById(x)).find((el) => el && !el.disabled);
+  cible?.focus();
+}
+
+function carteId(req) {
+  return `demande-${req.name}`;
+}
+
+// « Fermer », « Annuler », Échap : le panneau se referme, ce qui est tapé reste, et le focus revient à son bouton.
+// Pendant l'envoi, rien : la réponse (et son refus) se lit dans le panneau.
+function fermerPanneau() {
+  if (acting.value) return;
+  const ferme = panel.value;
+  panel.value = '';
+  if (OUVREURS[ferme]) rendreLeFocus(OUVREURS[ferme], 'titre-demandes');
+}
+
 function openPanel(name) {
   panel.value = panel.value === name ? '' : name;
   effacerLErreur();
-  success.value = '';
+  effacerLeMessage();
   // AC-22 : à l'ouverture, le focus va au premier champ du panneau.
   if (panel.value === 'declare') focusById('prevue-du');
   if (panel.value === 'justify') focusById('justificatif-motif');
@@ -194,7 +234,7 @@ function startAct(req, a) {
   if (!CONFIRMATIONS[a.act]) return runAct(req, a);
   const key = `${a.act}:${req.name}`;
   effacerLErreur();
-  success.value = '';
+  effacerLeMessage();
   confirming.value = confirming.value === key ? '' : key;
   // Le focus va au choix qui ne change rien.
   if (confirming.value) focusById(`garder-${req.name}`);
@@ -227,8 +267,8 @@ async function onFile(event, form, key) {
   }
 }
 
-function submitDeclare() {
-  return act('declare', async () => {
+async function submitDeclare() {
+  await act('declare', async () => {
     const out = await callAttendanceApi(open.value.declare.method, {
       from_date: declareForm.from_date, to_date: declareForm.to_date,
       reason: declareForm.reason, attachment: declareForm.attachment?.file_url,
@@ -239,10 +279,12 @@ function submitDeclare() {
     declareForm.attachment = null;
     await load();
   });
+  // D4 : envoyé, le panneau rend le focus à son bouton.
+  if (!actionError.value) rendreLeFocus(OUVREURS.declare, 'titre-demandes');
 }
 
-function submitJustify() {
-  return act('justify', async () => {
+async function submitJustify() {
+  await act('justify', async () => {
     const out = await callAttendanceApi(open.value.justify.method, {
       student_attendances: selected.value, reason: justifyForm.reason, attachment: justifyForm.attachment?.file_url,
     });
@@ -253,14 +295,18 @@ function submitJustify() {
     justifyForm.attachment = null;
     await load();
   });
+  // D4 : la sélection vidée désactive « Justifier… » ; le focus va alors au titre de la liste des demandes.
+  if (!actionError.value) rendreLeFocus(OUVREURS.justify, 'titre-demandes');
 }
 
-function runAct(request, a) {
-  return act(`${a.act}:${request.name}`, async () => {
+async function runAct(request, a) {
+  await act(`${a.act}:${request.name}`, async () => {
     const out = await callAttendanceApi(a.method, { name: request.name });
     success.value = out?.message || `${request.name} : ${a.label}.`;
     await load();
   });
+  // D3 : l'acte fait, le focus va à la carte de la demande, ou au titre de la liste si elle l'a quittée.
+  if (!actionError.value) rendreLeFocus(carteId(request), 'titre-demandes');
 }
 
 function setFilter(value) {
@@ -269,30 +315,54 @@ function setFilter(value) {
   load();
 }
 
-function accept(item) {
-  return act(`accept:${item.name}`, async () => {
+/** L'issue d'une acceptation : « C’est fait », ou, si des présences restent à requalifier, l'avertissement. */
+function issueDeLAcceptation(out, item) {
+  const phrase = out?.message || `${item.student_name} : demande acceptée.`;
+  const restes = out?.seances_non_requalifiees || [];
+  return restes.length ? { success: '', aReprendre: phrase } : { success: phrase, aReprendre: '' };
+}
+
+async function accept(item) {
+  await act(`accept:${item.name}`, async () => {
     const out = await callAttendanceApi(`${AJ}.review_justification`, { name: item.name, decision: 'Approuvée' });
-    success.value = out?.message || `${item.student_name} : demande acceptée.`;
+    const issue = issueDeLAcceptation(out, item);
+    success.value = issue.success;
+    aReprendre.value = issue.aReprendre;
     await load();
   });
+  // D3 : la demande décidée quitte la liste ; le focus va au message de l'acte.
+  if (!actionError.value) focusById(MESSAGE);
 }
 
 function startRefuse(item) {
   refusing.value = refusing.value === item.name ? '' : item.name;
-  refuseReason.value = '';
+  if (refusing.value && motifPour.value !== item.name) {
+    refuseReason.value = '';
+    motifPour.value = item.name;
+  }
   effacerLErreur();
   if (refusing.value) focusById(`refus-motif-${item.name}`);
 }
 
-function refuse(item) {
-  return act(`refuse:${item.name}`, async () => {
+// D4 : « Annuler », Échap — le refus se referme, son motif reste, et le focus revient à « Refuser… ».
+function fermerRefus(item) {
+  if (acting.value) return;
+  refusing.value = '';
+  rendreLeFocus(`refuser-${item.name}`, MESSAGE);
+}
+
+async function refuse(item) {
+  await act(`refuse:${item.name}`, async () => {
     const out = await callAttendanceApi(`${AJ}.review_justification`, {
       name: item.name, decision: 'Rejetée', decision_reason: refuseReason.value,
     });
     success.value = out?.message || `${item.student_name} : demande refusée.`;
     refusing.value = '';
+    refuseReason.value = '';
     await load();
   });
+  // D4 : décidée, la demande n'offre plus « Refuser… » ; le focus va au message de l'acte.
+  if (!actionError.value) rendreLeFocus(`refuser-${item.name}`, MESSAGE);
 }
 
 const inputClass = 'mt-2 min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 '
@@ -303,6 +373,8 @@ const primaryClass = 'inline-flex min-h-[44px] items-center justify-center gap-2
 const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md-ln border border-ln-gray-200 '
   + 'bg-white px-4 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-600 hover:text-ln-blue-900 '
   + 'disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-ln-blue-600/25';
+// MANDAT-34 (D3, D4) : un repli du focus (carte, titre, message) se voit au clavier, d'un anneau opaque.
+const focusRepli = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ln-blue-600';
 </script>
 
 <template>
@@ -322,6 +394,7 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
       <div class="flex flex-wrap gap-2">
         <button
           v-if="mode === 'student' && open.declare?.available"
+          id="ouvrir-prevue"
           type="button"
           :class="primaryClass"
           :aria-expanded="panel === 'declare'"
@@ -337,8 +410,20 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
       </div>
     </header>
 
-    <AlertBlock v-if="success" severity="success" title="C’est fait" :description="success" />
-    <AlertBlock v-if="actionError && !errorNearForm" severity="error" title="Action refusée" :description="actionError" />
+    <!-- MANDAT-34 : le message de l'acte, « C’est fait » ou, une acceptation incomplète, l'avertissement ; il reçoit le
+         focus quand l'acte a ôté son bouton de la page (D3, D4). -->
+    <AlertBlock
+      v-if="success || aReprendre"
+      :id="MESSAGE"
+      tabindex="-1"
+      :class="focusRepli"
+      :severity="aReprendre ? 'warning' : 'success'"
+      :title="aReprendre ? 'Acceptée, présences à reprendre' : 'C’est fait'"
+      :description="aReprendre || success"
+      data-message-acte
+    />
+    <AlertBlock v-if="actionError && !errorNearForm" id="erreur-page" tabindex="-1" :class="focusRepli" severity="error"
+      title="Action refusée" :description="actionError" />
     <AlertBlock v-if="loadError" severity="error" title="Page indisponible" :description="loadError"
       action-label="Réessayer" :on-action="load" />
 
@@ -355,10 +440,11 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
         class="rounded-md-ln border border-ln-blue-600 bg-white p-4"
         aria-labelledby="titre-prevue"
         data-panel="prevue"
+        @keydown.esc="fermerPanneau"
       >
         <div class="flex items-start justify-between gap-3">
           <h2 id="titre-prevue" class="text-base font-semibold text-ln-gray-900">Déclarer une absence prévue</h2>
-          <button type="button" class="p-2 text-ln-gray-500 hover:text-ln-gray-900" aria-label="Fermer" @click="panel = ''">
+          <button type="button" class="p-2 text-ln-gray-500 hover:text-ln-gray-900" aria-label="Fermer" @click="fermerPanneau">
             <X class="h-4 w-4" />
           </button>
         </div>
@@ -399,12 +485,13 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
               </span>
             </div>
           </div>
-          <AlertBlock v-if="actionError && actionErrorAt === 'declare'" class="md:col-span-2" severity="error" title="Action refusée" :description="actionError" />
+          <AlertBlock v-if="actionError && actionErrorAt === 'declare'" id="erreur-declare" tabindex="-1"
+            :class="['md:col-span-2', focusRepli]" severity="error" title="Action refusée" :description="actionError" />
           <div class="flex flex-wrap gap-2 md:col-span-2">
             <button type="submit" :class="primaryClass" :disabled="!canDeclare || acting === 'declare'">
               {{ acting === 'declare' ? 'Envoi…' : 'Envoyer la déclaration' }}
             </button>
-            <button type="button" :class="secondaryClass" @click="panel = ''">Annuler</button>
+            <button type="button" :class="secondaryClass" @click="fermerPanneau">Annuler</button>
           </div>
         </form>
       </section>
@@ -459,6 +546,7 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
           <div class="flex flex-col gap-3 border-t border-ln-gray-100 p-4 md:flex-row md:items-center md:justify-between">
             <p class="text-xs text-ln-gray-500">{{ atTerm }}</p>
             <button
+              id="ouvrir-justificatif"
               type="button"
               :class="primaryClass"
               :disabled="selectedRows.length === 0 || !open.justify?.available"
@@ -478,12 +566,13 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
         class="rounded-md-ln border border-ln-blue-600 bg-white p-4"
         aria-labelledby="titre-justificatif"
         data-panel="justificatif"
+        @keydown.esc="fermerPanneau"
       >
         <div class="flex items-start justify-between gap-3">
           <h2 id="titre-justificatif" class="text-base font-semibold text-ln-gray-900">
             Justifier {{ selectedRows.length > 1 ? `${selectedRows.length} absences` : 'une absence' }}
           </h2>
-          <button type="button" class="p-2 text-ln-gray-500 hover:text-ln-gray-900" aria-label="Fermer" @click="panel = ''">
+          <button type="button" class="p-2 text-ln-gray-500 hover:text-ln-gray-900" aria-label="Fermer" @click="fermerPanneau">
             <X class="h-4 w-4" />
           </button>
         </div>
@@ -515,12 +604,13 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
               </span>
             </div>
           </div>
-          <AlertBlock v-if="actionError && actionErrorAt === 'justify'" severity="error" title="Action refusée" :description="actionError" />
+          <AlertBlock v-if="actionError && actionErrorAt === 'justify'" id="erreur-justify" tabindex="-1" :class="focusRepli"
+            severity="error" title="Action refusée" :description="actionError" />
           <div class="flex flex-wrap gap-2">
             <button type="submit" :class="primaryClass" :disabled="!canJustify || acting === 'justify'">
               {{ acting === 'justify' ? 'Envoi…' : 'Déposer le justificatif' }}
             </button>
-            <button type="button" :class="secondaryClass" @click="panel = ''">Annuler</button>
+            <button type="button" :class="secondaryClass" @click="fermerPanneau">Annuler</button>
           </div>
         </form>
       </section>
@@ -528,7 +618,7 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
       <!-- E-F1 : mes demandes -->
       <section class="overflow-hidden rounded-md-ln border border-ln-gray-200 bg-white" aria-labelledby="titre-demandes">
         <div class="flex items-center justify-between gap-3 border-b border-ln-gray-100 px-4 py-3">
-          <h2 id="titre-demandes" class="text-sm font-semibold text-ln-gray-900">Mes demandes</h2>
+          <h2 id="titre-demandes" tabindex="-1" class="text-sm font-semibold text-ln-gray-900" :class="focusRepli">Mes demandes</h2>
           <span class="text-xs font-semibold text-ln-gray-500">
             <span aria-hidden="true">{{ requests.length }}</span>
             <span class="sr-only">{{ requests.length }} demande{{ requests.length > 1 ? 's' : '' }}</span>
@@ -541,7 +631,8 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
           description="Vos absences prévues et vos justificatifs apparaîtront ici, avec la décision de la scolarité."
         />
         <ul v-else class="divide-y divide-ln-gray-100">
-          <li v-for="req in requests" :key="req.name" class="grid gap-3 p-4 md:grid-cols-[minmax(0,1fr)_auto]">
+          <li v-for="req in requests" :id="carteId(req)" :key="req.name" tabindex="-1"
+            class="grid gap-3 p-4 md:grid-cols-[minmax(0,1fr)_auto]" :class="focusRepli">
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="rounded bg-ln-gray-100 px-2 py-0.5 text-xs font-semibold text-ln-gray-700">{{ req.type_label }}</span>
@@ -589,7 +680,8 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
                 </p>
                 <!-- Audit de conception : ce qui ne se reprend pas se lit avec le groupe et avec « Confirmer ». -->
                 <p :id="`${confirmId(req)}-detail`" class="mt-1 text-sm text-ln-gray-700">{{ CONFIRMATIONS[a.act].detail }}</p>
-                <AlertBlock v-if="actionError && actionErrorAt === `${a.act}:${req.name}`" class="mt-3" severity="error" title="Action refusée" :description="actionError" />
+                <AlertBlock v-if="actionError && actionErrorAt === `${a.act}:${req.name}`" :id="`erreur-${a.act}:${req.name}`"
+                  tabindex="-1" :class="['mt-3', focusRepli]" severity="error" title="Action refusée" :description="actionError" />
                 <div class="mt-3 flex flex-wrap gap-2">
                   <button type="button" :class="primaryClass" :disabled="!!acting" :aria-describedby="`${confirmId(req)}-detail`"
                     @click="confirmAct(req, a)">
@@ -675,8 +767,8 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
                 <button type="button" :class="primaryClass" :disabled="!!acting" @click="accept(item)">
                   <CheckCircle2 class="h-4 w-4" /> Accepter
                 </button>
-                <button type="button" :class="secondaryClass" :disabled="!!acting" :aria-expanded="refusing === item.name"
-                  :aria-controls="`refus-${item.name}`" @click="startRefuse(item)">
+                <button :id="`refuser-${item.name}`" type="button" :class="secondaryClass" :disabled="!!acting"
+                  :aria-expanded="refusing === item.name" :aria-controls="`refus-${item.name}`" @click="startRefuse(item)">
                   <XCircle class="h-4 w-4" /> Refuser…
                 </button>
               </div>
@@ -687,16 +779,18 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
               :id="`refus-${item.name}`"
               class="mt-3 rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 p-3"
               @submit.prevent="refuse(item)"
+              @keydown.esc="fermerRefus(item)"
             >
               <label class="block">
                 <span class="text-sm font-semibold text-ln-gray-900">Motif du refus <span class="font-normal text-ln-gray-500">(obligatoire ; l’étudiant le lira)</span></span>
                 <textarea :id="`refus-motif-${item.name}`" v-model="refuseReason" rows="2" required :class="inputClass" />
               </label>
               <p class="mt-1 text-xs text-ln-gray-500">{{ item.refuse_effect }}</p>
-              <AlertBlock v-if="actionError && actionErrorAt === `refuse:${item.name}`" class="mt-3" severity="error" title="Action refusée" :description="actionError" />
+              <AlertBlock v-if="actionError && actionErrorAt === `refuse:${item.name}`" :id="`erreur-refuse:${item.name}`"
+                tabindex="-1" :class="['mt-3', focusRepli]" severity="error" title="Action refusée" :description="actionError" />
               <div class="mt-3 flex flex-wrap gap-2">
                 <button type="submit" :class="primaryClass" :disabled="!refuseReason.trim() || !!acting">Confirmer le refus</button>
-                <button type="button" :class="secondaryClass" @click="refusing = ''">Annuler</button>
+                <button type="button" :class="secondaryClass" @click="fermerRefus(item)">Annuler</button>
               </div>
             </form>
           </li>

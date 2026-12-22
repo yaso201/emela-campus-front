@@ -44,6 +44,15 @@ const error = ref('');
 // `error` recharge la feuille et remplacerait la ressaisie en cours. `error` ne sert qu'aux lectures.
 const actionError = ref('');
 const success = ref('');
+// MANDAT-34 (D-FRONT-PAPIER-PHRASE-EFFACEE-01) : la phrase d'une ressaisie reste après le rechargement de la feuille
+// (seuls le choix d'une autre séance et un nouvel acte l'effacent : le patron M8 des corrections) ; tardive
+// (`late_reentry`, MANDAT-25 E2), elle se lit en avertissement.
+const ressaisieTardive = ref(false);
+
+function effacerLeMessage() {
+  success.value = '';
+  ressaisieTardive.value = false;
+}
 
 const form = reactive({
   reason: '',
@@ -142,23 +151,25 @@ async function loadCandidateSessions() {
 }
 
 // Le refus d'un acte vaut pour sa séance : choisir une séance l'efface (pas `loadSession`, que l'impression rappelle
-// après un refus de la fenêtre d'impression).
+// après un refus de la fenêtre d'impression). Le message d'un acte aussi (MANDAT-34) : `loadSession`, que la ressaisie
+// rappelle, le garde.
 async function loadManualSession() {
   const name = manualSessionName.value.trim();
   if (!name) return;
   actionError.value = '';
+  effacerLeMessage();
   await loadSession(name);
 }
 
 async function selectSession(session) {
   actionError.value = '';
+  effacerLeMessage();
   await loadSession(session.name);
 }
 
 async function loadSession(name) {
   loadingDetail.value = true;
   error.value = '';
-  success.value = '';
   selectedSessionName.value = name;
   manualSessionName.value = name;
   try {
@@ -191,6 +202,9 @@ function hydrateEntries(payload) {
       student_name: student.student_name,
       status: existing.status || '',
       punctuality_status: existing.punctuality_status || 'N/A',
+      // MANDAT-34 : la dernière ressaisie de la ligne était-elle dans le délai (`existing_entries`) ; absente sans
+      // ressaisie.
+      within_deadline: existing.within_deadline,
     };
   });
 }
@@ -214,7 +228,7 @@ async function handleScanFileChange(event) {
   if (!file || !selectedSessionName.value) return;
   uploadingScan.value = true;
   actionError.value = '';
-  success.value = '';
+  effacerLeMessage();
   try {
     const uploaded = await uploadPrivateFile(file, {
       doctype: 'Attendance Session',
@@ -241,7 +255,7 @@ async function printSheet() {
   if (!selectedSessionName.value) return;
   printing.value = true;
   actionError.value = '';
-  success.value = '';
+  effacerLeMessage();
   try {
     const payload = await callApi('generate_paper_sheet', {
       attendance_session: selectedSessionName.value,
@@ -275,7 +289,7 @@ async function submitRows() {
   if (!canSubmit.value) return;
   saving.value = true;
   actionError.value = '';
-  success.value = '';
+  effacerLeMessage();
   try {
     const payloadEntries = entries.value.map((row) => ({
       student_id: row.student_id,
@@ -290,6 +304,7 @@ async function submitRows() {
     });
     // Revue AC-18 : la phrase du serveur, qui dit la consolidation en français (son statut est une valeur interne).
     success.value = result?.message || 'Ressaisie enregistrée.';
+    ressaisieTardive.value = Boolean(result?.late_reentry);
     await loadPendingSessions();
     await loadCandidateSessions();
     await loadSession(selectedSessionName.value);
@@ -354,9 +369,10 @@ function fileNameFromUrl(value) {
 
     <AlertBlock
       v-if="success"
-      severity="success"
-      title="Mode papier"
+      :severity="ressaisieTardive ? 'warning' : 'success'"
+      :title="ressaisieTardive ? 'Ressaisie tardive' : 'Mode papier'"
       :description="success"
+      data-message-papier
     />
 
     <AlertBlock
@@ -627,6 +643,10 @@ function fileNameFromUrl(value) {
                     <td class="px-4 py-3">
                       <div class="text-sm font-semibold text-ln-gray-900">{{ row.student_name }}</div>
                       <div class="text-xs text-ln-gray-500">{{ row.student_id }}</div>
+                      <p v-if="row.within_deadline === false" class="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-ln-gray-700"
+                        data-ressaisie-tardive>
+                        <Clock class="h-3.5 w-3.5 text-ln-warning" aria-hidden="true" /> Ressaisie tardive
+                      </p>
                     </td>
                     <td class="px-4 py-3">
                       <div class="flex flex-wrap gap-2" role="group" :aria-label="`Statut ${row.student_name}`">
@@ -672,6 +692,10 @@ function fileNameFromUrl(value) {
                   <div class="min-w-0">
                     <h3 class="truncate text-sm font-semibold text-ln-gray-900">{{ row.student_name }}</h3>
                     <p class="text-xs text-ln-gray-500">{{ row.student_id }}</p>
+                    <p v-if="row.within_deadline === false" class="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-ln-gray-700"
+                      data-ressaisie-tardive>
+                      <Clock class="h-3.5 w-3.5 text-ln-warning" aria-hidden="true" /> Ressaisie tardive
+                    </p>
                   </div>
                   <CheckCircle2
                     v-if="row.status"

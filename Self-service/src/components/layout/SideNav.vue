@@ -122,16 +122,18 @@ function close() {
           </template>
         </nav>
 
-        <!-- Lien Espace gestion (conditionnel) -->
-        <div v-if="profile.canAccessDesk" class="px-4 py-2">
+        <!-- Lien Espace gestion (conditionnel) — MANDAT-34 : il dit qu'il ouvre un nouvel onglet ; son anneau de focus
+             est un jeton de la palette (`ln-blue-500` n'existe pas). -->
+        <div v-if="profile.canAccessDesk" class="px-4 py-2" data-lien-desk="surimpression">
           <a
             href="/app"
             target="_blank"
             rel="noopener noreferrer"
-            class="flex items-center gap-3 px-3 py-2.5 rounded-md-ln text-sm text-ln-gray-600 hover:bg-ln-gray-50 hover:text-ln-gray-900 transition-colors focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 min-h-[44px]"
+            class="flex items-center gap-3 px-3 py-2.5 rounded-md-ln text-sm text-ln-gray-600 hover:bg-ln-gray-50 hover:text-ln-gray-900 transition-colors focus:outline-none focus:ring-2 focus:ring-ln-blue-600 min-h-[44px]"
           >
-            <ExternalLink class="w-5 h-5 flex-shrink-0" />
+            <ExternalLink class="w-5 h-5 flex-shrink-0" aria-hidden="true" />
             <span>Espace gestion</span>
+            <span class="sr-only">, s’ouvre dans un nouvel onglet</span>
           </a>
         </div>
 
@@ -177,8 +179,9 @@ function close() {
       </router-link>
     </div>
 
-    <!-- Navigation -->
-    <nav class="px-3 flex-1" aria-label="Navigation principale">
+    <!-- Navigation — MANDAT-34 : elle défile, comme dans la surimpression ; le lien Espace gestion et le compte restent
+         à l'écran sur un portable de 768 px. -->
+    <nav class="px-3 flex-1 min-h-0 overflow-y-auto" aria-label="Navigation principale">
       <template v-for="item in visibleItems" :key="item.to">
       <div
         v-if="item.loading"
@@ -206,6 +209,21 @@ function close() {
       </router-link>
       </template>
     </nav>
+
+    <!-- MANDAT-34 (D-ESPACE-LIEN-DESK-DESKTOP-01) : le lien Espace gestion, comme dans la surimpression ; la même
+         condition, la même adresse, le même nouvel onglet. -->
+    <div v-if="profile.canAccessDesk" class="px-4 py-2" data-lien-desk="bureau">
+      <a
+        href="/app"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="flex items-center gap-3 px-3 py-2.5 rounded-md-ln text-sm text-ln-gray-700 hover:bg-ln-gray-50 hover:text-ln-gray-900 transition-colors focus:outline-none focus:ring-2 focus:ring-ln-blue-600 min-h-[44px]"
+      >
+        <ExternalLink class="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+        <span>Espace gestion</span>
+        <span class="sr-only">, s’ouvre dans un nouvel onglet</span>
+      </a>
+    </div>
 
     <!-- User + Déconnexion -->
     <div class="px-4 py-4 border-t border-ln-gray-100">
