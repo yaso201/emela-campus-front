@@ -64,7 +64,7 @@ function waitsForFailedContext(params) {
  * `detailCorrespond` de `RepartitionValidationView`, rendu commun.
  */
 export function memeContexte(tenus, attendus) {
-  if (!tenus || !attendus) return false;
+  if (!tenus || !attendus || !Object.keys(attendus).length) return false;
   const vide = (v) => v === null || v === undefined || v === '';
   return Object.keys(attendus).every((k) => !vide(attendus[k]) && tenus[k] === attendus[k]);
 }

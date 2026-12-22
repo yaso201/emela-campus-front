@@ -138,7 +138,7 @@
               <span v-if="can('write:groups')" class="flex flex-wrap gap-1.5">
                 <button type="button"
                         class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2.5 text-caption font-semibold text-ln-gray-700"
-                        :aria-label="'Rejouer l’inscription ' + r.id"
+                        :aria-label="'Rejouer l’inscription ' + r.id" :disabled="busy"
                         @click="runReplay(r.id)">Rejouer…</button>
                 <!-- MANDAT-12 (M7) : un PARTIEL dont l'étudiant existe se complète par la seule partie
                      pédagogique (modules, groupes) — idempotente, sans recréer ni l'étudiant ni son inscription. -->
@@ -330,6 +330,7 @@ import BlockState from '../components/internal/BlockState.vue';
 import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
+import { useActe } from '../composables/useActe.js';
 import {
   getEnrollmentLog, listAdmissionRefusals, listIncompleteEnrollments, listMoodleOrphans, replayAdmissionInscription,
   replayEnrollment, runPedagogicalEnrollment,
@@ -490,31 +491,36 @@ function notBuilt(what) { pending.value = what + " — cet acte n'est pas encore
 async function runReplay(logName) {
   pending.value = '';
   try {
-    await replayEnrollment({ integration_log: logName });
-    // L'acte rend le RÉSULTAT de la cascade ; c'est le JOURNAL qui fait foi : l'écran le relit (C-3),
-    // et la file se recharge — un journal repris avec succès la quitte.
-    pickedLog.value = logName;
-    loadReport();
-    loadReplays();
-    tab.value = 'report';
+    // MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : « Rejouer » n'avait aucun drapeau — un double clic rejouait la
+    // cascade deux fois. Il tient désormais `busy` jusqu'à la fin des deux relectures.
+    await jouer(async () => {
+      await replayEnrollment({ integration_log: logName });
+      // L'acte rend le RÉSULTAT de la cascade ; c'est le JOURNAL qui fait foi : l'écran le relit (C-3),
+      // et la file se recharge — un journal repris avec succès la quitte.
+      pickedLog.value = logName;
+      tab.value = 'report';
+    }, () => Promise.all([loadReport(), loadReplays()]));
   } catch (err) {
+    // MANDAT-33 (T9) : « Rien n'a été modifié » seulement quand le serveur a REFUSÉ (4xx) ; une panne, un 5xx ou
+    // une coupure ne disent pas ce qui a été fait — l'écran renvoie au journal.
+    const refus = Number(err?.status) >= 400 && Number(err?.status) < 500;
     pending.value = 'Reprise de ' + logName + ' — ' + (err.message || 'l’acte a échoué')
-      + ' Rien n’a été modifié.';
+      + (refus ? ' Rien n’a été modifié.' : ' L’issue n’est pas connue : relisez le journal avant de rejouer.');
   }
 }
 
 /* MANDAT-12 (M7) — compléter la partie pédagogique d'une inscription partielle (`run_pedagogical_enrollment`). */
 const pedagogicalFor = ref(null);
 const busy = ref(false);
+const { jouer } = useActe(busy);
 async function runPedagogical(r) {
   pending.value = '';
   try {
-    busy.value = true;
-    await runPedagogicalEnrollment({ student: r.student });
-    pedagogicalFor.value = null;
-    loadReplays();
+    await jouer(async () => {
+      await runPedagogicalEnrollment({ student: r.student });
+      pedagogicalFor.value = null;
+    }, loadReplays);
   } catch (e) { pending.value = e.message || 'Complétion refusée.'; }
-  finally { busy.value = false; }
 }
 
 /*
@@ -618,7 +624,7 @@ async function runAdmissionReplay(r) {
  * défaut, un autre sur sélection. Aucun identifiant n'est inventé par l'écran :
  * ils viennent d'une lecture de liste.
  */
-function loadReport() { if (shownLog.value) reportRes.load({ integration_log: shownLog.value }); }
+function loadReport() { return shownLog.value ? reportRes.load({ integration_log: shownLog.value }) : undefined; }
 
 /**
  * Le cas de refus est un journal comme un autre, lu par son nom. Il n'est PLUS
@@ -630,7 +636,7 @@ function loadRefused() { if (refusedLog.value) refusedRes.load({ integration_log
  * C-2 (MANDAT-10) : la file n'est pas contextuelle — `list_incomplete_enrollments(limit)` ne connaît
  * que `limit`. Un journal en échec attend quelle que soit l'année ouverte à l'écran.
  */
-function loadReplays() { replayRes.load({ limit: LISTE_LIMITE }); }
+function loadReplays() { return replayRes.load({ limit: LISTE_LIMITE }); }
 function loadOrphans() { orphansRes.load(params.value); }
 
 // La file d'abord : c'est elle qui nomme les journaux. Les deux lectures suivent.

@@ -17,6 +17,7 @@
 
     <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" />
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
+    <StateBanner v-if="sansEffet" variant="info" lead="Rien n'a changé." :text="sansEffet" />
 
     <div v-if="report" class="mb-4">
       <BatchReport title="Peuplement du groupe" :report="report"
@@ -44,8 +45,8 @@
         <div class="mb-3 flex flex-wrap items-center gap-2">
           <h2 class="mr-auto text-h3 text-ln-gray-900">{{ selected.student_group_name || selected.name }}</h2>
           <template v-if="can('write:groups')">
-            <button type="button" class="ln-btn-secondary" @click="openEdit">Modifier…</button>
-            <button type="button" class="ln-btn-secondary" @click="confirm = { kind: 'disable' }">Désactiver le groupe…</button>
+            <button type="button" class="ln-btn-secondary" :disabled="busy" @click="openEdit">Modifier…</button>
+            <button type="button" class="ln-btn-secondary" :disabled="busy" @click="confirm = { kind: 'disable' }">Désactiver le groupe…</button>
           </template>
         </div>
         <div v-if="confirm?.kind === 'disable'" class="mb-4 rounded-md-ln border border-ln-gray-300 bg-white p-4" role="alertdialog">
@@ -106,10 +107,10 @@
                 <!-- « Retirer du groupe » désactive (l'étudiant RESTE membre, historique) —
                      jamais « effacer ». Offert sur un membre actif seulement. -->
                 <span v-if="can('write:groups') && s.active" class="inline-flex gap-1.5">
-                  <button type="button"
+                  <button type="button" :disabled="busy"
                           class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700"
                           @click="openTransfer(s)">Transférer…</button>
-                  <button type="button"
+                  <button type="button" :disabled="busy"
                           class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700"
                           @click="deactivateMember(s)">Retirer</button>
                 </span>
@@ -160,7 +161,7 @@
             <span class="font-mono text-[11px] text-ln-gray-500">{{ i.instructor }}</span>
             <!-- D-FRONT-LARGEURS-ETROITES-01 : une cible de 24 px au moins. -->
             <button v-if="can('write:groups')" type="button" class="inline-flex h-6 w-6 items-center justify-center font-semibold text-ln-gray-500 hover:text-ln-error"
-                    :aria-label="'Retirer ' + i.instructor_name" @click="confirm = { kind: 'unassign', instructor: i }">×</button>
+                    :disabled="busy" :aria-label="'Retirer ' + i.instructor_name" @click="confirm = { kind: 'unassign', instructor: i }">×</button>
           </span>
           <!-- MANDAT-12 (M1) : S-7 rend les enseignants affectables — la liste vient du serveur. -->
           <button v-if="can('write:groups')" type="button"
@@ -287,11 +288,13 @@ import GroupForm from './groupes/GroupForm.vue';
 import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
+import { useActe } from '../composables/useActe.js';
 import {
   listGroups, getGroup, listGroupCandidates,
   createGroup, addStudentsToGroup, deactivateStudentsInGroup,
   updateGroup, setGroupDisabled, transferStudent,
   listAssignableInstructors, assignGroupInstructor, removeGroupInstructor,
+  phraseRetraitMembres, phraseAffectationEnseignant, phraseRetraitEnseignant,
 } from '../api/groups.js';
 import { useProgramScope } from '../composables/useProgramScope.js';
 import ProgramPicker from './planning/ProgramPicker.vue';
@@ -301,6 +304,10 @@ const { params, year } = useAcademicContext();
 const pending = ref('');
 const actError = ref('');
 const busy = ref(false);
+// MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture ; (D-FRONT-SUCCES-
+// MUET-01) ce que le serveur n'a pas fait se dit (`sansEffet`).
+const { jouer } = useActe(busy);
+const sansEffet = ref('');
 const report = ref(null);
 const createOpen = ref(false);
 const picked = reactive(new Set());
@@ -391,38 +398,44 @@ const addable = computed(() => eligible.value.filter((s) => !memberIds.value.has
 function openEdit() { createError.value = ''; editOpen.value = true; }
 async function submitEdit(values) {
   createError.value = '';
+  const name = selectedId.value;
   try {
-    busy.value = true;
-    await updateGroup({ name: selectedId.value, values });
-    editOpen.value = false;
-    loadGroups();
+    await jouer(async () => {
+      await updateGroup({ name, values });
+      editOpen.value = false;
+    }, loadGroups);
   } catch (e) { createError.value = e.message || 'Modification refusée.'; }
-  finally { busy.value = false; }
 }
-async function act(fn, after) {
-  actError.value = ''; pending.value = '';
-  try { busy.value = true; await fn(); after(); }
+/** `fn` rend la réponse de l'acte ; `after(out)` relit (et rend sa promesse) ; `muet(out)` dit ce qui n'a pas eu lieu. */
+async function act(fn, after, muet = () => '') {
+  actError.value = ''; pending.value = ''; sansEffet.value = '';
+  try { await jouer(fn, async (out) => { sansEffet.value = muet(out); await after(out); }); }
   catch (e) { actError.value = e.message || 'Acte refusé.'; }
-  finally { busy.value = false; }
 }
 function disableGroup() {
-  act(() => setGroupDisabled({ name: selectedId.value, disabled: 1 }),
-    () => { confirm.value = null; selectedId.value = null; loadGroups(); });
+  const name = selectedId.value;
+  act(() => setGroupDisabled({ name, disabled: 1 }),
+    () => { confirm.value = null; selectedId.value = null; return loadGroups(); });
 }
 function openTransfer(s) { transferFor.value = s; transferTo.value = ''; }
 function transfer() {
-  act(() => transferStudent({ from_group: selectedId.value, to_group: transferTo.value, student: transferFor.value.student }),
-    () => { transferFor.value = null; loadDetail(); loadGroups(); });
+  const envoi = { from_group: selectedId.value, to_group: transferTo.value, student: transferFor.value.student };
+  act(() => transferStudent(envoi),
+    () => { transferFor.value = null; return Promise.all([loadDetail(), loadGroups()]); });
 }
-function loadAssignable() { if (selectedId.value) assignableRes.load({ group: selectedId.value }); }
+function loadAssignable() { return selectedId.value ? assignableRes.load({ group: selectedId.value }) : undefined; }
 function openAssign() { assignOpen.value = true; loadAssignable(); }
 function assign(i) {
-  act(() => assignGroupInstructor({ group: selectedId.value, instructor: i.instructor }),
-    () => { loadDetail(); loadAssignable(); });
+  const group = selectedId.value;
+  act(() => assignGroupInstructor({ group, instructor: i.instructor }),
+    () => Promise.all([loadDetail(), loadAssignable()]),
+    (out) => phraseAffectationEnseignant(out, i.instructor_name));
 }
 function unassign(i) {
-  act(() => removeGroupInstructor({ group: selectedId.value, instructor: i.instructor }),
-    () => { confirm.value = null; loadDetail(); });
+  const group = selectedId.value;
+  act(() => removeGroupInstructor({ group, instructor: i.instructor }),
+    () => { confirm.value = null; return loadDetail(); },
+    (out) => phraseRetraitEnseignant(out, i.instructor_name));
 }
 
 const totals = computed(() => {
@@ -450,47 +463,48 @@ function openCreate() { pending.value = ''; actError.value = ''; createError.val
  */
 async function submitGroup(values) {
   createError.value = '';
+  const envoi = { ...values, program: program.value, academic_year: params.value.academic_year };
   try {
-    busy.value = true;
-    await createGroup({ ...values, program: program.value, academic_year: params.value.academic_year });
-    createOpen.value = false;
-    loadGroups();
+    await jouer(async () => {
+      await createGroup(envoi);
+      createOpen.value = false;
+    }, loadGroups);
   } catch (e) { createError.value = e.message || 'Création refusée.'; }
-  finally { busy.value = false; }
 }
 
 async function populate() {
-  actError.value = ''; pending.value = '';
+  actError.value = ''; pending.value = ''; sansEffet.value = '';
   const students = selectedStudents.value;
   if (!students.length) { pending.value = 'Cochez au moins un candidat à ajouter.'; return; }
+  const group = selectedId.value;
   try {
-    busy.value = true;
-    report.value = await addStudentsToGroup({ group: selectedId.value, students });
-    picked.clear();
-    loadDetail(); loadEligible();
+    await jouer(async () => {
+      report.value = await addStudentsToGroup({ group, students });
+      picked.clear();
+    }, () => Promise.all([loadDetail(), loadEligible()]));
   } catch (e) { actError.value = e.message || 'Peuplement refusé.'; }
-  finally { busy.value = false; }
 }
 
 async function deactivateMember(s) {
-  actError.value = ''; pending.value = '';
+  actError.value = ''; pending.value = ''; sansEffet.value = '';
+  const group = selectedId.value;
   try {
-    busy.value = true;
-    await deactivateStudentsInGroup({ group: selectedId.value, students: [s.student] });
-    loadDetail();
+    await jouer(() => deactivateStudentsInGroup({ group, students: [s.student] }), async (out) => {
+      sansEffet.value = phraseRetraitMembres(out, () => s.student_name || s.student);
+      await loadDetail();
+    });
   } catch (e) { actError.value = e.message || 'Retrait refusé.'; }
-  finally { busy.value = false; }
 }
 
 // O-5 (MANDAT-12) : sans filière, aucun chargement — une demande sans `program` rend TOUS les groupes.
-function loadGroups() { if (program.value) groupsRes.load({ ...params.value, program: program.value }); }
+function loadGroups() { return program.value ? groupsRes.load({ ...params.value, program: program.value }) : undefined; }
 /**
  * ⚠️ `include_inactive: 1` : un membre désactivé RESTE au groupe, avec son rang.
  * Le masquer ferait croire qu'il a été retiré, et l'écran dit précisément le
  * contraire — « retirer du groupe », pas « effacer ».
  */
 function loadDetail() {
-  if (selectedId.value) detailRes.load({ name: selectedId.value, include_inactive: 1 });
+  return selectedId.value ? detailRes.load({ name: selectedId.value, include_inactive: 1 }) : undefined;
 }
 
 /**
@@ -532,7 +546,7 @@ function loadDetail() {
  * premier cas de tronc commun.
  */
 function loadEligible() {
-  if (selectedId.value) eligibleRes.load({ group: selectedId.value });
+  return selectedId.value ? eligibleRes.load({ group: selectedId.value }) : undefined;
 }
 
 onMounted(async () => { await loadProgram(); loadGroups(); });
@@ -545,8 +559,11 @@ onMounted(async () => { await loadProgram(); loadGroups(); });
  */
 watch([params, program], () => { selectedId.value = null; loadGroups(); });
 watch(groups, (g) => { if (g.length && !selectedId.value) selectedId.value = g[0].name; });
+// MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : la sélection d'étudiants à peupler appartient au groupe ouvert — elle ne
+// survit plus au changement de groupe, ni donc de contexte (qui ferme le groupe). Le message d'un acte non plus.
 watch(selectedId, () => {
   confirm.value = null; transferFor.value = null; assignOpen.value = false;
+  picked.clear(); sansEffet.value = '';
   loadDetail(); loadEligible();
 }, { immediate: true });
 </script>

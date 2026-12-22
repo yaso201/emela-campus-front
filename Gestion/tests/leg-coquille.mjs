@@ -50,49 +50,85 @@ test('A1 : la coquille ne rend <router-view> qu\'après la session et le context
   const vue = tous.find(({ el }) => el.tag === 'router-view');
   assert.ok(vue, 'aucun <router-view>');
   assert.ok(directive(vue.el, 'else'), '<router-view> n\'est plus la branche v-else');
+  // Les branches qui précèdent <router-view> dans la même chaîne v-if / v-else-if.
   const freres = (vue.parent || sfc.descriptor.template.ast).children.filter((c) => c.type === 1);
-  const avant = freres[freres.indexOf(vue.el) - 1];
-  const garde = avant && directive(avant, 'else-if');
-  assert.ok(garde, 'aucune branche v-else-if juste avant <router-view>');
-  assert.match(garde.exp.content, /!\s*coquillePrete/, 'la branche d\'attente ne lit pas coquillePrete');
+  const chaine = [];
+  for (let i = freres.indexOf(vue.el) - 1; i >= 0; i -= 1) {
+    const d = directive(freres[i], 'else-if') || directive(freres[i], 'if');
+    if (!d) break;
+    chaine.push(d.exp.content);
+    if (d.name === 'if') break;
+  }
+  assert.ok(chaine.some((e) => /!\s*coquillePrete/.test(e)), 'aucune branche d\'attente sur coquillePrete avant la vue');
+  assert.ok(chaine.some((e) => /sessionEnEchec/.test(e)), 'l\'échec de la session ne se dit pas avant la vue');
   assert.match(sfc.descriptor.scriptSetup.content, /coquilleReglee\(/, 'coquillePrete n\'est pas calculée par coquilleReglee');
+});
+
+test('A1 : la phrase d\'une session qui n\'a pas pu s\'ouvrir se rédige d\'après le statut', () => {
+  assert.equal(typeof C.sessionFailurePhrase, 'function', 'sessionFailurePhrase manque');
+  const TECHNIQUE = /Failed|Error|Traceback|exception|undefined|null/;
+  for (const err of [new TypeError('Failed to fetch'), { status: 502, message: 'Traceback…' }, { status: 417 }]) {
+    const p = C.sessionFailurePhrase(err);
+    assert.ok(p && !TECHNIQUE.test(p), `phrase technique ou vide : ${p}`);
+  }
 });
 
 test('A2 : un refus de PAGE ne remplace pas un refus GLOBAL', async () => {
   const global = Object.assign(new Error('Session requise.'), { code: 'PERMISSION_DENIED', globalDenial: true });
   R.denial.value = global;
-  const page = R.useResource(async () => { throw denied('Refusé sur cette page.'); });
-  await page.load({ academic_year: 'AY-1' });
-  assert.equal(page.state.value, 'denied', 'la ressource reste refusée');
-  assert.equal(R.denial.value, global, 'le refus de page a remplacé le refus global');
-  R.denial.value = null;
+  try {
+    const page = R.useResource(async () => { throw denied('Refusé sur cette page.'); });
+    await page.load({ academic_year: 'AY-1' });
+    assert.equal(page.state.value, 'denied', 'la ressource reste refusée');
+    assert.equal(R.denial.value, global, 'le refus de page a remplacé le refus global');
+  } finally { R.denial.value = null; }
 });
 
 test('A2 : un contexte refusé est relu ; lu, le refus tombe ; encore refusé, il tient', async () => {
   assert.equal(typeof C.relireApresRefus, 'function', 'relireApresRefus manque');
-  const ctx = C.useAcademicContext();
-  simuler('denied');
-  await ctx.load();
-  assert.ok(R.denial.value?.globalDenial, 'le refus du contexte n\'est pas global');
-  assert.equal(ctx.denied.value, true);
+  R.denial.value = null;
+  try {
+    const ctx = C.useAcademicContext();
+    simuler('denied');
+    await ctx.load();
+    assert.ok(R.denial.value?.globalDenial, 'le refus du contexte n\'est pas global');
+    assert.equal(ctx.denied.value, true);
 
-  // Toujours refusé : la relecture pose le refus neuf, la coquille le dit encore.
-  let ouvertures = 0;
-  const ouvrir = async () => { ouvertures += 1; };
-  assert.equal(await C.relireApresRefus(ouvrir, () => true), false);
-  assert.ok(R.denial.value?.globalDenial, 'le refus a disparu alors que le serveur refuse toujours');
-  assert.equal(ouvertures, 1, 'la session n\'a pas été relue');
+    // Toujours refusé : la relecture pose le refus neuf, la coquille le dit encore.
+    let ouvertures = 0;
+    const ouvrir = async () => { ouvertures += 1; };
+    assert.equal(await C.relireApresRefus(ouvrir, () => true), false);
+    assert.ok(R.denial.value?.globalDenial, 'le refus a disparu alors que le serveur refuse toujours');
+    assert.equal(ouvertures, 1, 'la session n\'a pas été relue');
 
-  // Reconnecté : la relecture lit le contexte, le refus tombe, le contexte est prêt.
-  simuler('');
-  assert.equal(await C.relireApresRefus(ouvrir, () => true), true);
-  assert.equal(R.denial.value, null, 'le refus global tient encore après une lecture réussie');
-  assert.equal(ctx.denied.value, false);
-  assert.equal(ctx.ready.value, true);
+    // Reconnecté : la relecture lit le contexte, le refus tombe, le contexte est prêt.
+    simuler('');
+    assert.equal(await C.relireApresRefus(ouvrir, () => true), true);
+    assert.equal(R.denial.value, null, 'le refus global tient encore après une lecture réussie');
+    assert.equal(ctx.denied.value, false);
+    assert.equal(ctx.ready.value, true);
 
-  // Sans refus global, rien n'est relu.
-  assert.equal(await C.relireApresRefus(ouvrir, () => true), false);
-  assert.equal(ouvertures, 2, 'une relecture sans refus global');
+    // Sans refus global, rien n'est relu.
+    assert.equal(await C.relireApresRefus(ouvrir, () => true), false);
+    assert.equal(ouvertures, 2, 'une relecture sans refus global');
+  } finally { simuler(''); R.denial.value = null; }
+});
+
+test('A2 : un refus de la SESSION tient tant que la session est refusée, contexte lu ou non', async () => {
+  R.denial.value = null;
+  const refusSession = () => Object.assign(new Error('Session requise.'), { code: 'PERMISSION_DENIED', globalDenial: true });
+  try {
+    R.denial.value = refusSession();
+    // La session est encore refusée : l'ouverture pose un refus neuf (comme `useSession.open`).
+    const toujoursRefusee = async () => { R.denial.value = refusSession(); };
+    assert.equal(await C.relireApresRefus(toujoursRefusee, () => false), false);
+    assert.ok(R.denial.value?.globalDenial, 'le refus de la session est tombé alors qu\'elle est refusée');
+    // Reconnecté : l'ouverture réussit ; le refus d'avant tombe, et lui seul.
+    let prete = false;
+    const ouvre = async () => { prete = true; };
+    assert.equal(await C.relireApresRefus(ouvre, () => prete), true);
+    assert.equal(R.denial.value, null, 'le refus de la session tient après une ouverture réussie');
+  } finally { R.denial.value = null; }
 });
 
 test('A2 : la coquille relit après un refus au changement de route', () => {

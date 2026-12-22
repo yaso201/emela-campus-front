@@ -297,6 +297,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { ActionBar, ObjectPanel, ReasonStep, StateBanner, StatusPill, WorkQueue } from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
 import { useResource } from '../composables/useResource.js';
+import { useActe } from '../composables/useActe.js';
 import { useSession } from '../composables/useSession.js';
 import {
   listDebtCandidates, listDebtDeliberations, listDebts, prescribeDebt, withdrawDebt, recordDebtResult,
@@ -468,28 +469,34 @@ const prescriptionIncomplete = computed(() => {
   return '';
 });
 
+// MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin des deux relectures (la file, puis les
+// candidats) — avant, il retombait AVANT elles, et « Prescrire », après un échec partiel, repartait sur des candidats
+// pas encore relus : les reliquats déjà prescrits l'étaient une seconde fois.
+const { jouer } = useActe(busy);
 async function prescrire() {
   if (prescriptionIncomplete.value) return;
-  busy.value = true; done.value = ''; erreurPrescription.value = '';
+  done.value = ''; erreurPrescription.value = '';
   const faits = [];
-  try {
-    for (const [ueResult, v] of cochees.value) {
-      // L'échéance n'est envoyée que si elle a été saisie : sinon le serveur pose la sienne (Q10).
-      const out = await prescribeDebt({ deliberation: delibChoisie.value, student: v.student, ue_result: ueResult,
-        route: v.route, deadline: v.deadline || null, condition_text: v.route === 'Condition' ? v.condition_text.trim() : null });
-      faits.push(out?.name || ueResult);
+  await jouer(async () => {
+    try {
+      for (const [ueResult, v] of cochees.value) {
+        // L'échéance n'est envoyée que si elle a été saisie : sinon le serveur pose la sienne (Q10).
+        const out = await prescribeDebt({ deliberation: delibChoisie.value, student: v.student, ue_result: ueResult,
+          route: v.route, deadline: v.deadline || null, condition_text: v.route === 'Condition' ? v.condition_text.trim() : null });
+        faits.push(out?.name || ueResult);
+      }
+      prescribing.value = false;
+    } catch (e) {
+      erreurPrescription.value = e.message;
+    } finally {
+      if (faits.length) {
+        done.value = `${faits.length} reliquat${faits.length > 1 ? 's' : ''} enregistré${faits.length > 1 ? 's' : ''} (${faits.join(', ')}) ; l’étudiant les lit dans son espace.`;
+      }
     }
-    prescribing.value = false;
-  } catch (e) {
-    erreurPrescription.value = e.message;
-  } finally {
-    busy.value = false;
-    if (faits.length) {
-      done.value = `${faits.length} reliquat${faits.length > 1 ? 's' : ''} enregistré${faits.length > 1 ? 's' : ''} (${faits.join(', ')}) ; l’étudiant les lit dans son espace.`;
-    }
+  }, async () => {
     await reload();
     if (prescribing.value && delibChoisie.value) await chargerCandidats({ garder: true });
-  }
+  });
 }
 
 // ─── G-E3 à G-E5 · les actes sur un reliquat ───────────────────────────────
@@ -521,13 +528,14 @@ function act(key) {
 }
 
 async function acte(fn, message) {
-  busy.value = true; done.value = ''; actError.value = '';
+  done.value = ''; actError.value = '';
   try {
-    const out = await fn();
-    mode.value = '';
-    done.value = typeof message === 'function' ? message(out) : message;
-    await reload();
-  } catch (e) { actError.value = e.message; } finally { busy.value = false; }
+    await jouer(async () => {
+      const out = await fn();
+      mode.value = '';
+      done.value = typeof message === 'function' ? message(out) : message;
+    }, reload);
+  } catch (e) { actError.value = e.message; }
 }
 
 function enregistrerSaisie() {

@@ -11,7 +11,8 @@
  *   try { await jouer(() => acte(...), () => recharger()); } catch (e) { erreur = e.message; }
  *
  *   - `busy` est levé avant l'acte et baissé APRÈS la relecture (succès de l'acte) ou après l'échec de l'acte ;
- *   - un second appel pendant `busy` est IGNORÉ (il rend `undefined`, sans rien jouer) ;
+ *   - un second appel pendant `busy` est IGNORÉ (il rend `undefined`, sans rien jouer : ce que la vue fait du résultat
+ *     se fait donc DANS `acte`, jamais après `jouer`) ;
  *   - l'erreur de l'acte est relancée telle quelle (la vue la dit, comme avant) ; la relecture, elle, dit son propre
  *     échec dans l'écran qui relit (`useResource`) : son rejet éventuel n'est pas pris pour un échec de l'acte ;
  *   - `relire` reçoit le résultat de l'acte ; ce que la vue doit faire du résultat se fait DANS `acte`.

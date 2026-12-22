@@ -77,8 +77,14 @@ export const createProgram = (p) => {
 /** Existant — `update_program(name, values)` [GA, SM]. */
 export const updateProgram = (p) => call(ST + 'update_program', { name: p.name, values: p.values });
 
-/** Existant — `set_program_active(program, is_active)` [GA, SM]. */
-export const setProgramActive = (p) => call(ST + 'set_program_active', { program: p.program, is_active: p.is_active });
+/**
+ * Existant — `set_program_active(program, is_active, reason)` [GA, SM]. MANDAT-33 (T2, Q-33-4) : le motif est envoyé
+ * quand l'écran le donne. Le serveur l'exige pour une désactivation depuis MANDAT-12 ; l'adaptateur le jetait, et
+ * « Désactiver la filière » était toujours refusé. La réactivation reste sans motif.
+ */
+export const setProgramActive = (p) => call(ST + 'set_program_active', {
+  program: p.program, is_active: p.is_active, ...(p.reason ? { reason: p.reason } : {}),
+});
 
 /**
  * Existant — `create_academic_level(values)`. ⚠️ Sa garde serveur est celle de la MAQUETTE (RF, EM, PM, SM), non

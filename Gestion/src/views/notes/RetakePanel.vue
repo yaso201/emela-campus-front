@@ -5,7 +5,7 @@
         <input v-model="course" type="text" class="h-9 w-[160px] rounded-sm-ln border border-ln-gray-300 px-2 font-mono text-body-sm" />
       </label>
       <p class="text-caption text-ln-gray-600">Semestre : <b class="font-semibold text-ln-gray-900">{{ data?.academic_term || term || '…' }}</b></p>
-      <button type="submit" class="ln-btn-secondary" :disabled="!course.trim()">Lire les candidats</button>
+      <button type="submit" class="ln-btn-secondary" :disabled="!course.trim() || !term">Lire les candidats</button>
       <p v-if="data" class="ml-auto text-caption text-ln-gray-600">
         <template v-if="data.course_name">{{ data.course_name }} · </template>
         <b class="font-semibold text-ln-gray-900">{{ data.eligible_count }}</b>
@@ -90,10 +90,11 @@
  * refus viennent du serveur (`list_retake_candidates`, la règle même de la saisie) ; « jury clos » est SA phrase.
  * Le semestre est celui du contexte ; `?module=` ouvre un module donné.
  */
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { StateBanner, headTh, bodyTd } from '../../components/index.js';
 import BlockState from '../../components/internal/BlockState.vue';
 import { useResource } from '../../composables/useResource.js';
+import { useActe } from '../../composables/useActe.js';
 import { useSession } from '../../composables/useSession.js';
 import { useAcademicContext } from '../../composables/useAcademicContext.js';
 import { listRetakeCandidates, recordRetakeGrade } from '../../api/retake.js';
@@ -118,10 +119,15 @@ const allBlocked = computed(() => data.value?.rows?.length && data.value.rows.ev
 // P16 : la virgule décimale.
 const num = (v) => (v === null || v === undefined || v === '' ? '—' : String(v).replace('.', ','));
 
+// MANDAT-33 (D-GESTION-APPEL-SANS-CONTEXTE-01) : aucun appel sans semestre — à froid, il partait sans, et le serveur
+// répondait « Semestre inconnu » jusqu'à un geste.
 function reload() {
-  if (!course.value.trim()) return;
-  res.load({ course: course.value.trim(), academic_term: term.value });
+  if (!course.value.trim() || !term.value) return undefined;
+  return res.load({ course: course.value.trim(), academic_term: term.value });
 }
+// MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : un changement de semestre relit les candidats de ce semestre, et ferme
+// une confirmation ouverte sur l'autre.
+watch(term, () => { confirmer.value = ''; done.value = ''; actError.value = ''; reload(); });
 // Conception (lot 7 bis, D-2 ; écart E-3.8 du rapport) : la note est contrôlée AVANT l'envoi (0 à 20, au quart de point,
 // comme le champ le dit), puis l'acte, irréversible à l'écran (une session unique, Art. 26.1), passe par une
 // confirmation qui dit l'effet. Le serveur reste le juge : sa phrase s'affiche s'il refuse.
@@ -139,15 +145,17 @@ function demanderConfirmation(r) {
   }
   confirmer.value = r.ue_result;
 }
+const { jouer } = useActe(busy);
 async function record(r) {
   confirmer.value = '';
-  busy.value = true; done.value = ''; actError.value = '';
+  done.value = ''; actError.value = '';
   try {
-    await recordRetakeGrade({ ue_result: r.ue_result, course: course.value.trim(), retake_grade: grades[r.ue_result] });
-    done.value = `${r.student_name} : ${num(grades[r.ue_result])}/20 au rattrapage — le module et l’UE sont recalculés.`;
-    delete grades[r.ue_result];
-    reload();
-  } catch (e) { actError.value = e.message; } finally { busy.value = false; }
+    await jouer(async () => {
+      await recordRetakeGrade({ ue_result: r.ue_result, course: course.value.trim(), retake_grade: grades[r.ue_result] });
+      done.value = `${r.student_name} : ${num(grades[r.ue_result])}/20 au rattrapage — le module et l’UE sont recalculés.`;
+      delete grades[r.ue_result];
+    }, reload);
+  } catch (e) { actError.value = e.message; }
 }
 onMounted(reload);
 </script>
