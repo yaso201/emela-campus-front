@@ -147,6 +147,16 @@ watch(() => [openAct.value, values.target_academic_year, values.target_level, pr
     } catch { if (mine === levelSeq) levelTerms.value = []; }
   });
 
+/**
+ * MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : la liste des semestres couverts est relue au changement d'année ; un
+ * semestre choisi sur la liste d'avant, absent de la nouvelle, est remis à vide — il restait choisi, et « Saisir une
+ * reconnaissance d'acquis » l'envoyait (un semestre d'une année quittée).
+ */
+watch(() => props.choices.target_terms, (terms) => {
+  const v = values.covers_academic_term;
+  if (v && !(terms || []).some((t) => t.value === v)) values.covers_academic_term = '';
+});
+
 // Le libellé d'un acte (vocabulaire d'écran) ; ses issues et l'exigence du motif viennent du SERVEUR.
 const LABEL = {
   instructCoaRequest: 'Instruire la demande', decideCoaRequest: 'Décider', arbitrateCoaRequest: 'Arbitrer',

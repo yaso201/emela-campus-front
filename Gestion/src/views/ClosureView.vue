@@ -140,20 +140,34 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { ActionBar, ObjectPanel, ReasonStep, StateBanner, StatusPill } from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
-import { useResource } from '../composables/useResource.js';
+import { useResource, memeContexte } from '../composables/useResource.js';
+import { useActe } from '../composables/useActe.js';
 import { useSession } from '../composables/useSession.js';
 import { closeAcademicYear, getYearClosure, reopenAcademicYear } from '../api/closure.js';
 
 const { can } = useSession();
 const { params, years } = useAcademicContext();
 const res = useResource(getYearClosure, { isEmpty: (x) => !x?.academic_year });
-const state = res.state;
+// MANDAT-33 (D-GESTION-APPEL-SANS-CONTEXTE-01) : sans année au contexte, aucune lecture (le serveur rendait l'année
+// courante, et les actes partaient sans année) ; l'écran le dit (« Aucune année »). Une panne du
+// contexte garde sa propre phrase (`res.state` la rend).
+const state = computed(() => (!params.value?.academic_year && res.state.value === 'loading' ? 'empty' : res.state.value));
 const d = computed(() => ({ running_terms: [], history: [], ...(res.data.value || {}) }));
 const dernier = computed(() => d.value.history.at(-1) || null);
 const mode = ref('');
 const done = ref('');
 const actError = ref('');
 const busy = ref(false);
+// MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture de l'année.
+const { jouer } = useActe(busy);
+/**
+ * MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : l'année montrée est celle de l'année du CONTEXTE, lue pour elle. La garde
+ * d'avant (l'année lue égale à celle du contexte) était neutralisée quand le contexte n'avait pas d'année : à froid, ou
+ * sans année désignée, les actes partaient avec une année nulle.
+ */
+const anneeMontree = computed(() => !!params.value?.academic_year
+  && memeContexte(res.dataParams.value, { academic_year: params.value.academic_year })
+  && d.value.academic_year === params.value.academic_year);
 const newCurrentYear = ref('');
 
 // L'année qui devient courante se choisit parmi les AUTRES années du contexte (MANDAT-14, C10).
@@ -173,7 +187,8 @@ const actions = computed(() => {
   if (!can('close:year')) return [];
   // Répétition du lot 6 (08/12) : l'écran lisait l'année COURANTE (contexte pas encore prêt au montage) et les actes
   // visaient l'année du CONTEXTE. Aucun acte tant que l'année montrée n'est pas celle que l'acte viserait.
-  if (params.value?.academic_year && d.value.academic_year !== params.value.academic_year) return [];
+  // MANDAT-33 : et aucun acte sans année au contexte.
+  if (!anneeMontree.value) return [];
   if (d.value.closed) return [{ key: 'rouvrir', label: 'Rouvrir l’année…', kind: 'secondary', disabled: busy.value }];
   return [
     { key: 'anticipee', label: 'Clôture anticipée…', kind: 'secondary', disabled: busy.value || !d.value.running_terms.length },
@@ -192,24 +207,23 @@ const libelleRaison = (groups, value) => (groups[0].options.find((o) => o.value 
 function act(key) { done.value = ''; actError.value = ''; newCurrentYear.value = ''; mode.value = key; }
 
 async function acte(fn, message) {
-  busy.value = true; done.value = ''; actError.value = '';
+  done.value = ''; actError.value = '';
+  if (!anneeMontree.value) return;
   try {
-    await fn();
-    mode.value = '';
-    done.value = message;
-    await reload();
-  } catch (e) { actError.value = e.message; } finally { busy.value = false; }
+    await jouer(async () => { await fn(); mode.value = ''; done.value = message; }, reload);
+  } catch (e) { actError.value = e.message; }
 }
 
 // L'année visée est celle du CONTEXTE (`params.academic_year`), jamais recomposée de la lecture (MANDAT-14, C10).
 function cloturer() {
-  if (!newCurrentYear.value) return;
+  if (!newCurrentYear.value || !anneeMontree.value) return;
   const annee = d.value.academic_year;
   return acte(() => closeAcademicYear({ academic_year: params.value?.academic_year, new_current_year: newCurrentYear.value }),
     `L’année ${annee} est close ; ${libelleAnnee(newCurrentYear.value)} devient l’année courante.`);
 }
 
 function motive(payload) {
+  if (!anneeMontree.value) return undefined;
   const annee = d.value.academic_year;
   const rouvrir = mode.value === 'rouvrir';
   const raison = libelleRaison(rouvrir ? raisonsReouverture : raisonsAnticipee, payload.reason);
@@ -224,7 +238,7 @@ function motive(payload) {
   `L’année ${annee} est close par anticipation ; le registre porte l’acte « Clôture anticipée ».`);
 }
 
-function reload() { return res.load({ ...params.value }); }
+function reload() { return params.value?.academic_year ? res.load({ ...params.value }) : undefined; }
 onMounted(reload);
 // L'année se relit quand le contexte change (ou arrive après le montage), comme sur les autres écrans du contexte.
 // Revue adversariale (lot 7) : seule l'ANNÉE compte ici — un changement de semestre ne ferme plus une confirmation en
