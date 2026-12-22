@@ -91,6 +91,46 @@ function retry() {
   return load();
 }
 
+/**
+ * MANDAT-33 (D-GESTION-APPEL-SANS-CONTEXTE-01) : la coquille ne rend la vue qu'une fois la session ET le contexte
+ * RÉGLÉS — lus, en échec dit, ou refusés. Avant, la vue était montée avant que la coquille ait lu l'un ou l'autre : son
+ * premier `onMounted` voyait `params` vides, `can()` faux et la portée du RF absente, et partait sans année ou sans
+ * filière. Fonction pure : la coquille lui passe ses drapeaux.
+ */
+export function coquilleReglee({ sessionPrete, sessionEchec, contextePret, contexteEchec, contexteRefuse }) {
+  return Boolean((sessionPrete || sessionEchec) && (contextePret || contexteEchec || contexteRefuse));
+}
+
+/**
+ * MANDAT-33 (relecture du lot A) : la phrase d'une session qui n'a pas pu s'ouvrir, rédigée d'après le statut, jamais
+ * d'après le message technique (même règle que `contextFailurePhrase`). Un refus n'en passe pas par là : il se dit par
+ * le refus expliqué de la coquille.
+ */
+export function sessionFailurePhrase(err) {
+  const status = Number(err?.status) || 0;
+  if (!status) return 'Le serveur ne répond pas : votre session n’a pas pu être ouverte. Vérifiez votre connexion, puis réessayez.';
+  if (status >= 500) return 'Le serveur n’a pas pu ouvrir votre session : réessayez dans un instant.';
+  return 'Votre session n’a pas pu être ouverte : réessayez.';
+}
+
+/**
+ * MANDAT-33 (D-GESTION-CONTEXTE-REFUS-SESSION-01) : après un refus GLOBAL au démarrage (session ou contexte refusés :
+ * une session absente ou expirée à l'ouverture de l'onglet), personne ne relisait : le refus tenait pour la vie de
+ * l'onglet, même après une reconnexion ailleurs. La coquille appelle ceci au changement de route, et par « Relire la
+ * session » : la session et le contexte sont relus ; tous deux lus, le refus d'avant tombe et la vue revient ; encore
+ * refusés, le refus neuf est posé et la coquille le dit toujours. C'est ICI, et seulement ici, que le refus tombe : une
+ * lecture du contexte réussie avant celle de la session ne le retire pas (la vue monterait, puis serait retirée).
+ * (Une session qui expire PENDANT l'usage ne passe pas par là : les pages reçoivent leurs propres refus, qui tombent au
+ * changement de route.)
+ */
+export async function relireApresRefus(ouvrirSession, sessionPrete) {
+  const refus = denial.value;
+  if (!refus?.globalDenial) return false;
+  await Promise.allSettled([ouvrirSession(), load()]);
+  if (sessionPrete() && ready.value && !denied.value && denial.value === refus) denial.value = null;
+  return !denial.value;
+}
+
 const year = computed(() => years.value.find((y) => y.id === yearId.value) || null);
 const term = computed(() => terms.value.find((t) => t.id === termId.value) || null);
 

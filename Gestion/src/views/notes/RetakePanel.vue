@@ -5,7 +5,7 @@
         <input v-model="course" type="text" class="h-9 w-[160px] rounded-sm-ln border border-ln-gray-300 px-2 font-mono text-body-sm" />
       </label>
       <p class="text-caption text-ln-gray-600">Semestre : <b class="font-semibold text-ln-gray-900">{{ data?.academic_term || term || '…' }}</b></p>
-      <button type="submit" class="ln-btn-secondary" :disabled="!course.trim()">Lire les candidats</button>
+      <button type="submit" class="ln-btn-secondary" :disabled="!course.trim() || !term">Lire les candidats</button>
       <p v-if="data" class="ml-auto text-caption text-ln-gray-600">
         <template v-if="data.course_name">{{ data.course_name }} · </template>
         <b class="font-semibold text-ln-gray-900">{{ data.eligible_count }}</b>
@@ -17,6 +17,11 @@
     <StateBanner v-if="allBlocked" variant="warning" lead="Saisie fermée." :text="data.rows[0].blocked_reason" />
     <StateBanner v-if="done" variant="success" lead="Note enregistrée." :text="done" />
     <StateBanner v-if="actError" variant="warning" lead="Saisie refusée." :text="actError" />
+    <!-- MANDAT-33 (relecture G4, constat 6) : le champ changé sans relecture — l'acte est gris, la raison dite. Hors
+         de la chaîne d'états ci-dessous, et toujours montée pour s'annoncer. -->
+    <p role="status" class="text-caption text-ln-gray-600"><template v-if="state === 'ready' && moduleLu && !listeDuChamp">
+      La liste est celle du module <b class="font-semibold text-ln-gray-900">{{ moduleLu }}</b> : lisez les candidats
+      du module saisi avant d’enregistrer une note.</template></p>
 
     <p v-if="!course.trim() && state !== 'ready'" class="text-caption text-ln-gray-500">
       Saisissez le code d’un module pour lire ses candidats au rattrapage.
@@ -56,18 +61,19 @@
                          :aria-label="'Note de rattrapage — ' + r.student_name"
                          class="h-9 w-[90px] rounded-sm-ln border border-ln-gray-300 px-2 text-body-sm" />
                   <button v-if="confirmer !== r.ue_result" type="button" class="ln-btn-primary"
-                          :disabled="busy || grades[r.ue_result] === undefined || grades[r.ue_result] === ''"
+                          :disabled="busy || !listeDuChamp || grades[r.ue_result] === undefined || grades[r.ue_result] === ''"
                           @click="demanderConfirmation(r)">Enregistrer…</button>
                 </div>
                 <div v-if="confirmer === r.ue_result" class="mt-2 rounded-sm-ln border border-ln-blue-200 bg-ln-blue-50 p-2"
                      role="group" :aria-label="'Confirmer la note de rattrapage de ' + r.student_name">
                   <p class="text-caption text-ln-gray-900">
-                    <b class="font-semibold">{{ num(grades[r.ue_result]) }}/20</b> au rattrapage pour {{ r.student_name }} :
+                    <b class="font-semibold">{{ num(grades[r.ue_result]) }}/20</b> au rattrapage pour {{ r.student_name }},
+                    module <b class="font-semibold">{{ moduleLu }}</b> :
                     la note est définitive (une seule session, Art. 26.1) ; le module et l’UE sont recalculés.
                   </p>
                   <div class="mt-2 flex flex-wrap justify-end gap-2">
                     <button type="button" class="ln-btn-secondary" @click="confirmer = ''">Revenir</button>
-                    <button type="button" class="ln-btn-primary" :disabled="busy" @click="record(r)">Confirmer la note</button>
+                    <button type="button" class="ln-btn-primary" :disabled="busy || !listeDuChamp" @click="record(r)">Confirmer la note</button>
                   </div>
                 </div>
                 <p v-else class="mt-1 text-caption text-ln-gray-500">Une seule session (Art. 26.1) : la note remplace celle du module.</p>
@@ -90,10 +96,11 @@
  * refus viennent du serveur (`list_retake_candidates`, la règle même de la saisie) ; « jury clos » est SA phrase.
  * Le semestre est celui du contexte ; `?module=` ouvre un module donné.
  */
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { StateBanner, headTh, bodyTd } from '../../components/index.js';
 import BlockState from '../../components/internal/BlockState.vue';
-import { useResource } from '../../composables/useResource.js';
+import { useResource, memeContexte } from '../../composables/useResource.js';
+import { useActe } from '../../composables/useActe.js';
 import { useSession } from '../../composables/useSession.js';
 import { useAcademicContext } from '../../composables/useAcademicContext.js';
 import { listRetakeCandidates, recordRetakeGrade } from '../../api/retake.js';
@@ -109,6 +116,13 @@ const data = computed(() => res.data.value);
 const course = ref(new URLSearchParams(location.search).get('module') || '');
 // Le semestre du contexte : `params.term` (l'identifiant de l'Academic Term), jamais une clé fabriquée.
 const term = computed(() => params.value?.term || '');
+/**
+ * MANDAT-33 (relecture G4 des lots B et C, constat 6) : la note part sur le module de la liste LUE, jamais sur le champ
+ * vivant — modifié sans relire, il envoyait une note définitive (une seule session) sur un autre module, que le serveur
+ * accepte pour la même UE. Le champ modifié sans relecture grise l'acte, et la confirmation nomme le module.
+ */
+const moduleLu = computed(() => res.dataParams.value?.course || '');
+const listeDuChamp = computed(() => memeContexte(res.dataParams.value, { course: course.value.trim(), academic_term: term.value }));
 const grades = reactive({});
 const busy = ref(false);
 const done = ref('');
@@ -118,10 +132,15 @@ const allBlocked = computed(() => data.value?.rows?.length && data.value.rows.ev
 // P16 : la virgule décimale.
 const num = (v) => (v === null || v === undefined || v === '' ? '—' : String(v).replace('.', ','));
 
+// MANDAT-33 (D-GESTION-APPEL-SANS-CONTEXTE-01) : aucun appel sans semestre — à froid, il partait sans, et le serveur
+// répondait « Semestre inconnu » jusqu'à un geste.
 function reload() {
-  if (!course.value.trim()) return;
-  res.load({ course: course.value.trim(), academic_term: term.value });
+  if (!course.value.trim() || !term.value) return undefined;
+  return res.load({ course: course.value.trim(), academic_term: term.value });
 }
+// MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : un changement de semestre relit les candidats de ce semestre, et ferme
+// une confirmation ouverte sur l'autre.
+watch(term, () => { confirmer.value = ''; done.value = ''; actError.value = ''; reload(); });
 // Conception (lot 7 bis, D-2 ; écart E-3.8 du rapport) : la note est contrôlée AVANT l'envoi (0 à 20, au quart de point,
 // comme le champ le dit), puis l'acte, irréversible à l'écran (une session unique, Art. 26.1), passe par une
 // confirmation qui dit l'effet. Le serveur reste le juge : sa phrase s'affiche s'il refuse.
@@ -139,15 +158,19 @@ function demanderConfirmation(r) {
   }
   confirmer.value = r.ue_result;
 }
+const { jouer } = useActe(busy);
 async function record(r) {
   confirmer.value = '';
-  busy.value = true; done.value = ''; actError.value = '';
+  done.value = ''; actError.value = '';
+  if (!listeDuChamp.value) return;
+  const module = moduleLu.value;
   try {
-    await recordRetakeGrade({ ue_result: r.ue_result, course: course.value.trim(), retake_grade: grades[r.ue_result] });
-    done.value = `${r.student_name} : ${num(grades[r.ue_result])}/20 au rattrapage — le module et l’UE sont recalculés.`;
-    delete grades[r.ue_result];
-    reload();
-  } catch (e) { actError.value = e.message; } finally { busy.value = false; }
+    await jouer(async () => {
+      await recordRetakeGrade({ ue_result: r.ue_result, course: module, retake_grade: grades[r.ue_result] });
+      done.value = `${r.student_name} : ${num(grades[r.ue_result])}/20 au rattrapage — le module et l’UE sont recalculés.`;
+      delete grades[r.ue_result];
+    }, reload);
+  } catch (e) { actError.value = e.message; }
 }
 onMounted(reload);
 </script>

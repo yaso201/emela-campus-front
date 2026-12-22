@@ -13,11 +13,13 @@
         <!-- La reconduction est l'un des neuf ajustements : le bouton n'est
              rendu que si le serveur l'annonce possible. Il ne se grise pas,
              il n'existe pas. -->
-        <button v-if="can('write:service') && plan.can_carry_over" type="button" class="ln-btn-secondary" :disabled="busy" @click="carry">
+        <!-- MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : les actes visent le plan MONTRÉ ; ils n'existent (reprise) ou
+             ne s'offrent (ajout, proposition) que si ce plan est celui de l'année et de la filière du contexte. -->
+        <button v-if="can('write:service') && plan.can_carry_over && planDuContexte" type="button" class="ln-btn-secondary" :disabled="busy" @click="carry">
           Reprendre {{ plan.previous_year_label }}…
         </button>
-        <button v-if="can('write:service')" type="button" class="ln-btn-secondary" @click="addLine">+ Ajouter une ligne</button>
-        <button v-if="can('write:service')" type="button" class="ln-btn-primary" :disabled="!draftCount || busy" @click="propose">
+        <button v-if="can('write:service')" type="button" class="ln-btn-secondary" :disabled="busy || !planDuContexte" @click="addLine">+ Ajouter une ligne</button>
+        <button v-if="can('write:service')" type="button" class="ln-btn-primary" :disabled="!draftCount || busy || !planDuContexte" @click="propose">
           Proposer à la validation<span v-if="draftCount"> · {{ draftCount }} lignes</span>
         </button>
       </div>
@@ -25,6 +27,8 @@
 
     <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" />
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
+    <!-- Relecture G4, A2 et A4 : une région d'annonce toujours montée — insérée avec son texte, elle se taisait. -->
+    <p class="sr-only" role="status">{{ lectureLigne && !formOpen ? 'Lecture de la ligne…' : '' }}</p>
 
     <!-- Rapport de masse (proposition, reconduction) — ligne à ligne, échec motivé. -->
     <div v-if="report" class="mb-4">
@@ -35,8 +39,13 @@
       <button type="button" class="ln-btn-secondary mt-2" @click="report = null">Fermer le rapport</button>
     </div>
 
+    <!-- MANDAT-33 (C3, C4) : une lecture neuve de la ligne (« Relire », « Ouvrir la ligne existante ») fait repartir
+         le formulaire, qui reste monté, des valeurs lues, et le dit (relecture G4, A1 et D2). -->
     <ServiceLineForm v-if="formOpen" :line="editLine" :options="formOptions"
-                     @cancel="closeForm" @submit="submitLine" />
+                     :busy="busy" :error="formError" :relecture="!!lectureLigne" :note="noteLecture"
+                     @cancel="closeForm" @submit="submitLine"
+                     @relire="ouvrirLigne(formError && formError.relireId, 'Version enregistrée relue : refaites votre modification.')"
+                     @ouvrir="(id) => ouvrirLigne(id, 'La ligne existante est ouverte : modifiez-la plutôt que d’en ajouter une seconde.')" />
 
     <StateBanner variant="info" lead="Un module se partage.">
       Le cours magistral à l'un, les travaux dirigés à l'autre : plusieurs lignes par module sont la
@@ -82,7 +91,8 @@
                     state-message="La répartition de cette filière n'a pas commencé. Chaque ligne nomme un module, un type d'activité, un groupe et un volume."
                     @retry="loadAll">
           <template #empty-action>
-            <button v-if="can('write:service') && plan.can_carry_over" type="button" class="ln-btn-secondary" @click="carry">
+            <button v-if="can('write:service') && plan.can_carry_over && planDuContexte" type="button" class="ln-btn-secondary"
+                    :disabled="busy" @click="carry">
               Reprendre les lignes de {{ plan.previous_year_label }}
             </button>
           </template>
@@ -141,12 +151,16 @@
                          un Brouillon (une ligne proposée/validée ne se modifie plus ici). -->
                     <span v-if="can('write:service') && line.status === 'brouillon'" class="inline-flex gap-1.5">
                       <button type="button"
-                              class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700"
-                              aria-label="Modifier la ligne" @click="editServiceLine(line, mod.code)">Modifier</button>
+                              class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
+                              aria-label="Modifier la ligne" :disabled="busy || !!lectureLigne"
+                              @click="ouvrirLigne(line.id)">Modifier</button>
+                      <!-- Relecture G4, D4 : l'avancement se dit au bouton cliqué, pas en haut de page. -->
+                      <span v-if="lectureLigne === line.id && !formOpen" aria-hidden="true"
+                            class="self-center text-caption text-ln-gray-600">Lecture…</span>
                       <!-- MANDAT-12 (M7) : une ligne Brouillon erronée sort par la suppression — la seule. -->
                       <button type="button"
-                              class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700"
-                              aria-label="Supprimer la ligne" @click="deleteTarget = line.id">Supprimer…</button>
+                              class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
+                              aria-label="Supprimer la ligne" :disabled="busy" @click="deleteTarget = line.id">Supprimer…</button>
                     </span>
                   </td>
                 </tr>
@@ -173,7 +187,8 @@
                   <td colspan="4" class="h-9 border-b border-ln-gray-100 px-3 text-left italic">
                     <template v-if="gap.assigned">{{ gap.assigned }} h réparties sur {{ gap.expected }} h prévues — il manque {{ gap.expected - gap.assigned }} h.</template>
                     <template v-else>{{ gap.expected }} h prévues à la maquette, aucune heure répartie.</template>
-                    <button v-if="can('write:service')" type="button" class="ml-1 font-semibold not-italic text-ln-blue-600" @click="addLine()">Attribuer</button>
+                    <button v-if="can('write:service')" type="button" class="ml-1 font-semibold not-italic text-ln-blue-600 disabled:cursor-not-allowed disabled:text-ln-gray-400"
+                            :disabled="busy" @click="addLine()">Attribuer</button>
                   </td>
                   <td :class="bodyTd"></td>
                 </tr>
@@ -249,9 +264,10 @@ import ProgramPicker from './planning/ProgramPicker.vue';
 import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useProgramScope } from '../composables/useProgramScope.js';
-import { useResource } from '../composables/useResource.js';
+import { useResource, memeContexte } from '../composables/useResource.js';
+import { useActe } from '../composables/useActe.js';
 import {
-  getServicePlan, getServiceCoverage,
+  getServicePlan, getServiceCoverage, getServiceLine, versionPerimee, ligneEnDouble,
   createServiceLine, updateServiceLine, proposeServicePlan, carryOverServicePlan, deleteServiceLine,
 } from '../api/service.js';
 
@@ -334,6 +350,16 @@ const stateNote = computed(() =>
 const pending = ref('');
 const actError = ref('');
 const busy = ref(false);
+// MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture du plan.
+const { jouer } = useActe(busy);
+/**
+ * MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : le plan montré est-il celui de l'année et de la filière du contexte ?
+ * `data` n'est jamais vidé : après un changement de filière, ou une relecture en échec, l'écran garde le plan d'avant.
+ * Ajouter, proposer, reprendre, modifier et supprimer visaient alors le contexte neuf avec les lignes de l'ancien.
+ */
+const planDuContexte = computed(() => memeContexte(planRes.dataParams.value, {
+  academic_year: params.value.academic_year, program: program.value,
+}));
 
 /* MANDAT-12 (M7) — supprimer une ligne Brouillon (`delete_service_line`, on_trash : Brouillon seul).
  * La cible est l'IDENTIFIANT de la ligne : un objet passé par `ref()` devient un proxy, et
@@ -352,14 +378,27 @@ const deleteLine = computed(() => {
 });
 async function removeLine(lineId) {
   actError.value = '';
-  try { busy.value = true; await deleteServiceLine({ name: lineId }); deleteTarget.value = null; loadAll(); }
-  catch (e) { actError.value = e.message || 'Suppression refusée.'; }
-  finally { busy.value = false; }
+  if (!planDuContexte.value || !deleteLine.value) return;
+  try {
+    await jouer(async () => { await deleteServiceLine({ name: lineId }); deleteTarget.value = null; }, loadAll);
+  } catch (e) { actError.value = e.message || 'Suppression refusée.'; }
 }
 const report = ref(null);
 const reportTitle = ref('');
 const formOpen = ref(false);
 const editLine = ref(null);
+// MANDAT-33 (C4) : le refus de l'enregistrement, dit DANS le formulaire ({ message, lead?, version, relireId,
+// existante }). `relireId` : la ligne que « Relire » relit — celle du 409, ou celle dont la lecture a échoué.
+const formError = ref(null);
+// MANDAT-33 (relecture G4, D2) : ce que le formulaire dit après une lecture neuve (« Relire », « Ouvrir la ligne
+// existante ») — ses champs repartent de la version enregistrée, la saisie d'avant est perdue : il le dit.
+const noteLecture = ref('');
+// MANDAT-33 (C3) : la ligne en lecture (son identifiant), pour « Modifier », « Relire », « Ouvrir la ligne existante ».
+const lectureLigne = ref(null);
+let lectureSeq = 0;
+/** MANDAT-33 (relecture G4, constat 7) : un autre geste (ajouter, fermer, enregistrer) abandonne la lecture en cours —
+ * revenue après lui, elle rouvrait le formulaire sur la ligne lue, par-dessus la saisie. */
+function oublierLecture() { lectureSeq += 1; lectureLigne.value = null; }
 
 // Options des listes du formulaire — LUES du plan (aucun identifiant inventé).
 const formOptions = computed(() => {
@@ -377,63 +416,130 @@ const formOptions = computed(() => {
 function notBuilt(what) {
   pending.value = what + " — cet acte n'est pas encore branché au serveur. Rien n'a été enregistré.";
 }
-function addLine() { pending.value = ''; actError.value = ''; editLine.value = null; formOpen.value = true; }
-function editServiceLine(line, courseCode) {
+function addLine() {
   pending.value = ''; actError.value = '';
-  editLine.value = { id: line.id, course: courseCode, activity: line.activity,
-    hours: line.hours, teacher_id: line.teacher, group: line.group };
-  formOpen.value = true;
+  if (!planDuContexte.value) return;
+  oublierLecture();
+  editLine.value = null; formError.value = null; noteLecture.value = ''; formOpen.value = true;
 }
-function closeForm() { formOpen.value = false; editLine.value = null; }
+function closeForm() {
+  oublierLecture();
+  formOpen.value = false; editLine.value = null; formError.value = null; noteLecture.value = '';
+}
+
+/**
+ * MANDAT-33 (C3, Q-33-2) : « Modifier » ouvre la ligne LUE par `list_service_lines` — avec sa version (`modified`),
+ * que l'enregistrement renvoie. Avant, le formulaire partait du plan (`get_service_plan`, sans version) : une ligne
+ * changée ailleurs entre-temps était écrasée sans un mot. Sert aussi « Relire » (après un 409) et « Ouvrir la ligne
+ * existante » (après un 417). Une lecture dépassée (contexte changé, autre ligne ouverte) est ignorée.
+ */
+async function ouvrirLigne(id, note = '') {
+  pending.value = ''; actError.value = '';
+  if (!planDuContexte.value || !id) return;
+  const seq = ++lectureSeq;
+  lectureLigne.value = id;
+  try {
+    const ligne = await getServiceLine({ name: id, program: program.value, academic_year: params.value.academic_year });
+    if (seq !== lectureSeq) return;
+    if (!ligne || ligne.status !== 'brouillon') {
+      closeForm();
+      actError.value = !ligne
+        ? "Cette ligne n'est plus dans la répartition : elle a été supprimée entre-temps. La liste est relue."
+        : 'Cette ligne a été proposée entre-temps : elle ne se modifie plus ici. La liste est relue.';
+      loadAll();
+      return;
+    }
+    // Le formulaire reste monté (relecture G4, A1 : le remonter perdait le retour du focus) ; il repart de la ligne lue.
+    editLine.value = ligne; formError.value = null; noteLecture.value = note; formOpen.value = true;
+  } catch (e) {
+    if (seq !== lectureSeq) return;
+    const phrase = e.message || "La ligne n'a pas pu être lue.";
+    // Relecture G4, constat 4 : « Relire » relit CETTE ligne (pas la ligne ouverte), sous une phrase de lecture.
+    if (formOpen.value) formError.value = { message: phrase, lead: 'Lecture impossible.', version: true, relireId: id };
+    else actError.value = phrase;
+  } finally {
+    if (seq === lectureSeq) lectureLigne.value = null;
+  }
+}
 
 async function submitLine(values) {
-  actError.value = '';
+  actError.value = ''; formError.value = null; noteLecture.value = '';
+  oublierLecture();
+  if (!planDuContexte.value) return;
+  const ligne = editLine.value;
   const payload = { ...values, program: program.value, academic_year: params.value.academic_year };
   try {
-    busy.value = true;
-    if (editLine.value) await updateServiceLine({ name: editLine.value.id, ...payload });
-    else await createServiceLine(payload);
-    closeForm();
-    loadAll();
+    await jouer(async () => {
+      if (ligne) await updateServiceLine({ name: ligne.id, modified: ligne.modified, ...payload });
+      else await createServiceLine(payload);
+      closeForm();
+    }, loadAll);
   } catch (e) {
-    actError.value = e.message || 'Enregistrement refusé.';
-  } finally { busy.value = false; }
+    // MANDAT-33 (contrat de MANDAT-35) : 409, la ligne a changé depuis sa lecture → « Relire » ; 417 sur une clé que
+    // porte déjà une ligne du plan lu → « Ouvrir la ligne existante » (Q-33-8). La phrase est celle du serveur.
+    const existante = e && e.status === 417 ? ligneEnDouble(groups.value, values, ligne && ligne.id) : null;
+    // Relecture G4, constat 3 : la ligne existante ne s'ouvre que si elle se modifie encore (Brouillon) ; proposée
+    // ou validée, la phrase le dit — l'ouvrir fermait le formulaire, et sa saisie, sur « proposée entre-temps ».
+    const ouvrable = !!existante && existante.status === 'brouillon';
+    const refus = {
+      message: (e.message || 'Enregistrement refusé.') + (existante && !ouvrable
+        ? ' La ligne existante est déjà proposée ou validée : elle ne se modifie plus ici.' : ''),
+      version: !!ligne && versionPerimee(e),
+      relireId: ligne ? ligne.id : null,
+      existante: ouvrable ? { id: existante.id } : null,
+    };
+    if (formOpen.value) formError.value = refus;
+    else actError.value = refus.message;
+  }
 }
 
 async function propose() {
   actError.value = ''; pending.value = '';
+  if (!planDuContexte.value) return;
+  const envoi = { program: program.value, academic_year: params.value.academic_year };
   try {
-    busy.value = true;
-    report.value = await proposeServicePlan({ program: program.value, academic_year: params.value.academic_year });
-    reportTitle.value = 'Proposition à la validation';
-    loadAll();
+    await jouer(async () => {
+      report.value = await proposeServicePlan(envoi);
+      reportTitle.value = 'Proposition à la validation';
+    }, loadAll);
   } catch (e) {
     actError.value = e.message || 'Proposition refusée.';
-  } finally { busy.value = false; }
+  }
 }
 
 async function carry() {
   actError.value = ''; pending.value = '';
+  // MANDAT-33 : la reprise vise le plan MONTRÉ — vérifié être celui du contexte — et l'année d'avant que CE plan annonce.
+  if (!planDuContexte.value) return;
   const from = plan.value.previous_year_label;
+  const envoi = { program: program.value, from_year: from, to_year: params.value.academic_year };
   try {
-    busy.value = true;
-    report.value = await carryOverServicePlan({
-      program: program.value, from_year: from, to_year: params.value.academic_year,
-    });
-    reportTitle.value = 'Reconduction depuis ' + from;
-    loadAll();
+    await jouer(async () => {
+      report.value = await carryOverServicePlan(envoi);
+      reportTitle.value = 'Reconduction depuis ' + from;
+    }, loadAll);
   } catch (e) {
     actError.value = e.message || 'Reconduction refusée.';
-  } finally { busy.value = false; }
+  }
 }
 
-function loadPlan() { planRes.load({ ...params.value, program: program.value }); }
-function loadCoverage() { coverageRes.load({ ...params.value, program: program.value }); }
-function loadAll() { if (program.value) { loadPlan(); loadCoverage(); } }
+function loadPlan() { return planRes.load({ ...params.value, program: program.value }); }
+function loadCoverage() { return coverageRes.load({ ...params.value, program: program.value }); }
+// MANDAT-33 (D-GESTION-APPEL-SANS-CONTEXTE-01) : aucun appel sans année ni filière — l'observateur partait sans année
+// (seul le montage gardait). Rend la relecture, que `jouer` attend.
+function loadAll() {
+  if (!params.value.academic_year || !program.value) return undefined;
+  return Promise.all([loadPlan(), loadCoverage()]);
+}
 
 onMounted(async () => {
   await loadProgram();
-  if (params.value.academic_year) loadAll();   // pas d'appel sans contexte NI sans filière (§5, AN-03)
+  loadAll();   // pas d'appel sans contexte NI sans filière (§5, AN-03)
 });
-watch([params, program], loadAll);
+// MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : un changement de contexte ou de filière ferme ce qui visait l'autre
+// plan — le formulaire, la confirmation de suppression, le rapport, une lecture de ligne en cours.
+watch([params, program], () => {
+  closeForm(); deleteTarget.value = null; report.value = null;
+  loadAll();
+});
 </script>

@@ -25,7 +25,7 @@
         </h1>
         <p class="mt-1 text-body-sm text-ln-gray-500">{{ subtitle }}</p>
       </div>
-      <div v-if="current" class="flex flex-wrap items-center gap-2">
+      <div v-if="current && fileDuContexte" class="flex flex-wrap items-center gap-2">
         <!-- M3 g6 : le CTA suit la MACHINE serveur (Reçue → En traitement →
              Intégrée/Rejetée) — le renvoi n'est possible qu'en traitement. -->
         <button v-if="can('control:grades') && current.status === 'En traitement'" type="button"
@@ -167,7 +167,8 @@ import {
 } from '../components/index.js';
 import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
-import { useResource } from '../composables/useResource.js';
+import { useResource, memeContexte } from '../composables/useResource.js';
+import { useActe } from '../composables/useActe.js';
 import { listSubmissionsForControl, processSubmission, integrateSubmission, rejectSubmission } from '../api/grades.js';
 import RetakePanel from './notes/RetakePanel.vue';
 // MANDAT-14 (G-M3) : l'onglet du rattrapage ; `?onglet=rattrapage` l'ouvre directement.
@@ -184,6 +185,9 @@ const pending = ref('');
 
 const submissions = computed(() => res.data.value || []);
 const current = computed(() => submissions.value.find((s) => s.name === selectedId.value) || null);
+// MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : les actes d'en-tête ne visent que la file de l'année montrée au bandeau
+// — pas celle d'avant, que l'écran garde pendant une relecture, ou après une relecture en échec.
+const fileDuContexte = computed(() => memeContexte(res.dataParams.value, { academic_year: params.value.academic_year }));
 const lines = computed(() => current.value?.lines || []);
 // Le détail vient du même appel : son état est celui de la file.
 const detailState = computed(() =>
@@ -277,34 +281,28 @@ function plural(n, w) { const v = Number(n) || 0; return v + ' ' + w + (v > 1 ? 
 /* ── Actes BRANCHÉS (M3 g6) — intégration et renvoi motivé. ── */
 const actError = ref('');
 const busy = ref(false);
+// MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture — un second
+// « Renvoyer » sur l'ancien statut renotifiait l'enseignant (le contrôleur accepte la transition vers le même statut).
+const { jouer } = useActe(busy);
 async function runProcess() {
   actError.value = ''; pending.value = '';
-  try {
-    busy.value = true;
-    await processSubmission({ name: current.value.name });
-    reload();
-  } catch (e) { actError.value = e.message || 'Prise en traitement refusée.'; }
-  finally { busy.value = false; }
+  const name = current.value.name;
+  try { await jouer(() => processSubmission({ name }), reload); }
+  catch (e) { actError.value = e.message || 'Prise en traitement refusée.'; }
 }
 async function runIntegrate() {
   actError.value = ''; pending.value = '';
-  try {
-    busy.value = true;
-    await integrateSubmission({ name: current.value.name });
-    reload();
-  } catch (e) { actError.value = e.message || 'Intégration refusée.'; }
-  finally { busy.value = false; }
+  const name = current.value.name;
+  try { await jouer(() => integrateSubmission({ name }), reload); }
+  catch (e) { actError.value = e.message || 'Intégration refusée.'; }
 }
 async function submitReturn({ reason, detail }) {
   returnOpen.value = false;
   actError.value = ''; pending.value = '';
   const motif = [reason, detail].filter(Boolean).join(' — ');
-  try {
-    busy.value = true;
-    await rejectSubmission({ name: current.value.name, reason: motif });
-    reload();
-  } catch (e) { actError.value = e.message || 'Renvoi refusé.'; }
-  finally { busy.value = false; }
+  const name = current.value.name;
+  try { await jouer(() => rejectSubmission({ name, reason: motif }), reload); }
+  catch (e) { actError.value = e.message || 'Renvoi refusé.'; }
 }
 
 function notBuilt(what) {
@@ -314,10 +312,12 @@ function notBuilt(what) {
 
 function reload() {
   // include_attendance=1 : le croisement est l'objet même de cet écran.
-  res.load({ ...params.value, include_attendance: 1 });
+  return res.load({ ...params.value, include_attendance: 1 });
 }
 
 onMounted(reload);
-watch(params, reload);
+// MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : un changement de contexte ferme la soumission ouverte — elle est d'une
+// autre année ; la file relue rouvre la première de la nouvelle.
+watch(params, () => { selectedId.value = null; reload(); });
 watch(submissions, (s) => { if (s.length && !selectedId.value) selectedId.value = s[0].name; });
 </script>

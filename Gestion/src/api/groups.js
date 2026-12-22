@@ -125,6 +125,28 @@ export const addStudentsToGroup = (p) =>
 export const deactivateStudentsInGroup = (p) =>
   call(GROUPS + 'deactivate_students_in_group', p);
 
+/**
+ * MANDAT-33 (D-FRONT-SUCCES-MUET-01) : ce que le serveur n'a PAS fait, en phrase — '' quand tout a été fait. Un second
+ * « Retirer » rend `not_a_member` (le membre n'était plus actif), une affectation déjà posée `already_assigned`, un
+ * retrait d'enseignant déjà fait `not_assigned` : l'écran ne disait rien, comme si l'acte avait eu lieu.
+ *   `nom(cle)` rend le libellé à dire (le nom de l'étudiant, de l'enseignant) ; par défaut la clé elle-même.
+ */
+export function phraseRetraitMembres(out, nom = (s) => s) {
+  const absents = (out?.rows || []).filter((r) => r.status === 'not_a_member').map((r) => nom(r.student));
+  if (!absents.length) return '';
+  return absents.length === 1
+    ? `${absents[0]} n’était déjà plus membre actif du groupe : rien n’a changé.`
+    : `${absents.join(', ')} n’étaient déjà plus membres actifs du groupe : rien n’a changé pour eux.`;
+}
+export function phraseAffectationEnseignant(out, nom = '') {
+  return out?.status === 'already_assigned'
+    ? `${nom || 'Cet enseignant'} était déjà affecté au groupe : rien n’a changé.` : '';
+}
+export function phraseRetraitEnseignant(out, nom = '') {
+  return out?.status === 'not_assigned'
+    ? `${nom || 'Cet enseignant'} n’était déjà plus affecté au groupe : rien n’a changé.` : '';
+}
+
 /** 🟢 `groups.py:87` — `transfer_student(from_group, to_group, student)`. */
 export const transferStudent = (p) => call(GROUPS + 'transfer_student', p);
 

@@ -15,9 +15,38 @@
 
     <!-- RÈGLE 5, portée une fois : un refus de droit rend le refus expliqué à
          la place de la page, où que le refus soit né. Aucune vue n'y pense. -->
-    <AccessDenied v-if="denial" :title="denialTitle" :message="denial.message"
-                  :until-label="denialUntil" :allowed="denialAllowed"
-                  :missing-channel="denialChannel" />
+    <template v-if="denial">
+      <AccessDenied :title="denialTitle" :message="denial.message"
+                    :until-label="denialUntil" :allowed="denialAllowed"
+                    :missing-channel="denialChannel" />
+      <!-- MANDAT-33 (D-GESTION-CONTEXTE-REFUS-SESSION-01) : un refus de la SESSION ou du CONTEXTE se relit d'ici (après
+           une reconnexion dans un autre onglet, par exemple) ; changer d'écran le relit aussi. -->
+      <p v-if="denial.globalDenial" class="mt-3 flex flex-wrap items-center gap-3 text-body-sm text-ln-gray-700">
+        Reconnexion faite dans un autre onglet ?
+        <button type="button" class="ln-btn-secondary min-h-[44px]" :disabled="relecture" @click="relireRefus">
+          {{ relecture ? 'Relecture…' : 'Relire la session' }}
+        </button>
+      </p>
+    </template>
+
+    <!-- MANDAT-33 (D-GESTION-APPEL-SANS-CONTEXTE-01) : la vue attend la session et le contexte (lus, refusés ou en
+         échec dit). Avant, elle était montée avant eux et lisait sans année, sans semestre ou sans filière. -->
+    <div v-else-if="!coquillePrete" data-etat="chargement" role="status" aria-live="polite"
+         class="rounded-md-ln border border-ln-gray-200 p-4">
+      <span class="ln-skeleton block h-2.5 w-1/3 rounded-full"></span>
+      <span class="ln-skeleton mt-4 block h-2.5 w-2/3 rounded-full"></span>
+      <p class="mt-4 text-caption text-ln-gray-600">Lecture de votre session et de l’année en cours…</p>
+    </div>
+
+    <!-- MANDAT-33 (relecture du lot A) : une session qui n'a pas pu s'ouvrir (serveur muet, panne) SE DIT, avec sa
+         reprise — sinon la vue montait sans droits ni portée, et la navigation se vidait sans un mot. -->
+    <div v-else-if="sessionEnEchec" data-etat="erreur" role="alert"
+         class="rounded-md-ln border border-ln-error/20 bg-ln-error-bg px-6 py-8 text-center">
+      <p class="text-body-sm text-ln-gray-900">{{ phraseSession }}</p>
+      <button type="button" class="ln-btn-secondary mt-3 min-h-[44px]" :disabled="relecture" @click="relireSession">
+        {{ relecture ? 'Relecture…' : 'Réessayer' }}
+      </button>
+    </div>
 
     <router-view v-else />
 
@@ -66,17 +95,37 @@ import PeopleSearch from './components/PeopleSearch.vue';
 import { NAV, BOTTOM_KEYS } from './nav.js';
 import { useSession } from './composables/useSession.js';
 import { closeSession } from './api/session.js';
-import { useAcademicContext } from './composables/useAcademicContext.js';
+import {
+  useAcademicContext, coquilleReglee, relireApresRefus, sessionFailurePhrase,
+} from './composables/useAcademicContext.js';
 import { denial, clearDenial } from './composables/useResource.js';
 import { workQueueCounts } from './api/queues.js';
 
 const route = useRoute();
 const router = useRouter();
-const { person, roles, spaces, open, can } = useSession();
+const { person, roles, spaces, open, can, ready: sessionReady, failure: sessionFailure } = useSession();
 const {
   year, term, note, params, ready: ctxReady, load: loadCtx, setYear, setTerm, years, terms,
-  candidateTerms, needsTermChoice,
+  candidateTerms, needsTermChoice, failure: ctxFailure, denied: ctxDenied,
 } = useAcademicContext();
+
+/** MANDAT-33 : la vue n'est rendue qu'une fois la session et le contexte réglés (`coquilleReglee`). */
+const coquillePrete = computed(() => coquilleReglee({
+  sessionPrete: sessionReady.value, sessionEchec: !!sessionFailure.value,
+  contextePret: ctxReady.value, contexteEchec: !!ctxFailure.value, contexteRefuse: ctxDenied.value,
+}));
+/** MANDAT-33 : la session n'a pas pu s'ouvrir, et ce n'est pas un refus (qui se dit par `AccessDenied`). */
+const sessionEnEchec = computed(() => !sessionReady.value && !!sessionFailure.value && !denial.value);
+const phraseSession = computed(() => sessionFailurePhrase(sessionFailure.value));
+const relecture = ref(false);
+async function relireSession() {
+  relecture.value = true;
+  try { await Promise.allSettled([open(), loadCtx()]); } finally { relecture.value = false; }
+}
+async function relireRefus() {
+  relecture.value = true;
+  try { await relireApresRefus(open, () => sessionReady.value); } finally { relecture.value = false; }
+}
 
 const counts = ref({ total: 0, by_domain: {}, overdue: 0 });
 const width = ref(window.innerWidth);
@@ -84,7 +133,8 @@ const compactNavOpen = ref(false);
 
 onMounted(async () => {
   window.addEventListener('resize', () => { width.value = window.innerWidth; });
-  await Promise.all([open(), loadCtx()]);
+  // MANDAT-33 : `allSettled` — un échec de la session se dit (`sessionEnEchec`), il ne rejette plus sans être capté.
+  await Promise.allSettled([open(), loadCtx()]);
   try { counts.value = await workQueueCounts({}); } catch { /* les pastilles ne bloquent aucun écran */ }
 });
 
@@ -109,6 +159,9 @@ const pending = ref('');
 watch(() => route.fullPath, () => {
   clearDenial();
   pending.value = '';
+  // MANDAT-33 (D-GESTION-CONTEXTE-REFUS-SESSION-01) : un refus GLOBAL n'est plus définitif — la session et le contexte
+  // sont relus ; lus, le refus tombe et la vue revient (sans refus global, l'appel ne fait rien).
+  relireApresRefus(open, () => sessionReady.value);
 });
 
 const compact = computed(() => width.value < 768);

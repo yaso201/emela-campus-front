@@ -27,7 +27,7 @@
         <button type="button" class="ln-btn-secondary" @click="notBuilt('Export du procès-verbal')">Exporter</button>
         <!-- C-6 (MANDAT-10) : rendu seulement avec une délibération choisie — sans sujet, le geste n'avait
              aucun effet (bouton qui feignait). -->
-        <button v-if="can('close:deliberation') && subject" type="button" class="ln-btn-primary" @click="closeOpen = true">
+        <button v-if="can('close:deliberation') && subject" type="button" class="ln-btn-primary" :disabled="busy" @click="closeOpen = true">
           Clore la délibération…
         </button>
       </div>
@@ -178,8 +178,10 @@
                        jury voit lesquelles. Un clic ouvre le panneau latéral. -->
                   <td :class="bodyCell" class="!min-w-[104px] !max-w-[104px] !whitespace-normal !leading-tight">
                     <template v-if="sem.unacquired.length">
-                      <button v-for="u in sem.unacquired" :key="u" type="button"
-                              class="mr-1 font-semibold text-ln-error underline decoration-dotted"
+                      <!-- MANDAT-33 (lot E, G4 constat 2) : le tableau reste à l'écran pendant la relecture d'une décision ;
+                           l'unité tout juste décidée, encore rouge, ne rouvre pas son panneau sur la copie d'avant. -->
+                      <button v-for="u in sem.unacquired" :key="u" type="button" :disabled="busy"
+                              class="mr-1 font-semibold text-ln-error underline decoration-dotted disabled:cursor-not-allowed disabled:text-ln-gray-400"
                               @click="openUe(r, u)">{{ u }}</button>
                     </template>
                     <span v-else class="text-ln-gray-400">—</span>
@@ -236,10 +238,10 @@
                   <!-- « Suivre » pré-remplit depuis la PROPOSITION serveur si elle existe ;
                        sans proposition, les deux boutons ouvrent le même formulaire vide
                        (jamais un défaut inventé). -->
-                  <button type="button" class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700"
-                          @click="openDecision(r, true)">Suivre</button>
-                  <button type="button" class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700"
-                          @click="openDecision(r, false)">Autre…</button>
+                  <button type="button" class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
+                          :disabled="busy" @click="openDecision(r, true)">Suivre</button>
+                  <button type="button" class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
+                          :disabled="busy" @click="openDecision(r, false)">Autre…</button>
                 </span>
               </td>
             </tr>
@@ -456,6 +458,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
+import { useActe } from '../composables/useActe.js';
 import {
   getDeliberationDashboard, createDeliberation, addJuryMember, startDeliberation,
   addDecision, applyJuryUeDecision, closeDeliberation,
@@ -698,6 +701,9 @@ function notBuilt(what) {
 /* ── Actes BRANCHÉS (M3 g6) ─────────────────────────────────────────────── */
 const actError = ref('');
 const busy = ref(false);
+// MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture du tableau et du
+// procès-verbal ; « Clore… », « Suivre » et « Autre… » en dépendent.
+const { jouer } = useActe(busy);
 
 // Instruction d'une décision (DecisionForm)
 const decisionRow = ref(null);
@@ -716,18 +722,18 @@ function openDecision(r, follow) {
 async function submitDecision(payload) {
   decisionError.value = '';
   const r = decisionRow.value;
+  const deliberation = subject.value;
   try {
-    busy.value = true;
-    await addDecision({
-      deliberation: subject.value,
-      student: r.student,
-      semester_result: r.semester_result?.name || r.semester_result_name,
-      ...payload,
-    });
-    decisionRow.value = null;
-    reloadAll();
+    await jouer(async () => {
+      await addDecision({
+        deliberation,
+        student: r.student,
+        semester_result: r.semester_result?.name || r.semester_result_name,
+        ...payload,
+      });
+      decisionRow.value = null;
+    }, reloadAll);
   } catch (e) { decisionError.value = e.message || 'Instruction refusée.'; }
-  finally { busy.value = false; }
 }
 
 // Décision de jury sur l'unité (panneau UE)
@@ -741,28 +747,28 @@ const ueKind = ref('');
 const ueBasis = ref('');
 async function submitUeDecision() {
   actError.value = '';
+  const envoi = {
+    deliberation: subject.value, ue_result: panel.value.ueResultId,
+    kind: ueKind.value, basis: ueBasis.value.trim(),
+  };
   try {
-    busy.value = true;
-    await applyJuryUeDecision({
-      deliberation: subject.value, ue_result: panel.value.ueResultId,
-      kind: ueKind.value, basis: ueBasis.value.trim(),
-    });
-    panel.value = null; ueKind.value = ''; ueBasis.value = '';
-    reloadAll();
+    await jouer(async () => {
+      await applyJuryUeDecision(envoi);
+      panel.value = null; ueKind.value = ''; ueBasis.value = '';
+    }, reloadAll);
   } catch (e) { actError.value = e.message || 'Décision refusée.'; }
-  finally { busy.value = false; }
 }
 
 // Clôture — gèle le PV (annonce dans la modale ; conditions au serveur).
 async function runClose() {
   actError.value = '';
+  const name = subject.value;
   try {
-    busy.value = true;
-    await closeDeliberation({ name: subject.value });
-    closeOpen.value = false;
-    reloadAll();
+    await jouer(async () => {
+      await closeDeliberation({ name });
+      closeOpen.value = false;
+    }, reloadAll);
   } catch (e) { closeOpen.value = false; actError.value = e.message || 'Clôture refusée.'; }
-  finally { busy.value = false; }
 }
 
 // Ouverture (create → add_jury_member → start) — arbitrage 2.
@@ -783,30 +789,31 @@ async function loadOpenLevels(program) {
 async function submitOpen({ program, academic_level, deliberation_date, president, members }) {
   openError.value = '';
   try {
-    busy.value = true;
-    // create AVEC le président et tous les membres sauf le dernier ; le dernier
-    // passe par add_jury_member — les DEUX actes sont ainsi exercés.
-    const head = members.slice(0, -1);
-    const tail = members[members.length - 1];
-    const d = await createDeliberation({
-      program, academic_level,
-      academic_year: params.value.academic_year, academic_term: params.value.term,
-      deliberation_date, president,
-      jury_members: JSON.stringify(head),
+    await jouer(async () => {
+      // create AVEC le président et tous les membres sauf le dernier ; le dernier
+      // passe par add_jury_member — les DEUX actes sont ainsi exercés.
+      const head = members.slice(0, -1);
+      const tail = members[members.length - 1];
+      const d = await createDeliberation({
+        program, academic_level,
+        academic_year: params.value.academic_year, academic_term: params.value.term,
+        deliberation_date, president,
+        jury_members: JSON.stringify(head),
+      });
+      if (tail) await addJuryMember({ deliberation: d.name, member_role: tail.member_role, user: tail.user });
+      await startDeliberation({ name: d.name });
+      openPanelShown.value = false;
+      openDeliberation(d.name);
     });
-    if (tail) await addJuryMember({ deliberation: d.name, member_role: tail.member_role, user: tail.user });
-    await startDeliberation({ name: d.name });
-    openPanelShown.value = false;
-    openDeliberation(d.name);
   } catch (e) { openError.value = e.message || 'Ouverture refusée.'; }
-  finally { busy.value = false; }
 }
 
 function reloadAll() {
-  if (subject.value) {
-    dashRes.load({ name: subject.value });
-    rosterRes.load({ ...params.value, deliberation: subject.value });
-  }
+  if (!subject.value) return undefined;
+  return Promise.all([
+    dashRes.load({ name: subject.value }),
+    rosterRes.load({ ...params.value, deliberation: subject.value }),
+  ]);
 }
 
 function reload() {

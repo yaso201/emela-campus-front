@@ -38,7 +38,7 @@
                   :title="'Retirer le férié du ' + longDate(removing.holiday_date)"
                   :subtitle="removing.description + ' — les délais déjà calculés ne bougent pas ; les suivants comptent ce jour comme ouvré.'"
                   reason-label="Motif du retrait" :reason-groups="REMOVE_REASONS"
-                  detail-label="Précision" confirm-label="Retirer le férié" confirm-kind="danger"
+                  detail-label="Précision" confirm-label="Retirer le férié" confirm-kind="danger" :busy="busy"
                   @cancel="removing = null" @submit="submitRemove" />
     </div>
 
@@ -47,7 +47,8 @@
                   :title="'Désigner ' + selected.name + ' comme année courante'"
                   subtitle="Tous les écrans s'ouvrent sur l'année courante, et les procédures qui en dépendent (gel, conseils, clôture) la lisent. L'année courante actuelle est conservée, elle n'est pas close."
                   reason-label="Motif" :reason-groups="CURRENT_REASONS" detail-label="Précision"
-                  confirm-label="Désigner l'année courante" @cancel="designating = false" @submit="submitCurrent" />
+                  confirm-label="Désigner l'année courante" :busy="busy"
+                  @cancel="designating = false" @submit="submitCurrent" />
     </div>
 
     <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[320px_1fr]">
@@ -65,7 +66,7 @@
           <div class="ml-auto flex flex-col items-end justify-center gap-2">
             <StatusPill :status="yearStatus(selected).status" :label="yearStatus(selected).label" />
             <button v-if="can('write:calendar') && !selected.is_current && !selected.closed" type="button"
-                    class="ln-btn-secondary" @click="designating = true">Désigner comme année courante…</button>
+                    class="ln-btn-secondary" :disabled="busy" @click="designating = true">Désigner comme année courante…</button>
           </div>
         </div>
 
@@ -148,8 +149,8 @@
               <td :class="bodyTd" class="!text-left">{{ longDate(h.holiday_date) }}</td>
               <td :class="bodyTd" class="!text-left">{{ h.description }}</td>
               <td v-if="writable" :class="bodyTd">
-                <button type="button"
-                        class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700"
+                <button type="button" :disabled="busy"
+                        class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                         @click="removing = h">Retirer…</button>
               </td>
             </tr>
@@ -180,6 +181,7 @@ import CharpenteForm from './structure/CharpenteForm.vue';
 import StructureTabs from './structure/StructureTabs.vue';
 import { useSession } from '../composables/useSession.js';
 import { useResource } from '../composables/useResource.js';
+import { useActe } from '../composables/useActe.js';
 import {
   getAcademicCalendar, createAcademicYear, createAcademicTerm, addHoliday, removeHoliday, setCurrentAcademicYear,
 } from '../api/charpente.js';
@@ -305,39 +307,41 @@ const CURRENT_REASONS = [{ key: 'c', label: 'Motif', options: [
 function open(which) { form.value = which; formError.value = ''; actError.value = ''; done.value = ''; }
 function close() { form.value = ''; }
 
+// MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture ; les fenêtres de
+// motif le reçoivent (`:busy`) — avant, un double clic sur « Retirer le férié » ou « Désigner » rejouait l'acte.
+const { jouer } = useActe(busy);
 async function submit(act, payload) {
   formError.value = '';
   try {
-    busy.value = true;
-    await act(payload);
-    form.value = '';
-    done.value = 'La modification est enregistrée.';
-    load();
+    await jouer(async () => {
+      await act(payload);
+      form.value = '';
+      done.value = 'La modification est enregistrée.';
+    }, load);
   } catch (e) { formError.value = e.message || 'Refusé.'; }
-  finally { busy.value = false; }
 }
 async function submitRemove({ reason, detail }) {
   actError.value = '';
+  const year = selected.value.name;
+  const holidayDate = removing.value.holiday_date;
   try {
-    busy.value = true;
-    await removeHoliday({ year: selected.value.name, holiday_date: removing.value.holiday_date,
-      reason: reason + ' — ' + detail });
-    removing.value = null;
-    done.value = 'Le férié est retiré.';
-    load();
+    await jouer(async () => {
+      await removeHoliday({ year, holiday_date: holidayDate, reason: reason + ' — ' + detail });
+      removing.value = null;
+      done.value = 'Le férié est retiré.';
+    }, load);
   } catch (e) { actError.value = e.message || 'Retrait refusé.'; removing.value = null; }
-  finally { busy.value = false; }
 }
 async function submitCurrent({ reason, detail }) {
   actError.value = '';
+  const year = selected.value.name;
   try {
-    busy.value = true;
-    await setCurrentAcademicYear({ year: selected.value.name, reason: reason + ' — ' + detail });
-    designating.value = false;
-    done.value = selected.value.name + ' est l’année courante.';
-    load();
+    await jouer(async () => {
+      await setCurrentAcademicYear({ year, reason: reason + ' — ' + detail });
+      designating.value = false;
+      done.value = year + ' est l’année courante.';
+    }, load);
   } catch (e) { actError.value = e.message || 'Désignation refusée.'; designating.value = false; }
-  finally { busy.value = false; }
 }
 
 async function load() {

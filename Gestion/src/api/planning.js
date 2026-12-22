@@ -282,6 +282,18 @@ export const addExamStudents = (p) => call(EXAM + 'add_exam_students', p);
 export const removeExamStudents = (p) => call(EXAM + 'remove_exam_students', p);
 
 /**
+ * MANDAT-33 (D-FRONT-SUCCES-MUET-01) : un second « Retirer » rend `not_listed` (le candidat n'était plus inscrit) ;
+ * l'écran ne disait rien. La phrase de ce que le serveur n'a pas fait — '' quand tout a été fait.
+ */
+export function phraseRetraitCandidats(out, nom = (s) => s) {
+  const absents = (out?.rows || []).filter((r) => r.status === 'not_listed').map((r) => nom(r.student));
+  if (!absents.length) return '';
+  return absents.length === 1
+    ? `${absents[0]} ne figurait déjà plus parmi les candidats : rien n’a changé.`
+    : `${absents.join(', ')} ne figuraient déjà plus parmi les candidats : rien n’a changé pour eux.`;
+}
+
+/**
  * Peupler la liste des candidats depuis un groupe.
  * 🟢 `exam_mgmt.py:66` — `populate_exam_students_from_group(exam_schedule,
  * student_group)`. ÉCRITURE — acte de masse, rapport ligne à ligne.

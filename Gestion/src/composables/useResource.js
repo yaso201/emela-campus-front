@@ -56,6 +56,37 @@ function waitsForFailedContext(params) {
     && (params[k] === null || params[k] === undefined || params[k] === ''));
 }
 
+/**
+ * MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : l'écran montre-t-il ce que l'acte viserait ? `tenus` sont les paramètres
+ * de la donnée affichée (`dataParams` d'une ressource), `attendus` ceux que l'acte enverrait (le contexte, la filière,
+ * l'objet choisi). Vrai seulement si chaque clé attendue est renseignée et égale à celle de la donnée : aucun acte sans
+ * contexte, aucun acte sur une donnée d'une autre année, d'une autre filière ou d'un autre objet. C'est le patron
+ * `detailCorrespond` de `RepartitionValidationView`, rendu commun.
+ */
+export function memeContexte(tenus, attendus) {
+  if (!tenus || !attendus || !Object.keys(attendus).length) return false;
+  const vide = (v) => v === null || v === undefined || v === '';
+  return Object.keys(attendus).every((k) => !vide(attendus[k]) && tenus[k] === attendus[k]);
+}
+
+/**
+ * MANDAT-33 (lot E, D-FRONT-RECHARGE-SQUELETTE-01) : l'empreinte des paramètres d'un chargement. Les clés sont triées
+ * à toute profondeur (une relecture qui écrit ses filtres dans un autre ordre vise le même objet) ; l'ordre d'un
+ * tableau compte, une clé de plus ou de moins fait un autre objet, `null` n'est pas l'absence. Comme en JSON (c'est ce
+ * qui part au serveur), une clé à `undefined` vaut l'absence, et un objet qui n'est pas simple (`Date`, `Map`) ne se
+ * distingue pas : les paramètres de la gestion sont des chaînes, des nombres, `null`, des tableaux et des objets simples.
+ */
+function fingerprint(params) {
+  const norm = (v) => {
+    if (Array.isArray(v)) return v.map(norm);
+    if (v && typeof v === 'object') {
+      return Object.keys(v).sort().reduce((o, k) => { o[k] = norm(v[k]); return o; }, {});
+    }
+    return v;
+  };
+  return JSON.stringify(norm(params ?? {}));
+}
+
 export function useResource(loader, options = {}) {
   const {
     isEmpty = (data) => !data || (Array.isArray(data.items) && data.items.length === 0),
@@ -68,6 +99,13 @@ export function useResource(loader, options = {}) {
 
   const own = ref('loading');            // loading | ready | empty | error | denied
   const data = shallowRef(null);
+  // MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : les paramètres de la donnée TENUE, posés au succès seulement. `data`
+  // n'est jamais vidé (une relecture, ou une relecture en échec, laisse l'ancienne donnée) : c'est `dataParams` qui dit
+  // de quelle année, de quelle filière, de quel objet elle est. Lu par `memeContexte`.
+  const dataParams = shallowRef(null);
+  // MANDAT-33 (lot E) : l'empreinte des paramètres de la donnée tenue, et le drapeau d'une relecture qui GARDE l'écran.
+  let heldKey = null;
+  const refreshing = ref(false);
   const ownError = shallowRef(null);
   const partial = ref('');               // succès partiel : rédigé serveur
   // MANDAT-24 (E2) : `load()` a-t-il été appelé (et non court-circuité) ? Une ressource jamais chargée rend l'échec
@@ -85,8 +123,26 @@ export function useResource(loader, options = {}) {
   // réponse ARRIVÉE gagnait : une demande lancée sans filtre, revenue après la
   // bonne, réécrivait l'écran (6 groupes au lieu de 0, deux boutons de trop).
   let latest = 0;
+  // MANDAT-33 (lot E, G4 constat 1) : la promesse du chargement le plus récent. Un chargement dépassé ne rend la sienne
+  // qu'une fois le plus récent fini : qui attend une relecture (`useActe.jouer`) attend que l'écran soit relu. Sans
+  // cela, la relecture d'un acte, dépassée par un chargement aux mêmes paramètres (l'étudiant déjà choisi recliqué, un
+  // filtre « Toutes » sans filtre posé), rendait sa promesse dès sa propre réponse, ignorée : le drapeau retombait sur
+  // l'écran gardé d'avant l'acte, et le bouton de l'acte joué se rallumait.
+  let enCours = null;
 
   async function load(params = {}) {
+    const p = charger(params);
+    enCours = p;
+    let attendu = p;
+    await attendu;
+    while (enCours !== attendu) {
+      attendu = enCours;
+      await attendu;
+    }
+  }
+
+  // `charger` ne rejette jamais : l'échec et le refus deviennent des états.
+  async function charger(params) {
     const seq = ++latest;
     // MANDAT-24 (E2) : le court-circuit. Pendant un échec du contexte, un chargement dont les clés du contexte sont
     // présentes et VIDES n'appelle pas l'API (il échouerait, ou lirait sans contexte) : il compte comme jamais appelé,
@@ -94,32 +150,49 @@ export function useResource(loader, options = {}) {
     if (waitsForFailedContext(params)) {
       called.value = false;
       own.value = 'loading';
+      refreshing.value = false;
       ownError.value = null;
       partial.value = '';
       return;
     }
     called.value = true;
-    // MANDAT-24 (E3 retirée, VERDICT-MANDAT-24-STOP-E3) : CHAQUE chargement repasse au squelette, relecture comprise,
-    // comme sur `main`. C'est voulu : le squelette ôte de l'écran les boutons d'un acte déjà joué, et le serveur ne
-    // garde pas tous ses actes contre un second clic (un avertissement en double, un transfert vers deux groupes, une
-    // modification défaite). D-FRONT-RECHARGE-SQUELETTE-01 reste ouverte ; elle revient quand le back garde ces actes
-    // (D-BACK-AVERTISSEMENT-DOUBLON-01, D-BACK-TRANSFERT-SOURCE-INACTIVE-01). Contrat : tests/l4i-relecture.mjs.
-    own.value = 'loading';
+    // MANDAT-33 (lot E, D-FRONT-RECHARGE-SQUELETTE-01 ; VERDICT-MANDAT-33-PC1 Q-33-7 (a), qui lève
+    // VERDICT-MANDAT-24-STOP-E3, et VERDICT-MANDAT-33-STOP-E) : une relecture AUX MÊMES PARAMÈTRES que la donnée tenue,
+    // depuis un écran rendu (`ready` ou `empty`), GARDE l'écran : l'état, la donnée et le succès partiel restent, et
+    // `refreshing` le dit le temps de la relecture. Tout le reste repasse au squelette : d'autres paramètres (jamais
+    // l'année A sous le contexte B), un premier chargement, une relecture après une erreur ou un refus.
+    // Ce qui rend ce choix sûr : les gardes du back sont fermées (un second avertissement, un transfert en double), et
+    // chaque acte de la gestion tient son drapeau JUSQU'À LA FIN de sa relecture (`useActe.jouer`) : le bouton d'un acte
+    // déjà joué, resté à l'écran pendant la relecture, est inactif. Contrats : tests/l4i-relecture.mjs, tests/leg-acte.mjs.
+    const key = fingerprint(params);
+    const keep = (own.value === 'ready' || own.value === 'empty') && heldKey === key;
+    refreshing.value = keep;
+    if (!keep) {
+      own.value = 'loading';
+      partial.value = '';
+    }
     ownError.value = null;
-    partial.value = '';
     try {
       const result = await loader(params);
       if (seq !== latest) return;      // réponse périmée : un chargement plus récent fait foi
       data.value = result;
+      dataParams.value = { ...params };
+      heldKey = key;
       // Le décompte avant chargement : « 100 étudiants » annoncé séparément.
       if (result && result.count != null) expected.value = result.count;
-      // Succès partiel : le serveur dit ce qui est passé et ce qui ne l'est pas.
-      if (result && result.partial_message) partial.value = result.partial_message;
+      // Succès partiel : le serveur dit ce qui est passé et ce qui ne l'est pas (et rien, s'il ne dit rien).
+      partial.value = (result && result.partial_message) || '';
       own.value = isEmpty(result) ? 'empty' : 'ready';
+      refreshing.value = false;
     } catch (err) {
       if (seq !== latest) return;      // l'échec d'un chargement dépassé n'efface pas le récent
+      refreshing.value = false;
+      partial.value = '';
       if (isDenied(err)) {
-        if (!localDenial) denial.value = err;   // règle 5 — la coquille prend la suite (sauf refus local)
+        // Règle 5 — la coquille prend la suite (sauf refus local). MANDAT-33 (D-GESTION-CONTEXTE-REFUS-SESSION-01) : un
+        // refus de PAGE ne remplace jamais un refus GLOBAL (session, contexte) ; avant, il le remplaçait, la coquille
+        // l'effaçait au changement de route, et le refus global ne se disait plus.
+        if (!localDenial && !denial.value?.globalDenial) denial.value = err;
         own.value = 'denied';
       } else {
         ownError.value = err;
@@ -128,5 +201,5 @@ export function useResource(loader, options = {}) {
     }
   }
 
-  return { state, data, error, partial, expected, label, load };
+  return { state, data, dataParams, refreshing, error, partial, expected, label, load };
 }

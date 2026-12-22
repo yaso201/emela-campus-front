@@ -13,7 +13,7 @@
       <div class="ml-auto flex items-center gap-2">
         <button type="button" class="ln-btn-secondary" @click="exportList">Exporter la liste</button>
         <button v-if="can('prepare:council')" type="button" class="ln-btn-primary"
-                :disabled="!retainedCount" @click="prepareOpen = true">
+                :disabled="!retainedCount || busy || !listeDuContexte" @click="prepareOpen = true">
           Préparer la séance · {{ retainedCount }} retenus
         </button>
       </div>
@@ -39,8 +39,8 @@
     </StateBanner>
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                title="Aucun candidat sur ce semestre"
-                message="Aucun étudiant ne relève d’un des trois critères. Ce n’est pas une erreur — c’est un semestre sans signal, et la séance peut ne pas se tenir."
+                :title="sansSemestre ? 'Aucun semestre choisi' : 'Aucun candidat sur ce semestre'"
+                :message="sansSemestre ? 'Choisissez le semestre dans le bandeau du contexte : les candidats au conseil se lisent par semestre.' : 'Aucun étudiant ne relève d’un des trois critères. Ce n’est pas une erreur — c’est un semestre sans signal, et la séance peut ne pas se tenir.'"
                 :rows="6" :row-height="52" :skeleton-widths="[34, 186, 132, 126, 132, 'auto']"
                 @retry="reload" />
 
@@ -173,7 +173,7 @@
         </div>
         <footer class="flex items-center gap-3 border-t border-ln-gray-200 bg-ln-gray-50 px-5 py-4">
           <button type="button" class="ln-btn-secondary ml-auto" @click="prepareOpen = false">Annuler</button>
-          <button type="button" class="ln-btn-primary" :disabled="!sessionDate || !retainedCount || busy"
+          <button type="button" class="ln-btn-primary" :disabled="!sessionDate || !retainedCount || busy || !listeDuContexte"
                   @click="submitPrepare">Préparer</button>
         </footer>
       </div>
@@ -200,16 +200,30 @@ import { StateBanner, headTh, bodyTd } from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
 import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
-import { useResource } from '../composables/useResource.js';
+import { useResource, memeContexte } from '../composables/useResource.js';
+import { useActe } from '../composables/useActe.js';
 import { listCouncilCandidates, prepareCouncilSession, examineCouncilStudent } from '../api/council.js';
 
 const { can } = useSession();
 const { params } = useAcademicContext();
 const res = useResource(listCouncilCandidates, { isEmpty: (d) => !d?.items?.length });
-const state = res.state;
+// MANDAT-33 (relecture G4 du lot D, constat 2) : sans semestre, aucune lecture ne part — l'écran le dit, au lieu d'un
+// squelette sans fin (annoncé « Chargement en cours » pour toujours).
+const sansSemestre = computed(() => !params.value?.term);
+const state = computed(() => (sansSemestre.value && res.state.value === 'loading' ? 'empty' : res.state.value));
 const pending = ref('');
 const actError = ref('');
 const busy = ref(false);
+// MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture de la liste.
+const { jouer } = useActe(busy);
+/**
+ * MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : la liste montrée est-elle celle de l'année et du semestre du contexte ?
+ * Après une relecture en échec, la liste d'avant restait, et « Préparer » envoyait le semestre VIVANT avec les
+ * étudiants retenus sur l'ancien.
+ */
+const listeDuContexte = computed(() => memeContexte(res.dataParams.value, {
+  academic_year: params.value.academic_year, term: params.value.term,
+}));
 const filter = ref(null);
 // La rétention est une SÉLECTION HUMAINE (arbitrage A1) : aucun acte serveur unitaire.
 // Elle vit côté client jusqu'à la préparation, qui la matérialise en une séance.
@@ -266,24 +280,30 @@ function toggleRetained(row) {
 // update_cps_examined(retenus) — la rétention humaine devient l'ordre du jour.
 // Deux appels EM, un geste. La date est OBLIGATOIRE (le serveur l'exige).
 async function submitPrepare() {
+  // MANDAT-33 : les retenus de la liste du CONTEXTE, avec son semestre — jamais ceux d'une liste d'avant.
+  if (!listeDuContexte.value) return;
   const retained = items.value.filter((r) => r.retained);
   if (!retained.length || !sessionDate.value) return;
   actError.value = '';
+  const envoi = { academic_term: params.value.term, session_date: sessionDate.value, prefill_candidates: false };
+  // Relecture G4 du lot D (constat 3) : l'issue ne se dit que sous le semestre de l'acte.
+  const memeSemestre = () => params.value.term === envoi.academic_term;
   try {
-    busy.value = true;
-    const sess = await prepareCouncilSession({
-      academic_term: params.value.term, session_date: sessionDate.value,
-      prefill_candidates: false,
-    });
-    await examineCouncilStudent({
-      name: sess.name,
-      examined: retained.map((r) => ({ student: r.student, criteria_snapshot: r.criteria_snapshot })),
-    });
-    prepareOpen.value = false; sessionDate.value = '';
-    pending.value = 'Séance ' + sess.name + ' préparée avec ' + retained.length
-      + ' cas retenus. Elle se tient à l’écran de la séance.';
-  } catch (e) { actError.value = e.message || 'La préparation a échoué.'; }
-  finally { busy.value = false; }
+    await jouer(async () => {
+      const sess = await prepareCouncilSession(envoi);
+      await examineCouncilStudent({
+        name: sess.name,
+        examined: retained.map((r) => ({ student: r.student, criteria_snapshot: r.criteria_snapshot })),
+      });
+      if (!memeSemestre()) return;
+      prepareOpen.value = false; sessionDate.value = '';
+      // Relecture G4 du lot D (constat 6) : la rétention est vidée — sinon « Préparer la séance · N retenus » se
+      // rouvrait, et un second clic délibéré préparait une seconde séance avec les mêmes étudiants.
+      retainedSet.value = new Set();
+      pending.value = 'Séance ' + sess.name + ' préparée avec ' + retained.length
+        + ' cas retenus. Elle se tient à l’écran de la séance.';
+    }, reload);
+  } catch (e) { if (memeSemestre()) actError.value = e.message || 'La préparation a échoué.'; }
 }
 
 function exportList() {
@@ -293,13 +313,22 @@ function exportList() {
 
 // Le filtre « Retenus » est CLIENT (la rétention l'est) ; les critères sont serveur.
 function reload() {
+  // MANDAT-33 (D-GESTION-APPEL-SANS-CONTEXTE-01) : la garde vit ICI — l'observateur du contexte partait sans semestre.
+  if (!params.value.term) return undefined;
   const crit = filter.value === 'retained' ? null : filter.value;
-  res.load({ ...params.value, criterion: crit });
+  return res.load({ ...params.value, criterion: crit });
 }
 // Le contexte arrive APRÈS le mount en mode serveur (stabilisation §5) :
 // même patron que le planning — on ne part pas sans le semestre, et on
 // recharge quand il arrive. (Les signatures serveur du conseil sont
 // positionnelles : un appel sans terme fait 500, pas un vide.)
-onMounted(() => { if (params.value.term) reload(); });
-watch(params, reload);
+onMounted(() => { reload(); });
+// MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : la rétention est une sélection sur la liste d'UN semestre — elle est vidée
+// au changement de contexte (elle survivait, et « Préparer » la portait sur le semestre neuf), la préparation fermée.
+watch(params, () => {
+  retainedSet.value = new Set();
+  prepareOpen.value = false;
+  actError.value = ''; pending.value = '';   // relecture G4 du lot D (constat 3) : ils parlaient de l'autre semestre
+  reload();
+});
 </script>

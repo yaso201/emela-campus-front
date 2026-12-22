@@ -19,7 +19,7 @@
       </label>
       <p class="text-caption text-ln-gray-600">Semestre : <b class="font-semibold text-ln-gray-900">{{ data?.academic_term || '…' }}</b></p>
       <!-- Règle 3 : le calcul n'est offert qu'à qui le porte (`deliberate` et `can_compute` du serveur). -->
-      <button v-if="can('deliberate') && data?.can_compute" type="button" class="ln-btn-primary" :disabled="busy" @click="compute">
+      <button v-if="can('deliberate') && data?.can_compute && cohorteDuContexte" type="button" class="ln-btn-primary" :disabled="busy" @click="compute">
         {{ busy ? 'Calcul…' : data.counts.recompute ? 'Recalculer les résultats' : 'Calculer les résultats' }}
       </button>
     </header>
@@ -88,7 +88,8 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { StateBanner, StatusPill, headTh, bodyTd } from '../../components/index.js';
 import BlockState from '../../components/internal/BlockState.vue';
-import { useResource } from '../../composables/useResource.js';
+import { useResource, memeContexte } from '../../composables/useResource.js';
+import { useActe } from '../../composables/useActe.js';
 import { useSession } from '../../composables/useSession.js';
 import { useAcademicContext } from '../../composables/useAcademicContext.js';
 import { computeSemesterResults, listSemesterResults } from '../../api/cohort.js';
@@ -128,23 +129,39 @@ async function loadLevels() {
 }
 function reload() {
   // Le contexte rend `{academic_year, term}` (`useAcademicContext`) : le semestre est `term`.
-  if (level.value) res.load({ academic_level: level.value, academic_term: params.value?.term,
+  if (!level.value) return undefined;
+  return res.load({ academic_level: level.value, academic_term: params.value?.term,
     academic_year: params.value?.academic_year });
 }
+// MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : « Recalculer » ne vise que la cohorte MONTRÉE, et seulement si elle est
+// celle du niveau choisi et du contexte du bandeau. Avant, il envoyait l'année du contexte vivant avec le semestre de
+// la cohorte lue — deux années différentes après un changement de contexte, que l'écran ne relisait pas.
+const cohorteDuContexte = computed(() => memeContexte(res.dataParams.value, {
+  academic_level: level.value, academic_term: params.value?.term, academic_year: params.value?.academic_year,
+}));
+const { jouer } = useActe(busy);
 async function compute() {
-  busy.value = true; done.value = ''; actError.value = '';
+  done.value = ''; actError.value = '';
+  if (!cohorteDuContexte.value) return;
+  const lue = res.dataParams.value;
+  const semestreLu = data.value?.academic_term || lue.academic_term;
+  // Le calcul porte sur la cohorte LUE (même niveau, même semestre) ; son année est celle du contexte, que
+  // `cohorteDuContexte` vient de vérifier égale à celle de la lecture (la clé de contexte vient de `params`).
+  const envoi = { academic_level: lue.academic_level, academic_term: semestreLu,
+    academic_year: params.value?.academic_year };
   try {
-    // Le calcul porte sur la cohorte LUE (même niveau, même semestre) ; l'année est celle du contexte.
-    const out = await computeSemesterResults({ academic_level: level.value, academic_term: data.value.academic_term,
-      academic_year: params.value?.academic_year });
-    done.value = `${nb(out.created || 0, 'résultat')} ${out.created >= 2 ? 'créés' : 'créé'}, `
-      + `${out.recomputed || 0} ${out.recomputed >= 2 ? 'recalculés' : 'recalculé'} ; `
-      + `${nb((out.skipped || []).length, 'étudiant')} ${(out.skipped || []).length >= 2 ? 'écartés' : 'écarté'}.`;
-    reload();
-  } catch (e) { actError.value = e.message; } finally { busy.value = false; }
+    await jouer(async () => {
+      const out = await computeSemesterResults(envoi);
+      done.value = `${nb(out.created || 0, 'résultat')} ${out.created >= 2 ? 'créés' : 'créé'}, `
+        + `${out.recomputed || 0} ${out.recomputed >= 2 ? 'recalculés' : 'recalculé'} ; `
+        + `${nb((out.skipped || []).length, 'étudiant')} ${(out.skipped || []).length >= 2 ? 'écartés' : 'écarté'}.`;
+    }, reload);
+  } catch (e) { actError.value = e.message; }
 }
 watch(program, async () => { await loadLevels(); reload(); });
 watch(level, reload);
+// MANDAT-33 : le panneau relit au changement d'année ou de semestre (il ne le faisait pas).
+watch(params, () => { done.value = ''; actError.value = ''; reload(); });
 onMounted(async () => {
   try { programs.value = (await listPrograms({}))?.filter?.((p) => p.custom_is_active !== 0) || []; } catch (e) {
     programs.value = [];

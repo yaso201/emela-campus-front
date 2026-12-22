@@ -14,7 +14,7 @@
           + Nouvelle séance
         </button>
         <button v-if="can('publish:planning')" type="button" class="ln-btn-primary"
-                :disabled="!draftCount" @click="publishOpen = true">
+                :disabled="!draftCount || busy || !semaineDuContexte" @click="publishOpen = true">
           Publier la semaine<span v-if="draftCount"> · {{ draftCount }}</span>
         </button>
       </div>
@@ -140,7 +140,7 @@
                             @click="publishOneWithDerogation">Publier en dérogation</button>
                   </div>
                 </div>
-                <button v-else type="button" class="ln-btn-primary mt-2" @click="derogateOne = true">Publier en dérogation…</button>
+                <button v-else type="button" class="ln-btn-primary mt-2" :disabled="busy" @click="derogateOne = true">Publier en dérogation…</button>
               </template>
               <p v-else class="mt-1 text-caption leading-snug text-[var(--ln-warning-ink)]">
                 Cette dérogation appartient au <b class="font-semibold">directeur des études</b> : la publication de la
@@ -150,11 +150,11 @@
 
             <div v-if="can('write:planning')" class="mt-4 flex flex-wrap gap-2">
               <!-- MANDAT-12 (M2) : S-9 rend les salles, les modules, les enseignants et la disponibilité. -->
-              <button type="button" class="ln-btn-secondary" @click="openSession('edit', detail)">Modifier…</button>
+              <button type="button" class="ln-btn-secondary" :disabled="busy" @click="openSession('edit', detail)">Modifier…</button>
               <button v-if="!['Annulé', 'Réalisé'].includes(detail.custom_status)" type="button" class="ln-btn-secondary"
-                      @click="openSession('instructor', detail)">Remplacer l'enseignant…</button>
+                      :disabled="busy" @click="openSession('instructor', detail)">Remplacer l'enseignant…</button>
               <button v-if="detail.custom_status !== 'Annulé'" type="button" class="ln-btn-secondary"
-                      @click="openCancel(detail)">Annuler la séance…</button>
+                      :disabled="busy" @click="openCancel(detail)">Annuler la séance…</button>
             </div>
           </div>
         </section>
@@ -219,7 +219,7 @@
                   detail-label="Précision"
                   detail-hint="Le motif est tracé sur la séance."
                   confirm-label="Annuler la séance"
-                  confirm-kind="danger"
+                  confirm-kind="danger" :busy="busy"
                   footnote="Une séance annulée reste publiée — les étudiants la voient barrée, jamais disparue."
                   @cancel="cancelOpen = false" @submit="submitCancel" />
     </div>
@@ -288,7 +288,8 @@
           <span class="text-caption text-ln-gray-500">Une séance déjà publiée est laissée telle quelle.</span>
           <span class="ml-auto flex gap-2">
             <button type="button" class="ln-btn-secondary" @click="closePublish">Fermer</button>
-            <button v-if="!report" type="button" class="ln-btn-primary" @click="runPublish">Publier</button>
+            <button v-if="!report" type="button" class="ln-btn-primary" :disabled="busy || !semaineDuContexte"
+                    @click="runPublish">Publier</button>
           </span>
         </footer>
       </section>
@@ -327,7 +328,8 @@ import ProgramPicker from './planning/ProgramPicker.vue';
 import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useProgramScope } from '../composables/useProgramScope.js';
-import { useResource } from '../composables/useResource.js';
+import { useResource, memeContexte } from '../composables/useResource.js';
+import { useActe } from '../composables/useActe.js';
 import {
   listSchedules, listExamSchedules, publishSchedules, setScheduleStatus,
   getSchedule, createSchedule, updateSchedule, assignScheduleInstructor,
@@ -350,6 +352,17 @@ const report = ref(null);
 const pending = ref('');
 const actError = ref('');
 const busy = ref(false);
+// MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture de la semaine.
+const { jouer } = useActe(busy);
+/**
+ * MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : la semaine montrée est-elle celle de l'année, du semestre et de la
+ * filière du contexte ? Avant, après un changement de filière, « Publier la semaine · N » publiait les brouillons de la
+ * semaine montrée AVANT (gardée pendant la relecture, et pour de bon après une relecture en échec).
+ */
+const semaineDuContexte = computed(() => memeContexte(weekRes.dataParams.value, {
+  academic_year: params.value.academic_year, program: program.value,
+  ...(params.value.term ? { term: params.value.term } : {}),
+}));
 const cancelOpen = ref(false);
 const cancelTarget = ref(null);
 const overrideReason = ref('');
@@ -462,28 +475,28 @@ async function submitSession(values) {
   sessionError.value = '';
   const { mode, initial } = sessionForm.value;
   try {
-    busy.value = true;
-    if (mode === 'create') await createSchedule({ values });
-    else if (mode === 'edit') await updateSchedule({ name: initial.name, values });
-    else await assignScheduleInstructor({ schedules: [initial.name], instructor: values.instructor });
-    sessionForm.value = null;
-    reload();
+    await jouer(async () => {
+      if (mode === 'create') await createSchedule({ values });
+      else if (mode === 'edit') await updateSchedule({ name: initial.name, values });
+      else await assignScheduleInstructor({ schedules: [initial.name], instructor: values.instructor });
+      sessionForm.value = null;
+    }, reload);
   } catch (e) { sessionError.value = e.message || 'Enregistrement refusé.'; }
-  finally { busy.value = false; }
 }
 async function publishOneWithDerogation() {
   actError.value = '';
+  const name = detail.value.name;
+  const motif = overrideReason.value.trim();
   try {
-    busy.value = true;
-    // Revue adversariale MANDAT-12 (M6) : `publish_schedules` répond 200 avec un RAPPORT par ligne ; une ligne
-    // refusée (pas en dérogation, gel, transition) se dit, et le motif saisi n'est pas effacé.
-    const out = await publishSchedules({ schedules: [detail.value.name], override_reason: overrideReason.value.trim() });
-    const line = (out?.lines || [])[0];
-    if (line && line.status !== 'ok') { actError.value = line.reason || 'Publication refusée.'; reload(); return; }
-    derogateOne.value = false; overrideReason.value = '';
-    reload();
+    await jouer(async () => {
+      // Revue adversariale MANDAT-12 (M6) : `publish_schedules` répond 200 avec un RAPPORT par ligne ; une ligne
+      // refusée (pas en dérogation, gel, transition) se dit, et le motif saisi n'est pas effacé.
+      const out = await publishSchedules({ schedules: [name], override_reason: motif });
+      const line = (out?.lines || [])[0];
+      if (line && line.status !== 'ok') { actError.value = line.reason || 'Publication refusée.'; return; }
+      derogateOne.value = false; overrideReason.value = '';
+    }, reload);
   } catch (e) { actError.value = e.message || 'Dérogation refusée.'; }
-  finally { busy.value = false; }
 }
 
 const legend = [
@@ -558,15 +571,14 @@ function notBuilt(what) {
  */
 async function runPublish() {
   actError.value = '';
+  // MANDAT-33 : seulement les brouillons de la semaine du CONTEXTE (jamais ceux d'une semaine montrée avant).
+  if (!semaineDuContexte.value) return;
   const names = sessions.value
     .filter((s) => s.custom_planning_status === 'Brouillon')
     .map((s) => s.name);
   try {
-    busy.value = true;
-    report.value = await publishSchedules({ schedules: names });
-    reload();
+    await jouer(async () => { report.value = await publishSchedules({ schedules: names }); }, reload);
   } catch (e) { actError.value = e.message || 'Publication refusée.'; }
-  finally { busy.value = false; }
 }
 
 /* ── Dérogation au préavis — republier les rejouables AVEC un motif (DE seul). ── */
@@ -574,28 +586,28 @@ async function runPublishDerogation() {
   actError.value = '';
   const names = (report.value && report.value.retry_ids) || [];
   if (!names.length || !overrideReason.value.trim()) return;
+  const motif = overrideReason.value.trim();
   try {
-    busy.value = true;
-    report.value = await publishSchedules({ schedules: names, override_reason: overrideReason.value.trim() });
-    derogationOpen.value = false;
-    overrideReason.value = '';
-    reload();
+    await jouer(async () => {
+      report.value = await publishSchedules({ schedules: names, override_reason: motif });
+      derogationOpen.value = false;
+      overrideReason.value = '';
+    }, reload);
   } catch (e) { actError.value = e.message || 'Dérogation refusée.'; }
-  finally { busy.value = false; }
 }
 
 /* ── Annulation d'une séance — motif exigé À L'ÉCRAN (règle d'interface). ── */
 function openCancel(s) { actError.value = ''; pending.value = ''; cancelTarget.value = s; cancelOpen.value = true; }
 async function submitCancel({ reason, detail }) {
-  cancelOpen.value = false;
   actError.value = '';
   const motif = [reason, detail].filter(Boolean).join(' — ');
+  const name = cancelTarget.value.name;
   try {
-    busy.value = true;
-    await setScheduleStatus({ name: cancelTarget.value.name, status: 'Annulé', reason: motif });
-    reload();
-  } catch (e) { actError.value = e.message || 'Annulation refusée.'; }
-  finally { busy.value = false; }
+    await jouer(async () => {
+      await setScheduleStatus({ name, status: 'Annulé', reason: motif });
+      cancelOpen.value = false;
+    }, reload);
+  } catch (e) { cancelOpen.value = false; actError.value = e.message || 'Annulation refusée.'; }
 }
 
 function closePublish() {
@@ -604,14 +616,21 @@ function closePublish() {
   report.value = null;
 }
 
+// MANDAT-33 (D-GESTION-APPEL-SANS-CONTEXTE-01) : aucun appel sans année ni sans filière — à froid, la semaine partait
+// sans filière et les épreuves sans année ni semestre.
+const contextePret = () => !!(params.value.academic_year && program.value);
 function reload() {
-  weekRes.load({ ...params.value, program: program.value, date_from: '2026-09-14', date_to: '2026-09-18' });
-  // Revue adversariale MANDAT-12 (M5) : un acte relit AUSSI le détail de la séance choisie — sinon la lecture
-  // d'avant l'acte (salle, enseignant, « Brouillon », encart J-7) recouvrait la ligne fraîche de la semaine.
-  if (selectedId.value) detailRes.load({ name: selectedId.value });
+  if (!contextePret()) return undefined;
+  return Promise.all([
+    weekRes.load({ ...params.value, program: program.value, date_from: '2026-09-14', date_to: '2026-09-18' }),
+    // Revue adversariale MANDAT-12 (M5) : un acte relit AUSSI le détail de la séance choisie — sinon la lecture
+    // d'avant l'acte (salle, enseignant, « Brouillon », encart J-7) recouvrait la ligne fraîche de la semaine.
+    selectedId.value ? detailRes.load({ name: selectedId.value }) : null,
+  ]);
 }
 function loadExams() {
-  examsRes.load({ ...params.value, program: program.value });
+  if (!contextePret()) return undefined;
+  return examsRes.load({ ...params.value, program: program.value });
 }
 
 onMounted(async () => {
@@ -619,5 +638,7 @@ onMounted(async () => {
   reload();
   loadExams();
 });
-watch([params, program], () => { reload(); loadExams(); });
+// MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : un changement de contexte ou de filière ferme la séance ouverte — elle
+// est d'une autre semaine ; ses actes (modifier, remplacer, annuler, déroger) ne restent pas sous la nouvelle.
+watch([params, program], () => { selectedId.value = null; closePublish(); reload(); loadExams(); });
 </script>

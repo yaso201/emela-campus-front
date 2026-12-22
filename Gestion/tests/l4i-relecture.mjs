@@ -1,21 +1,20 @@
-// tests/l4i-relecture.mjs — L4I (MANDAT-24) · E3 RETIRÉE : la relecture repasse au squelette, et c'est VOULU.
+// tests/l4i-relecture.mjs — L4I (MANDAT-24), INVERSÉ par MANDAT-33 (lot E) : une relecture aux mêmes paramètres
+// GARDE l'écran.
 //
-// VERDICT-MANDAT-24-STOP-E3 (17/12/2026, option A) : E3 (D-FRONT-RECHARGE-SQUELETTE-01, « garder l'écran pendant une
-// relecture ») sort de L4-I. Garder l'écran laissait les boutons d'un acte déjà joué cliquables pendant la relecture,
-// et le serveur ne garde pas tous ses actes contre un second clic : un second avertissement au dossier d'un étudiant
-// (D-BACK-AVERTISSEMENT-DOUBLON-01), un étudiant actif dans deux groupes (D-BACK-TRANSFERT-SOURCE-INACTIVE-01), une
-// modification défaite sans un mot (D-BACK-REECRITURE-SANS-VERSION-01). Le squelette de `main` ôte ces boutons.
+// Histoire. VERDICT-MANDAT-24-STOP-E3 (17/12/2026, option A) avait retiré E3 (D-FRONT-RECHARGE-SQUELETTE-01) : garder
+// l'écran laissait les boutons d'un acte déjà joué cliquables pendant la relecture, et le serveur ne gardait pas tous
+// ses actes contre un second clic. Ce contrat figeait alors le squelette, et annonçait qu'il s'inverserait « le jour où
+// E3 revient ». VERDICT-MANDAT-33-PC1 (Q-33-7 (a)) lève STOP-E3 (les gardes du back sont fermées, lot D2) et accorde
+// cette inversion, des tests 1 à 3 seuls ; le lot B de MANDAT-33 tient chaque acte de la gestion jusqu'à la fin de sa
+// relecture (`useActe.jouer`, `tests/leg-acte.mjs`), et VERDICT-MANDAT-33-STOP-E y fait entrer les deux écrans du
+// conseil.
 //
-// CE CONTRAT FIGE CE CHOIX. Ce n'est pas un oubli : tant que le serveur ne garde pas ces actes, CHAQUE chargement,
-// relecture aux mêmes paramètres comprise, repasse à `loading` et efface le succès partiel, comme sur `main`. Ce
-// qu'E2 a ajouté à `useResource` (l'état calculé, le court-circuit pendant une panne du contexte) reste, et se prouve
-// dans `l4i-contexte.mjs`. LE JOUR OÙ E3 REVIENT (les deux premières fiches du back fermées, lot D2 de la campagne),
-// CE CONTRAT S'INVERSE : ses deux premiers tests et le relevé de la source changent de sens, par un verdict.
-//
-// La borne « d'autres paramètres repassent au squelette », l'erreur et le refus d'une relecture, et la garde de la
-// réponse périmée (audit § 9 a, b, c) sont tenus ici aussi : ils valent avec ou sans E3.
-//   Exécution : `node --test tests/l4i-relecture.mjs`. Vert sur `ddf71fd` (`main`) et sur la branche ; rouge sur
-//   `8464425` (le commit d'E3) : c'est la preuve du retrait (G1 amendé).
+// Les tests 1 à 3 disent donc le contraire d'avant : une relecture AUX MÊMES PARAMÈTRES, depuis un écran rendu, garde
+// l'état, la donnée et le succès partiel, et lève `refreshing` le temps de la relecture ; la source reconnaît « le même
+// objet » par l'empreinte des paramètres de la donnée tenue. Les tests 4 à 6 tiennent tels quels : d'autres paramètres
+// repassent au squelette, l'erreur et le refus d'une relecture se disent, la réponse périmée ne gagne pas (audit § 9).
+//   Exécution : `node --test tests/l4i-relecture.mjs`. Les tests 1 à 3 sont rouges sur `main` (`07eac1b`) et verts sur
+//   la branche ; les tests 4 à 6 sont verts des deux côtés.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -34,7 +33,7 @@ function chargeur() {
 
 const lignes = (n, prefixe = 'L') => ({ items: Array.from({ length: n }, (_, i) => ({ name: prefixe + i })) });
 
-test('E3 retirée : une relecture aux MÊMES paramètres repasse au squelette — les boutons de l\'acte joué quittent l\'écran', async () => {
+test('lot E : une relecture aux MÊMES paramètres garde l\'écran, la donnée et le succès partiel, et le dit (refreshing)', async () => {
   const { appels, loader } = chargeur();
   const r = useResource(loader);
   r.load({ academic_year: '2026-2027', term: 'S1', filtres: { b: 2, a: 1 } });
@@ -42,20 +41,24 @@ test('E3 retirée : une relecture aux MÊMES paramètres repasse au squelette �
   await settle();
   assert.equal(r.state.value, 'ready');
   assert.equal(r.partial.value, '2 lignes sur 3 passées.');
+  assert.equal(r.refreshing?.value, false, 'useResource ne dit pas qu\'une relecture court (refreshing)');
 
   // La relecture qui suit un acte : mêmes paramètres, clés dans un autre ordre.
   r.load({ filtres: { a: 1, b: 2 }, term: 'S1', academic_year: '2026-2027' });
-  assert.equal(r.state.value, 'loading',
-    'la relecture a gardé l\'écran : les boutons d\'un acte déjà joué restent cliquables (VERDICT-MANDAT-24-STOP-E3)');
-  assert.equal(r.partial.value, '', 'le succès partiel de l\'acte précédent est resté à l\'écran pendant la relecture');
+  assert.equal(r.state.value, 'ready', 'la relecture aux mêmes paramètres est repassée au squelette');
+  assert.equal(r.data.value.items.length, 3, 'la donnée tenue a quitté l\'écran pendant la relecture');
+  assert.equal(r.partial.value, '2 lignes sur 3 passées.', 'le succès partiel a quitté l\'écran pendant la relecture');
+  assert.equal(r.refreshing.value, true, 'la relecture qui garde l\'écran ne se dit pas');
 
   appels[1].resolve(lignes(5, 'N'));
   await settle();
   assert.equal(r.state.value, 'ready');
   assert.equal(r.data.value.items.length, 5, 'la nouvelle donnée remplace l\'ancienne');
+  assert.equal(r.partial.value, '', 'le succès partiel d\'avant survit à une réponse qui n\'en porte pas');
+  assert.equal(r.refreshing.value, false, 'la relecture finie se dit encore en cours');
 });
 
-test('E3 retirée : un état vide relu repasse au squelette', async () => {
+test('lot E : un état vide relu reste vide pendant la relecture', async () => {
   const { appels, loader } = chargeur();
   const r = useResource(loader);
   r.load({ program: 'P1' });
@@ -63,17 +66,19 @@ test('E3 retirée : un état vide relu repasse au squelette', async () => {
   await settle();
   assert.equal(r.state.value, 'empty');
   r.load({ program: 'P1' });
-  assert.equal(r.state.value, 'loading', 'l\'état vide est resté pendant la relecture');
+  assert.equal(r.state.value, 'empty', 'l\'état vide est repassé au squelette pendant la relecture');
+  assert.equal(r.refreshing?.value, true, 'la relecture de l\'état vide ne se dit pas');
   appels[1].resolve(lignes(2));
   await settle();
   assert.equal(r.state.value, 'ready');
+  assert.equal(r.refreshing.value, false);
 });
 
-test('E3 retirée : la source ne reconnaît plus « le même objet » (ni empreinte, ni dernier succès retenu)', () => {
+test('lot E : la source reconnaît « le même objet » par l\'empreinte des paramètres de la donnée tenue', () => {
   const src = readFileSync(new URL('../src/composables/useResource.js', import.meta.url), 'utf8');
   const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-  assert.doesNotMatch(code, /\bfingerprint\s*\(/, 'l\'empreinte des paramètres est revenue dans useResource.js');
-  assert.doesNotMatch(code, /\blastOk\b/, 'le dernier succès retenu est revenu dans useResource.js');
+  assert.match(code, /\bfingerprint\s*\(/, 'useResource.js ne calcule pas l\'empreinte des paramètres');
+  assert.match(code, /\brefreshing\b/, 'useResource.js ne porte pas le drapeau de la relecture');
 });
 
 test('d\'autres paramètres repassent au squelette (jamais l\'année A sous le contexte B)', async () => {

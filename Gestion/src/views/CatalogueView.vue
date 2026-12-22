@@ -151,7 +151,7 @@
                   detail-hint="Le motif est tracé sur la filière et reste lisible. La précision n'est exigée que pour « Autre »."
                   confirm-label="Désactiver la filière"
                   confirm-kind="danger"
-                  footnote="La réactivation est un geste direct : elle ne demande pas de motif."
+                  footnote="La réactivation est un geste direct : elle ne demande pas de motif." :busy="busy"
                   @cancel="deactivateOpen = false" @submit="submitDeactivate" />
     </div>
   </div>
@@ -175,6 +175,7 @@ import CharpenteForm from './structure/CharpenteForm.vue';
 import StructureTabs from './structure/StructureTabs.vue';
 import { useSession } from '../composables/useSession.js';
 import { useResource } from '../composables/useResource.js';
+import { useActe } from '../composables/useActe.js';
 import {
   listProgramCatalogue, getProgramDetail, createProgram, updateProgram, setProgramActive,
   createAcademicLevel, createParcours,
@@ -299,29 +300,36 @@ const deactivateReasons = [{
     value, label: value === 'autre' ? 'Autre — à préciser' : label })),
 }];
 /** Le motif tracé est la PHRASE du motif (jamais sa clé), suivie de la précision si elle est donnée. */
+// MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture de la liste — avant,
+// « Réactiver » restait cliquable sur l'ancien état de la filière pendant qu'elle se relisait.
+const { jouer } = useActe(busy);
 async function submitDeactivate({ reason, detail }) {
-  deactivateOpen.value = false;
   formError.value = '';
+  const name = program.value.name;
   try {
-    busy.value = true;
-    await setProgramActive({ program: program.value.name, is_active: 0,
-      reason: [DEACTIVATE_LABELS[reason], detail].filter(Boolean).join(' — ') });
-    done.value = 'La filière est désactivée ; le motif est tracé sur la filière.';
-    loadList();
-  } catch (e) { done.value = ''; formError.value = e.message || 'Refusé.'; }
-  finally { busy.value = false; }
+    // MANDAT-33 (T2, Q-33-4) : le motif part enfin au serveur (l'adaptateur le jetait ; le serveur l'exige).
+    // Relecture G4 (D7) : la fenêtre reste ouverte pendant l'envoi (« Envoi… » se voit), comme sur la maquette et le
+    // planning ; elle se ferme sur le succès, ou sur le refus, dit sur la page.
+    await jouer(async () => {
+      await setProgramActive({ program: name, is_active: 0,
+        reason: [DEACTIVATE_LABELS[reason], detail].filter(Boolean).join(' — ') });
+      deactivateOpen.value = false;
+      done.value = 'La filière est désactivée ; le motif est tracé sur la filière.';
+    }, loadList);
+  } catch (e) { deactivateOpen.value = false; done.value = ''; formError.value = e.message || 'Refusé.'; }
 }
 
 /** Activer ou désactiver : un acte à part (`set_program_active`), pas un champ du formulaire. */
 async function toggleActive() {
   formError.value = '';
+  const name = program.value.name;
+  const actif = !!program.value.custom_is_active;
   try {
-    busy.value = true;
-    await setProgramActive({ program: program.value.name, is_active: program.value.custom_is_active ? 0 : 1 });
-    done.value = program.value.custom_is_active ? 'La filière est désactivée.' : 'La filière est réactivée.';
-    loadList();
+    await jouer(async () => {
+      await setProgramActive({ program: name, is_active: actif ? 0 : 1 });
+      done.value = actif ? 'La filière est désactivée.' : 'La filière est réactivée.';
+    }, loadList);
   } catch (e) { done.value = ''; formError.value = e.message || 'Refusé.'; }
-  finally { busy.value = false; }
 }
 const LEVEL_FIELDS = [
   { key: 'level_code', label: 'Code', required: true, placeholder: 'Ex. LIS-L1' },
@@ -362,14 +370,12 @@ function close() { form.value = ''; }
 async function submit(act, payload) {
   formError.value = '';
   try {
-    busy.value = true;
-    await act(payload);
-    form.value = '';
-    done.value = 'La modification est enregistrée.';
-    loadList();
-    if (selectedId.value) detailRes.load({ program: selectedId.value });
+    await jouer(async () => {
+      await act(payload);
+      form.value = '';
+      done.value = 'La modification est enregistrée.';
+    }, () => Promise.all([loadList(), selectedId.value ? detailRes.load({ program: selectedId.value }) : null]));
   } catch (e) { formError.value = e.message || 'Refusé.'; }
-  finally { busy.value = false; }
 }
 
 async function loadList() {

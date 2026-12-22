@@ -438,9 +438,57 @@ function batchToReport(d, { idKey = 'line', labelKey, detailKey } = {}) {
  * Le client compare l'envoyé au déclaré : `ignored_fields` NON VIDE = un champ hors
  * contrat, à remonter à l'écran, jamais avalé (V-LEARN-F3-14). */
 export const createServiceLine = (p) => call(SA + 'upsert_service_line', { values: p });
-/** 🟢 `upsert_service_line(values, name)` — modification : même geste serveur que la création. */
-export const updateServiceLine = ({ name, ...fields }) =>
-  call(SA + 'upsert_service_line', { name, values: fields });
+/** 🟢 `upsert_service_line(values, name, modified)` — modification : même geste serveur que la création.
+ * MANDAT-33 (contrat de MANDAT-35) : `modified`, la version LUE par `getServiceLine`, part au PREMIER niveau, telle
+ * quelle ; la ligne changée depuis → 409 (`VersionPerimee`), sa phrase dite dans le formulaire avec « Relire ». */
+export const updateServiceLine = ({ name, modified, ...fields }) =>
+  call(SA + 'upsert_service_line', { name, values: fields, ...(modified ? { modified } : {}) });
+
+/**
+ * MANDAT-33 (C3, Q-33-2) : la ligne que « Modifier » ouvre, lue par `list_service_lines(academic_year, program)` — la
+ * lecture qui rend la version (`modified`, MANDAT-35) ; le plan (`get_service_plan`) ne la rend pas. Le formulaire est
+ * rempli de CETTE lecture, jamais du plan. Rend `null` si la ligne n'est plus dans la liste (supprimée entre-temps).
+ */
+export const getServiceLine = async ({ name, program, academic_year }) => {
+  const rows = await call(SA + 'list_service_lines', { academic_year, program }) || [];
+  const l = rows.find((r) => r.name === name);
+  if (!l) return null;
+  return {
+    id: l.name,
+    course: l.course,
+    activity: act(l.activity_type),
+    hours: l.hours,
+    teacher_id: l.instructor || '',               // FORMES : instructor serveur → teacher_id du formulaire
+    group: l.student_group || '',                 // FORMES : student_group (null = promotion) → group
+    status: LINE_STATUS[l.validation_status] || 'brouillon',
+    modified: l.modified,                         // la version, renvoyée telle quelle à l'enregistrement
+  };
+};
+
+/** MANDAT-33 (contrat de MANDAT-35) : la ligne a changé depuis sa lecture — 409 (`VersionPerimee`). */
+export const versionPerimee = (err) => !!err && err.status === 409;
+
+/**
+ * MANDAT-33 (C3, Q-33-8) : la ligne du plan LU qui porte déjà la clé envoyée, autre que la ligne modifiée (`sauf`).
+ * La clé est celle du serveur (`CLE_DE_LIGNE` : enseignant, module, type d'activité, groupe ; la filière et l'année
+ * sont celles du plan), un champ vide valant un champ vide. Le 417 `LigneEnDouble` ne nomme la ligne que dans sa
+ * phrase : l'écran la retrouve ici, par la clé, sans lire la phrase. Sans enseignant, le serveur ne garde pas : `null`.
+ */
+export function ligneEnDouble(groups, values, sauf = null) {
+  if (!values || !values.course || !values.instructor) return null;
+  const vide = (v) => v || null;
+  for (const ue of groups || []) {
+    for (const m of ue.modules || []) {
+      if (m.code !== values.course) continue;
+      const l = (m.lines || []).find((x) => x.id !== sauf
+        && x.activity === act(values.activity_type)
+        && vide(x.teacher) === vide(values.instructor)
+        && vide(x.group) === vide(values.student_group));
+      if (l) return { ...l, code: m.code };
+    }
+  }
+  return null;
+}
 /** 🟢 `delete_service_line(name)` — Brouillon seul (on_trash). Rend {deleted}. ⏸ M2 : aucun
  * bouton dessiné, aucune intention au relevé — laissé nu (rapport M2 §4). */
 export const deleteServiceLine = (p) => call(SA + 'delete_service_line', p);

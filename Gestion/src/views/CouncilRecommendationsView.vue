@@ -86,9 +86,11 @@
               </h3>
               <span class="ml-auto flex items-center gap-2">
                 <StatusPill :status="p.status" :label="p.status_label" />
-                <!-- Clôture motivée (DEC-341) — DE, sur une préconisation Ouverte. -->
-                <button v-if="can('hold:council') && p.status !== 'valide'" type="button"
-                        class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 bg-white px-2.5 text-caption font-semibold text-ln-gray-700"
+                <!-- Clôture motivée (DEC-341) — DE, sur une préconisation Ouverte. MANDAT-33 (lot E, Q-33-10) : la liste
+                     reste à l'écran pendant sa relecture ; le bouton est tenu par le drapeau de l'acte jusqu'à la liste
+                     relue (la clôture d'une préconisation déjà close). -->
+                <button v-if="can('hold:council') && p.status !== 'valide'" type="button" :disabled="busy"
+                        class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 bg-white px-2.5 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                         @click="closeTarget = p">Clôturer…</button>
                 <button type="button" class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 bg-white px-2.5 text-caption font-semibold text-ln-gray-700"
                         @click="open(p)">Ouvrir</button>
@@ -151,24 +153,30 @@
               <p class="text-body-sm font-semibold text-ln-gray-900">
                 Les objectifs ont-ils été atteints ? <span class="font-bold text-ln-error">obligatoire</span>
               </p>
+              <!-- MANDAT-33 (lot E, G4 constat 3) : la saisie est tenue par le drapeau de l'acte, jusqu'à la liste relue.
+                   Sans cela, une saisie refaite pendant la relecture (le panneau encore sur ce contrat) passait au
+                   contrat suivant, et « Poser le constat » posait ce verdict, immuable, sur un autre étudiant. -->
               <div class="flex gap-2">
                 <label v-for="v in VERDICTS" :key="v"
-                       class="flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-sm-ln border px-3 text-caption font-semibold"
-                       :class="v === verdict ? 'border-ln-blue-800 bg-ln-blue-50 text-ln-blue-900' : 'border-ln-gray-300 text-ln-gray-700'">
-                  <input v-model="verdict" type="radio" :value="v" name="verdict" class="sr-only" />
+                       class="flex min-h-[44px] flex-1 items-center justify-center rounded-sm-ln border px-3 text-caption font-semibold"
+                       :class="[v === verdict ? 'border-ln-blue-800 bg-ln-blue-50 text-ln-blue-900' : 'border-ln-gray-300 text-ln-gray-700',
+                                busy ? 'cursor-not-allowed opacity-60' : 'cursor-pointer']">
+                  <input v-model="verdict" type="radio" :value="v" name="verdict" class="sr-only" :disabled="busy" />
                   {{ v }}
                 </label>
               </div>
               <label for="appreciation" class="text-body-sm font-semibold text-ln-gray-900">
                 Appréciation du propriétaire <span class="font-bold text-ln-error">obligatoire</span>
               </label>
-              <textarea id="appreciation" v-model="appreciation" rows="3"
-                        class="w-full rounded-sm-ln border border-ln-gray-300 p-3 text-body-sm leading-normal text-ln-gray-900 outline-none focus:border-ln-blue-600"
+              <textarea id="appreciation" v-model="appreciation" rows="3" :disabled="busy"
+                        class="w-full rounded-sm-ln border border-ln-gray-300 p-3 text-body-sm leading-normal text-ln-gray-900 outline-none focus:border-ln-blue-600 disabled:cursor-not-allowed disabled:bg-ln-gray-50 disabled:text-ln-gray-500"
                         placeholder="Ce que l’accompagnement a produit, et ce qui reste…"></textarea>
             </div>
             <footer class="flex items-center gap-3 border-t border-ln-gray-200 bg-ln-gray-50 px-4 py-3">
               <p class="mr-auto text-caption text-ln-gray-500">Posé par {{ firstMissing.owner }}.</p>
-              <button type="button" class="ln-btn-primary" :disabled="!complete" @click="postFinding">
+              <!-- MANDAT-33 (lot E, Q-33-10) : tenu par le drapeau ; sans lui, un second clic pendant l'acte rejouait
+                   le constat, et le panneau reste à l'écran pendant la relecture. -->
+              <button type="button" class="ln-btn-primary" :disabled="!complete || busy" @click="postFinding">
                 Poser le constat
               </button>
             </footer>
@@ -260,6 +268,7 @@ import PreconisationForm from './council/PreconisationForm.vue';
 import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
+import { useActe } from '../composables/useActe.js';
 import {
   listCouncilPreconisations, postPreconisationFinding, closePreconisation,
   addCouncilPreconisation, CONTRACT_FINDINGS,
@@ -276,6 +285,8 @@ const state = res.state;
 const pending = ref('');
 const actError = ref('');
 const busy = ref(false);
+// MANDAT-33 (lot E, Q-33-10, VERDICT-MANDAT-33-STOP-E) : chaque acte tient son drapeau jusqu'à la fin de la relecture.
+const { jouer } = useActe(busy);
 const filter = ref(null);
 const verdict = ref(null);
 const appreciation = ref('');
@@ -334,14 +345,15 @@ async function postFinding() {
   const p = firstMissing.value;
   if (!p || !complete.value) return;
   actError.value = '';
+  const finding = verdict.value;
+  const note = appreciation.value.trim();
   try {
-    busy.value = true;
-    await postPreconisationFinding({ name: p.name, finding: verdict.value });
-    await closePreconisation({ name: p.name, closure_note: appreciation.value.trim() });
-    verdict.value = null; appreciation.value = '';
-    reload();
+    await jouer(async () => {
+      await postPreconisationFinding({ name: p.name, finding });
+      await closePreconisation({ name: p.name, closure_note: note });
+      verdict.value = null; appreciation.value = '';
+    }, reload);
   } catch (e) { actError.value = e.message || 'Le constat a échoué.'; }
-  finally { busy.value = false; }
 }
 
 // Clôture MOTIVÉE d'une préconisation Ouverte (DEC-341) — DE. La note est
@@ -352,23 +364,20 @@ async function submitClose({ detail }) {
   if (!p) return;
   actError.value = '';
   try {
-    busy.value = true;
-    await closePreconisation({ name: p.name, closure_note: detail });
-    reload();
+    await jouer(() => closePreconisation({ name: p.name, closure_note: detail }), reload);
   } catch (e) { actError.value = e.message || 'La clôture a échoué.'; }
-  finally { busy.value = false; }
 }
 
 // Ajouter une préconisation (add_preconisation) — DE. kind ∈ Select serveur.
 async function submitAdd(payload) {
   addError.value = '';
+  const envoi = { ...payload, academic_term: params.value.term };
   try {
-    busy.value = true;
-    await addCouncilPreconisation({ ...payload, academic_term: params.value.term });
-    addOpen.value = false;
-    reload();
+    await jouer(async () => {
+      await addCouncilPreconisation(envoi);
+      addOpen.value = false;
+    }, reload);
   } catch (e) { addError.value = e.message || 'L’ajout a échoué.'; }
-  finally { busy.value = false; }
 }
 
 function exportList() {
@@ -376,7 +385,8 @@ function exportList() {
     + 'un document sans millésime, et le jury lit la liste en ligne.';
 }
 
-function reload() { res.load({ ...params.value, kind: filter.value }); }
+// La relecture rend sa promesse : `jouer` l'attend avant de rendre le drapeau.
+function reload() { return res.load({ ...params.value, kind: filter.value }); }
 // Le contexte arrive APRÈS le mount en mode serveur (stabilisation §5) :
 // même patron que le planning — on ne part pas sans le semestre, et on
 // recharge quand il arrive. (Les signatures serveur du conseil sont

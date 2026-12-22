@@ -16,7 +16,7 @@
              formulaire lit `planning_mgmt.list_exam_options`, même garde — VERDICT-MANDAT-16-PC2A). -->
         <button v-if="can('write:exams')" type="button" class="ln-btn-primary"
                 @click="openCreate">Nouvelle épreuve…</button>
-        <button v-if="exam && can('write:exams')" type="button" class="ln-btn-secondary"
+        <button v-if="exam && can('write:exams')" type="button" class="ln-btn-secondary" :disabled="busy"
                 @click="populateOpen = true">Peupler depuis un groupe…</button>
         <!-- ⚠️ Le bouton dit PUBLIER, jamais « convoquer » — mais la phrase qui
              l'accompagne dit que publier convoque. L'acte a un nom, ses effets en
@@ -89,6 +89,11 @@
 
     <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" />
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
+    <!-- Relecture G4 (A2) : une région d'annonce toujours montée — le bandeau inséré seul se taisait. (D6) : la
+         phrase du serveur dit déjà « rien n’a changé » ; l'en-tête ne le répète pas. -->
+    <div role="status" aria-live="polite">
+      <StateBanner v-if="sansEffet" variant="info" lead="Sans effet." :text="sansEffet" />
+    </div>
 
     <!-- LA PHRASE CENTRALE DE CET ÉCRAN -->
     <StateBanner variant="info" lead="Inscrire n'est pas convoquer.">
@@ -171,8 +176,8 @@
               <td :class="bodyTd" class="!text-left">{{ s.student_name }}</td>
               <td :class="bodyTd" class="!text-left font-mono text-[11.5px] text-ln-gray-500">{{ s.student }}</td>
               <td :class="bodyTd" class="!text-left">
-                <button v-if="can('write:exams')" type="button"
-                        class="text-caption font-semibold text-ln-blue-600"
+                <button v-if="can('write:exams')" type="button" :disabled="busy"
+                        class="text-caption font-semibold text-ln-blue-600 disabled:cursor-not-allowed disabled:text-ln-gray-400"
                         @click="removeCandidate(s)">Retirer</button>
               </td>
             </tr>
@@ -187,6 +192,21 @@
             </span>
           </template>
         </DenseTable>
+      </section>
+
+      <!-- MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : une épreuve choisie dont la lecture n'est pas arrivée ne montre
+           pas l'épreuve d'avant (ni ses actes) : elle dit qu'elle se lit, ou pourquoi elle ne se lit pas. -->
+      <section v-else-if="selectedId" class="rounded-md-ln border border-ln-gray-200 px-6 py-8"
+               :data-etat="examLue ? 'erreur' : 'chargement'" role="status" aria-live="polite">
+        <template v-if="examLue">
+          <p class="text-body-sm text-ln-gray-700">{{ examLue }}</p>
+          <button type="button" class="ln-btn-secondary mt-3" @click="loadExam">Réessayer</button>
+        </template>
+        <template v-else>
+          <span class="ln-skeleton block h-2.5 w-1/3 rounded-full"></span>
+          <span class="ln-skeleton mt-4 block h-2.5 w-2/3 rounded-full"></span>
+          <span class="sr-only">Lecture de l’épreuve</span>
+        </template>
       </section>
 
       <section v-else class="rounded-md-ln border border-dashed border-ln-gray-300 px-6 py-8 text-center">
@@ -262,7 +282,7 @@
           <span class="ml-auto flex gap-2">
             <button type="button" class="ln-btn-secondary" @click="closePopulate">Fermer</button>
             <button v-if="!report" type="button" class="ln-btn-primary"
-                    :disabled="!sourceGroup || populating" @click="runPopulate">Ajouter</button>
+                    :disabled="!sourceGroup || busy" @click="runPopulate">Ajouter</button>
           </span>
         </footer>
       </section>
@@ -298,10 +318,11 @@ import {
 } from '../components/index.js';
 import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
-import { useResource } from '../composables/useResource.js';
+import { useResource, memeContexte } from '../composables/useResource.js';
+import { useActe } from '../composables/useActe.js';
 import {
   listExamSchedules, getExamSchedule, populateExamStudentsFromGroup, removeExamStudents,
-  listExamOptions, createExamSchedule,
+  listExamOptions, createExamSchedule, phraseRetraitCandidats,
 } from '../api/planning.js';
 import { getGroup, listGroups } from '../api/groups.js';
 import { useProgramScope } from '../composables/useProgramScope.js';
@@ -320,11 +341,22 @@ const report = ref(null);
 const pending = ref('');
 
 const exams = computed(() => listRes.data.value || []);
-const exam = computed(() => examRes.data.value || null);
+// MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : l'épreuve montrée est la donnée lue POUR l'épreuve choisie, rien d'autre.
+// Avant, l'en-tête et « Peupler… » suivaient la dernière donnée lue (jamais vidée), les actes `selectedId` : pendant la
+// lecture d'une autre épreuve, « Peupler » ajoutait des candidats à la nouvelle sous l'en-tête et la phrase de
+// l'ancienne (« personne ne sera prévenu », alors que, publiée, chaque ajout convoque).
+const exam = computed(() => (memeContexte(examRes.dataParams.value, { name: selectedId.value })
+  ? examRes.data.value || null : null));
+const examLue = computed(() => {
+  if (examRes.state.value === 'error') return 'L’épreuve n’a pas pu être lue : ' + (examRes.error.value?.message || 'réessayez.');
+  if (examRes.state.value === 'empty') return 'Cette épreuve n’est plus au registre.';
+  return '';
+});
 const candidates = computed(() => exam.value?.students || []);
 const published = computed(() => exam.value?.custom_planning_status === 'Publié');
 
 const candidatesState = computed(() => {
+  if (!exam.value) return 'loading';
   if (examRes.state.value === 'denied') return 'loading';
   if (examRes.state.value !== 'ready') return examRes.state.value;
   return candidates.value.length ? 'ready' : 'empty';
@@ -400,8 +432,14 @@ const sourceGroup = computed(() => selectedGroup.value || null);
 async function loadGroupOptions() {
   groupOptions.value = [];
   selectedGroup.value = '';
-  const rows = await listGroups({ program: exam.value?.program });
-  groupOptions.value = (rows?.items || rows || []).map((g) => g.name || g.id);
+  // Relecture G4 (constat 5) : jamais sans filière — sans elle, la liste partait sans borne.
+  const program = exam.value?.program;
+  if (!program) return;
+  try {
+    const rows = await listGroups({ program });
+    if (exam.value?.program !== program) return;   // une autre épreuve a été ouverte pendant la lecture
+    groupOptions.value = (rows?.items || rows || []).map((g) => g.name || g.id);
+  } catch (e) { populateError.value = e.message || 'Les groupes n’ont pas pu être lus.'; }
 }
 
 /**
@@ -409,17 +447,20 @@ async function loadGroupOptions() {
  * close…) laissait le dialogue muet. La phrase serveur est désormais affichée dans le dialogue.
  */
 const populateError = ref('');
-const populating = ref(false);
+/**
+ * Relecture G4 (constat 5) : par `jouer` — le drapeau de l'écran tient jusqu'à la relecture de l'épreuve ; l'épreuve
+ * visée est l'épreuve MONTRÉE (`exam`, gardée par `memeContexte`), plus la sélection vivante.
+ */
 async function runPopulate() {
-  if (!sourceGroup.value) return; // défense en profondeur — le bouton est déjà inerte
+  const examen = exam.value?.name;
+  const groupe = sourceGroup.value;
+  if (!groupe || !examen) return; // défense en profondeur — le bouton est déjà inerte
   populateError.value = '';
   try {
-    populating.value = true;
-    report.value = await populateExamStudentsFromGroup({
-      exam_schedule: selectedId.value, student_group: sourceGroup.value,
-    });
+    await jouer(async () => {
+      report.value = await populateExamStudentsFromGroup({ exam_schedule: examen, student_group: groupe });
+    }, loadExam);
   } catch (e) { populateError.value = e.message || 'Le peuplement a été refusé. Rien n’a été modifié.'; }
-  finally { populating.value = false; }
 }
 function closePopulate() {
   populateOpen.value = false;
@@ -435,14 +476,22 @@ function plural(n, w) { const v = Number(n) || 0; return v + ' ' + w + (v > 1 ? 
  * un convoqué : la convocation naît de la publication, l'écran le dit déjà. ── */
 const actError = ref('');
 const busy = ref(false);
+// MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01, D-FRONT-SUCCES-MUET-01) : « Retirer » est grisé pendant l'envoi et la
+// relecture (son `busy` n'était lié à rien) ; un second retrait rend `not_listed`, que l'écran dit désormais.
+const { jouer } = useActe(busy);
+const sansEffet = ref('');
 async function removeCandidate(row) {
-  actError.value = ''; pending.value = '';
+  actError.value = ''; pending.value = ''; sansEffet.value = '';
+  const examSchedule = exam.value?.name;
+  if (!examSchedule) return;
   try {
-    busy.value = true;
-    await removeExamStudents({ exam_schedule: selectedId.value, students: JSON.stringify([row.student]) });
-    loadExam();
+    await jouer(() => removeExamStudents({ exam_schedule: examSchedule, students: JSON.stringify([row.student]) }),
+      async (out) => {
+        // Relecture G4 (constat 8) : la phrase ne se dit que sous l'épreuve de l'acte.
+        if (exam.value?.name === examSchedule) sansEffet.value = phraseRetraitCandidats(out, () => row.student_name || row.student);
+        await loadExam();
+      });
   } catch (e) { actError.value = e.message || 'Retrait refusé.'; }
-  finally { busy.value = false; }
 }
 
 function notBuilt(what) {
@@ -539,8 +588,10 @@ async function createExam() {
       + ', ' + f.from_time + ' – ' + f.to_time + (r.room_name ? ', ' + r.room_name : ''),
     'à peupler, puis à publier (' + out.name + ').'].join(' : ');
     creating.value = false;
-    reload();
     selectedId.value = out.name;
+    // Relecture G4 (constat 5) : le drapeau de la création tient jusqu'à la relecture de la liste — avant, il
+    // retombait pendant qu'elle courait.
+    await reload();
   } catch (e) { createError.value = e.message || 'La création a été refusée. Rien n’a été enregistré.'; }
   finally { createBusy.value = false; }
 }
@@ -549,14 +600,19 @@ function dateFr(iso) {
 }
 watch(() => scope.program.value, () => { if (creating.value) loadExamOptions(); });
 
-function reload() { listRes.load({ ...params.value }); }
-function loadExam() { if (selectedId.value) examRes.load({ name: selectedId.value }); }
+function reload() { return listRes.load({ ...params.value }); }
+function loadExam() { return selectedId.value ? examRes.load({ name: selectedId.value }) : undefined; }
 
 onMounted(reload);
 // Revue adversariale (lot 7) : une épreuve d'un autre semestre ne reste pas affichée sous le contexte nouveau.
-watch(params, () => { selectedId.value = null; reload(); });
+// Relecture G4 (constat 5) : le peuplement ouvert visait l'épreuve d'avant — il se ferme avec elle.
+watch(params, () => { selectedId.value = null; populateOpen.value = false; reload(); });
 watch(exams, (e) => { if (e.length && !selectedId.value) selectedId.value = e[0].name; });
-watch(selectedId, loadExam);
+watch(selectedId, () => {
+  sansEffet.value = '';
+  if (populateOpen.value) { populateOpen.value = false; populateError.value = ''; report.value = null; }
+  loadExam();
+});
 // Le groupe source n'est lu qu'à l'ouverture du peuplement : inutile avant.
 watch(populateOpen, (open) => { if (open) loadGroupOptions(); });
 watch(selectedGroup, (g) => { if (g) groupRes.load({ name: g }); });

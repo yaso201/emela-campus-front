@@ -777,7 +777,8 @@
  ],
  "portal_app.api.academic.service_allocation.upsert_service_line": [
   "values",
-  "name"
+  "name",
+  "modified"
  ],
  "portal_app.api.academic.service_allocation.validate_service_lines": [
   "names",
@@ -908,7 +909,8 @@
  ],
  "portal_app.api.academic.structure.update_module": [
   "course",
-  "values"
+  "values",
+  "modified"
  ],
  "portal_app.api.academic.structure.update_parcours": [
   "parcours",

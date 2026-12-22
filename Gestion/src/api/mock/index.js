@@ -190,7 +190,9 @@ function s17Session(p = {}) {
   const convokeState = status !== 'Brouillon' ? [false, 'La séance est déjà convoquée.']
     : isEm ? [true, null] : [false, 'La convocation appartient à l’Education Manager.'];
   return {
-    name: 'PCS-2026-0003', status, academic_term: '2026-2027 (S1)', session_date: date,
+    // MANDAT-33 : la séance porte le semestre du contexte, comme au serveur (l'écran compare la séance LUE au contexte).
+    name: 'PCS-2026-0003', status, academic_term: (F.academicContext.current && F.academicContext.current.term) || 'T-1',
+    session_date: date,
     members: [], examined: [], convoked_on: convokedOn || '', held_on: status === 'Tenue' ? date : '',
     date, convoked: status === 'Brouillon' ? 0 : rows.length,
     examined_count: status === 'Tenue' ? rows.length : 0, agenda, subject,
@@ -270,8 +272,15 @@ const HANDLERS = {
   // ─── Grappe 2 · structure ───────────────────────────────────────────────
   // F3-FORMES : chaque fixture rend LA FORME SERVEUR (le return réel du .py) —
   // la forme d'écran est reconstruite par les adaptateurs.
-  [ST + 'get_structure_tree']: (p) => F.structureTree(p),
-  [ST + 'get_ue']: (p) => F.ueDetail(p),
+  // MANDAT-33 (C1) : au serveur, le semestre de l'arbre et celui du contexte portent le même nom (Academic Term) ; le
+  // simulacre les nommait autrement (« Semestre 3 », « T-1 ») — l'arbre prend ici le semestre courant du contexte.
+  [ST + 'get_structure_tree']: (p) => arbreAuSemestreCourant(F.structureTree(p)),
+  // MANDAT-33 (contrat de MANDAT-35) : chaque module porte sa version (`modified`), comme au serveur.
+  [ST + 'get_ue']: (p) => {
+    const d = F.ueDetail(p);
+    return { ...d, modules: (d.modules || []).map((m) => ({ ...m, modified: m.modified || MOCK_MODIFIED })) };
+  },
+  [ST + 'get_module']: (p) => moduleLu(p && p.course),
   [ST + 'list_structure_options']: () => F.structureOptions,
   // E3' : le catalogue des filières lit `list_programs(include_inactive=1)` — servi par le simulacre de la
   // charpente (filières du banc) ; les sélecteurs de filière des autres écrans gardent leur simulacre.
@@ -293,7 +302,10 @@ const HANDLERS = {
     ],
   }),
   [ST + 'create_module']: () => ({ name: 'INF-299', custom_module_code: 'INF-299' }),
-  [ST + 'update_module']: (p) => ({ name: p.course }),
+  [ST + 'update_module']: (p) => {
+    gardeDeVersion(p && p.modified, PHRASE_VERSION_MODULE);
+    return { name: p.course, modified: MOCK_MODIFIED };
+  },
   [ST + 'attach_module_to_ue']: (p) => ({ name: p.ue, validation_status: 'Brouillon' }),
   [ST + 'detach_module_from_ue']: (p) => ({ name: p.ue, validation_status: 'Brouillon' }),
   [ST + 'propose_maquette']: () => ({ proposed: ['UE-MOCK-0001'], count: 1 }),
@@ -305,7 +317,8 @@ const HANDLERS = {
   // ─── Grappe 3 · répartition ─────────────────────────────────────────────
   [SA + 'get_service_plan']: (p) => F.servicePlan(p),
   [SA + 'get_service_coverage']: (p) => F.serviceCoverage(p),
-  [SA + 'list_service_lines']: (p) => F.serviceLines(p),
+  // MANDAT-33 (contrat de MANDAT-35) : chaque ligne porte sa version (`modified`), comme au serveur.
+  [SA + 'list_service_lines']: (p) => F.serviceLines(p).map((r) => ({ ...r, modified: r.modified || MOCK_MODIFIED })),
   [SA + 'get_service_reconciliation']: (p) => F.serviceReconciliation(p),
   [SA + 'get_instructor_service_summary']: (p) => F.teacherLoad(p),
   [SA + 'list_service_signals']: (p) => F.serviceSignals(p),
@@ -563,7 +576,46 @@ function raApplied(p = {}) {
 /* ── Actes de répartition (M2 g3) — helpers locaux, forme serveur ──────────── */
 const SVC_ALLOWED = ['instructor', 'course', 'activity_type', 'program',
   'student_group', 'academic_year', 'hours'];
+// MANDAT-33 (contrat de MANDAT-35) : la version que le simulacre rend (non stateful : toujours la même).
+const MOCK_MODIFIED = '2026-12-01 09:00:00.000000';
+// Les phrases du serveur (`structure.py` PHRASE_VERSION_MODULE, `service_allocation.py` PHRASE_VERSION_LIGNE).
+const PHRASE_VERSION_MODULE = 'Ce module a été modifié par quelqu\'un d\'autre depuis que vous l\'avez ouvert : relisez-le, '
+  + 'puis refaites votre modification.';
+const PHRASE_VERSION_LIGNE = 'Cette ligne de service a été modifiée par quelqu\'un d\'autre depuis que vous l\'avez ouverte : '
+  + 'relisez-la, puis refaites votre modification.';
+/**
+ * MANDAT-33 : la garde de version du serveur (`garde_de_version`), au simulacre — une version envoyée AU PREMIER NIVEAU
+ * et différente de la sienne rend un 409 (`VersionPerimee`), avec la phrase du serveur ; sans version, rien n'est
+ * comparé (l'ancien front), comme au serveur. Une version glissée dans `values` n'est pas lue (le serveur l'ignore).
+ */
+function gardeDeVersion(modified, phrase) {
+  if (modified && modified !== MOCK_MODIFIED) {
+    throw Object.assign(new Error(phrase), { code: 'VersionPerimee', status: 409 });
+  }
+}
+
+/* ── MANDAT-33 — la maquette du simulacre au semestre du contexte ; un module relu (`get_module`) ──────── */
+function arbreAuSemestreCourant(d) {
+  const t = F.academicContext.current && F.academicContext.current.term;
+  if (!d || !t) return d;
+  return { ...d, terms: (d.terms || []).map((term) => ({
+    ...term, name: t, ues: (term.ues || []).map((u) => ({ ...u, academic_term: t })),
+  })) };
+}
+function moduleLu(course) {
+  for (const term of F.structureTree({}).terms || []) {
+    for (const ue of term.ues || []) {
+      const m = (ue.modules || []).find((x) => x.course === course);
+      if (m) {
+        const { volumes, coefficient, course: _c, ...row } = m;
+        return { ...row, name: course, modified: MOCK_MODIFIED };
+      }
+    }
+  }
+  throw Object.assign(new Error('Module « ' + course + ' » introuvable.'), { code: 'NOT_FOUND', status: 404 });
+}
 function svcUpsert(params = {}) {
+  if (params.name) gardeDeVersion(params.modified, PHRASE_VERSION_LIGNE);
   const values = params.values || {};
   const applied = {};
   for (const f of SVC_ALLOWED) applied[f] = values[f] ?? null;
@@ -572,6 +624,7 @@ function svcUpsert(params = {}) {
     validation_status: 'Brouillon',
     applied,
     ignored_fields: Object.keys(values).filter((k) => !SVC_ALLOWED.includes(k)).sort(),
+    modified: MOCK_MODIFIED,
   };
 }
 function svcProposeReport() {

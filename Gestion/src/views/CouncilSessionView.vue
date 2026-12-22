@@ -19,8 +19,8 @@
     </StateBanner>
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                title="Aucune séance"
-                message="Aucune séance n’est préparée pour ce semestre. La préparation se fait depuis la liste des candidats."
+                :title="sansSemestre ? 'Aucun semestre choisi' : 'Aucune séance'"
+                :message="sansSemestre ? 'Choisissez le semestre dans le bandeau du contexte : une séance du conseil appartient à un semestre.' : 'Aucune séance n’est préparée pour ce semestre. La préparation se fait depuis la liste des candidats.'"
                 :rows="5" :row-height="56" :skeleton-widths="[180, 240, 120]"
                 @retry="reload" />
 
@@ -51,7 +51,7 @@
           <div v-if="data.status === 'Brouillon'" class="px-4 py-3">
             <template v-if="data.can_convoke">
               <!-- MANDAT-14 (D-FRONT-CONFIRMATION-CONSEIL-01) : convoquer engage — une confirmation redit le compte. -->
-              <button v-if="confirming !== 'convoke'" type="button" class="ln-btn-primary" :disabled="busy"
+              <button v-if="confirming !== 'convoke'" type="button" class="ln-btn-primary" :disabled="busy || !seanceDuContexte"
                       @click="confirming = 'convoke'">
                 {{ data.agenda.length >= 2 ? 'Convoquer les ' + data.agenda.length + ' étudiants…' : 'Convoquer l’étudiant…' }}
               </button>
@@ -63,7 +63,7 @@
                 </p>
                 <div class="mt-2 flex justify-end gap-2">
                   <button type="button" class="ln-btn-secondary" @click="confirming = ''">Annuler</button>
-                  <button type="button" class="ln-btn-primary" :disabled="busy" @click="convoke">Convoquer</button>
+                  <button type="button" class="ln-btn-primary" :disabled="busy || !seanceDuContexte" @click="convoke">Convoquer</button>
                 </div>
               </div>
             </template>
@@ -110,8 +110,8 @@
                 <p class="mr-auto text-caption text-ln-gray-500">
                   {{ unset ? nb(unset, 'présence', 'présences') + ' à constater avant de tenir la séance.' : 'Une séance tenue ne se modifie plus : elle est la source que lit le jury.' }}
                 </p>
-                <button v-if="confirming !== 'hold'" type="button" class="ln-btn-primary" :disabled="!!unset || busy"
-                        @click="confirming = 'hold'">Tenir la séance…</button>
+                <button v-if="confirming !== 'hold'" type="button" class="ln-btn-primary"
+                        :disabled="!!unset || busy || !seanceDuContexte" @click="confirming = 'hold'">Tenir la séance…</button>
               </div>
               <!-- MANDAT-14 (D-FRONT-CONFIRMATION-CONSEIL-01) : tenir la séance fige les présences que lit le jury — la
                    confirmation redit les comptes constatés, sans motif. -->
@@ -126,7 +126,7 @@
                 </p>
                 <div class="mt-2 flex justify-end gap-2">
                   <button type="button" class="ln-btn-secondary" @click="confirming = ''">Annuler</button>
-                  <button type="button" class="ln-btn-primary" :disabled="busy" @click="hold">Tenir la séance</button>
+                  <button type="button" class="ln-btn-primary" :disabled="busy || !seanceDuContexte" @click="hold">Tenir la séance</button>
                 </div>
               </div>
             </template>
@@ -193,14 +193,30 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { ObjectPanel, StateBanner, StatusPill, WorkQueue, headTh, bodyTd } from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
-import { useResource } from '../composables/useResource.js';
+import { useResource, memeContexte } from '../composables/useResource.js';
+import { useActe } from '../composables/useActe.js';
 import { getCouncilSession, convokeCouncilSession, closeCouncilSession } from '../api/council.js';
 
 const { params } = useAcademicContext();
 const res = useResource(getCouncilSession, { isEmpty: (d) => !d?.agenda?.length });
-const state = res.state;
+// MANDAT-33 (relecture G4 du lot D, constat 2) : sans semestre, aucune lecture ne part — l'écran le dit, au lieu d'un
+// squelette sans fin (annoncé « Chargement en cours » pour toujours).
+const sansSemestre = computed(() => !params.value?.term);
+const state = computed(() => (sansSemestre.value && res.state.value === 'loading' ? 'empty' : res.state.value));
 const selectedId = ref(null);
 const busy = ref(false);
+// MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture de la séance.
+const { jouer } = useActe(busy);
+const contexteCourant = () => ({ academic_year: params.value.academic_year, term: params.value.term });
+/**
+ * MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : la séance montrée est-elle celle de l'année et du semestre du contexte ?
+ * Relecture G4 du lot D (constat haut) : les paramètres envoyés ne suffisent pas — une séance se relit par son NOM
+ * (`get_cps_session`), quel que soit le semestre envoyé ; « Réessayer » sous un semestre neuf relisait la séance
+ * d'avant, et la garde la disait du contexte. La séance lue porte son semestre (`academic_term`) : il doit être celui
+ * du contexte.
+ */
+const seanceDuContexte = computed(() => memeContexte(res.dataParams.value, contexteCourant())
+  && !!res.data.value && res.data.value.academic_term === params.value.term);
 const actError = ref('');
 const attendance = reactive({});
 
@@ -265,29 +281,64 @@ watch(() => [data.value.name, data.value.agenda], ([name, rows]) => {
   for (const a of rows) if (!attendance[a.student]) attendance[a.student] = { presence: a.presence || '', notes: '' };
 }, { immediate: true });
 
-function select(student) { selectedId.value = student; res.load({ ...params.value, name: data.value.name, student }); }
+// MANDAT-33 (relecture G4 du lot D) : un sujet ne se choisit que dans la séance du contexte — sinon, son nom
+// relirait la séance d'un autre semestre sous celui-ci.
+function select(student) {
+  if (!seanceDuContexte.value) { loadForContext(); return; }
+  selectedId.value = student;
+  res.load({ ...params.value, name: data.value.name, student });
+}
+/**
+ * MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : la relecture d'un acte vise le contexte d'APRÈS l'acte. Avant : un acte
+ * en vol, puis un changement de semestre ; la relecture de l'acte relisait la séance d'avant par son nom, la lecture du
+ * nouveau semestre était jetée comme périmée, et la séance d'avant restait sous le nouveau contexte, avec « Tenir la
+ * séance ». Si le contexte a changé pendant l'acte, c'est la séance du nouveau semestre qui est lue.
+ */
 async function act(fn) {
   actError.value = '';
-  try { busy.value = true; await fn(); confirming.value = ''; reload(); }
-  catch (e) { actError.value = e.message || 'Acte refusé.'; }
-  finally { busy.value = false; }
+  if (!seanceDuContexte.value) return;
+  const avant = contexteCourant();
+  const seance = data.value.name;
+  try {
+    // Relecture G4 du lot D : la séance de l'acte n'est relue par son nom que si le contexte n'a pas bougé ET qu'elle
+    // est encore la séance montrée ; sinon, la séance du semestre courant (un aller-retour de contexte pendant l'acte
+    // laissait une autre séance à l'écran, relue par SON nom sous ce semestre).
+    await jouer(async () => { await fn(); confirming.value = ''; },
+      () => (memeContexte(avant, contexteCourant()) && data.value.name === seance ? reload() : loadForContext()));
+  } catch (e) {
+    // Relecture G4 du lot D (constat 3) : le refus d'un acte sur un autre semestre ne se dit pas sous celui-ci.
+    if (memeContexte(avant, contexteCourant())) actError.value = e.message || 'Acte refusé.';
+  }
 }
-function convoke() { act(() => convokeCouncilSession({ name: data.value.name })); }
+function convoke() {
+  const name = data.value.name;
+  act(() => convokeCouncilSession({ name }));
+}
 function hold() {
-  act(() => closeCouncilSession({
-    name: data.value.name,
-    attendance: data.value.agenda.map((a) => ({
-      student: a.student,
-      present: attendance[a.student].presence === 'present' ? 1 : 0,
-      unjustified_absence: attendance[a.student].presence === 'absent_non_justifie' ? 1 : 0,
-      notes: attendance[a.student].notes || undefined,
-    })),
+  const name = data.value.name;
+  const presences = data.value.agenda.map((a) => ({
+    student: a.student,
+    present: attendance[a.student].presence === 'present' ? 1 : 0,
+    unjustified_absence: attendance[a.student].presence === 'absent_non_justifie' ? 1 : 0,
+    notes: attendance[a.student].notes || undefined,
   }));
+  act(() => closeCouncilSession({ name, attendance: presences }));
 }
-function reload() { res.load({ ...params.value, name: data.value.name || undefined, student: selectedId.value || undefined }); }
+// MANDAT-33 (relecture G4 du lot D, constat haut) : la relecture (« Réessayer », après un acte) ne passe le nom de la
+// séance montrée que si elle est celle du contexte ; sinon, la séance du semestre courant.
+function reload() {
+  if (!params.value.term) return undefined;
+  if (!seanceDuContexte.value) return loadForContext();
+  return res.load({ ...params.value, name: data.value.name || undefined, student: selectedId.value || undefined });
+}
 // Revue adversariale MANDAT-12 (M8) : un CHANGEMENT DE CONTEXTE relit la séance du nouveau semestre — sans le nom
-// de la séance affichée (qui appartient à l'ancien), et sans sujet choisi.
-function loadForContext() { selectedId.value = null; res.load({ ...params.value }); }
-onMounted(() => { if (params.value.term) loadForContext(); });
+// de la séance affichée (qui appartient à l'ancien), et sans sujet choisi. MANDAT-33 : jamais sans semestre ; le
+// refus d'un acte sur l'autre semestre se ferme (relecture G4 du lot D, constat 3).
+function loadForContext() {
+  selectedId.value = null; confirming.value = ''; actError.value = '';
+  if (!params.value.term) return undefined;
+  return res.load({ ...params.value });
+}
+onMounted(() => { loadForContext(); });
 watch(params, loadForContext);
 </script>
