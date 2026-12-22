@@ -7,7 +7,7 @@
 // et les phrases ; l'écran n'en calcule aucun. Un refus du serveur s'affiche en une phrase
 // (`components/attendance/api.js`). C3 : la pièce n'est un lien que dans la vue de la scolarité (`attachment_link`) ;
 // C5 : l'identifiant de l'étudiant s'affiche tel que le serveur le rend.
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import {
   CalendarPlus, CheckCircle2, FileCheck2, Paperclip, RefreshCw, Upload, X, XCircle,
 } from 'lucide-vue-next';
@@ -27,6 +27,9 @@ const loading = ref(false);
 const acting = ref('');
 const loadError = ref('');
 const actionError = ref('');
+// MANDAT-28 (AC-22, revue G5) : l'acte qui a levé l'erreur — 'declare', 'justify', `${acte}:${demande}`,
+// `accept:${demande}`, `refuse:${demande}`. L'erreur se lit dans SON formulaire, s'il est à l'écran.
+const actionErrorAt = ref('');
 const success = ref('');
 
 const mode = computed(() => data.value?.mode || '');
@@ -43,8 +46,26 @@ const uploading = ref('');
 
 const selectedRows = computed(() => pending.value.filter((r) => selected.value.includes(r.student_attendance)));
 const atTerm = computed(() => pending.value.find((r) => r.deadline?.at_term)?.deadline.at_term || '');
-const canDeclare = computed(() => declareForm.from_date && declareForm.to_date && declareForm.reason.trim()
-  && !uploading.value);
+// MANDAT-28 (D-PRESENCE-FINITIONS-ECRAN-01, AC-23) : « au » avant « du » se dit par une phrase de la page, et
+// bloque l'envoi ; l'attribut `min` du champ ne le disait que par la bulle du navigateur. Dates ISO : l'ordre des
+// chaînes est celui des jours.
+const datesInversees = computed(() => !!(declareForm.from_date && declareForm.to_date
+  && declareForm.to_date < declareForm.from_date));
+const canDeclare = computed(() => declareForm.from_date && declareForm.to_date && !datesInversees.value
+  && declareForm.reason.trim() && !uploading.value);
+
+// MANDAT-28 (D-PRESENCE-ANNULATION-CONFIRMATION-01, Q-28-8) : un acte qui ne se reprend pas se confirme dans la carte
+// de la demande, sans fenêtre. Le libellé de l'acte vient du serveur ; la question et les deux boutons, de la page.
+const CONFIRMATIONS = {
+  cancel: {
+    // Audit de conception : U+202F avant « ? », U+00A0 avant « : » (D-PRESENCE-FINITIONS-ECRAN-01, part 1).
+    question: 'Annuler cette demande ?',
+    detail: 'Elle ne pourra pas être reprise : il faudra en déposer une nouvelle.',
+    confirm: 'Confirmer l’annulation',
+    keep: 'Garder la demande',
+  },
+};
+const confirming = ref('');
 const canJustify = computed(() => selectedRows.value.length > 0 && justifyForm.reason.trim()
   && justifyForm.attachment && !uploading.value);
 
@@ -75,6 +96,9 @@ async function load() {
   loadError.value = '';
   try {
     data.value = await callAttendanceApi(`${AJ}.get_absence_justification_dashboard`, { status: filter.value });
+    // Une confirmation ou un refus dont la demande n'offre plus l'acte (décidée, sortie de la liste) se referme.
+    if (confirming.value && !confirmationAffichee.value) confirming.value = '';
+    if (refusing.value && !requests.value.some((r) => r.name === refusing.value && r.can_review)) refusing.value = '';
     if (data.value?.mode === 'student') {
       const ouvertes = new Set(pending.value.filter((r) => r.selectable).map((r) => r.student_attendance));
       selected.value = selected.value.filter((id) => ouvertes.has(id));
@@ -91,34 +115,112 @@ async function load() {
   }
 }
 
+function effacerLErreur() {
+  actionError.value = '';
+  actionErrorAt.value = '';
+}
+
+function erreurDe(key, err) {
+  actionError.value = err.message;
+  actionErrorAt.value = key;
+}
+
 async function act(key, fn) {
   acting.value = key;
-  actionError.value = '';
+  effacerLErreur();
   success.value = '';
   try {
     await fn();
   } catch (err) {
-    actionError.value = err.message;
+    erreurDe(key, err);
   } finally {
     acting.value = '';
   }
 }
 
+// MANDAT-28 (AC-22) : l'erreur d'un acte se lit près de SON formulaire, pas en haut de la page, hors de vue ; en
+// haut seulement si ce formulaire n'est pas à l'écran (l'acte n'en a pas, ou il s'est refermé).
+const confirmationAffichee = computed(() => {
+  const [acte, ...reste] = confirming.value.split(':');
+  const demande = reste.join(':');
+  return !!(CONFIRMATIONS[acte] && requests.value.some((r) => r.name === demande
+    && (r.available_acts || []).some((a) => a.act === acte)));
+});
+
+function formulaireDe(key) {
+  if (key === 'declare' || key === 'justify') return true;
+  const [acte] = key.split(':');
+  return acte === 'refuse' || !!CONFIRMATIONS[acte];
+}
+
+const errorNearForm = computed(() => {
+  const at = actionErrorAt.value;
+  if (!actionError.value || !at) return false;
+  if (at === 'declare') return panel.value === 'declare';
+  if (at === 'justify') return panel.value === 'justify' && selectedRows.value.length > 0;
+  if (at === `refuse:${refusing.value}`) return requests.value.some((r) => r.name === refusing.value);
+  return at === confirming.value && confirmationAffichee.value;
+});
+
+// Le formulaire où l'erreur se lisait quitte l'écran (refermé, ses cases décochées, sa demande décidée au
+// rechargement) : l'erreur s'efface, elle ne remonte pas en haut de la page.
+watch(errorNearForm, (pres, avant) => {
+  if (avant && !pres && actionErrorAt.value && formulaireDe(actionErrorAt.value)) effacerLErreur();
+});
+
+async function focusById(id) {
+  await nextTick();
+  document.getElementById(id)?.focus();
+}
+
 function openPanel(name) {
   panel.value = panel.value === name ? '' : name;
-  actionError.value = '';
+  effacerLErreur();
   success.value = '';
+  // AC-22 : à l'ouverture, le focus va au premier champ du panneau.
+  if (panel.value === 'declare') focusById('prevue-du');
+  if (panel.value === 'justify') focusById('justificatif-motif');
+}
+
+function actId(req, a) {
+  return `acte-${a.act}-${req.name}`;
+}
+
+function confirmId(req) {
+  return `confirmer-${req.name}`;
+}
+
+function startAct(req, a) {
+  if (!CONFIRMATIONS[a.act]) return runAct(req, a);
+  const key = `${a.act}:${req.name}`;
+  effacerLErreur();
+  success.value = '';
+  confirming.value = confirming.value === key ? '' : key;
+  // Le focus va au choix qui ne change rien.
+  if (confirming.value) focusById(`garder-${req.name}`);
+  return undefined;
+}
+
+function keepRequest(req, a) {
+  confirming.value = '';
+  focusById(actId(req, a));
+}
+
+async function confirmAct(req, a) {
+  await runAct(req, a);
+  // Un refus du serveur garde la confirmation ouverte : sa phrase s'y lit.
+  if (!actionError.value) confirming.value = '';
 }
 
 async function onFile(event, form, key) {
   const file = event.target.files?.[0];
   if (!file) return;
   uploading.value = key;
-  actionError.value = '';
+  effacerLErreur();
   try {
     form.attachment = await uploadPrivateFile(file);
   } catch (err) {
-    actionError.value = err.message;
+    erreurDe(key, err);
   } finally {
     uploading.value = '';
     event.target.value = '';
@@ -178,7 +280,8 @@ function accept(item) {
 function startRefuse(item) {
   refusing.value = refusing.value === item.name ? '' : item.name;
   refuseReason.value = '';
-  actionError.value = '';
+  effacerLErreur();
+  if (refusing.value) focusById(`refus-motif-${item.name}`);
 }
 
 function refuse(item) {
@@ -235,7 +338,7 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
     </header>
 
     <AlertBlock v-if="success" severity="success" title="C’est fait" :description="success" />
-    <AlertBlock v-if="actionError" severity="error" title="Action refusée" :description="actionError" />
+    <AlertBlock v-if="actionError && !errorNearForm" severity="error" title="Action refusée" :description="actionError" />
     <AlertBlock v-if="loadError" severity="error" title="Page indisponible" :description="loadError"
       action-label="Réessayer" :on-action="load" />
 
@@ -259,17 +362,23 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
             <X class="h-4 w-4" />
           </button>
         </div>
-        <p class="mt-1 text-sm text-ln-gray-600">{{ open.declare.note }}</p>
+        <p id="prevue-note" class="mt-1 text-sm text-ln-gray-600">{{ open.declare.note }}</p>
         <form class="mt-4 grid gap-4 md:grid-cols-2" @submit.prevent="submitDeclare">
           <label class="block">
             <span class="text-sm font-semibold text-ln-gray-900">Du</span>
-            <input v-model="declareForm.from_date" type="date" :min="open.declare.min_date" required :class="inputClass" />
+            <!-- Audit de conception : le premier champ, qui reçoit le focus, fait lire la règle du serveur. -->
+            <input id="prevue-du" v-model="declareForm.from_date" type="date" :min="open.declare.min_date" required
+              aria-describedby="prevue-note" :class="inputClass" />
           </label>
           <label class="block">
             <span class="text-sm font-semibold text-ln-gray-900">Au</span>
             <input v-model="declareForm.to_date" type="date" :min="declareForm.from_date || open.declare.min_date" required
-              :class="inputClass" />
+              :class="inputClass" :aria-invalid="datesInversees" :aria-describedby="datesInversees ? 'prevue-dates-inversees' : undefined" />
           </label>
+          <p v-if="datesInversees" id="prevue-dates-inversees" role="alert" class="text-sm font-semibold text-ln-error md:col-span-2"
+            data-dates-inversees>
+            La date «&nbsp;Au&nbsp;» précède la date «&nbsp;Du&nbsp;»&nbsp;: choisissez un dernier jour égal ou postérieur au premier.
+          </p>
           <label class="block md:col-span-2">
             <span class="text-sm font-semibold text-ln-gray-900">Motif <span class="font-normal text-ln-gray-500">(obligatoire)</span></span>
             <textarea v-model="declareForm.reason" rows="3" required :class="inputClass"
@@ -290,6 +399,7 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
               </span>
             </div>
           </div>
+          <AlertBlock v-if="actionError && actionErrorAt === 'declare'" class="md:col-span-2" severity="error" title="Action refusée" :description="actionError" />
           <div class="flex flex-wrap gap-2 md:col-span-2">
             <button type="submit" :class="primaryClass" :disabled="!canDeclare || acting === 'declare'">
               {{ acting === 'declare' ? 'Envoi…' : 'Envoyer la déclaration' }}
@@ -303,7 +413,10 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
       <section class="overflow-hidden rounded-md-ln border border-ln-gray-200 bg-white" aria-labelledby="titre-a-justifier">
         <div class="flex items-center justify-between gap-3 border-b border-ln-gray-100 px-4 py-3">
           <h2 id="titre-a-justifier" class="text-sm font-semibold text-ln-gray-900">Mes absences à justifier</h2>
-          <span class="text-xs font-semibold text-ln-gray-500">{{ pending.length }}</span>
+          <span class="text-xs font-semibold text-ln-gray-500">
+            <span aria-hidden="true">{{ pending.length }}</span>
+            <span class="sr-only">{{ pending.length }} absence{{ pending.length > 1 ? 's' : '' }} à justifier</span>
+          </span>
         </div>
         <EmptyState
           v-if="pending.length === 0"
@@ -379,11 +492,12 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
             {{ formatDay(row.date) }}<template v-if="row.from_time"> · {{ formatSlot(row.from_time, row.to_time) }}</template><template v-if="seanceLine(row)"> — {{ seanceLine(row) }}</template>
           </li>
         </ul>
-        <p class="mt-2 text-sm text-ln-gray-600">{{ open.justify.note }}</p>
+        <p id="justificatif-note" class="mt-2 text-sm text-ln-gray-600">{{ open.justify.note }}</p>
         <form class="mt-4 grid gap-4" @submit.prevent="submitJustify">
           <label class="block">
             <span class="text-sm font-semibold text-ln-gray-900">Motif <span class="font-normal text-ln-gray-500">(obligatoire)</span></span>
-            <textarea v-model="justifyForm.reason" rows="3" required :class="inputClass" />
+            <textarea id="justificatif-motif" v-model="justifyForm.reason" rows="3" required
+              aria-describedby="justificatif-note" :class="inputClass" />
           </label>
           <div>
             <span class="text-sm font-semibold text-ln-gray-900">Pièce justificative <span class="font-normal text-ln-gray-500">(obligatoire)</span></span>
@@ -401,6 +515,7 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
               </span>
             </div>
           </div>
+          <AlertBlock v-if="actionError && actionErrorAt === 'justify'" severity="error" title="Action refusée" :description="actionError" />
           <div class="flex flex-wrap gap-2">
             <button type="submit" :class="primaryClass" :disabled="!canJustify || acting === 'justify'">
               {{ acting === 'justify' ? 'Envoi…' : 'Déposer le justificatif' }}
@@ -414,7 +529,10 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
       <section class="overflow-hidden rounded-md-ln border border-ln-gray-200 bg-white" aria-labelledby="titre-demandes">
         <div class="flex items-center justify-between gap-3 border-b border-ln-gray-100 px-4 py-3">
           <h2 id="titre-demandes" class="text-sm font-semibold text-ln-gray-900">Mes demandes</h2>
-          <span class="text-xs font-semibold text-ln-gray-500">{{ requests.length }}</span>
+          <span class="text-xs font-semibold text-ln-gray-500">
+            <span aria-hidden="true">{{ requests.length }}</span>
+            <span class="sr-only">{{ requests.length }} demande{{ requests.length > 1 ? 's' : '' }}</span>
+          </span>
         </div>
         <EmptyState
           v-if="requests.length === 0"
@@ -443,15 +561,47 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
             <div class="flex flex-wrap items-start gap-2">
               <button
                 v-for="a in req.available_acts"
+                :id="actId(req, a)"
                 :key="a.act"
                 type="button"
                 :class="secondaryClass"
                 :disabled="!!acting"
-                @click="runAct(req, a)"
+                :aria-expanded="CONFIRMATIONS[a.act] ? confirming === `${a.act}:${req.name}` : undefined"
+                :aria-controls="CONFIRMATIONS[a.act] ? confirmId(req) : undefined"
+                @click="startAct(req, a)"
               >
                 {{ a.label }}
               </button>
             </div>
+            <template v-for="a in req.available_acts" :key="`confirmer-${a.act}`">
+              <div
+                v-if="CONFIRMATIONS[a.act] && confirming === `${a.act}:${req.name}`"
+                :id="confirmId(req)"
+                role="group"
+                :aria-labelledby="`${confirmId(req)}-question`"
+                :aria-describedby="`${confirmId(req)}-detail`"
+                class="rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 p-3 md:col-span-2"
+                data-confirmation="annulation"
+                @keydown.esc="!acting && keepRequest(req, a)"
+              >
+                <p :id="`${confirmId(req)}-question`" class="text-sm font-semibold text-ln-gray-900">
+                  {{ CONFIRMATIONS[a.act].question }}
+                </p>
+                <!-- Audit de conception : ce qui ne se reprend pas se lit avec le groupe et avec « Confirmer ». -->
+                <p :id="`${confirmId(req)}-detail`" class="mt-1 text-sm text-ln-gray-700">{{ CONFIRMATIONS[a.act].detail }}</p>
+                <AlertBlock v-if="actionError && actionErrorAt === `${a.act}:${req.name}`" class="mt-3" severity="error" title="Action refusée" :description="actionError" />
+                <div class="mt-3 flex flex-wrap gap-2">
+                  <button type="button" :class="primaryClass" :disabled="!!acting" :aria-describedby="`${confirmId(req)}-detail`"
+                    @click="confirmAct(req, a)">
+                    {{ acting === `${a.act}:${req.name}` ? 'Annulation…' : CONFIRMATIONS[a.act].confirm }}
+                  </button>
+                  <button :id="`garder-${req.name}`" type="button" :class="secondaryClass" :disabled="!!acting"
+                    @click="keepRequest(req, a)">
+                    {{ CONFIRMATIONS[a.act].keep }}
+                  </button>
+                </div>
+              </div>
+            </template>
           </li>
         </ul>
       </section>
@@ -467,7 +617,7 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
         </article>
       </section>
 
-      <nav class="flex flex-wrap gap-2" aria-label="Filtrer les demandes">
+      <div class="flex flex-wrap gap-2" role="group" aria-label="Filtrer les demandes">
         <button
           v-for="f in FILTERS"
           :key="f.value"
@@ -479,7 +629,7 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
         >
           {{ f.label }}
         </button>
-      </nav>
+      </div>
 
       <section class="overflow-hidden rounded-md-ln border border-ln-gray-200 bg-white">
         <EmptyState
@@ -526,7 +676,7 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
                   <CheckCircle2 class="h-4 w-4" /> Accepter
                 </button>
                 <button type="button" :class="secondaryClass" :disabled="!!acting" :aria-expanded="refusing === item.name"
-                  @click="startRefuse(item)">
+                  :aria-controls="`refus-${item.name}`" @click="startRefuse(item)">
                   <XCircle class="h-4 w-4" /> Refuser…
                 </button>
               </div>
@@ -534,14 +684,16 @@ const secondaryClass = 'inline-flex min-h-[44px] items-center justify-center gap
             <p v-if="item.can_review" class="mt-2 text-xs text-ln-gray-500">{{ item.accept_effect }}</p>
             <form
               v-if="refusing === item.name"
+              :id="`refus-${item.name}`"
               class="mt-3 rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 p-3"
               @submit.prevent="refuse(item)"
             >
               <label class="block">
                 <span class="text-sm font-semibold text-ln-gray-900">Motif du refus <span class="font-normal text-ln-gray-500">(obligatoire ; l’étudiant le lira)</span></span>
-                <textarea v-model="refuseReason" rows="2" required :class="inputClass" />
+                <textarea :id="`refus-motif-${item.name}`" v-model="refuseReason" rows="2" required :class="inputClass" />
               </label>
               <p class="mt-1 text-xs text-ln-gray-500">{{ item.refuse_effect }}</p>
+              <AlertBlock v-if="actionError && actionErrorAt === `refuse:${item.name}`" class="mt-3" severity="error" title="Action refusée" :description="actionError" />
               <div class="mt-3 flex flex-wrap gap-2">
                 <button type="submit" :class="primaryClass" :disabled="!refuseReason.trim() || !!acting">Confirmer le refus</button>
                 <button type="button" :class="secondaryClass" @click="refusing = ''">Annuler</button>

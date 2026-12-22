@@ -9,7 +9,7 @@ import { X, LogOut, ExternalLink, User } from 'lucide-vue-next';
 import { useAuth } from '@/composables/useAuth';
 // MANDAT-14 (C-3.3, P25) : `NavIcon` n'était importé nulle part — le menu n'avait aucune icône.
 import NavIcon from './NavIcon.vue';
-import { SIDE_NAV_ITEMS, isNavActive, navItemsFor } from './navItems.js';
+import { SIDE_NAV_ITEMS, isNavActive, navItemsFor, withAttendanceLoading } from './navItems.js';
 
 const props = defineProps({
   /**
@@ -29,9 +29,13 @@ const profile = useProfileStore();
 const { logout } = useAuth();
 
 // P8 (MANDAT-14) : les entrées et leurs droits viennent de `navItems.js`, qui suit la garde du routeur.
-const visibleItems = computed(() => navItemsFor(SIDE_NAV_ITEMS, profile.profile || 'generic', {
-  canAccessDesk: profile.canAccessDesk,
-}));
+// MANDAT-28 (AC-23) : pendant la lecture des droits des présences, une entrée d'attente tient la place de leurs pages.
+const visibleItems = computed(() => {
+  const nom = profile.profile || 'generic';
+  return withAttendanceLoading(SIDE_NAV_ITEMS, navItemsFor(SIDE_NAV_ITEMS, nom, {
+    canAccessDesk: profile.canAccessDesk,
+  }), nom);
+});
 
 function close() {
   emit('update:modelValue', false);
@@ -89,9 +93,19 @@ function close() {
 
         <!-- Navigation -->
         <nav class="px-3 flex-1 overflow-y-auto" aria-label="Navigation principale">
+          <template v-for="item in visibleItems" :key="item.to">
+          <div
+            v-if="item.loading"
+            class="flex items-center gap-3 px-3 py-2.5 mb-1 min-h-[44px] text-sm text-ln-gray-500 border-l-4 border-l-transparent"
+            role="status"
+            data-nav-presences="chargement"
+          >
+            <span class="h-5 w-5 flex-shrink-0 rounded-full border-2 border-ln-gray-200 border-t-ln-blue-600 motion-safe:animate-spin" aria-hidden="true" />
+            <span>{{ item.label }}…</span>
+            <span class="sr-only">les pages de présences se chargent</span>
+          </div>
           <router-link
-            v-for="item in visibleItems"
-            :key="item.to"
+            v-else
             :to="item.to"
             class="group flex items-center gap-3 px-3 py-2.5 rounded-md-ln mb-1 text-sm text-ln-gray-600 transition-colors focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 min-h-[44px]"
             :class="[
@@ -105,6 +119,7 @@ function close() {
             <NavIcon :name="item.icon" class="w-5 h-5 flex-shrink-0" />
             <span>{{ item.label }}</span>
           </router-link>
+          </template>
         </nav>
 
         <!-- Lien Espace gestion (conditionnel) -->
@@ -164,9 +179,19 @@ function close() {
 
     <!-- Navigation -->
     <nav class="px-3 flex-1" aria-label="Navigation principale">
+      <template v-for="item in visibleItems" :key="item.to">
+      <div
+        v-if="item.loading"
+        class="flex items-center gap-3 px-3 py-2.5 mb-1 min-h-[44px] text-sm text-ln-gray-500 border-l-4 border-l-transparent"
+        role="status"
+        data-nav-presences="chargement"
+      >
+        <span class="h-5 w-5 flex-shrink-0 rounded-full border-2 border-ln-gray-200 border-t-ln-blue-600 motion-safe:animate-spin" aria-hidden="true" />
+        <span>{{ item.label }}…</span>
+        <span class="sr-only">les pages de présences se chargent</span>
+      </div>
       <router-link
-        v-for="item in visibleItems"
-        :key="item.to"
+        v-else
         :to="item.to"
         class="group flex items-center gap-3 px-3 py-2.5 rounded-md-ln mb-1 text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 min-h-[44px]"
         :class="[
@@ -179,6 +204,7 @@ function close() {
         <NavIcon :name="item.icon" class="w-5 h-5 flex-shrink-0" />
         <span>{{ item.label }}</span>
       </router-link>
+      </template>
     </nav>
 
     <!-- User + Déconnexion -->

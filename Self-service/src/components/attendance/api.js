@@ -74,6 +74,38 @@ function messagesDuServeur(payload) {
     .map(sansBalises);
 }
 
+// MANDAT-28 (D-PRESENCE-FINITIONS-ECRAN-01, AC-23) : la phrase du 401 propose de se reconnecter. L'appelant signale
+// la session expirée par un événement de la fenêtre ; la porte des pages de présences (`AttendancePageGate.vue`)
+// l'écoute et montre « Se reconnecter », qui ramène à la page ouverte après la connexion (la convention de
+// `composables/useAuth.js`, `reconnect`).
+export const SESSION_EXPIREE = 'lanem:presences-session-expiree';
+
+/** Vrai quand la phrase est celle d'une session expirée (401). */
+export function estSessionExpiree(phrase) {
+  return phrase === SENTENCES[401];
+}
+
+/**
+ * La porte montre « Se reconnecter » : un appel a signalé la session expirée pendant qu'elle était montée
+ * (`signalee`), ou les droits des présences ont été refusés par un 401 avant qu'elle le soit. Le routeur attend ces
+ * droits avant de charger la porte, et son événement part alors sans personne pour l'entendre (revue G5, lot front 1).
+ */
+export function sessionExpireeALaPorte(acces, signalee = false) {
+  return !!signalee || (acces?.status === 'error' && estSessionExpiree(acces?.error));
+}
+
+/** L'adresse de la connexion, qui ramène ensuite à la page ouverte. */
+export function adresseDeReconnexion(loc = globalThis.window?.location) {
+  const ici = loc ? `${loc.pathname || ''}${loc.search || ''}${loc.hash || ''}` || '/' : '/';
+  return `/emela/login?redirect-to=${encodeURIComponent(ici)}`;
+}
+
+function signalerSessionExpiree() {
+  const fenetre = globalThis.window;
+  if (typeof fenetre?.dispatchEvent !== 'function' || typeof globalThis.CustomEvent !== 'function') return;
+  fenetre.dispatchEvent(new globalThis.CustomEvent(SESSION_EXPIREE));
+}
+
 /** La phrase d'un refus, à partir du statut HTTP et du corps rendu par Frappe. Jamais vide, jamais technique. */
 export function refusalSentence(status, payload) {
   if (status === 429) return SENTENCES[429];
@@ -129,7 +161,10 @@ export async function callAttendanceApi(method, params = {}) {
     }
   }
   if (!response.ok) {
-    throw new AttendanceRefusal(refusalSentence(response.status, payload), { status: response.status });
+    if (response.status === 401) signalerSessionExpiree();
+    throw new AttendanceRefusal(refusalSentence(response.status, payload), {
+      status: response.status, kind: response.status === 401 ? 'session' : 'refus',
+    });
   }
   return Object.prototype.hasOwnProperty.call(payload, 'message') ? payload.message : null;
 }
@@ -160,7 +195,11 @@ export async function uploadPrivateFile(file, attachTo = {}) {
   }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || !payload?.message?.file_url) {
-    throw new AttendanceRefusal(refusalSentence(response.status || 500, payload), { status: response.status });
+    // MANDAT-28 (revue G5, lot entier) : un dépôt refusé par un 401 le signale aussi à la porte (AC-23).
+    if (response.status === 401) signalerSessionExpiree();
+    throw new AttendanceRefusal(refusalSentence(response.status || 500, payload), {
+      status: response.status, kind: response.status === 401 ? 'session' : 'refus',
+    });
   }
   return { file_url: payload.message.file_url, file_name: payload.message.file_name || file.name };
 }

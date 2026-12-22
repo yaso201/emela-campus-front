@@ -2,12 +2,13 @@
 // La porte d'une page de présences (MANDAT-18, E4). Le routeur la pose devant chaque route qui porte
 // `meta.attendancePage` : la page n'est chargée, et ses API appelées, que si le serveur l'ouvre au compte. Sinon :
 // la phrase du serveur, et les pages de présences qui restent ouvertes au compte. Jamais un renvoi muet à l'accueil.
-import { computed, defineAsyncComponent, onMounted } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { Lock, ShieldX, RefreshCw } from 'lucide-vue-next';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import AttendancePageLoadError from './AttendancePageLoadError.vue';
 import { attendanceAccess, loadAttendanceAccess, openAttendancePages, pageAccess } from './access.js';
+import { SESSION_EXPIREE, adresseDeReconnexion, estSessionExpiree, sessionExpireeALaPorte } from './api.js';
 
 const props = defineProps({
   page: { type: String, required: true },
@@ -36,8 +37,27 @@ function pageDe(load) {
 const Inner = computed(() => pageDe(props.load));
 const route = useRoute();
 
+// MANDAT-28 (AC-23) : une API de présences a répondu 401 (la page que la porte ouvre, ou les droits des présences,
+// que le routeur attend avant de monter la porte) : la phrase du refus s'accompagne d'un lien vers la connexion, qui
+// ramène à cette page.
+const signalee = ref(false);
+const sessionExpiree = computed(() => sessionExpireeALaPorte(attendanceAccess, signalee.value));
+// L'adresse suit la route : la porte reste montée d'une page de présences à l'autre.
+const router = useRouter();
+const reconnexion = computed(() => adresseDeReconnexion({
+  pathname: `${router.options.history.base || ''}${route.fullPath}`,
+}));
+function surSessionExpiree() {
+  signalee.value = true;
+}
+
 onMounted(() => {
+  window.addEventListener(SESSION_EXPIREE, surSessionExpiree);
   if (attendanceAccess.status === 'idle') loadAttendanceAccess();
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener(SESSION_EXPIREE, surSessionExpiree);
 });
 
 const acc = computed(() => pageAccess(props.page));
@@ -47,6 +67,22 @@ const others = computed(() => openAttendancePages().filter((p) => p.key !== prop
 </script>
 
 <template>
+  <div
+    v-if="sessionExpiree"
+    class="mb-4 flex flex-col gap-3 rounded-md-ln border border-ln-gray-200 border-l-[3px] border-l-ln-error bg-ln-error-bg p-4 sm:flex-row sm:items-center sm:justify-between"
+    role="alert"
+    data-gate="session-expiree"
+  >
+    <p class="text-sm text-ln-gray-900">Votre session a expiré&nbsp;: reconnectez-vous pour continuer.</p>
+    <!-- Audit de conception (MANDAT-28) : l'anneau de focus est opaque, sur un offset blanc (le patron d'AlertBlock). -->
+    <a
+      :href="reconnexion"
+      class="inline-flex min-h-[44px] flex-shrink-0 items-center justify-center rounded-md-ln bg-ln-blue-800 px-4 py-2 text-sm font-semibold text-white hover:bg-ln-blue-900 focus:outline-none focus:ring-2 focus:ring-ln-blue-800 focus:ring-offset-2 focus:ring-offset-white"
+    >
+      Se reconnecter
+    </a>
+  </div>
+
   <div v-if="attendanceAccess.status === 'loading' || attendanceAccess.status === 'idle'" class="space-y-4">
     <BlockSkeleton :lines="4" />
   </div>
@@ -57,7 +93,8 @@ const others = computed(() => openAttendancePages().filter((p) => p.key !== prop
     data-gate="erreur"
   >
     <h1 class="text-xl font-bold text-ln-gray-900">{{ title }}</h1>
-    <p class="mt-3 text-sm text-ln-gray-700">{{ attendanceAccess.error }}</p>
+    <!-- La phrase du 401 est déjà celle du bandeau ; toute autre raison (le réseau, le serveur) se lit ici. -->
+    <p v-if="!estSessionExpiree(attendanceAccess.error)" class="mt-3 text-sm text-ln-gray-700">{{ attendanceAccess.error }}</p>
     <button
       type="button"
       class="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-md-ln border border-ln-gray-200 bg-white px-4 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-600"

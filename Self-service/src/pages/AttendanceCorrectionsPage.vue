@@ -121,10 +121,19 @@ function resetFilters() {
   filtrer();
 }
 
+// MANDAT-28 (Q-28-18 a, VERDICT-MANDAT-28-STOP-DIAG) : la ligne de la file d'un étudiant sans présence notée à la
+// séance (« non noté ») n'a pas de `student_attendance` ; elle se range par sa séance et son étudiant, pour que deux
+// lignes sans présence ne partagent pas la même clé, ni l'acte en cours, ni la confirmation. `data-ligne` reste la
+// présence, quand il y en a une (l4f-revue.mjs, M15).
+function cleDeLigne(row) {
+  return row.student_attendance || `${row.attendance_session}:${row.student}`;
+}
+
 function useRowForTicket(row) {
   ticketForm.attendance_session = row.attendance_session || '';
   ticketForm.student = row.student || '';
-  ticketForm.requested_status = row.current_status === 'Absent' ? 'Present' : 'Leave';
+  // Une ligne sans présence ne se demande qu'en « Présent » : le serveur refuse tout autre statut.
+  ticketForm.requested_status = !row.current_status || row.current_status === 'Absent' ? 'Present' : 'Leave';
   ticketForm.reason = '';
   ticketForm.evidence_ref = '';
   ticketUploadedFilename.value = '';
@@ -138,7 +147,7 @@ async function applyTeacherCorrection(row) {
   }
 
   // Q11 : la fenêtre se lit sur l'horloge du serveur ; aucune date n'est envoyée.
-  await runAction(`teacher:${row.student_attendance}`, async () => {
+  await runAction(`teacher:${cleDeLigne(row)}`, async () => {
     const result = await callApi('attendance_app.lanem_attendance.api.attendance_corrections.apply_teacher_correction', {
       attendance_session: row.attendance_session,
       student: row.student,
@@ -157,11 +166,11 @@ function demanderConfirmation(row) {
     return;
   }
   actionError.value = '';
-  confirmation.value = row.student_attendance;
+  confirmation.value = cleDeLigne(row);
 }
 
 async function applyAdminCorrection(row) {
-  await runAction(`admin:${row.student_attendance}`, async () => {
+  await runAction(`admin:${cleDeLigne(row)}`, async () => {
     const result = await callApi('attendance_app.lanem_attendance.api.attendance_corrections.apply_admin_correction', {
       attendance_session: row.attendance_session,
       student: row.student,
@@ -437,7 +446,7 @@ function ticketStatusVisual(status) {
       <div v-else class="divide-y divide-ln-gray-100">
         <article
           v-for="row in teacherRows"
-          :key="row.student_attendance"
+          :key="cleDeLigne(row)"
           :data-ligne="row.student_attendance"
           class="grid gap-3 p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center"
         >
@@ -446,11 +455,14 @@ function ticketStatusVisual(status) {
             <div class="mt-1 text-xs text-ln-gray-500">
               {{ [row.course_name, row.session_label, row.room_name].filter(Boolean).join(' · ') }} · matricule {{ row.student }}
             </div>
+            <div v-if="row.current_status_label" class="mt-1 text-xs text-ln-gray-700" data-presence-ligne>
+              Présence : {{ row.current_status_label }}
+            </div>
           </div>
           <div class="flex flex-wrap gap-2">
             <button type="button" :class="primaryClass" :disabled="!!acting || !pinUsable" @click="applyTeacherCorrection(row)">
               <CheckCircle2 class="h-4 w-4" />
-              {{ isActing(`teacher:${row.student_attendance}`) ? 'Correction…' : 'Présent' }}
+              {{ isActing(`teacher:${cleDeLigne(row)}`) ? 'Correction…' : 'Présent' }}
             </button>
             <button type="button" :class="secondaryClass" @click="useRowForTicket(row)">
               Demander une modification
@@ -485,7 +497,7 @@ function ticketStatusVisual(status) {
       <div v-else class="divide-y divide-ln-gray-100">
         <article
           v-for="row in adminRows"
-          :key="row.student_attendance"
+          :key="cleDeLigne(row)"
           :data-ligne="row.student_attendance"
           class="grid gap-3 p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center"
         >
@@ -494,8 +506,11 @@ function ticketStatusVisual(status) {
             <div class="mt-1 text-xs text-ln-gray-500">
               {{ [row.course_name, row.session_label, row.room_name].filter(Boolean).join(' · ') }} · matricule {{ row.student }}
             </div>
+            <div v-if="row.current_status_label" class="mt-1 text-xs text-ln-gray-700" data-presence-ligne>
+              Présence : {{ row.current_status_label }}
+            </div>
             <div
-              v-if="confirmation === row.student_attendance"
+              v-if="confirmation === cleDeLigne(row)"
               class="mt-3 rounded-md-ln border border-ln-blue-200 bg-ln-blue-50 p-3"
               data-confirmer-correction
             >
@@ -506,13 +521,13 @@ function ticketStatusVisual(status) {
               <div class="mt-2 flex flex-wrap gap-2">
                 <button type="button" :class="primaryClass" :disabled="!!acting" @click="applyAdminCorrection(row)">
                   <CheckCircle2 class="h-4 w-4" />
-                  {{ isActing(`admin:${row.student_attendance}`) ? 'Correction…' : 'Confirmer la correction' }}
+                  {{ isActing(`admin:${cleDeLigne(row)}`) ? 'Correction…' : 'Confirmer la correction' }}
                 </button>
                 <button type="button" :class="secondaryClass" @click="confirmation = ''">Annuler</button>
               </div>
             </div>
           </div>
-          <div v-if="confirmation !== row.student_attendance" class="flex flex-wrap gap-2">
+          <div v-if="confirmation !== cleDeLigne(row)" class="flex flex-wrap gap-2">
             <button type="button" :class="primaryClass" :disabled="!!acting" @click="demanderConfirmation(row)">
               <CheckCircle2 class="h-4 w-4" />
               Corriger
