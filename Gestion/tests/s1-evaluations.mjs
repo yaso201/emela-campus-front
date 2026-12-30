@@ -69,7 +69,7 @@ test('une inscription d’une année passée se dit sous le nom', () => {
 });
 
 test('l’écran des épreuves ne promet plus une convocation que le serveur ne fait pas', () => {
-  const vue = src('views/ExamView.vue');
+  const vue = src('views/ExamView.vue').split('<script setup>')[0];
   assert.doesNotMatch(vue, /le convoque à son tour|chaque ajout convoque/);
   assert.match(vue, /Ajouter un candidat maintenant ne le prévient pas/);
 });
