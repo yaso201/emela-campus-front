@@ -20,7 +20,7 @@
       </p>
     </div>
 
-    <div :aria-busy="relectureEnCours">
+    <div :aria-busy="relectureDite">
       <!-- RÈGLE 5, portée une fois : un refus de droit rend le refus expliqué à
            la place de la page, où que le refus soit né. Aucune vue n'y pense. -->
       <template v-if="denial">
@@ -136,7 +136,8 @@ async function relireRefus() {
   try { await relireApresRefus(open, () => sessionReady.value); } finally { relecture.value = false; }
 }
 
-// S1 — MANDAT-39 : une relecture brève ne se dit pas, elle clignoterait à chaque acte.
+// S1 — MANDAT-39 : une relecture brève ne se dit pas, elle clignoterait à chaque acte. `aria-busy` suit le même délai : la
+// zone porte les annonces des écrans, et occupée au moment même d'un succès, elle le ferait taire.
 const relectureDite = ref(false);
 let minuterie;
 watch(relectureEnCours, (court) => {

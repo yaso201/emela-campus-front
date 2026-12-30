@@ -76,12 +76,13 @@ test('la coquille le dit, sans bruit pour une relecture brève', async () => {
   const [region] = chemins(t, (el) => attribut(el, 'role') === 'status' && el.loc.source.includes('relectureDite'));
   assert.ok(region && !region.some(siVu), 'la région d’annonce n’est pas toujours montée');
   const [vue] = chemins(t, (el) => el.tag === 'router-view');
-  assert.ok(vue.some((el) => lie(el, 'aria-busy') === 'relectureEnCours'), 'la zone gardée ne porte pas aria-busy');
+  assert.ok(vue.some((el) => lie(el, 'aria-busy') === 'relectureDite'), 'la zone gardée ne porte pas aria-busy');
 });
 
+const semestre = Vue.ref({ academic_year: 'A', term: 'A-S1' });
 const commun = {
   'useSession.js': { useSession: () => ({ can: () => true }) },
-  'useAcademicContext.js': { useAcademicContext: () => ({ params: Vue.ref({ academic_year: 'A', term: 'A-S1' }) }) },
+  'useAcademicContext.js': { useAcademicContext: () => ({ params: semestre }) },
 };
 const contrat = { name: 'P-1', kind: 'contrat', student_name: 'Awa Dossou', finding: null };
 
@@ -106,10 +107,17 @@ test('le conseil dit ses succès, et les efface à l’acte suivant ou à l’é
   assert.equal(p.lire('fait'), 'Awa Dossou : le constat est posé, le contrat est clos.');
   p.l.closeTarget.value = contrat; await p.l.submitClose({ detail: 'Note.' });
   assert.equal(p.lire('fait'), 'Awa Dossou : la préconisation est close.');
+  p.l.actError.value = 'refus d’avant';
   await p.l.submitAdd({ student: 'E', kind: 'Tutorat', details: 'x' });
+  assert.equal(p.lire('actError'), '', 'le refus d’avant reste sous le succès');
   assert.equal(p.lire('fait'), 'La préconisation « Tutorat » est ajoutée.');
   echoue = true; p.l.closeTarget.value = contrat; await p.l.submitClose({ detail: 'Note.' });
   assert.equal(p.lire('fait'), '', 'un échec laisse le succès d’avant');
+  echoue = false; p.l.closeTarget.value = contrat;
+  const enVol = p.l.submitClose({ detail: 'Note.' });
+  semestre.value = { academic_year: 'A', term: 'A-S2' };
+  await enVol; await calme();
+  assert.equal(p.lire('fait'), '', 'le succès d’un autre semestre se dit sous celui-ci');
 });
 
 test('le succès du conseil vit dans une région toujours montée', () => {
@@ -129,19 +137,24 @@ test('« + Affecter » : nom, état ouvert, avertissement annoncé, focus rendu 
   const [alerte] = chemins(t, (el) => el.tag === 'b' && el.loc.source.includes('Aucun enseignant n'));
   assert.ok(alerte.some((el) => attribut(el, 'role') === 'status' && !siVu(el)), 'l’avertissement revenu ne s’annonce pas');
 
+  let refus = false;
   const corps = {}; globalThis.document = { body: corps, activeElement: corps };
   const G = await import('../src/api/groups.js');
   const { l, lire } = await jouerEcran('views/GroupsView.vue', { ...commun,
     'useAcademicContext.js': { useAcademicContext: () => ({ params: Vue.ref({ academic_year: 'A' }), year: Vue.ref({ label: 'A' }) }) },
     'groups.js': { ...G, listGroups: async () => [{ name: 'G-1' }], getGroup: async () => ({ name: 'G-1', instructors: [] }),
-      listAssignableInstructors: async () => ({ instructors: [] }), removeGroupInstructor: async () => ({ status: 'removed' }) },
+      listAssignableInstructors: async () => ({ instructors: [] }), removeGroupInstructor: async () => { if (refus) throw new Error('refus'); return { status: 'removed' }; } },
   });
+  let retrait = 0; l.boutonRetrait.value = { focus: () => { retrait += 1; } };
   let rendus = 0; l.boutonAffecter.value = { focus: () => { rendus += 1; } };
   l.openAssign(); assert.equal(lire('assignOpen'), true);
   l.openAssign(); assert.equal(lire('assignOpen'), false, 'le bouton dit « ouvert » et ne ferme pas');
   await l.unassign({ instructor: 'I-1', instructor_name: 'M. Dossou' });
   assert.equal(rendus, 1, 'le focus tombe au document');
-  document.activeElement = { tag: 'ailleurs' };
+  refus = true; l.confirm.value = { kind: 'unassign', instructor: {} };
+  await l.unassign({ instructor: 'I-1', instructor_name: 'M. Dossou' });
+  assert.deepEqual([rendus, retrait], [1, 1], 'un retrait refusé quitte sa confirmation');
+  refus = false; document.activeElement = { tag: 'ailleurs' };
   await l.unassign({ instructor: 'I-1', instructor_name: 'M. Dossou' });
   assert.equal(rendus, 1, 'le focus est repris à qui l’a déjà posé ailleurs');
 });

@@ -187,7 +187,7 @@
           </p>
           <div class="mt-3 flex gap-2">
             <button type="button" class="ln-btn-secondary" @click="confirm = null">Annuler</button>
-            <button type="button" class="ln-btn-danger" :disabled="busy" @click="unassign(confirm.instructor)">Retirer l'enseignant</button>
+            <button ref="boutonRetrait" type="button" class="ln-btn-danger" :disabled="busy" @click="unassign(confirm.instructor)">Retirer l'enseignant</button>
           </div>
         </div>
         <div v-if="assignOpen" id="affecter-enseignant" class="mt-3 overflow-hidden rounded-md-ln border border-ln-gray-300 bg-white" role="dialog"
@@ -467,11 +467,13 @@ function transfer() {
 }
 function loadAssignable() { return selectedId.value ? assignableRes.load({ group: selectedId.value }) : undefined; }
 function openAssign() { assignOpen.value = !assignOpen.value; if (assignOpen.value) loadAssignable(); }
-// S1 — MANDAT-39 : le « × » cliqué part avec l'enseignant retiré ; le focus perdu revient à « + Affecter ».
+// S1 — MANDAT-39 : le « × » cliqué part avec l'enseignant retiré ; le focus perdu revient à « + Affecter » — ou, si le
+// retrait est refusé, au bouton de la confirmation, restée ouverte.
 const boutonAffecter = ref(null);
+const boutonRetrait = ref(null);
 async function rendreFocus() {
   await nextTick();
-  if (!document.activeElement || document.activeElement === document.body) boutonAffecter.value?.focus();
+  if (!document.activeElement || document.activeElement === document.body) (confirm.value ? boutonRetrait : boutonAffecter).value?.focus();
 }
 function assign(i) {
   const group = selectedId.value;

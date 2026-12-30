@@ -17,7 +17,7 @@
     </header>
 
     <!-- S1 — MANDAT-39 (D-GESTION-RELECTURE-MUETTE-01) : le succès se dit, dans une région toujours montée. -->
-    <div ref="message" role="status" aria-live="polite">
+    <div ref="message" role="status" aria-live="polite" class="scroll-mt-28">
       <StateBanner v-if="fait" variant="success" lead="Enregistré." :text="fait" />
     </div>
 
@@ -298,6 +298,8 @@ const { jouer } = useActe(busy);
 // S1 — MANDAT-39 : le succès du dernier acte ; il tombe à l'acte suivant et au changement de contexte.
 const fait = ref('');
 const message = ref(null);
+/** Le semestre a changé pendant l'acte : le succès ne se dit pas au-dessus d'une autre liste. */
+function dire(semestre, phrase) { if (params.value.term === semestre) fait.value = phrase; }
 watch(fait, async (f) => { if (f) { await nextTick(); message.value?.scrollIntoView?.({ block: 'nearest' }); } });
 const filter = ref(null);
 const verdict = ref(null);
@@ -358,13 +360,14 @@ async function postFinding() {
   if (!p || !complete.value) return;
   actError.value = ''; fait.value = '';
   const finding = verdict.value;
+  const { term } = params.value;
   const note = appreciation.value.trim();
   try {
     await jouer(async () => {
       await postPreconisationFinding({ name: p.name, finding });
       await closePreconisation({ name: p.name, closure_note: note });
       verdict.value = null; appreciation.value = '';
-      fait.value = p.student_name + ' : le constat est posé, le contrat est clos.';
+      dire(term, p.student_name + ' : le constat est posé, le contrat est clos.');
     }, reload);
   } catch (e) { actError.value = e.message || 'Le constat a échoué.'; }
 }
@@ -375,24 +378,25 @@ async function submitClose({ detail }) {
   const p = closeTarget.value;
   closeTarget.value = null; closeNote.value = '';
   if (!p) return;
+  const { term } = params.value;
   actError.value = ''; fait.value = '';
   try {
     await jouer(async () => {
       await closePreconisation({ name: p.name, closure_note: detail });
-      fait.value = p.student_name + ' : la préconisation est close.';
+      dire(term, p.student_name + ' : la préconisation est close.');
     }, reload);
   } catch (e) { actError.value = e.message || 'La clôture a échoué.'; }
 }
 
 // Ajouter une préconisation (add_preconisation) — DE. kind ∈ Select serveur.
 async function submitAdd(payload) {
-  addError.value = ''; fait.value = '';
+  addError.value = ''; actError.value = ''; fait.value = '';
   const envoi = { ...payload, academic_term: params.value.term };
   try {
     await jouer(async () => {
       await addCouncilPreconisation(envoi);
       addOpen.value = false;
-      fait.value = 'La préconisation « ' + payload.kind + ' » est ajoutée.';
+      dire(envoi.academic_term, 'La préconisation « ' + payload.kind + ' » est ajoutée.');
     }, reload);
   } catch (e) { addError.value = e.message || 'L’ajout a échoué.'; }
 }

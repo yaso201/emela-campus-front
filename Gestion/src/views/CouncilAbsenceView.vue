@@ -14,7 +14,7 @@
     </header>
 
     <!-- S1 — MANDAT-39 (D-GESTION-RELECTURE-MUETTE-01) : le succès se dit, dans une région toujours montée. -->
-    <div ref="message" role="status" aria-live="polite">
+    <div ref="message" role="status" aria-live="polite" class="scroll-mt-28">
       <StateBanner v-if="fait" variant="success" lead="Enregistré." :text="fait" />
     </div>
 
@@ -183,6 +183,8 @@ const { jouer } = useActe(busy);
 // S1 — MANDAT-39 : le succès du dernier acte ; il tombe à l'acte suivant et au changement de contexte.
 const fait = ref('');
 const message = ref(null);
+/** Le semestre a changé pendant l'acte : le succès ne se dit pas au-dessus d'une autre liste. */
+function dire(semestre, phrase) { if (params.value.term === semestre) fait.value = phrase; }
 watch(fait, async (f) => { if (f) { await nextTick(); message.value?.scrollIntoView?.({ block: 'nearest' }); } });
 // Prononcer l'avertissement (motif obligatoire) — DE.
 const pronounceTarget = ref(null);
@@ -234,7 +236,7 @@ async function submitPronounce() {
     await jouer(async () => {
       await pronounceAbsenceWarning(envoi);
       pronounceTarget.value = null; pronounceNote.value = '';
-      fait.value = row.student_name + ' : l’avertissement est prononcé.';
+      dire(envoi.term, row.student_name + ' : l’avertissement est prononcé.');
     }, reload);
   } catch (e) { actError.value = e.message || 'L’avertissement a échoué.'; }
 }
