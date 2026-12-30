@@ -68,6 +68,7 @@ export const NAV = [
       { key: 'socle-salles', label: 'Établissement', path: '/administration/salles', icon: IconCog, view: 'SallesView', need: 'write:charpente', grappe: 11, hint: 'Salles, départements et enseignants.' },
       { key: 'socle-departements', label: 'Départements', path: '/administration/departements', icon: IconCog, view: 'DepartementsView', need: 'write:charpente', grappe: 11, hidden: true, hint: 'Départements : création, rattachement, activité.' },
       { key: 'socle-enseignants', label: 'Enseignants', path: '/administration/enseignants', icon: IconCog, view: 'EnseignantsView', need: 'write:charpente', grappe: 11, hidden: true, hint: 'Enseignants : création, modification, désactivation.' },
+      { key: 'socle-etablissement', label: 'Fiche de l’établissement', path: '/administration/etablissement', icon: IconCog, view: 'EtablissementView', need: 'write:charpente', grappe: 11, hidden: true, hint: 'Établissement : coordonnées et références administratives.' },
       // fin S1 — MANDAT-39
     ],
   },

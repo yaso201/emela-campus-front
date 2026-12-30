@@ -19,6 +19,7 @@ const TABS = [
   { name: 'socle-salles', label: 'Salles' },
   { name: 'socle-departements', label: 'Départements' },
   { name: 'socle-enseignants', label: 'Enseignants' },
+  { name: 'socle-etablissement', label: 'Établissement' },
 ];
 const route = useRoute();
 const current = computed(() => String(route.name || ''));
