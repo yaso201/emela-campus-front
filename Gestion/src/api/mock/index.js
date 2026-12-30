@@ -567,11 +567,15 @@ const HANDLERS = {
   [ST + 'get_structure_tree']: (p) => S1.arbreGarde(arbreAuSemestreCourant(F.structureTree(p))),
   [ST + 'get_ue']: (p) => {
     const d = F.ueDetail({ ...p, ue: S1.ueDOrigine(p.ue) });
-    return S1.ueGardee({ ...d, modules: (d.modules || []).map((m) => ({ ...m, modified: MOCK_MODIFIED })) });
+    return S1.ueGardee({ ...d, modified: MOCK_MODIFIED, modules: (d.modules || []).map((m) => ({ ...m, modified: MOCK_MODIFIED })) });
   },
   [ST + 'get_module']: (p) => S1.moduleGarde(moduleLu(S1.moduleDOrigine(p.course))),
   'portal_app.api.academic.chassis.get_unit_usage': (p) => F.ueDownstreamUsage({ ...p, ue: S1.ueDOrigine(p.ue) }),
-  [ST + 'update_ue']: (p) => S1.modifierUe(p, (ue) => F.ueDownstreamUsage({ ue }).lock.locked),
+  [ST + 'update_ue']: (p) => {
+    gardeDeVersion(p && p.modified, "Cette unité a été modifiée par quelqu'un d'autre depuis que vous l'avez ouverte : "
+      + 'relisez-la, puis refaites votre modification.');
+    return S1.modifierUe(p, (ue) => F.ueDownstreamUsage({ ue }).lock.locked);
+  },
   [ST + 'update_module']: (p) => {
     gardeDeVersion(p && p.modified, PHRASE_VERSION_MODULE);
     return S1.modifierModule(p, MOCK_MODIFIED);

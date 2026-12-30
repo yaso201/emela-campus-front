@@ -190,6 +190,7 @@ export const getUe = (ue) => call(ST + 'get_ue', { ue }).then((d) => d && ({
   label: d.ue_name,                                // FORMES : ue_name serveur → label écran
   ects: d.ects_credits,
   status: UE_STATUS[d.validation_status] || 'brouillon',
+  modified: d.modified,                            // S1 : la version lue, renvoyée par `updateUe`
   modules: (d.modules || []).map((m) => ({
     id: m.course,                                  // FORMES : course serveur → id écran
     code: m.custom_module_code,                    // FORMES : custom_module_code → code
@@ -228,7 +229,8 @@ export const getUeSharedPrograms = (ue) => call(ST + 'get_ue_shared_programs', {
 /* ─── Maquette · écriture ────────────────────────────────────────────────── */
 
 export const createUe = (p) => call(ST + 'create_ue', p);
-export const updateUe = (p) => call(ST + 'update_ue', p);
+/** `modified` : la version LUE par `getUe` ; l'unité a changé depuis → 409, rien n'est écrit. */
+export const updateUe = ({ ue, values, modified }) => call(ST + 'update_ue', { ue, values, ...(modified ? { modified } : {}) });
 export const createModule = (p) => call(ST + 'create_module', p);
 /** 🟢 `update_module(course, values, modified)` — MANDAT-33 (contrat de MANDAT-35) : `modified`, la version LUE, part au
  * PREMIER niveau, telle quelle ; la réponse rend la nouvelle ({name, modified}). Changé depuis → 409 (`VersionPerimee`). */

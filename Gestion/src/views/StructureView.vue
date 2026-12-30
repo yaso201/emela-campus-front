@@ -16,6 +16,11 @@
 
     <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" />
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
+    <!-- S1 (D-BACK-REECRITURE-SANS-VERSION-AUTRES-01) : un collègue a modifié l'unité ; on la relit avant de recommencer. -->
+    <p v-if="actError && uePerimee === selectedUeId" class="mb-4">
+      <button type="button" class="ln-btn-secondary min-h-[44px]" :disabled="busy" @click="reprendreUe">Relire l'unité</button>
+      <span class="ml-3 text-caption text-ln-gray-600">Votre saisie est remplacée par ce qui est enregistré.</span>
+    </p>
     <StateBanner v-if="ecart" variant="warning" lead="À vérifier." :text="ecart" />
     <StateBanner v-if="done" variant="success" lead="Enregistré." :text="done" />
 
@@ -499,6 +504,8 @@ function expandAll() { Object.keys(collapsed).forEach((k) => { collapsed[k] = fa
  */
 const pending = ref('');
 const actError = ref('');
+// S1 : l'enregistrement de l'unité a été refusé parce qu'elle a changé depuis sa lecture (409) : laquelle.
+const uePerimee = ref('');
 // S1 — MANDAT-40 : ce qui a été enregistré, tel que RELU au serveur.
 const done = ref('');
 // La relecture dément l'enregistrement, ou n'a pas abouti : l'acte, lui, n'a pas échoué.
@@ -532,6 +539,7 @@ async function submitUe(values) {
 
 async function save() {
   actError.value = ''; pending.value = ''; done.value = ''; ecart.value = '';
+  uePerimee.value = '';
   const ue = selectedUeId.value;
   if (!ue || !detailDuChoix.value) return;
   // S1 — MANDAT-40 (D-GESTION-UE-CODE-PERDU-01) : un code modifié PART — avant, seul l'intitulé partait, et le code saisi
@@ -539,7 +547,8 @@ async function save() {
   const tape = { code: form.code, label: form.label };
   const codeLu = detail.data.value?.code || '';
   const saisie = { code: tape.code.trim() === codeLu ? codeLu : tape.code.trim().toUpperCase(), label: tape.label.trim() };
-  const envoi = { ue, values: { ue_name: saisie.label, ...(saisie.code !== codeLu ? { ue_code: saisie.code } : {}) } };
+  const envoi = { ue, values: { ue_name: saisie.label, ...(saisie.code !== codeLu ? { ue_code: saisie.code } : {}) },
+    ...(detail.data.value?.modified ? { modified: detail.data.value.modified } : {}) };
   let nom = ue;
   try {
     // La relecture porte aussi le détail : sans elle, le formulaire restait « modifié » après l'enregistrement.
@@ -557,8 +566,20 @@ async function save() {
       if (selectedUeId.value !== nom) return;
       if (c.ok) done.value = c.texte; else ecart.value = c.texte;
     });
-  } catch (e) { actError.value = e.message || 'Enregistrement refusé.'; }
+  } catch (e) { actError.value = e.message || 'Enregistrement refusé.'; if (versionPerimee(e)) uePerimee.value = ue; }
 }
+/** « Relire l'unité » : le formulaire repart de ce qui est enregistré, sous la version relue. */
+async function reprendreUe() {
+  const ue = selectedUeId.value;
+  await jouer(async () => {
+    await loadTree();
+    if (selectedUeId.value === ue) { ueLue.cle = null; await relireUe(ue); }
+    if (detailState.value === 'ready') { actError.value = ''; uePerimee.value = ''; }
+  });
+}
+
+/** Proposer, valider ou renvoyer change la version des unités du semestre : l'unité ouverte se relit avec l'arbre. */
+async function relireArbreEtUe() { await loadTree(); if (selectedUeId.value) await relireUe(selectedUeId.value); }
 
 async function act(key) {
   if (key === 'draft') { if (semestre.value?.renvoyable) reasonOpen.value = true; return; }
@@ -570,7 +591,7 @@ async function act(key) {
     await jouer(async () => {
       if (key === 'propose') await proposeMaquette(base);
       else if (key === 'validate') await validateMaquette(base);
-    }, loadTree);
+    }, relireArbreEtUe);
   } catch (e) { actError.value = e.message || 'Transition refusée.'; }
 }
 
@@ -580,7 +601,7 @@ async function submitDraft({ reason, detail }) {
   const motif = [reason, detail].filter(Boolean).join(' — ');
   const envoi = { program: program.value, academic_term: params.value.term, reason: motif };
   try {
-    await jouer(async () => { await returnMaquetteToDraft(envoi); reasonOpen.value = false; }, loadTree);
+    await jouer(async () => { await returnMaquetteToDraft(envoi); reasonOpen.value = false; }, relireArbreEtUe);
   } catch (e) { reasonOpen.value = false; actError.value = e.message || 'Renvoi refusé.'; }
 }
 function openHistory() { notBuilt('Historique de l’unité'); }
