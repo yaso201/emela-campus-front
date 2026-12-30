@@ -14,6 +14,7 @@ import { RouterLink } from 'vue-router';
 import { ArrowRight, FileText, FolderOpen, Info } from 'lucide-vue-next';
 import { useProfileStore } from '@/stores/profile';
 import { callApi, formatDate, plural } from '@/composables/useDemarche';
+import CauseStatut from '@/components/dossier/CauseStatut.vue';
 
 const profile = useProfileStore();
 const f = computed(() => profile.dossier || {});
@@ -110,6 +111,9 @@ const OUVERT = computed(() => [
         {{ premiere.label }} <ArrowRight class="w-4 h-4" aria-hidden="true" />
       </RouterLink>
     </section>
+
+    <!-- S1 — MANDAT-40, lot 16 : l'acte qui a posé le statut. Une suspension a sa procédure, qui le dit déjà. -->
+    <CauseStatut v-if="!periode" />
 
     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
       <RouterLink v-for="o in OUVERT" :key="o.to" :to="o.to"

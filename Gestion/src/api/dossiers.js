@@ -275,7 +275,7 @@ export const liftSuspension = (p) => call(DIS + 'lift_suspension', p);
  *
  * J'avais annoncé la séparation et laissé quatre lectures dans les DEUX modules —
  * `listActiveSuspensions`, `listSuspensionsNeedingReactivation`,
- * `getMyStatusCause`, `listAwaitingOtherDecider`. Et elles avaient déjà divergé :
+ * la cause du statut, `listAwaitingOtherDecider`. Et elles avaient déjà divergé :
  * l'une prenait un paramètre, l'autre non.
  *
  * C'est « deux listes du même ensemble divergeront » appliqué au module d'appel, et
