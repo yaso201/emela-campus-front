@@ -369,6 +369,9 @@
  "portal_app.api.academic.enrollment_mgmt.list_moodle_orphans": [
   "limit"
  ],
+ "portal_app.api.academic.enrollment_mgmt.list_reenrollments": [
+  "academic_year"
+ ],
  "portal_app.api.academic.enrollment_mgmt.replay_admission_inscription": [
   "integration_log"
  ],
@@ -709,6 +712,22 @@
  "portal_app.api.academic.planning_mgmt.update_schedule": [
   "name",
   "values"
+ ],
+ "portal_app.api.academic.reenrollment.activate_reoriented_student": [
+  "reorientation"
+ ],
+ "portal_app.api.academic.reenrollment.reenroll_from_deliberation": [
+  "student",
+  "academic_year",
+  "academic_term",
+  "academic_level",
+  "deliberation"
+ ],
+ "portal_app.api.academic.reenrollment.reenroll_from_leave": [
+  "leave_request",
+  "academic_year",
+  "academic_term",
+  "academic_level"
  ],
  "portal_app.api.academic.reorientation.add_commission_member": [
   "name",
