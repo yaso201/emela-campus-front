@@ -26,6 +26,10 @@ import * as K from './fixtures-charpente.js';
 import * as L from './fixtures-l4c.js';
 // MANDAT-16 (L4-E) : les reliquats.
 import * as R from './fixtures-l4e.js';
+// S1 — MANDAT-40 : les modifications de structure, gardées le temps de la page.
+import * as S1 from './structure-s1.js';
+import * as S1I from './structure-inscriptions.js';
+import * as S1R from './referentiel.js';
 import * as SOCLE from './socle.js'; // S1 — MANDAT-39
 
 
@@ -550,6 +554,49 @@ const HANDLERS = {
   [ST + 'set_program_active']: (p) => K.echo.active(p),
   [ST + 'create_academic_level']: (p) => K.echo.level(p),
   [ST + 'create_parcours']: (p) => K.echo.parcours(p),
+
+  // ─── S1 — MANDAT-40 · lot 1 : les écrans relisent ce qu'ils ont enregistré ──────────────────────────────────────
+  // Ces lignes remplacent celles de la grappe 2 (la dernière clé d'un objet gagne) : même forme, avec la mémoire.
+  [ST + 'get_structure_tree']: (p) => S1.arbreGarde(arbreAuSemestreCourant(F.structureTree(p))),
+  [ST + 'get_ue']: (p) => {
+    const d = F.ueDetail({ ...p, ue: S1.ueDOrigine(p.ue) });
+    return S1.ueGardee({ ...d, modules: (d.modules || []).map((m) => ({ ...m, modified: MOCK_MODIFIED })) });
+  },
+  [ST + 'get_module']: (p) => S1.moduleGarde(moduleLu(S1.moduleDOrigine(p.course))),
+  'portal_app.api.academic.chassis.get_unit_usage': (p) => F.ueDownstreamUsage({ ...p, ue: S1.ueDOrigine(p.ue) }),
+  [ST + 'update_ue']: (p) => S1.modifierUe(p, (ue) => F.ueDownstreamUsage({ ue }).lock.locked),
+  [ST + 'update_module']: (p) => {
+    gardeDeVersion(p && p.modified, PHRASE_VERSION_MODULE);
+    return S1.modifierModule(p, MOCK_MODIFIED);
+  },
+  [ST + 'get_academic_calendar']: (p) => S1.calendrierGarde(K.academicCalendar(p)),
+  [ST + 'update_academic_year']: (p) => S1.modifierAnnee(p, K.academicCalendar({})),
+  [ST + 'update_academic_term']: (p) => S1.modifierSemestre(p),
+  // Lot 2 : niveau, parcours, MHC.
+  [ST + 'get_program']: (p) => S1.ficheGardee(K.programDetail(p), !!p.__empty),
+  [ST + 'update_academic_level']: (p) => S1.modifierNiveau(p),
+  [ST + 'update_parcours']: (p) => S1.modifierParcours(p),
+  [ST + 'create_mhc']: (p) => S1.creerMhc(p),
+  [ST + 'update_mhc']: (p) => S1.modifierMhc(p),
+  // Lot 3 : le guichet des inscriptions.
+  [EN + 'get_student_enrollments']: (p) => S1I.inscriptionsDe(p),
+  [EN + 'list_enrollment_choices']: (p) => S1I.choixDe(p),
+  [EN + 'create_program_enrollment']: (p) => S1I.inscrireProgramme(p),
+  [EN + 'enroll_student_in_course']: (p) => S1I.inscrireModule(p),
+  [EN + 'withdraw_course_enrollment']: (p) => S1I.retirerModule(p),
+  [EN + 'enroll_student_in_mhc']: (p) => S1I.inscrireMhc(p),
+  [EN + 'run_pedagogical_enrollment']: (p) => S1I.completer(p),
+  [EN + 'list_moodle_orphans']: (p) => S1I.orphelins(p),
+  // Lot 4 : sites, partenaires, choix de parcours.
+  [ST + 'list_sites']: (p) => S1R.listerSites(p),
+  [ST + 'create_site']: (p) => S1R.creerSite(p),
+  [ST + 'update_site']: (p) => S1R.modifierSite(p),
+  [ST + 'list_partners']: (p) => S1R.listerPartenaires(p),
+  [ST + 'create_partner']: (p) => S1R.creerPartenaire(p),
+  [ST + 'update_partner']: (p) => S1R.modifierPartenaire(p),
+  [ST + 'list_path_choices']: (p) => S1R.listerChoix(p),
+  [ST + 'create_path_choice']: (p) => S1R.poserChoix(p),
+  [ST + 'update_path_choice']: (p) => S1R.changerChoix(p),
 };
 
 /* ── Acte de peuplement de groupe (M2 g4) — rapport de masse, forme serveur ── */
