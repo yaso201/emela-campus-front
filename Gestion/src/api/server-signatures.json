@@ -914,7 +914,8 @@
  ],
  "portal_app.api.academic.structure.update_academic_level": [
   "academic_level",
-  "values"
+  "values",
+  "modified"
  ],
  "portal_app.api.academic.structure.update_academic_term": [
   "name",
@@ -926,7 +927,8 @@
  ],
  "portal_app.api.academic.structure.update_mhc": [
   "mhc",
-  "values"
+  "values",
+  "modified"
  ],
  "portal_app.api.academic.structure.update_module": [
   "course",
@@ -935,7 +937,8 @@
  ],
  "portal_app.api.academic.structure.update_parcours": [
   "parcours",
-  "values"
+  "values",
+  "modified"
  ],
  "portal_app.api.academic.structure.update_program": [
   "name",

@@ -26,6 +26,8 @@ import * as K from './fixtures-charpente.js';
 import * as L from './fixtures-l4c.js';
 // MANDAT-16 (L4-E) : les reliquats.
 import * as R from './fixtures-l4e.js';
+// S1 — MANDAT-40 : les modifications de structure, gardées le temps de la page.
+import * as S1 from './structure-s1.js';
 import * as SOCLE from './socle.js'; // S1 — MANDAT-39
 
 
@@ -539,6 +541,30 @@ const HANDLERS = {
   [ST + 'set_program_active']: (p) => K.echo.active(p),
   [ST + 'create_academic_level']: (p) => K.echo.level(p),
   [ST + 'create_parcours']: (p) => K.echo.parcours(p),
+
+  // ─── S1 — MANDAT-40 · lot 1 : les écrans relisent ce qu'ils ont enregistré ──────────────────────────────────────
+  // Ces lignes remplacent celles de la grappe 2 (la dernière clé d'un objet gagne) : même forme, avec la mémoire.
+  [ST + 'get_structure_tree']: (p) => S1.arbreGarde(arbreAuSemestreCourant(F.structureTree(p))),
+  [ST + 'get_ue']: (p) => {
+    const d = F.ueDetail({ ...p, ue: S1.ueDOrigine(p.ue) });
+    return S1.ueGardee({ ...d, modules: (d.modules || []).map((m) => ({ ...m, modified: MOCK_MODIFIED })) });
+  },
+  [ST + 'get_module']: (p) => S1.moduleGarde(moduleLu(S1.moduleDOrigine(p.course))),
+  'portal_app.api.academic.chassis.get_unit_usage': (p) => F.ueDownstreamUsage({ ...p, ue: S1.ueDOrigine(p.ue) }),
+  [ST + 'update_ue']: (p) => S1.modifierUe(p, (ue) => F.ueDownstreamUsage({ ue }).lock.locked),
+  [ST + 'update_module']: (p) => {
+    gardeDeVersion(p && p.modified, PHRASE_VERSION_MODULE);
+    return S1.modifierModule(p, MOCK_MODIFIED);
+  },
+  [ST + 'get_academic_calendar']: (p) => S1.calendrierGarde(K.academicCalendar(p)),
+  [ST + 'update_academic_year']: (p) => S1.modifierAnnee(p, K.academicCalendar({})),
+  [ST + 'update_academic_term']: (p) => S1.modifierSemestre(p),
+  // Lot 2 : niveau, parcours, MHC.
+  [ST + 'get_program']: (p) => S1.ficheGardee(K.programDetail(p), !!p.__empty),
+  [ST + 'update_academic_level']: (p) => S1.modifierNiveau(p),
+  [ST + 'update_parcours']: (p) => S1.modifierParcours(p),
+  [ST + 'create_mhc']: (p) => S1.creerMhc(p),
+  [ST + 'update_mhc']: (p) => S1.modifierMhc(p),
 };
 
 /* ── Acte de peuplement de groupe (M2 g4) — rapport de masse, forme serveur ── */
