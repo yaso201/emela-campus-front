@@ -290,6 +290,12 @@
  "portal_app.api.academic.enrollment_mgmt.get_enrollment_log": [
   "integration_log"
  ],
+ "portal_app.api.academic.enrollment_mgmt.get_student_enrollments": [
+  "student"
+ ],
+ "portal_app.api.academic.enrollment_mgmt.list_enrollment_choices": [
+  "program_enrollment"
+ ],
  "portal_app.api.academic.enrollment_mgmt.list_failed_integrations": [
   "object_type",
   "limit"

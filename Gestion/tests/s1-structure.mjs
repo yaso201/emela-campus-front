@@ -251,10 +251,19 @@ test('le formulaire de modification envoie un champ vidé, et jamais un champ fi
     const { descriptor } = parse(readFileSync(fichier, 'utf8'), { filename: fichier });
     const code = compileScript(descriptor, { id: 's1', inlineTemplate: false }).content
       .replace(/^import .*$/gm, '').replace('export default', 'return');
-    const c = new Function('computed', 'reactive', 'StateBanner', code)(Vue.computed, Vue.reactive, {});
+    const c = new Function('computed', 'reactive', 'watch', 'StateBanner', code)(Vue.computed, Vue.reactive, Vue.watch, {});
     const l = c.setup({ fields, modification, name: 'x' }, { emit: (n, v) => envois.push(v), expose() {} });
     l.form.duree = '';
     l.submit();
   }
   assert.deepEqual(envois, [{ nom: 'A', duree: null }, { nom: 'A' }]);
+});
+
+test('lot 3 : une liste qui dépend de la saisie efface la valeur qu\'elle ne propose plus', async () => {
+  const { l } = await jouerEcran('views/structure/CharpenteForm.vue', {}, { name: 'x', title: 't', fields: [
+    { key: 'annee', label: 'Année', type: 'select', initial: 'A', options: ['A', 'B'] },
+    { key: 'semestre', label: 'Semestre', type: 'select', initial: 'A-S1', options: (f) => (f.annee === 'A' ? ['A-S1'] : ['B-S1']) }] });
+  assert.equal(l.form.semestre, 'A-S1');
+  l.form.annee = 'B'; await calme();
+  assert.equal(l.form.semestre, '', 'le semestre de l\'autre année partirait');
 });
