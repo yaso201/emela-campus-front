@@ -67,7 +67,7 @@
 
     <CharpenteForm v-if="fenetre" :key="fenetre.key" :name="fenetre.key" :title="fenetre.title" :subtitle="fenetre.subtitle" :fields="fenetre.fields"
                    modification confirm-label="Enregistrer le choix" refusal-lead="Choix refusé." :error="erreur" :busy="busy"
-                   footnote="Les modules suivent au guichet : « Poser les groupes et les MHC obligatoires » y ajoute ceux de l’option retenue, et nomme ceux d’une option quittée, à retirer un à un."
+                   footnote="Au guichet ensuite : ajouter les modules de l’option retenue, retirer ceux d’une option quittée."
                    @cancel="fermer" @submit="enregistrer" />
   </div>
 </template>

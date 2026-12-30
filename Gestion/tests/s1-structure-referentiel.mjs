@@ -142,7 +142,7 @@ test('B-8 : un étudiant parti ou passé ailleurs se dit, sans bouton', () => {
   const gabarit = readFileSync(path.join(racine, 'views/inscriptions/ChoixPanel.vue'), 'utf8');
   assert.match(gabarit, /\{\{ e\.closed \|\| 'Rien' \}\}/);
   assert.match(gabarit, /<button v-if="choisissables\.length && !e\.closed"/);
-  assert.match(gabarit, /nomme ceux d’une option quittée, à retirer/);
+  assert.match(gabarit, /retirer ceux d’une option quittée/);
 });
 
 test('B-8 : l\'EM lit les choix, la scolarité seule les pose', async () => {
