@@ -71,3 +71,32 @@ export function modifierSemestre(p) {
   semestres[p.name] = { ...(semestres[p.name] || {}), ...p.values };
   return { name: p.name };
 }
+
+/* ── Lot 2 — la fiche d'une filière : niveaux, parcours avec leurs unités, MHC. ── */
+const fiches = {}; // doctype → { nom → valeurs gardées }
+const garder = (sorte, nom, values) => { (fiches[sorte] ||= {})[nom] = { ...(fiches[sorte]?.[nom] || {}), ...values }; };
+const UES_PARCOURS = [{ course_ue: 'UE-3.1', ue_name: 'Développement logiciel', is_required: 1, sequence: 1, notes: null }];
+const mhcDe = (program) => (program === 'LIS' ? [{ name: 'MHC-LIS-S1-O01', mhc_code: 'MHC-LIS-S1-O01', mhc_name: 'Anglais général',
+  program, academic_level: 'LIS-L1', academic_term: '2026-2027 (S1)', mhc_type: 'Obligatoire', validation_method: 'Présence',
+  validation_comment: null, blocks_semester: 1, validation_status: 'Brouillon' }] : []);
+
+export function ficheGardee(d, vide = false) {
+  if (vide) return { ...d, mhc_modules: [] };
+  const suivi = (sorte) => (x) => ({ ...x, ...(fiches[sorte]?.[x.name] || {}) });
+  const creees = Object.values(fiches.mhc || {}).filter((m) => m.neuve && m.program === d.name);
+  return { ...d, levels: d.levels.map(suivi('niveau')),
+    parcours: d.parcours.map((p) => suivi('parcours')({ choice_pool_id: null, notes: null, ues: UES_PARCOURS, ...p })),
+    mhc_modules: [...mhcDe(d.name).map(suivi('mhc')), ...creees] };
+}
+export function modifierNiveau(p) { garder('niveau', p.academic_level, p.values); return { name: p.academic_level }; }
+export function modifierParcours(p) {
+  garder('parcours', p.parcours, { ...p.values, validation_status: 'Brouillon' });
+  return { name: p.parcours, validation_status: 'Brouillon' };
+}
+export function creerMhc(p) {
+  const v = p.values || {};
+  if (fiches.mhc?.[v.mhc_code] || v.mhc_code === 'MHC-LIS-S1-O01') throw refus('Le code « ' + v.mhc_code + ' » est déjà celui d\'une autre MHC.');
+  garder('mhc', v.mhc_code, { ...v, name: v.mhc_code, neuve: true, validation_status: 'Brouillon' });
+  return { name: v.mhc_code, validation_status: 'Brouillon' };
+}
+export function modifierMhc(p) { garder('mhc', p.mhc, { ...p.values, validation_status: 'Brouillon' }); return { name: p.mhc }; }

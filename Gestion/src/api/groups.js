@@ -320,7 +320,23 @@ export const listIncompleteEnrollments = (p = {}) =>
  * n'a pas de source lue. Elle redevient un manque nommé plutôt qu'un affichage
  * adossé à rien.
  */
-export const listMoodleOrphans = (p) => call(ENROLL + 'list_moodle_orphans', p);
+/*
+ * S1 — MANDAT-40, lot 3 : le serveur rend une LISTE de lignes `{name, source_name, creation, pivots: {student, course,
+ * withdrawn_on, reason}}` ; l'onglet lit `{families: [{key, title, description, items}]}`. Sans cette mise en forme, il
+ * disait « Aucun orphelin » quel que soit le serveur, et le guichet y renvoie après chaque retrait.
+ */
+export function orphelinsMoodle(lignes) {
+  const items = (lignes || []).map((l) => {
+    const p = l.pivots || {};
+    const le = (p.withdrawn_on || l.creation || '').slice(0, 10).split('-').reverse().join('/');
+    return { id: l.name, subject: p.student || l.source_name, status: 'propose', status_label: 'À retirer de Moodle',
+      detail: ['Module ' + (p.course || 'inconnu'), le && 'retiré le ' + le, p.reason].filter(Boolean).join(' · ') };
+  });
+  return { families: items.length ? [{ key: 'moodle', title: 'Retraits à reporter dans Moodle', items,
+    description: 'L’étudiant est retiré du module ici ; son accès au cours Moodle se retire à la main.' }] : [] };
+}
+export const listMoodleOrphans = (p = {}) =>
+  call(ENROLL + 'list_moodle_orphans', { limit: p.limit || 200 }).then(orphelinsMoodle);
 
 /** 🟢 `enrollment_mgmt.py:55` — `run_pedagogical_enrollment(student)`. ÉCRITURE. */
 export const runPedagogicalEnrollment = (p) =>
@@ -329,6 +345,25 @@ export const runPedagogicalEnrollment = (p) =>
 /** 🟢 `enrollment_mgmt.py:19` — `create_program_enrollment(...)`. ÉCRITURE. */
 export const createProgramEnrollment = (p) =>
   call(ENROLL + 'create_program_enrollment', p);
+
+/*
+ * S1 — MANDAT-40, lot 3 · le guichet d'un étudiant existant (`views/inscriptions/GuichetPanel.vue`).
+ * 🟢 `get_student_enrollments(student)` : `{student: {name, student_name, program, program_label, academic_level,
+ * academic_level_label, academic_status, academic_status_label}, blocked_reason, program_enrollments: [{name, program,
+ * program_label, academic_year, academic_term, academic_level, academic_level_label, pathway, year_closed,
+ * courses: [{name, course, course_name, ue, ue_name}]}], mhc_enrollments: [{name, mhc_code, mhc_name, mhc_type,
+ * academic_term, status}]}`.
+ * 🟢 `list_enrollment_choices(program_enrollment)` : `{courses: [{course, course_name, ue, ue_name, academic_term, debt}],
+ * mhc: [{name, mhc_code, mhc_name, mhc_type, academic_term}]}`, ce qui n'est pas déjà pris.
+ */
+export const getStudentEnrollments = (p) => call(ENROLL + 'get_student_enrollments', { student: p.student });
+export const listEnrollmentChoices = (p) =>
+  call(ENROLL + 'list_enrollment_choices', { program_enrollment: p.program_enrollment });
+export const enrollStudentInCourse = (p) => call(ENROLL + 'enroll_student_in_course',
+  { student: p.student, course: p.course, program_enrollment: p.program_enrollment });
+/** Rend `{withdrawn, orphan_log, groups_left, groups_not_left: [{group, reason}]}`. ÉCRITURE. */
+export const withdrawCourseEnrollment = (p) => call(ENROLL + 'withdraw_course_enrollment',
+  { course_enrollment: p.course_enrollment, reason: p.reason });
 
 /* ─── S-16 · les refus du pont de l'admission et leur rejeu (MANDAT-20, L4-G, E5) ── */
 

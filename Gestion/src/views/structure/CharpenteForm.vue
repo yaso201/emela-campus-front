@@ -28,8 +28,8 @@
                    class="mt-2 h-11 w-full rounded-sm-ln border border-ln-gray-300 bg-ln-gray-50 px-3 text-body-sm text-ln-gray-500 outline-none focus:border-ln-blue-600" />
             <select v-else-if="f.type === 'select'" :id="idOf(f)" v-model="form[f.key]"
                     class="mt-2 h-11 w-full rounded-sm-ln border border-ln-gray-300 bg-white px-3 text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600">
-              <option value="" disabled>—</option>
-              <option v-for="o in f.options" :key="o.value ?? o" :value="o.value ?? o">{{ o.label ?? o }}</option>
+              <option value="" :disabled="!f.aucun">{{ f.aucun || '—' }}</option>
+              <option v-for="o in optionsDe(f)" :key="o.value ?? o" :value="o.value ?? o">{{ o.label ?? o }}</option>
             </select>
             <select v-else-if="f.type === 'multiselect'" :id="idOf(f)" v-model="form[f.key]" multiple :size="Math.min(6, Math.max(3, (f.options || []).length))"
                     class="mt-2 w-full rounded-sm-ln border border-ln-gray-300 bg-white px-3 py-2 text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600">
@@ -53,18 +53,20 @@
 </template>
 
 <script setup>
-import { computed, reactive } from 'vue';
+import { computed, reactive, watch } from 'vue';
 import { StateBanner } from '../../components/index.js';
 
 /**
  * `fields` : [{ key, label, type ('text'|'date'|'number'|'select'|'check'), required, options, placeholder, hint,
  * live(form) → { text, tone } | null, initial }]. `live` donne un retour CALCULÉ à la saisie (ex. la parité lue
  * dans le nom d'un semestre) — une aide, jamais une garde : le refus qui fait foi reste au serveur.
+ * S1 — MANDAT-40, lot 3 : `options` d'un « select » peut dépendre de la saisie (`options(form)`) ; une valeur qui n'y est
+ * plus s'efface. `aucun` nomme le choix vide et le rend rechoisissable. `saisie` part à chaque changement du formulaire.
  */
 const props = defineProps({
   title: { type: String, required: true },
   subtitle: { type: String, default: '' },
-  fields: { type: Array, required: true }, // [{ key, label, type, required, options, placeholder, hint, live, initial, min, fixed }]
+  fields: { type: Array, required: true }, // [{ key, label, type, required, options, placeholder, hint, live, initial, min, fixed, aucun }]
   confirmLabel: { type: String, default: 'Créer' },
   footnote: { type: String, default: '' },
   refusalLead: { type: String, default: 'Création refusée.' },
@@ -73,13 +75,19 @@ const props = defineProps({
   name: { type: String, default: 'charpente' },
   modification: { type: Boolean, default: false },
 });
-const emit = defineEmits(['cancel', 'submit']);
+const emit = defineEmits(['cancel', 'submit', 'saisie']);
 
 const form = reactive(Object.fromEntries(props.fields.map((f) =>
   [f.key, f.initial ?? (f.type === 'check' ? false : f.type === 'multiselect' ? [] : '')])));
 const filled = (f) => (f.type === 'multiselect' ? (form[f.key] || []).length > 0 : String(form[f.key] ?? '').trim() !== '');
 const complete = computed(() => props.fields.every((f) => !f.required || filled(f))
   && props.fields.every((f) => !f.live || f.live(form)?.tone !== 'error'));
+
+const optionsDe = (f) => (typeof f.options === 'function' ? f.options(form) : f.options) || [];
+watch(form, () => emit('saisie', { ...form }));
+watch(() => props.fields.filter((f) => typeof f.options === 'function' && form[f.key]
+  && !optionsDe(f).some((o) => (o.value ?? o) === form[f.key])).map((f) => f.key),
+(perdus) => { for (const k of perdus) form[k] = ''; });
 
 const idOf = (f) => `${props.name}-${f.key}`;
 function hintOf(f) { return (f.live && f.live(form)?.text) || f.hint || ''; }
