@@ -42,3 +42,33 @@ export function updateDepartment(p) {
   const d = DEPARTEMENTS.find((x) => x.name === p.name) || refus('Département introuvable : ' + p.name + '.');
   return parentDe(Object.assign(d, p.values));
 }
+
+const PROFILS = [
+  { profile: 'Scolarité', opens: ['Scolarité : inscriptions, notes, jurys, présences.'], by_program: false, warnings: [], warnings_with_program: [] },
+  { profile: 'Formation', opens: ['Formation : maquettes de ses filières.'], by_program: true,
+    warnings: [{ code: 'W-PORTEE-NULLE', message: 'PORTÉE NULLE : cette personne ne verra RIEN tant qu’aucune filière ne lui est liée.' }], warnings_with_program: [] },
+  { profile: 'Direction des Études', opens: ['Direction des Études : validation des maquettes.'], by_program: false, warnings: [], warnings_with_program: [] },
+];
+const FILIERES = [{ name: 'Bachelor Administration', program_name: 'Bachelor Administration' }, { name: 'Bachelor Informatique', program_name: 'Bachelor Informatique' }];
+const compte = (first_name, last_name, user, profile, reste = {}) => ({ user, full_name: first_name + ' ' + last_name, first_name, last_name, enabled: 1, profile, programs: [], needs_program: false, ever_connected: true, ...reste });
+const COMPTES = [
+  compte('Adjoa', 'Exemple', 'adjoa.exemple@example.com', 'Scolarité'),
+  compte('Koffi', 'Modèle', 'koffi.modele@example.com', 'Formation', { programs: ['Bachelor Informatique'], ever_connected: false }),
+  compte('Mawuli', 'Fictif', 'mawuli.fictif@example.com', null, { enabled: 0 }),
+];
+const leCompte = (user) => COMPTES.find((c) => c.user === user) || refus('Compte du personnel introuvable : ' + user + '.');
+function poser(c, p) {
+  const profil = PROFILS.find((x) => x.profile === p.profile) || refus('Profil inconnu : ' + p.profile + '.');
+  return Object.assign(c, { profile: p.profile, programs: [...(p.programs || [])], needs_program: profil.by_program && !(p.programs || []).length });
+}
+export const listStaffAccounts = (p) => liste(p, COMPTES);
+export const getStaffOptions = () => ({ profiles: PROFILS, programs: FILIERES });
+export function createStaffAccount(p) {
+  if (COMPTES.some((c) => c.user === p.email.toLowerCase())) refus('Un compte existe déjà pour l’adresse ' + p.email + '.');
+  const c = poser(compte(p.first_name, p.last_name, p.email.toLowerCase(), null, { ever_connected: false }), p);
+  COMPTES.push(c);
+  return { ...c, invited: true };
+}
+export const applyStaffProfile = (p) => ({ ...poser(leCompte(p.user), p) });
+export const resendInvitation = (p) => ({ ...leCompte(p.user), invited: true });
+export const setStaffAccountEnabled = (p) => ({ ...Object.assign(leCompte(p.user), { enabled: p.enabled }) });

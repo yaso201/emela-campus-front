@@ -21,3 +21,16 @@ export const createDepartment = (p) => call(SO + 'create_department', {
   department_name: p.department_name, parent_department: p.parent_department ?? null, is_group: p.is_group ? 1 : 0,
 });
 export const updateDepartment = (p) => call(SO + 'update_department', { name: p.name, values: p.values });
+
+/* ─── Comptes du personnel [System Manager] — aucun mot de passe ne passe par ici ─── */
+export const listStaffAccounts = () => call(SO + 'list_staff_accounts', {});
+export const getStaffOptions = () => call(SO + 'get_staff_options', {});
+export const createStaffAccount = (p) => call(SO + 'create_staff_account', {
+  email: p.email, first_name: p.first_name, last_name: p.last_name, profile: p.profile,
+  programs: p.programs, acknowledged_warnings: p.acknowledged_warnings,
+});
+export const applyStaffProfile = (p) => call(SO + 'apply_staff_profile', {
+  user: p.user, profile: p.profile, programs: p.programs, acknowledged_warnings: p.acknowledged_warnings,
+});
+export const resendInvitation = (user) => call(SO + 'resend_invitation', { user });
+export const setStaffAccountEnabled = (p) => call(SO + 'set_staff_account_enabled', { user: p.user, enabled: p.enabled });

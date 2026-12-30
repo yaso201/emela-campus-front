@@ -32,6 +32,7 @@ import ReliquatsView from './views/ReliquatsView.vue';
 // S1 — MANDAT-39 : le socle de l'école.
 import SallesView from './views/administration/SallesView.vue';
 import DepartementsView from './views/administration/DepartementsView.vue';
+import PersonnelView from './views/administration/PersonnelView.vue';
 
 /**
  * Le routeur DÉRIVE de la navigation déclarée : ajouter un écran, c'est ajouter
@@ -52,7 +53,7 @@ const VIEWS = {
   CouncilCandidatesView, CouncilSessionView, CouncilRecommendationsView, CouncilAbsenceView,
   DocumentsView, ClosureView, GraduationView, RolesView,
   // S1 — MANDAT-39
-  SallesView, DepartementsView,
+  SallesView, DepartementsView, PersonnelView,
 };
 
 const routes = NAV_ITEMS.map((item) => {
