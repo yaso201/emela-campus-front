@@ -34,17 +34,27 @@
             </select>
           </div>
         </div>
-        <!-- S1 — MANDAT-40, lot 11 : sans capacité, le plan de groupes compte zéro groupe. -->
-        <fieldset>
-          <legend class="text-body-sm font-semibold text-ln-gray-900">Étudiants par groupe</legend>
-          <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <div v-for="c in CAPACITES_DITES" :key="c.key">
-              <label :for="'mod-' + c.key" class="mt-2 block text-caption text-ln-gray-500">{{ c.label }}</label>
-              <input :id="'mod-' + c.key" v-model.number="form[c.key]" type="number" min="1" step="1" :class="field" />
-            </div>
-          </div>
-          <p class="mt-1 text-caption text-ln-gray-500">Le plan de groupes divise l’effectif par ces nombres. Le TA suit le TD.</p>
-        </fieldset>
+        <!-- S1 — MANDAT-40, lots 11 et 12 : les heures font la cible du service, les capacités divisent l'effectif. -->
+        <div class="overflow-x-auto">
+          <table class="w-full border-separate border-spacing-x-1 border-spacing-y-1.5 text-caption">
+            <caption class="pb-1 text-left text-body-sm font-semibold text-ln-gray-900">Heures et taille des groupes</caption>
+            <thead><tr><td></td><th v-for="t in ACTIVITES" :key="t" scope="col" class="font-semibold text-ln-gray-500">{{ t }}</th></tr></thead>
+            <tbody>
+              <tr>
+                <th scope="row" class="pr-1 text-left font-normal text-ln-gray-700">Heures</th>
+                <td v-for="t in ACTIVITES" :key="t"><input :id="'mod-h-' + t" v-model.number="heures[t]" type="number" min="0" step="any" :aria-label="'Heures ' + t" :class="petit" /></td>
+              </tr>
+              <tr>
+                <th scope="row" class="pr-1 text-left font-normal text-ln-gray-700">Étudiants par groupe</th>
+                <td v-for="t in ACTIVITES" :key="t" class="text-center text-ln-gray-500">
+                  <input v-if="capaciteDe(t)" :id="'mod-' + capaciteDe(t)" v-model.number="form[capaciteDe(t)]" type="number" min="1" step="1" :aria-label="'Étudiants par groupe ' + t" :class="petit" />
+                  <template v-else>{{ t === 'TA' ? 'TD' : '—' }}</template>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="text-caption text-ln-gray-500">Sans heures, un type n’est pas prévu à la maquette. Le TA prend la taille des groupes de TD.</p>
+        </div>
         <p class="text-caption leading-snug text-ln-gray-500">
           Le code du module est attribué par le serveur à partir du sigle de la filière ; il ne se saisit pas.
         </p>
@@ -78,11 +88,11 @@
 <script setup>
 import { nextTick, reactive, watch } from 'vue';
 import { StateBanner } from '../../components/index.js';
-import { CAPACITES } from './saisie.js';
+import { ACTIVITES, CAPACITES } from './saisie.js';
 
 const props = defineProps({
   ueLabel: { type: String, default: '' },
-  // Modification : le module LU (`getUe().modules[]` ou `getModuleForm`) — libellé, coefficient, nature, version.
+  // Modification : le module LU (`getUe().modules[]` ou `getModuleForm`) — libellé, coefficient, nature, heures, capacités, version.
   initial: { type: Object, default: null },
   error: { type: String, default: '' },
   busy: { type: Boolean, default: false },
@@ -96,8 +106,9 @@ const props = defineProps({
 const emit = defineEmits(['cancel', 'submit', 'relire']);
 // Les natures du champ `Course.custom_module_nature` (fixture emela_core : « Standard », « Stage »).
 const NATURES = ['Standard', 'Stage'];
-const CAPACITES_DITES = CAPACITES.map((key) => ({ key, label: key.slice(-2).toUpperCase() }));
+const capaciteDe = (type) => CAPACITES.find((c) => c.endsWith('_' + type.toLowerCase()));
 const field = 'mt-2 h-11 w-full rounded-sm-ln border border-ln-gray-300 bg-white px-3 text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600';
+const petit = 'h-9 w-full min-w-[52px] rounded-sm-ln border border-ln-gray-300 bg-white px-1 text-center text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600';
 /**
  * MANDAT-33 (T1, Q-33-3) : une MODIFICATION part des valeurs LUES — avant, `coefficient || 2` et `nature ||
  * 'Standard'` (l'adaptateur ne les gardait pas) : renommer un module de coefficient 3, ou de nature « Stage »,
@@ -112,13 +123,21 @@ const valeursDe = (initial) => ({
 });
 const form = reactive(valeursDe(props.initial));
 // Un nombre effacé vaut `''` dans le champ : il part vide, pas en texte.
-const saisie = () => ({ ...form, ...Object.fromEntries(CAPACITES.map((c) => [c, form[c] || null])) });
+const heuresDe = (initial) => Object.fromEntries(ACTIVITES.map((t) => [t, initial?.volumes?.[t.toLowerCase()] || null]));
+const heures = reactive(heuresDe(props.initial));
+/** Seuls les types CHANGÉS partent : le serveur les fond dans l'allocation, sans toucher le reste. */
+function saisie() {
+  const lues = heuresDe(props.initial);
+  const hours = Object.fromEntries(ACTIVITES.filter((t) => (heures[t] || null) !== lues[t]).map((t) => [t, heures[t] || 0]));
+  return { ...form, ...Object.fromEntries(CAPACITES.map((c) => [c, form[c] || null])), ...(Object.keys(hours).length ? { hours } : {}) };
+}
 /**
  * MANDAT-33 (relecture G4, A1) : le module relu remet les champs à ses valeurs SANS remonter la fenêtre — remontée,
  * elle perdait le bouton où rendre le focus en se fermant. « Relire » disparaît avec le refus : le focus va au nom.
  */
 watch(() => props.initial, (initial) => {
   Object.assign(form, valeursDe(initial));
+  Object.assign(heures, heuresDe(initial));
   nextTick(() => { const el = document.getElementById('mod-name'); if (el) el.focus(); });
 });
 </script>

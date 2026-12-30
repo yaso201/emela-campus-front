@@ -22,8 +22,11 @@ export const moduleDOrigine = (nom) => origine(modules, nom);
 export function moduleGarde(m) {
   const g = modules[m.course || m.name];
   if (!g) return m;
-  const { name, course_name, ...reste } = g;
-  return { ...m, ...reste, name, course_name, ...(m.course ? { course: name } : {}) };
+  const { name, course_name, hours, ...reste } = g;
+  // Lot 12 : le serveur fond les heures envoyées dans l'allocation ; un type à zéro disparaît.
+  const volumes = Object.fromEntries(Object.entries({ ...m.volumes, ...Object.fromEntries(Object.entries(hours || {}).map(([t, h]) => [t.toLowerCase(), h])) })
+    .filter(([, h]) => h > 0));
+  return { ...m, ...reste, ...(m.volumes ? { volumes } : {}), name, course_name, ...(m.course ? { course: name } : {}) };
 }
 export function ueGardee(u) {
   const g = ues[u.name];
@@ -47,7 +50,7 @@ export function modifierUe(p, sertDeja) {
 export function modifierModule(p, modified) {
   const cle = moduleDOrigine(p.course);
   const v = p.values || {};
-  modules[cle] = { ...(modules[cle] || {}), ...v, name: v.course_name || p.course };
+  modules[cle] = { ...(modules[cle] || {}), ...v, hours: { ...modules[cle]?.hours, ...v.hours }, name: v.course_name || p.course };
   return { name: modules[cle].name, modified };
 }
 
