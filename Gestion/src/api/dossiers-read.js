@@ -72,9 +72,12 @@ export const listActiveSuspensions = () => call(DIS + 'list_active_suspensions')
 export const listSuspensionsNeedingReactivation = () =>
   call(DIS + 'list_suspensions_needing_moodle_reactivation');
 
-/** 🟢 `status_cause.py:18` — la cause d'un statut hors cursus. */
-export const getMyStatusCause = (p) =>
-  call('portal_app.api.academic.status_cause.get_my_status_cause', p);
+// S1 — MANDAT-40, lot 16 (T4-47) : `status_cause.get_my_status_cause` ne répond qu'à l'étudiant. Sa lecture vit dans
+// l'espace étudiant (`components/dossier/CauseStatut.vue`) ; l'enveloppe qui dormait ici n'avait pas d'écran possible.
+
+/** 🟢 `reorientation.get_mutualization_rate(origin_program, target_program, academic_term)` (S1, lot 16) — réservé à la commission et à la direction. */
+export const getMutualizationRate = (p) => call('portal_app.api.academic.reorientation.get_mutualization_rate',
+  { origin_program: p.origin_program, target_program: p.target_program, academic_term: p.semestre });
 
 /**
  * 🟢 Re-pointé par la table (F3-MAP) — chassis.list_stalled_dossiers (l'écran existe).
