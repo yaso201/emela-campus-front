@@ -10,7 +10,7 @@
       </div>
       <div class="ml-auto flex items-center gap-2">
         <button type="button" class="ln-btn-secondary" @click="exportList">Exporter la liste</button>
-        <button v-if="can('hold:council')" type="button" class="ln-btn-primary" @click="addOpen = true">
+        <button v-if="can('hold:council') && !sansSemestre" type="button" class="ln-btn-primary" @click="addOpen = true">
           Ajouter une préconisation…
         </button>
       </div>
@@ -29,8 +29,8 @@
     </StateBanner>
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                title="Aucune préconisation sur cette année"
-                message="Aucune séance n’a rendu de préconisation. Le jury lira une colonne vide, et c’est une information exacte."
+                :title="sansSemestre ? 'Aucun semestre choisi' : 'Aucune préconisation sur cette année'"
+                :message="sansSemestre ? 'Choisissez le semestre dans le bandeau du contexte : les préconisations se lisent par semestre.' : 'Aucune séance n’a rendu de préconisation. Le jury lira une colonne vide, et c’est une information exacte.'"
                 :rows="4" :row-height="72" :skeleton-widths="[260, 180, 'auto']"
                 @retry="reload" />
 
@@ -281,7 +281,10 @@ const VERDICTS = CONTRACT_FINDINGS;
 const { can } = useSession();
 const { params } = useAcademicContext();
 const res = useResource(listCouncilPreconisations, { isEmpty: (d) => !d?.items?.length });
-const state = res.state;
+// D-GESTION-SEMESTRE-AUTRE-ANNEE-01 : sans semestre, rien ne se lit et l'écran le dit — ni l'autre année, ni un chargement
+// sans fin, ni une lecture sans semestre (le serveur rendrait toutes les années).
+const sansSemestre = computed(() => !params.value.term);
+const state = computed(() => (sansSemestre.value ? 'empty' : res.state.value));
 const pending = ref('');
 const actError = ref('');
 const busy = ref(false);
@@ -392,5 +395,5 @@ function reload() { return res.load({ ...params.value, kind: filter.value }); }
 // recharge quand il arrive. (Les signatures serveur du conseil sont
 // positionnelles : un appel sans terme fait 500, pas un vide.)
 onMounted(() => { if (params.value.term) reload(); });
-watch(params, reload);
+watch(params, () => { if (params.value.term) reload(); });
 </script>

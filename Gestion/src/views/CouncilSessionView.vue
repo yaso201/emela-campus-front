@@ -202,7 +202,7 @@ const res = useResource(getCouncilSession, { isEmpty: (d) => !d?.agenda?.length 
 // MANDAT-33 (relecture G4 du lot D, constat 2) : sans semestre, aucune lecture ne part — l'écran le dit, au lieu d'un
 // squelette sans fin (annoncé « Chargement en cours » pour toujours).
 const sansSemestre = computed(() => !params.value?.term);
-const state = computed(() => (sansSemestre.value && res.state.value === 'loading' ? 'empty' : res.state.value));
+const state = computed(() => (sansSemestre.value ? 'empty' : res.state.value));
 const selectedId = ref(null);
 const busy = ref(false);
 // MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture de la séance.

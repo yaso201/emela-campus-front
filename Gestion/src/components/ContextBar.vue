@@ -32,7 +32,7 @@
            lecteur choisit, et son choix vit dans l'adresse comme tout contexte. -->
       <span v-else-if="candidates.length" class="inline-flex items-center gap-2 rounded-sm-ln bg-ln-warning-bg px-2.5 py-1 text-caption text-[var(--ln-warning-ink)]"
             role="group" aria-label="Choisir le semestre">
-        <b class="font-semibold">Plusieurs semestres en cours :</b>
+        <b class="font-semibold">{{ plusieursEnCours ? 'Plusieurs semestres en cours :' : 'Choisissez le semestre :' }}</b>
         <button v-for="t in candidates" :key="t.id" type="button" class="ln-ctx-pick !h-[26px]" @click="emit('choose', t.id)">{{ t.label }}</button>
       </span>
       <p v-if="note" class="ml-auto truncate text-caption text-ln-gray-500">{{ note }}</p>
@@ -53,7 +53,7 @@ import { computed, nextTick, ref } from 'vue';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 
 // MANDAT-24 (E2) : l'échec et le refus du contexte se lisent au module partagé (la coquille, `App.vue`, ne change pas).
-const { failure, denied, retry: relire } = useAcademicContext();
+const { failure, denied, retry: relire, plusieursEnCours } = useAcademicContext();
 const retrying = ref(false);
 const sansReponse = ref('');
 const annee = ref(null);

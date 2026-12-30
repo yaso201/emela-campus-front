@@ -179,6 +179,8 @@ export function schedules(params = {}) {
   if (params.planning_status) rows = rows.filter((s) => s.custom_planning_status === params.planning_status);
   if (params.session_type) rows = rows.filter((s) => s.custom_session_type === params.session_type);
   if (params.status) rows = rows.filter((s) => s.custom_status === params.status);
+  if (params.date_from) rows = rows.filter((s) => (s.schedule_date || DATE_OF_DAY[s.day]) >= params.date_from);
+  if (params.date_to) rows = rows.filter((s) => (s.schedule_date || DATE_OF_DAY[s.day]) <= params.date_to);
   // Le décompte-avant-chargement, sous le MÊME périmètre — pas un second contrat.
   if (Number(params.count_only)) return { count: rows.length };
   return rows.map(enrich);

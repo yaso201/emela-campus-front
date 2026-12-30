@@ -296,7 +296,7 @@ const HANDLERS = {
   'portal_app.api.academic.chassis.get_academic_context': () => (
     query('ctx') === 'plusieurs'
       ? { ...F.academicContext,
-        terms: [...F.academicContext.terms, { id: 'T-S5-COM', label: 'S5 — parcours COM', parity: 'impair' }],
+        terms: [...F.academicContext.terms, { id: 'T-S5-COM', label: 'S5 — parcours COM', parity: 'impair', academic_year: 'AY-2026' }],
         current: { year: 'AY-2026', term: null }, candidates: ['T-1', 'T-S5-COM'],
         note: 'Année académique 2026-2027 — plusieurs semestres sont en cours aujourd’hui : choisissez celui de votre travail.' }
       : F.academicContext),
