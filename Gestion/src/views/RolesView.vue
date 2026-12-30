@@ -80,6 +80,9 @@
                     {{ r }}
                   </span>
                 </span>
+                <!-- S1 — MANDAT-39 (lot 18, T4-01) : la lecture est celle du porteur de `grant_role`, comme la page. -->
+                <button v-if="can('grant_role')" type="button" class="mt-2 text-caption font-semibold text-ln-blue-700 underline"
+                        :aria-label="'Ce que ses rôles ouvrent — ' + p.name" @click="detail = p">Ce qu’ils ouvrent…</button>
               </td>
               <!-- ⚠️ `scope.kind` PORTE TOUT L'ÉCRAN, et `reason` est rédigé au
                    serveur. Une simple liste de filières obligerait l'écran à
@@ -91,7 +94,7 @@
                 </span>
               </td>
               <td :class="bodyTd" class="!text-left align-top text-caption text-ln-gray-500">
-                {{ p.granted_on }}
+                {{ momentLu(p.granted_on) }}
                 <!-- MANDAT-34 (D-LIBELLES-ROLES-NOM-01) : le nom de qui a attribué, le compte en repli. -->
                 <!-- S1 — MANDAT-39 (D-ROLES-PAR-SANS-NOM-01) : une attribution d'avant le journal n'a ni date ni auteur. -->
                 <span v-if="p.granted_by_name || p.granted_by" class="block">par {{ p.granted_by_name || p.granted_by }}</span>
@@ -146,7 +149,7 @@
           <ul class="px-4 py-3">
             <li v-for="(j, i) in journal" :key="i"
                 class="mb-3 border-b border-ln-gray-100 pb-3 last:mb-0 last:border-b-0 last:pb-0">
-              <p class="text-caption tabular text-ln-gray-500">{{ j.at }} · {{ j.author }}</p>
+              <p class="text-caption tabular text-ln-gray-500">{{ momentLu(j.at) }} · {{ j.author }}</p>
               <p class="mt-0.5 text-body-sm text-ln-gray-900">
                 <b class="font-semibold">{{ j.target }}</b>
               </p>
@@ -202,6 +205,7 @@
 
     <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" class="mt-4" />
 
+    <DetailRoles v-if="detail" :key="detail.person" :personne="detail" @cancel="detail = null" />
     <GrantPanel v-if="panelOpen" :options="grantOptions" @cancel="panelOpen = false" @done="onGranted" />
   </div>
 </template>
@@ -234,6 +238,8 @@ import { useRoute } from 'vue-router';
 import { StateBanner, StatusPill, headTh, bodyTd } from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
 import GrantPanel from './administration/GrantPanel.vue';
+import DetailRoles from './administration/DetailRoles.vue';
+import { filtrer, libellePortee, momentLu, typesPresents } from './administration/portee.js';
 import { useResource } from '../composables/useResource.js';
 import { useSession } from '../composables/useSession.js';
 import { listRoleGrants, listGrantAnomalies, listGrantJournal, listAssignableRoles } from '../api/roles.js';
@@ -248,13 +254,16 @@ const state = res.state;
 const pending = ref('');
 const filter = ref(null);
 const panelOpen = ref(false);
+const detail = ref(null);     // S1 — MANDAT-39 (lot 18) : la personne dont on lit les rôles
 const catalog = ref([]);      // rôles attribuables (listAssignableRoles)
 const programs = ref([]);     // filières (listStructureOptions)
 
 const data = computed(() => res.data.value || {});
-const items = computed(() => data.value.items || []);
+// S1 — MANDAT-39 (lot 18) : le filtre s'applique ici ; par type, il ne filtrait rien, et « Toutes » prenait le compte filtré.
+const tous = computed(() => data.value.items || []);
+const items = computed(() => filtrer(tous.value, anomalies.value, filter.value));
 const anomalies = computed(() => anomaliesRes.data.value?.items || []);
-const anomalyTypes = computed(() => anomaliesRes.data.value?.types || []);
+const anomalyTypes = computed(() => typesPresents(anomaliesRes.data.value));
 const anomalyCount = computed(() => anomalies.value.length);
 const journal = computed(() => journalRes.data.value?.items || []);
 const warnings = computed(() => Object.values(data.value.warnings || {}));
@@ -279,12 +288,7 @@ const subtitle = computed(() => {
  */
 const SCOPE_PILLS = { nature: 'valide', liaison: 'valide', annulee: 'incomplete', nulle: 'anomalie' };
 function scopePill(kind) { return SCOPE_PILLS[kind] || 'brouillon'; }
-function scopeLabel(scope) {
-  if (scope.kind === 'nature') return 'Toutes filières — par nature';
-  if (scope.kind === 'liaison') return 'Cloisonnée sur ' + scope.program;
-  if (scope.kind === 'annulee') return 'Liaison ' + scope.program + ' — annulée par cumul';
-  return 'Portée nulle — ne voit rien';
-}
+const scopeLabel = libellePortee; // S1 — MANDAT-39 (lot 18)
 
 function typeLabel(kind) {
   return (anomalyTypes.value.find((t) => t.key === kind) || {}).label || kind;
@@ -302,7 +306,6 @@ function chipClass(key) {
 
 function setFilter(key) {
   filter.value = filter.value === key ? null : key;
-  reload();
 }
 
 /**
@@ -311,7 +314,7 @@ function setFilter(key) {
  * profils, le catalogue de rôles attribuables, les filières.
  */
 const grantOptions = computed(() => ({
-  targets: items.value.map((p) => ({
+  targets: tous.value.map((p) => ({
     user: p.person, name: p.name, roles: p.roles,
     scope: { programsList: p.scope?.programsList || [] },
   })),
@@ -333,7 +336,7 @@ async function onGranted() {
 }
 
 function reload() {
-  return Promise.all([res.load({ filter: filter.value }), anomaliesRes.load({}), journalRes.load({})]);
+  return Promise.all([res.load({}), anomaliesRes.load({}), journalRes.load({})]);
 }
 onMounted(async () => {
   reload();

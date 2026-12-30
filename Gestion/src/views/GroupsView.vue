@@ -36,6 +36,13 @@
                :initial="enEdition" :error="createError" :busy="busy" :perimee="editPerime" :relu="editRelu"
                @cancel="editOpen = false" @submit="submitEdit" @relire="relireEdition" />
 
+    <!-- Un étudiant de deux groupes du même type y compte deux fois : ce sont des places tenues, pas une promotion. -->
+    <p v-if="effectifs.length && groupsState === 'ready'" class="mb-4 text-body-sm text-ln-gray-600" data-groupes="effectifs">
+      Membres actifs par type de groupe :
+      <span v-for="(e, i) in effectifs" :key="e.type">{{ i ? ' · ' : '' }}{{ e.type }} <b class="tabular font-semibold text-ln-gray-900">{{ e.membres }}</b>
+        ({{ e.n }} groupe{{ e.n > 1 ? 's' : '' }})</span>
+    </p>
+
     <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[352px_1fr]">
       <WorkQueue title="Groupes de la filière" :items="queueItems" :selected-id="selectedId"
                  :total="queueItems.length"
@@ -303,7 +310,7 @@ import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
 import {
-  listGroups, getGroup, listGroupCandidates,
+  getCohortOverview, getGroup, listGroupCandidates,
   createGroup, addStudentsToGroup, deactivateStudentsInGroup,
   updateGroup, setGroupDisabled, transferStudent,
   listAssignableInstructors, assignGroupInstructor, removeGroupInstructor,
@@ -338,7 +345,8 @@ const selectedId = ref(null);
  */
 const { program, label: programLabel, load: loadProgram } = useProgramScope();
 
-const groupsRes = useResource(listGroups, { isEmpty: (d) => !d?.length });
+// S1 — MANDAT-40, lot 18 (T4-08) : la liste ET les effectifs par type, d'une seule lecture (`list_groups` ne rendait que l'une).
+const groupsRes = useResource(getCohortOverview, { isEmpty: (d) => !d?.groups?.length });
 /**
  * ⚠️ UN SEUL APPEL DE DÉTAIL. La première version en faisait trois — le groupe,
  * ses membres, ses enseignants — et l'effectif d'en-tête pouvait cesser de
@@ -352,7 +360,9 @@ const groupsState = groupsRes.state;
 const detailState = detailRes.state;
 const eligibleState = eligibleRes.state;
 
-const groups = computed(() => groupsRes.data.value || []);
+const groups = computed(() => groupsRes.data.value?.groups || []);
+const effectifs = computed(() => Object.entries(groupsRes.data.value?.totals_by_type || {}).map(([type, membres]) => ({
+  type, membres, n: groups.value.filter((g) => (g.custom_group_type || 'Sans type') === type).length })));
 // Revue adversariale MANDAT-12 (M4, O-5) : le détail est celui du groupe CHOISI, jamais celui du précédent —
 // pendant le chargement de B, les enseignants de A ne s'affichent pas (et ne se retirent pas de B).
 const detail = computed(() => (detailRes.data.value?.name === selectedId.value ? detailRes.data.value : null));
@@ -547,7 +557,7 @@ async function deactivateMember(s) {
 }
 
 // O-5 (MANDAT-12) : sans filière, aucun chargement — une demande sans `program` rend TOUS les groupes.
-function loadGroups() { return program.value ? groupsRes.load({ ...params.value, program: program.value }) : undefined; }
+function loadGroups() { return program.value ? groupsRes.load({ academic_year: params.value.academic_year, program: program.value }) : undefined; }
 /**
  * ⚠️ `include_inactive: 1` : un membre désactivé RESTE au groupe, avec son rang.
  * Le masquer ferait croire qu'il a été retiré, et l'écran dit précisément le
