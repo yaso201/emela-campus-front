@@ -21,6 +21,9 @@
     <!-- MANDAT-14 (G-M1, C4) : les inscriptions aux MHC, à statuer (étape 5). -->
     <MhcPanel v-if="tab === 'mhc'" />
 
+    <!-- S1 — MANDAT-40, lot 3 (C-11, C-12) : le guichet d'un étudiant existant. -->
+    <GuichetPanel v-else-if="tab === 'guichet'" />
+
     <!-- ══ Une inscription et son rapport ligne à ligne ══════════════════ -->
     <template v-else-if="tab === 'report'">
       <StateBanner variant="info" lead="Une inscription est une cascade, pas un acte.">
@@ -336,6 +339,7 @@ import {
   replayEnrollment, runPedagogicalEnrollment,
 } from '../api/groups.js';
 import MhcPanel from './groupes/MhcPanel.vue';
+import GuichetPanel from './inscriptions/GuichetPanel.vue';
 
 const { can } = useSession();
 const { params } = useAcademicContext();
@@ -456,6 +460,8 @@ const refused = computed(() => refusedRes.data.value || null);
 const refusedContract = computed(() => toContract(refused.value?.lines));
 
 const tabs = computed(() => [
+  // S1 — MANDAT-40 : l'onglet n'existe que pour qui inscrit (la scolarité ; l'EM pour les MHC).
+  ...(can('write:groups') || can('decide:mhc') ? [{ key: 'guichet', label: 'Guichet' }] : []),
   { key: 'report', label: 'Rapport d’inscription' },
   // Revue adversariale (MANDAT-20) : le badge compte TOUT ce que l'onglet porte — les reprises et les refus du pont.
   // Un badge « 0 » devant trois refus à rejouer disait au gestionnaire qu'il n'avait rien à faire.
@@ -467,6 +473,7 @@ const tabs = computed(() => [
 ]);
 
 const subtitle = computed(() => {
+  if (tab.value === 'guichet') return 'Inscrire un étudiant existant à une filière, à un module, à une MHC ; le retirer d’un module';
   if (tab.value === 'mhc') return 'Étape 5 — statuer sur les inscriptions aux MHC du semestre';
   if (tab.value === 'replay') return 'Journaux échoués ou partiels — la reprise ne duplique rien';
   if (tab.value === 'orphans') return 'Étudiants sans groupe, groupes sans enseignant';

@@ -330,6 +330,25 @@ export const runPedagogicalEnrollment = (p) =>
 export const createProgramEnrollment = (p) =>
   call(ENROLL + 'create_program_enrollment', p);
 
+/*
+ * S1 — MANDAT-40, lot 3 · le guichet d'un étudiant existant (`views/inscriptions/GuichetPanel.vue`).
+ * 🟢 `get_student_enrollments(student)` : `{student: {name, student_name, program, program_label, academic_level,
+ * academic_level_label, academic_status, academic_status_label}, blocked_reason, program_enrollments: [{name, program,
+ * program_label, academic_year, academic_term, academic_level, academic_level_label, pathway, year_closed,
+ * courses: [{name, course, course_name, ue, ue_name}]}], mhc_enrollments: [{name, mhc_code, mhc_name, mhc_type,
+ * academic_term, status}]}`.
+ * 🟢 `list_enrollment_choices(program_enrollment)` : `{courses: [{course, course_name, ue, ue_name, academic_term, debt}],
+ * mhc: [{name, mhc_code, mhc_name, mhc_type, academic_term}]}`, ce qui n'est pas déjà pris.
+ */
+export const getStudentEnrollments = (p) => call(ENROLL + 'get_student_enrollments', { student: p.student });
+export const listEnrollmentChoices = (p) =>
+  call(ENROLL + 'list_enrollment_choices', { program_enrollment: p.program_enrollment });
+export const enrollStudentInCourse = (p) => call(ENROLL + 'enroll_student_in_course',
+  { student: p.student, course: p.course, program_enrollment: p.program_enrollment });
+/** Rend `{withdrawn, orphan_log, groups_left, groups_not_left: [{group, reason}]}`. ÉCRITURE. */
+export const withdrawCourseEnrollment = (p) => call(ENROLL + 'withdraw_course_enrollment',
+  { course_enrollment: p.course_enrollment, reason: p.reason });
+
 /* ─── S-16 · les refus du pont de l'admission et leur rejeu (MANDAT-20, L4-G, E5) ── */
 
 /** L'issue d'un rejeu, par l'état de la cascade que le pont rapporte (`cascade.status`). */
