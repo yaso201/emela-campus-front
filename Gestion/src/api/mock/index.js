@@ -369,8 +369,9 @@ const HANDLERS = {
   [SA + 'carry_over_service_lines']: () => svcCarryReport(),
 
   // ─── Grappe 4 · groupes et inscriptions ─────────────────────────────────
-  [GR + 'list_groups']: (p) => G.groups(p),
-  [GR + 'get_group']: (p) => G.group(p),
+  // MANDAT-40 (dettes) : un groupe porte sa version, comme au serveur ; `update_group` refuse une version périmée.
+  [GR + 'list_groups']: (p) => G.groups(p).map((g) => ({ ...g, modified: MOCK_MODIFIED })),
+  [GR + 'get_group']: (p) => { const g = G.group(p); return g && { ...g, modified: MOCK_MODIFIED }; },
   [GR + 'list_group_candidates']: (p) => G.groupCandidates(p),
   [GR + 'get_cohort_overview']: (p) => G.cohortOverview(p),
   [GR + 'get_student_groups']: (p) => G.studentGroupsOf(p),
@@ -380,7 +381,11 @@ const HANDLERS = {
   [GR + 'deactivate_students_in_group']: (p) => ({ deactivated: (p.students || []) }),
   // MANDAT-12 (M1) — S-7 et les actes du détail d'un groupe, forme serveur.
   [GR + 'list_assignable_instructors']: (p) => G.assignableInstructors(p),
-  [GR + 'update_group']: (p) => ({ name: p.name }),
+  [GR + 'update_group']: (p) => {
+    gardeDeVersion(p && p.modified, "Ce groupe a été modifié par quelqu'un d'autre depuis que vous l'avez ouvert : "
+      + "votre modification n'est pas enregistrée. Relisez-le, puis recommencez.");
+    return { name: p.name, modified: MOCK_MODIFIED };
+  },
   [GR + 'set_group_disabled']: (p) => ({ name: p.name, disabled: p.disabled }),
   [GR + 'transfer_student']: (p) => ({ status: 'transferred', student: p.student, from_group: p.from_group, to_group: p.to_group }),
   [GR + 'assign_instructor']: (p) => ({ group: p.group, status: 'assigned' }),
@@ -567,11 +572,15 @@ const HANDLERS = {
   [ST + 'get_structure_tree']: (p) => S1.arbreGarde(arbreAuSemestreCourant(F.structureTree(p))),
   [ST + 'get_ue']: (p) => {
     const d = F.ueDetail({ ...p, ue: S1.ueDOrigine(p.ue) });
-    return S1.ueGardee({ ...d, modules: (d.modules || []).map((m) => ({ ...m, modified: MOCK_MODIFIED })) });
+    return S1.ueGardee({ ...d, modified: MOCK_MODIFIED, modules: (d.modules || []).map((m) => ({ ...m, modified: MOCK_MODIFIED })) });
   },
   [ST + 'get_module']: (p) => S1.moduleGarde(moduleLu(S1.moduleDOrigine(p.course))),
   'portal_app.api.academic.chassis.get_unit_usage': (p) => F.ueDownstreamUsage({ ...p, ue: S1.ueDOrigine(p.ue) }),
-  [ST + 'update_ue']: (p) => S1.modifierUe(p, (ue) => F.ueDownstreamUsage({ ue }).lock.locked),
+  [ST + 'update_ue']: (p) => {
+    gardeDeVersion(p && p.modified, "Cette unité a été modifiée par quelqu'un d'autre depuis que vous l'avez ouverte : "
+      + 'relisez-la, puis refaites votre modification.');
+    return S1.modifierUe(p, (ue) => F.ueDownstreamUsage({ ue }).lock.locked);
+  },
   [ST + 'update_module']: (p) => {
     gardeDeVersion(p && p.modified, PHRASE_VERSION_MODULE);
     return S1.modifierModule(p, MOCK_MODIFIED);

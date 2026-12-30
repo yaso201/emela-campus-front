@@ -267,3 +267,67 @@ test('lot 3 : une liste qui dépend de la saisie efface la valeur qu\'elle ne pr
   l.form.annee = 'B'; await calme();
   assert.equal(l.form.semestre, '', 'le semestre de l\'autre année partirait');
 });
+
+/* ── D-BACK-REECRITURE-SANS-VERSION-AUTRES-01 : deux testeurs sur la même unité. ── */
+function serveurAVersions() {
+  const s = serveur();
+  s.etat.ue.modified = 'u1';
+  const ecrire = s.api.updateUe;
+  s.api.updateUe = async (p) => {
+    if (p.modified && p.modified !== s.etat.ue.modified) throw Object.assign(new Error('Cette unité a été modifiée par quelqu\'un d\'autre.'), { status: 409 });
+    const out = await ecrire(p);
+    s.etat.ue.modified = 'u' + (Number(s.etat.ue.modified.slice(1)) + 1);
+    return out;
+  };
+  return s;
+}
+
+test('l\'unité part avec la version lue ; changée entre-temps, elle n\'est pas réécrite et l\'écran propose de la relire', async () => {
+  const s = serveurAVersions();
+  const e = await maquette(s);
+  Object.assign(s.etat.ue, { label: 'Celui du collègue', modified: 'u2' });
+  e.l.form.label = 'Le mien';
+  await e.l.save(); await calme();
+  assert.equal(s.etat.ue.label, 'Celui du collègue', 'la saisie du collègue est écrasée');
+  assert.match(e.lire('actError'), /quelqu'un d'autre/);
+  assert.equal(e.lire('uePerimee'), 'LIS-S1-01');
+  assert.equal(e.l.form.label, 'Le mien', 'le refus a effacé la saisie');
+  await e.l.reprendreUe(); await calme();
+  assert.equal(e.l.form.label, 'Celui du collègue');
+  assert.equal(e.lire('actError'), '');
+  e.l.form.label = 'Le mien, relu';
+  await e.l.save(); await calme();
+  assert.equal(s.etat.ue.label, 'Le mien, relu');
+});
+
+test('une relecture faite pour un autre acte n\'emporte pas la valeur d\'un autre : l\'enregistrement se refuse', async () => {
+  const s = serveurAVersions();
+  s.api.proposeMaquette = async () => ({});
+  const lireArbre = s.api.getStructureTree;
+  s.api.getStructureTree = async (p) => ({ ...await lireArbre(p), semestres: [{ name: 'T-1', state: 'brouillon', proposable: true }] });
+  const e = await maquette(s);
+  e.l.form.label = 'Le mien';
+  Object.assign(s.etat.ue, { label: 'Celui du collègue', modified: 'u2' });
+  for (let i = 0; i < 2; i += 1) { await e.l.act('propose'); await calme(); }   // deux relectures : le conflit tient
+  assert.equal(e.l.form.label, 'Le mien');
+  await e.l.save(); await calme();
+  assert.equal(s.etat.ue.label, 'Celui du collègue', 'la valeur du collègue est effacée sans un mot');
+  assert.equal(e.lire('uePerimee'), 'LIS-S1-01');
+  await e.l.reprendreUe(); await calme();
+  e.l.form.label = 'Le mien, relu';
+  await e.l.save(); await calme();
+  assert.equal(s.etat.ue.label, 'Le mien, relu');
+});
+
+test('proposer la maquette change la version des unités : l\'enregistrement qui suit n\'est pas refusé', async () => {
+  const s = serveurAVersions();
+  s.api.proposeMaquette = async () => { s.etat.ue.modified = 'u7'; return {}; };
+  const lireArbre = s.api.getStructureTree;
+  s.api.getStructureTree = async (p) => ({ ...await lireArbre(p), semestres: [{ name: 'T-1', state: 'brouillon', proposable: true }] });
+  const e = await maquette(s);
+  await e.l.act('propose'); await calme();
+  e.l.form.label = 'Après la proposition';
+  await e.l.save(); await calme();
+  assert.equal(e.lire('actError'), '');
+  assert.equal(s.etat.ue.label, 'Après la proposition');
+});

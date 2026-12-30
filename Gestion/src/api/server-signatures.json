@@ -478,7 +478,8 @@
  ],
  "portal_app.api.academic.groups.update_group": [
   "name",
-  "values"
+  "values",
+  "modified"
  ],
  "portal_app.api.academic.instructor_api.get_grade_action_history": [
   "course",
@@ -1070,7 +1071,8 @@
  ],
  "portal_app.api.academic.structure.update_ue": [
   "ue",
-  "values"
+  "values",
+  "modified"
  ],
  "portal_app.api.academic.structure.validate_maquette": [
   "program",

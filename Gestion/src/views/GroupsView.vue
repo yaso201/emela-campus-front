@@ -32,8 +32,9 @@
 
     <GroupForm v-if="createOpen" :program="program" :year-label="year?.label || ''"
                :error="createError" :busy="busy" @cancel="createOpen = false" @submit="submitGroup" />
-    <GroupForm v-if="editOpen && selected" :program="program" :year-label="year?.label || ''" :initial="selected"
-               :error="createError" :busy="busy" @cancel="editOpen = false" @submit="submitEdit" />
+    <GroupForm v-if="editOpen && enEdition" :key="enEdition.name + enEdition.modified" :program="program" :year-label="year?.label || ''"
+               :initial="enEdition" :error="createError" :busy="busy" :perimee="editPerime" :relu="editRelu"
+               @cancel="editOpen = false" @submit="submitEdit" @relire="relireEdition" />
 
     <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[352px_1fr]">
       <WorkQueue title="Groupes de la filière" :items="queueItems" :selected-id="selectedId"
@@ -304,6 +305,7 @@ import {
   listAssignableInstructors, assignGroupInstructor, removeGroupInstructor,
   phraseRetraitMembres, phraseAffectationEnseignant, phraseRetraitEnseignant,
 } from '../api/groups.js';
+import { versionPerimee } from '../api/service.js';
 import { useProgramScope } from '../composables/useProgramScope.js';
 import ProgramPicker from './planning/ProgramPicker.vue';
 
@@ -403,16 +405,41 @@ const transferTargets = computed(() => groups.value.filter((g) => g.name !== sel
 // C8 : les candidats qu'on peut ajouter — ceux qui ne sont pas déjà membres.
 const addable = computed(() => eligible.value.filter((s) => !memberIds.value.has(s.student)));
 
-function openEdit() { createError.value = ''; editOpen.value = true; }
-async function submitEdit(values) {
-  createError.value = '';
-  const name = selectedId.value;
+// D-BACK-REECRITURE-SANS-VERSION-AUTRES-01 : le formulaire part d'UNE lecture, valeurs et version ensemble — la plus
+// récente des deux que l'écran tient (la liste, le détail : ajouter un membre relit l'un et pas l'autre).
+const enEdition = ref(null);
+const editPerime = ref(false);
+const editRelu = ref(false);
+function openEdit() {
+  createError.value = ''; editPerime.value = false; editRelu.value = false;
+  const [liste, fiche] = [selected.value, detail.value];
+  enEdition.value = fiche && String(fiche.modified || '') > String(liste?.modified || '') ? fiche : liste;
+  editOpen.value = true;
+}
+/** « Relire », après un 409 : le formulaire repart des valeurs et de la version enregistrées. */
+async function relireEdition() {
+  const { name } = enEdition.value;
   try {
     await jouer(async () => {
-      await updateGroup({ name, values });
+      const lu = await getGroup({ name });
+      if (!editOpen.value || enEdition.value?.name !== name) return;
+      createError.value = ''; editPerime.value = false; editRelu.value = true;
+      enEdition.value = lu;
+    }, loadGroups);
+  } catch (e) { createError.value = e.message || 'Le groupe n’a pas pu être relu.'; }
+}
+async function submitEdit(values) {
+  createError.value = '';
+  const { name, modified } = enEdition.value;
+  try {
+    await jouer(async () => {
+      await updateGroup({ name, values, modified });
       editOpen.value = false;
     }, loadGroups);
-  } catch (e) { createError.value = e.message || 'Modification refusée.'; }
+  } catch (e) {
+    createError.value = e.message || 'Modification refusée.';
+    editPerime.value = versionPerimee(e);
+  }
 }
 /** `fn` rend la réponse de l'acte ; `after(out)` relit (et rend sa promesse) ; `muet(out)` dit ce qui n'a pas eu lieu. */
 async function act(fn, after, muet = () => '') {
@@ -568,7 +595,7 @@ onMounted(async () => { await loadProgram(); loadGroups(); });
  * dans la nouvelle, l'observateur ne se déclenche pas — et membres, enseignants
  * et éligibles restent ceux de l'année précédente, sans que rien ne le dise.
  */
-watch([params, program], () => { selectedId.value = null; loadGroups(); });
+watch([params, program], () => { selectedId.value = null; editOpen.value = false; loadGroups(); });
 watch(groups, (g) => { if (g.length && !selectedId.value) selectedId.value = g[0].name; });
 // MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : la sélection d'étudiants à peupler appartient au groupe ouvert — elle ne
 // survit plus au changement de groupe, ni donc de contexte (qui ferme le groupe). Le message d'un acte non plus.

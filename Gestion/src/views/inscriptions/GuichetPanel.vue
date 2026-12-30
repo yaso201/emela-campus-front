@@ -246,7 +246,14 @@ function ouvrirModule(pe) {
       acte: (qui, v) => enrollStudentInCourse({ student: qui, course: v.course, program_enrollment: pe.name }),
       dire: (rendu) => {
         const c = inscriptions.value.flatMap((p) => p.courses).find((x) => x.name === rendu.name);
-        return c ? { ok: true, texte: 'Inscrit au module « ' + c.course_name + ' ».' } : NON_RELU('Inscription au module');
+        if (!c) return NON_RELU('Inscription au module');
+        const entres = rendu.groups_joined || [];
+        const refuses = rendu.groups_not_joined || [];
+        const choisir = rendu.groups_to_choose || [];
+        return { ok: !refuses.length && !choisir.length, texte: 'Inscrit au module « ' + c.course_name + ' ».'
+          + (entres.length ? ' Groupes rejoints : ' + entres.join(', ') + '.' : '')
+          + (refuses.length ? ' Non rejoint : ' + refuses.map((g) => g.group + ' (' + g.reason.replace(/\.$/, '') + ')').join(', ') + '.' : '')
+          + groupesAChoisir(choisir) };
       },
     };
   });
@@ -273,6 +280,9 @@ async function inscrire(values) {
   try { await agir((qui) => f.acte(qui, values), f.dire); } catch (err) { erreurFenetre.value = err.message || 'L’inscription a échoué.'; }
 }
 
+/** Plusieurs groupes possibles pour un même cours : le serveur n'en choisit aucun, la scolarité le fait à l'écran Groupes. */
+const groupesAChoisir = (choix) => choix.map((g) => ' Groupe à choisir, à l’écran Groupes : ' + g.join(' ou ') + '.').join('');
+
 /** L'inscription à une filière ne pose que les modules ; les groupes et les MHC obligatoires viennent de cet acte. */
 async function completer(pe) {
   nettoyer();
@@ -284,8 +294,11 @@ async function completer(pe) {
       const quittes = r.options_quittees || [];
       const nom = (course) => inscriptions.value.flatMap((p) => p.courses).find((c) => c.course === course)?.course_name || course;
       const choix = r.choix_a_poser || [];
-      return { ok: !manques.length && !quittes.length && !choix.length, texte: pe.program_label + ', ' + pe.academic_year + ' — ajoutés : ' + n(r.groups_added, 'groupe', 'groupes') + ', '
+      const remis = r.groups_rejoined || [];
+      const aChoisir = r.groups_to_choose || [];
+      return { ok: !manques.length && !quittes.length && !choix.length && !aChoisir.length, texte: pe.program_label + ', ' + pe.academic_year + ' — ajoutés : ' + n(r.groups_added, 'groupe', 'groupes') + ', '
         + n(r.mhc_enrolled, 'MHC', 'MHC') + ', ' + n(r.courses_enrolled, 'module', 'modules') + '.'
+        + (remis.length ? ' Remis dans : ' + remis.join(', ') + '.' : '') + groupesAChoisir(aChoisir)
         + (manques.length ? ' Non posé : ' + manques.join(' ; ') + '.' : '')
         + (quittes.length ? ' À retirer, l’option est quittée : ' + quittes.map(nom).join(', ') + '.' : '')
         + (choix.length ? ' Choix de parcours à poser : ' + choix.join(', ') + '.' : '') };

@@ -38,6 +38,11 @@
           </div>
         </div>
         <StateBanner v-if="error" variant="error" :lead="editing ? 'Modification refusée.' : 'Création refusée.'" :text="error" />
+        <div v-if="error && perimee" class="flex">
+          <button type="button" class="ln-btn-secondary" :disabled="busy" @click="emit('relire')">Relire le groupe</button>
+        </div>
+        <StateBanner v-else-if="!error && relu" variant="info" lead="Groupe relu."
+                     text="Version enregistrée relue : refaites votre modification." />
       </div>
       <footer class="flex items-center gap-3 border-t border-ln-gray-200 bg-ln-gray-50 px-5 py-4">
         <p class="mr-auto text-caption text-ln-gray-500">Un effectif au-delà de la capacité est signalé, jamais refusé.</p>
@@ -65,8 +70,11 @@ const props = defineProps({
   // MANDAT-12 (M1) : en modification, le formulaire part des valeurs du groupe ;
   // il n'émet que les champs qu'il possède (update_group(name, values)).
   initial: { type: Object, default: null },
+  // Le refus est une version périmée (409) : « Relire » est offert ; relu, le formulaire le dit.
+  perimee: { type: Boolean, default: false },
+  relu: { type: Boolean, default: false },
 });
-const emit = defineEmits(['cancel', 'submit']);
+const emit = defineEmits(['cancel', 'submit', 'relire']);
 const editing = computed(() => !!props.initial);
 
 const BASES = [
