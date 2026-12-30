@@ -16,7 +16,4 @@ export function issue(out) {
   if (out.status === 'Rejeté') return { ok: false, text: 'L’envoi a encore échoué (essai ' + out.attempts + ') : la ligne reste dans la liste.' };
   return { ok: true, text: 'La notification est remise en file d’envoi.' };
 }
-export function momentLu(v) {
-  const d = new Date(String(v || '').replace(' ', 'T'));
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) + ' à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-}
+export { momentLu } from './portee.js';
