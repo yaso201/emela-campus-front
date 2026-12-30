@@ -150,21 +150,6 @@ test('sans semestre, les écrans lus par semestre le disent, ne lisent rien et n
   }
 });
 
-test('une épreuve sur un module partagé est rangée sous la filière qui le porte : la liste y va, et le dit', async () => {
-  const p = portee('LRC');
-  const e = await jouerEcran('views/ExamView.vue', { 'planning.js': { ...await import('../src/api/planning.js'),
-    listExamSchedules: async (q) => (q.program === 'LIS' ? [{ name: 'EX-0' }, { name: 'EX-1' }] : []), getExamSchedule: async ({ name }) => ({ name }),
-    listExamOptions: async () => ({ courses: [{ course: 'Algo', module_code: 'ALG' }], rooms: [], instructors: [] }),
-    createExamSchedule: async () => ({ name: 'EX-1', program: 'LIS' }) },
-  'useSession.js': session, 'useAcademicContext.js': contexte().module, 'useProgramScope.js': p.module });
-  await e.l.openCreate(); await calme();
-  e.l.form.value = { ...e.l.form.value, course: 'Algo', schedule_date: '2031-01-08', from_time: '08:00', to_time: '10:00' };
-  await e.l.createExam(); await calme();
-  assert.equal(p.program.value, 'LIS');
-  assert.equal(e.lire('selectedId'), 'EX-1');
-  assert.match(e.lire('created'), /autre filière \(LIS\)/);
-});
-
 test('la semaine : le lundi, les jours, le titre', () => {
   assert.equal(S.lundiDe('2026-12-27'), '2026-12-21', 'un dimanche appartient à la semaine qui finit');
   assert.equal(S.lundiParDefaut({ start: '2026-09-01', end: '2027-01-31' }, '2026-12-30'), '2026-12-28');

@@ -330,7 +330,7 @@
  * la convocation est l'acte, et un écran qui promet ce qu'il ne fait pas est le
  * défaut que la grappe 3 a nommé.
  */
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import {
   WorkQueue, DenseTable, StatusPill, StateBanner, BatchReport, headTh, bodyTd,
 } from '../components/index.js';
@@ -692,12 +692,6 @@ async function createExam() {
       + ', ' + f.from_time + ' – ' + f.to_time + (r.room_name ? ', ' + r.room_name : ''),
     'à peupler, puis à publier (' + out.name + ').'].join(' : ');
     creating.value = false;
-    // Un module partagé appartient à une autre filière : l'épreuve est rangée sous elle, la liste y va.
-    if (out.program && out.program !== scope.program.value) {
-      created.value += ' Le module est porté par une autre filière (' + out.program + ') : l’épreuve y est rangée.';
-      scope.pick(out.program);
-      await nextTick();
-    }
     selectedId.value = out.name;
     // Relecture G4 (constat 5) : le drapeau de la création tient jusqu'à la relecture de la liste — avant, il
     // retombait pendant qu'elle courait.
