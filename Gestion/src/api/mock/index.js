@@ -32,6 +32,7 @@ import * as S1I from './structure-inscriptions.js';
 import * as S1R from './referentiel.js';
 import * as S1P from './structure-plans.js';
 import * as SOCLE from './socle.js'; // S1 — MANDAT-39
+import * as ABSENCES from './socle-absences.js'; // S1 — MANDAT-39 (lot 15)
 import * as EPREUVES from './exams.js'; // S1 — MANDAT-39
 import * as MOYENNES from './grades.js'; // S1 — MANDAT-39
 
@@ -248,6 +249,13 @@ const HANDLERS = {
   // ─── S1 — MANDAT-39 · lot 13 ───
   'attendance_app.lanem_attendance.api.teacher_pin.reset_pin': (p) => SOCLE.resetTeacherPin(p),
   'attendance_app.lanem_attendance.api.attendance_replacement.assign_replacement_teacher': (p) => SOCLE.assignReplacementTeacher(p),
+  // ─── S1 — MANDAT-39 · lot 15 ───
+  'portal_app.api.academic.absence_justification.get_absence_justification_dashboard': (p) => ABSENCES.listAbsenceRequests(p),
+  'portal_app.api.academic.absence_justification.review_justification': (p) => ABSENCES.reviewJustification(p),
+  'portal_app.api.academic.absence_justification.create_justification': (p) => ABSENCES.createJustification(p),
+  'portal_app.api.academic.absence_justification.submit_justification': (p) => ABSENCES.submitJustification(p),
+  'portal_app.api.academic.absence_justification.cancel_justification': (p) => ABSENCES.cancelJustification(p),
+  'portal_app.api.academic.absence_justification.run_absence_requalification': (p) => ABSENCES.applyAbsenceDeadlines(p),
   // AN-09 (M3) : fermeture de session — cœur Frappe, no-op en simulacre.
   logout: (p) => ({}),
   // ─── MANDAT-14 (L4-C) · lectures neuves ─────────────────────────────────
