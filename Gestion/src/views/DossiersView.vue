@@ -32,6 +32,8 @@
     <OpenDossierForm v-if="openForm" :terms="terms" :term-id="termId" :busy="busy" :error="openError"
                      @cancel="openForm = false" @submit="onOpen" />
 
+    <SuspensionsPanel @ouvrir="(n) => { numero = n; openByNumber(); }" />
+
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <button v-for="f in filters" :key="f.key" type="button"
               class="inline-flex h-[30px] items-center gap-1.5 rounded-sm-ln border px-3 text-caption font-medium"
@@ -187,6 +189,7 @@ import BlockState from '../components/internal/BlockState.vue';
 import FactsPanel from './dossiers/FactsPanel.vue';
 import ActsPanel from './dossiers/ActsPanel.vue';
 import OpenDossierForm from './dossiers/OpenDossierForm.vue';
+import SuspensionsPanel from './dossiers/SuspensionsPanel.vue'; // S1 — MANDAT-40, lot 23
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
 import { useSession } from '../composables/useSession.js';

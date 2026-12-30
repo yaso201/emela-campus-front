@@ -267,6 +267,9 @@ export const decideSuspensionAppeal = (p) => call(DIS + 'decide_suspension_appea
  * l'une laisse la sanction au dossier, l'autre la retire.
  */
 export const liftSuspension = (p) => call(DIS + 'lift_suspension', p);
+/** 🟢 `discipline.py` — `reactivate_moodle_after_expiry(name)`. ÉCRITURE [personnel de la discipline]. Rend l'accès Moodle au
+ * terme d'une suspension, ou pendant son appel : aucune tâche ne le fait (S1, MANDAT-40, lot 23). */
+export const reactivateMoodleAfterExpiry = (p) => call(DIS + 'reactivate_moodle_after_expiry', { name: p.name });
 
 /* ─── Ce que ce module NE porte PAS ────────────────────────────────────── */
 

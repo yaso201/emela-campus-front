@@ -30,6 +30,7 @@ import * as R from './fixtures-l4e.js';
 import * as S1 from './structure-s1.js';
 import * as S1I from './structure-inscriptions.js';
 import { serviceRealized } from './charge.js';
+import { rouvrirAcces, suspensionsActives, suspensionsARouvrir } from './suspensions.js';
 import * as S1R from './referentiel.js';
 import * as S1P from './structure-plans.js';
 import * as SOCLE from './socle.js'; // S1 — MANDAT-39
@@ -502,9 +503,10 @@ const HANDLERS = {
   'portal_app.api.academic.abandonment.create_abandonment_finding': () => ({ name: 'ABD-2026-012', status: 'Brouillon' }),
   'portal_app.api.academic.discipline.create_disciplinary_case': () => ({ name: 'DIS-2026-021', status: 'Brouillon' }),
   'portal_app.api.academic.chassis.list_stalled_dossiers': (p) => D.awaitingOtherDecider(p),
-  'portal_app.api.academic.discipline.list_active_suspensions': (p) => D.activeSuspensions(p),
-  'portal_app.api.academic.discipline.list_suspensions_needing_moodle_reactivation':
-    (p) => D.suspensionsNeedingReactivation(p),
+  // S1 — MANDAT-40, lot 23 : à la forme du serveur.
+  'portal_app.api.academic.discipline.list_active_suspensions': (p) => suspensionsActives(p),
+  'portal_app.api.academic.discipline.list_suspensions_needing_moodle_reactivation': (p) => suspensionsARouvrir(p),
+  'portal_app.api.academic.discipline.reactivate_moodle_after_expiry': (p) => rouvrirAcces(p),
   'portal_app.api.academic.status_cause.get_my_status_cause': (p) => D.statusCause(p),
 
   // ─── Grappe 8 · conseil pédagogique ─────────────────────────────────────
