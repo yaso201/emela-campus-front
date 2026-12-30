@@ -43,7 +43,7 @@ export const SIDE_NAV_ITEMS = [
   { to: '/attendance-pdfs', label: 'Feuilles de présence', icon: 'file-text', profiles: PRESENCES, attendancePage: 'pdfs' },
   { to: '/attendance-compliance', label: 'Conformité des présences', icon: 'shield-check', profiles: PRESENCES, attendancePage: 'compliance' },
   { to: '/attendance-observability', label: 'Santé des présences', icon: 'activity', profiles: PRESENCES, attendancePage: 'observability' },
-  { to: '/support', label: 'Support', icon: 'help-circle', profiles: ALL },
+  { to: '/support', label: 'Aide', icon: 'help-circle', profiles: ALL },
   { to: '/notifications', label: 'Notifications', icon: 'bell', profiles: ALL },
   { to: '/account', label: 'Mon compte', icon: 'user', profiles: ALL },
 ];
