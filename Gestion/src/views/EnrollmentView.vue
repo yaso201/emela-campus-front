@@ -649,6 +649,8 @@ function loadOrphans() { orphansRes.load(params.value); }
 
 // La file d'abord : c'est elle qui nomme les journaux. Les deux lectures suivent.
 onMounted(() => { loadReplays(); loadOrphans(); });
+// S1 — MANDAT-40, lot 3 : un retrait fait au guichet allonge cette liste ; l'onglet se relit donc à chaque ouverture.
+watch(tab, (t) => { if (t === 'orphans') loadOrphans(); });
 
 /**
  * ⚠️ LA SÉLECTION NE SURVIT PAS AU CHANGEMENT DE CONTEXTE.

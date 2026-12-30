@@ -128,6 +128,18 @@ test('C-12 : un retrait paraît parmi les orphelins, à la forme que le SERVEUR 
   assert.deepEqual(orphelinsMoodle([]), { families: [] });
 });
 
+test('C-12 : l\'onglet des orphelins se relit quand on l\'ouvre, après un retrait fait au guichet', async () => {
+  let lectures = 0;
+  const vide = async () => ({ items: [], count: 0, families: [] });
+  const e = await jouerEcran('views/EnrollmentView.vue', {
+    'groups.js': { listMoodleOrphans: async () => { lectures += 1; return { families: [] }; }, listIncompleteEnrollments: vide,
+      listAdmissionRefusals: vide, getEnrollmentLog: vide, replayAdmissionInscription: vide, replayEnrollment: vide, runPedagogicalEnrollment: vide },
+  });
+  const avant = lectures;
+  e.l.tab.value = 'orphans'; await calme();
+  assert.equal(lectures, avant + 1, 'le retrait du guichet manquerait à la liste');
+});
+
 test('un succès que la relecture ne montre pas n\'est pas annoncé comme un succès', async () => {
   const { e, pe } = await guichet({ garde: false });
   await e.l.ouvrirModule(pe()); await e.l.inscrire({ course: 'Python' });
