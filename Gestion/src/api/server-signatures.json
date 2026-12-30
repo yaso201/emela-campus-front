@@ -290,6 +290,12 @@
  "portal_app.api.academic.enrollment_mgmt.get_enrollment_log": [
   "integration_log"
  ],
+ "portal_app.api.academic.enrollment_mgmt.get_student_enrollments": [
+  "student"
+ ],
+ "portal_app.api.academic.enrollment_mgmt.list_enrollment_choices": [
+  "program_enrollment"
+ ],
  "portal_app.api.academic.enrollment_mgmt.list_failed_integrations": [
   "object_type",
   "limit"
@@ -967,7 +973,8 @@
  ],
  "portal_app.api.academic.structure.update_academic_level": [
   "academic_level",
-  "values"
+  "values",
+  "modified"
  ],
  "portal_app.api.academic.structure.update_academic_term": [
   "name",
@@ -979,7 +986,8 @@
  ],
  "portal_app.api.academic.structure.update_mhc": [
   "mhc",
-  "values"
+  "values",
+  "modified"
  ],
  "portal_app.api.academic.structure.update_module": [
   "course",
@@ -988,7 +996,8 @@
  ],
  "portal_app.api.academic.structure.update_parcours": [
   "parcours",
-  "values"
+  "values",
+  "modified"
  ],
  "portal_app.api.academic.structure.update_program": [
   "name",
