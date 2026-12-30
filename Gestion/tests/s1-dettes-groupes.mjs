@@ -16,7 +16,7 @@ async function groupes() {
     'useAcademicContext.js': { useAcademicContext: () => ({ params: Vue.ref({ academic_year: 'A' }), year: Vue.ref({ label: 'A' }) }) },
     'useProgramScope.js': { useProgramScope: () => ({ program: Vue.ref('LIS'), label: Vue.ref('LIS'), load: async () => {} }) },
     'groups.js': { ...vrai,
-      listGroups: async () => [{ ...base, active_count: 1 }],
+      getCohortOverview: async () => ({ groups: [{ ...base, active_count: 1 }], totals_by_type: {} }),
       getGroup: async () => ({ ...base, students: [], instructors: [] }),
       listGroupCandidates: async () => [],
       addStudentsToGroup: async () => { base.modified = '2026-12-30 11:00:00.000001'; return { rows: [] }; },

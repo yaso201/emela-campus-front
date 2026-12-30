@@ -185,14 +185,13 @@
           <h4 class="mb-3 border-b border-ln-gray-200 pb-2 text-micro font-bold uppercase tracking-wider text-ln-gray-500">
             Mutualisation — filières partenaires
           </h4>
-          <DenseTable :state="partnersState" :row-height="44" :skeleton-widths="[240, 200, 96, 96]" max-height="none"
+          <DenseTable :state="partnersState" :row-height="44" :skeleton-widths="[240, 240, 96]" max-height="none"
                       state-title="Unité non mutualisée"
                       state-message="Cette unité n'est servie que par cette filière. Une modification de volume n'engage personne d'autre.">
             <template #head>
               <tr>
                 <th :class="headTh" class="!text-left">Filière</th>
                 <th :class="headTh" class="!text-left">Responsable de formation</th>
-                <th :class="headTh">Depuis</th>
                 <th :class="headTh">État</th>
               </tr>
             </template>
@@ -200,11 +199,10 @@
               <tr v-for="p in partners" :key="p.id">
                 <td :class="bodyTd" class="!text-left">{{ p.program }}</td>
                 <td :class="bodyTd" class="!text-left">
-                  {{ p.owner || '—' }}
-                  <span v-if="p.email" class="ml-1 font-mono text-[11.5px] text-ln-gray-500">{{ p.email }}</span>
-                  <span v-else-if="p.owner === null" class="ml-1 text-caption text-ln-gray-500">responsable non renseigné</span>
+                  <span v-for="r in p.responsables || []" :key="r.user" class="block">{{ r.full_name || r.user }}
+                    <span class="ml-1 font-mono text-[11.5px] text-ln-gray-500">{{ r.user }}</span></span>
+                  <span v-if="!p.responsables?.length" class="text-caption text-ln-gray-500">{{ sansResponsable(p) }}</span>
                 </td>
-                <td :class="bodyTd">{{ p.since }}</td>
                 <td :class="bodyTd"><StatusPill :status="p.active ? 'valide' : 'brouillon'" :label="p.active ? 'Active' : 'Retirée'" /></td>
               </tr>
             </template>
@@ -268,7 +266,8 @@ import { useProgramScope } from '../composables/useProgramScope.js';
 import { useResource, memeContexte } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
 import {
-  getStructureTree, getUe, getUeDownstreamUsage, getModuleForm, etatDuSemestre,
+  getStructureTree, getUe, getUeDownstreamUsage, getModuleForm, etatDuSemestre, semestreComplet,
+  getMaquetteValidationStatus, getUeSharedPrograms,
   createUe, updateUe, proposeMaquette, validateMaquette, returnMaquetteToDraft,
   listUeModuleCatalogue, createModule, updateModule, attachModuleToUe, detachModuleFromUe,
 } from '../api/structure.js';
@@ -292,6 +291,9 @@ const ACTIVITIES = computed(() => ACTIVITES.map((t) => ({ key: t.toLowerCase(), 
 const tree = useResource(getStructureTree, { isEmpty: (d) => !d?.nodes?.length });
 const detail = useResource((p) => getUe(p.ue), { isEmpty: (d) => !d });
 const usage = useResource((p) => getUeDownstreamUsage(p.ue), { isEmpty: () => false });
+// S1 — MANDAT-40, lot 20 (T4-06, T4-07) : l'état des MHC et des parcours du semestre, et qui prévenir d'une unité partagée.
+const etats = useResource(getMaquetteValidationStatus, { localDenial: true, isEmpty: () => false });
+const partage = useResource((p) => getUeSharedPrograms(p.ue), { localDenial: true, isEmpty: () => false });
 
 const selectedId = ref(null);
 const collapsed = reactive({});
@@ -358,7 +360,14 @@ const selectedModuleId = computed(() =>
   selected.value && selected.value.level === 3 ? selected.value.id : null);
 const maquette = computed(() => tree.data.value?.maquette || { state: 'brouillon' });
 const modules = computed(() => detail.data.value?.modules || []);
-const partners = computed(() => detail.data.value?.partners || []);
+const partners = computed(() => {
+  const lus = partage.state.value === 'ready' && memeContexte(partage.dataParams.value, { ue: selectedUeId.value }) ? partage.data.value.programs || [] : null;
+  return (detail.data.value?.partners || []).map((p) => ({ ...p, responsables: lus ? lus.find((x) => x.program === p.program)?.responsables || [] : null }));
+});
+/** « Personne » et « pas lu » ne se confondent pas : une unité partagée se modifie en sachant qui prévenir. */
+const sansResponsable = (p) => (!p.active ? '—' : p.responsables ? 'aucun responsable lié à cette filière'
+  : ['error', 'denied'].includes(partage.state.value) ? 'responsables illisibles' : '…');
+watch(() => detail.data.value, (d) => { if (selectedUeId.value && d?.partners?.some((p) => p.active)) partage.load({ ue: selectedUeId.value }); });
 const maquetteState = computed(() => maquette.value.state);
 const partnersState = computed(() =>
   detail.state.value !== 'ready' ? 'loading' : (partners.value.length ? 'ready' : 'empty'));
@@ -433,7 +442,10 @@ const arbreDuContexte = computed(() => memeContexte(tree.dataParams.value, {
  * contexte, ou ne contient pas ce semestre. Avant tout chargement, l'agrégat retombait sur « brouillon » : « Proposer »
  * était offert dès le montage.
  */
-const semestre = computed(() => (arbreDuContexte.value ? etatDuSemestre(tree.data.value, params.value.term) : null));
+const etatsDuContexte = computed(() => (etats.state.value === 'ready'
+  && memeContexte(etats.dataParams.value, { program: program.value, academic_term: params.value.term }) ? etats.data.value : null));
+const semestre = computed(() => (arbreDuContexte.value
+  ? semestreComplet(etatDuSemestre(tree.data.value, params.value.term), etatsDuContexte.value) : null));
 /** MANDAT-33 : le détail montré est-il celui de l'unité choisie ? (« Enregistrer » visait l'unité choisie avec le
  * libellé saisi sur la précédente, pendant la lecture de la nouvelle.) */
 const detailDuChoix = computed(() => memeContexte(detail.dataParams.value, { ue: selectedUeId.value }));
@@ -471,7 +483,9 @@ const actionHint = computed(() => {
   const portee = semestre.value && actions.value.some((a) => a.visible)
     ? 'Ces actes portent sur tout le semestre de travail (' + termLabel.value + '), pas sur la seule unité ouverte. '
     : '';
-  return portee + (maquetteState.value === 'valide'
+  const reste = semestre.value?.ailleurs?.length ? 'Hors des unités : ' + semestre.value.ailleurs.join(', ') + '. '
+    : ['error', 'denied'].includes(etats.state.value) ? 'L’état des MHC et des parcours ne se lit pas. ' : '';
+  return portee + reste + (maquetteState.value === 'valide'
     ? 'Une maquette validée sert de référence aux inscriptions, à la répartition et au planning.'
     : '');
 });
@@ -612,6 +626,7 @@ const addActions = computed(() => (can('write:structure') ? [{ key: 'ue', label:
 // rend l'arbre de TOUTES les années. Rend la relecture, que `jouer` attend.
 function loadTree() {
   if (!program.value || !params.value.academic_year) return undefined;
+  if (params.value.term) etats.load({ program: program.value, academic_term: params.value.term });
   return tree.load({ ...params.value, program: program.value });
 }
 function loadUsage() { if (selectedUeId.value) usage.load({ ue: selectedUeId.value }); }

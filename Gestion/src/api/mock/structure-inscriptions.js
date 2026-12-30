@@ -96,3 +96,32 @@ export function completer(p) {
   return { ues_enrolled: 0, courses_enrolled: 0, mhc_enrolled: neuves.length, groups_added: 1, errors: [], program_enrollment: s.pes[0]?.name };
 }
 export const orphelins = (p) => (p.__empty ? [] : structuredClone(retraits));
+
+// Lot 15 : trois passages, un retour de congé, un réorienté ; chaque acte retire sa ligne.
+const LIS = { program: 'LIS', program_label: 'Licence Ingénierie des Systèmes', last_year: '2025-2026', academic_status: 'ACT', academic_status_label: 'Actif', blocked_reason: null };
+const passage = (student, student_name, plus = {}) => ({ kind: 'deliberation', key: student, student, student_name, ...LIS, current_level: 'LIS-L1',
+  deliberation: 'DELIB-2026-S2-LIS', academic_term: '2025-2026 (Semestre 2)', decision: 'APD', decided_on: '2026-09-12', year_decided: true,
+  suggested_level: 'LIS-L2', level_note: 'Passage au niveau suivant.', ...plus });
+let attendus = [
+  passage('E26P100101A', 'Aïcha Dossou'),
+  passage('E26P100102B', 'Bruno Kpodar', { decision: 'RED', academic_status: 'RED', academic_status_label: 'Redoublant', suggested_level: 'LIS-L1', level_note: 'Redoublement : même niveau.' }),
+  passage('E26P100103C', 'Clarisse Hounsa', { current_level: 'LIS-L3', suggested_level: null, level_note: 'Dernier niveau de la filière : la suite est la diplomation.' }),
+  { kind: 'leave', key: 'COA-2026-0007', student: 'E25P100044D', student_name: 'Didier Ahoyo', ...LIS, last_year: '2024-2025', current_level: 'LIS-L2',
+    from_date: '2025-10-01', to_date: '2026-09-30', resume_date: '2026-10-05', year_decided: null, suggested_level: 'LIS-L2', level_note: 'Reprise au niveau interrompu.' },
+];
+let reorientes = [{ key: 'REO-2026-0003', student: 'E25P100071F', student_name: 'Fatou Bello', origin_label: 'Cycle préparatoire', target_label: LIS.program_label,
+  academic_year: ANNEE, academic_term: null, decided_on: '2026-09-20' }];
+export const reinscriptions = (p) => structuredClone({ academic_year: p.academic_year, previous_year: '2025-2026', year_closed: false,
+  terms: [p.academic_year + ' (Semestre 1)', p.academic_year + ' (Semestre 2)'],
+  levels: { LIS: ['L1', 'L2', 'L3'].map((n, i) => ({ name: 'LIS-' + n, level_name: 'Licence ' + (i + 1) })) },
+  items: p.__empty ? [] : attendus, reoriented: p.__empty ? [] : reorientes });
+export function reinscrire(p) {
+  const cible = attendus.find((x) => x.key === (p.leave_request || p.student));
+  if (!cible) throw refus('Cet étudiant n’attend plus de réinscription.');
+  attendus = attendus.filter((x) => x !== cible);
+  return { name: 'PE-' + cible.student, created: true, student: cible.student, program: cible.program };
+}
+export function constaterRentree(p) {
+  reorientes = reorientes.filter((x) => x.key !== p.reorientation);
+  return { student: p.reorientation, status: 'ACT', changed: true };
+}

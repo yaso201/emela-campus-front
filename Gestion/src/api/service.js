@@ -295,6 +295,10 @@ export const getTeacherLoad = async (p) => {
   };
 };
 
+/** 🟢 `get_service_realized(instructor, academic_year)` — les séances tenues, une par une ; hors des filières du lecteur, le
+ * total seulement (`out_of_scope_hours`). S1 — MANDAT-40, lot 18. */
+export const getServiceRealized = (p) => call(SA + 'get_service_realized', { instructor: p.instructor, academic_year: p.academic_year });
+
 /** Les trois signaux : couverture, dépassement de norme, planning hors répartition. */
 /** 🟢 list_service_signals(academic_year, program?) — 3 clés + family_labels
  * serveur ; les FAMILLES de l'écran sont reconstruites ici. */
