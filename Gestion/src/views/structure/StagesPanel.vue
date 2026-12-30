@@ -53,7 +53,6 @@ const lignes = computed(() => {
   const c = lue.value?.config;
   return c ? [
     { label: 'Pondération de la note', valeur: `rapport ${n(c.weight_report)} %, soutenance ${n(c.weight_oral)} %, entreprise ${n(c.weight_company)} %` },
-    { label: 'Note minimale', valeur: n(c.min_grade) + ' / 20' },
     { label: 'Absences injustifiées', valeur: `dès ${n(c.cap_threshold_1_pct)} % : 14 au plus ; dès ${n(c.cap_threshold_2_pct)} % : 10 au plus ; dès ${n(c.cap_threshold_3_pct)} % : stage invalidé` },
     { label: 'Délai de validation du tuteur', valeur: c.tutor_validation_days + ' jour' + (c.tutor_validation_days > 1 ? 's' : '') },
   ] : [];
@@ -74,12 +73,14 @@ const CHAMPS = [
   { key: 'weight_report', label: 'Poids du rapport (%)' },
   { key: 'weight_oral', label: 'Poids de la soutenance (%)' },
   { key: 'weight_company', label: 'Poids de l’entreprise (%)', live: somme },
-  { key: 'min_grade', label: 'Note minimale (sur 20)' },
   { key: 'cap_threshold_1_pct', label: 'Absences injustifiées : note plafonnée à 14 dès (%)' },
   { key: 'cap_threshold_2_pct', label: 'Absences injustifiées : note plafonnée à 10 dès (%)' },
   { key: 'cap_threshold_3_pct', label: 'Absences injustifiées : stage invalidé dès (%)', live: montants },
   { key: 'tutor_validation_days', label: 'Délai de validation du tuteur (jours)', min: 1 },
 ];
+
+/** La configuration relue est juste dessous : le succès ne la répète pas. */
+const dire = (c) => (c.ok ? { ok: true, texte: 'La configuration relue est celle-ci.' } : c);
 
 const busy = ref(false);
 const { jouer } = useActe(busy);
@@ -103,7 +104,7 @@ async function enregistrer(values) {
     }, async () => {
       if (props.filiere !== program) return;
       await lire();
-      if (props.filiere === program) fait.value = constat('Stages', CHAMPS, values, lue.value?.config);
+      if (props.filiere === program) fait.value = dire(constat('Stages', CHAMPS, values, lue.value?.config));
     });
   } catch (e) { erreur.value = e.message || 'Refusé.'; }
 }

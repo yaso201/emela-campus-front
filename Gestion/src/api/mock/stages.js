@@ -1,5 +1,5 @@
 // S1 — MANDAT-40, lot 21 : la configuration des stages, gardée en mémoire. La première filière lue l'a déjà.
-const DEFAUTS = { weight_report: 40, weight_oral: 40, weight_company: 20, min_grade: 12, cap_threshold_1_pct: 10, cap_threshold_2_pct: 20,
+const DEFAUTS = { weight_report: 40, weight_oral: 40, weight_company: 20, cap_threshold_1_pct: 10, cap_threshold_2_pct: 20,
   cap_threshold_3_pct: 33, tutor_validation_days: 3 };
 const posees = {};
 let premiere = null;

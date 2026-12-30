@@ -142,7 +142,7 @@ test('« + Affecter » : nom, état ouvert, avertissement annoncé, focus rendu 
   const G = await import('../src/api/groups.js');
   const { l, lire } = await jouerEcran('views/GroupsView.vue', { ...commun,
     'useAcademicContext.js': { useAcademicContext: () => ({ params: Vue.ref({ academic_year: 'A' }), year: Vue.ref({ label: 'A' }) }) },
-    'groups.js': { ...G, listGroups: async () => [{ name: 'G-1' }], getGroup: async () => ({ name: 'G-1', instructors: [] }),
+    'groups.js': { ...G, getCohortOverview: async () => ({ groups: [{ name: 'G-1' }] }), getGroup: async () => ({ name: 'G-1', instructors: [] }),
       listAssignableInstructors: async () => ({ instructors: [] }), removeGroupInstructor: async () => { if (refus) throw new Error('refus'); return { status: 'removed' }; } },
   });
   let retrait = 0; l.boutonRetrait.value = { focus: () => { retrait += 1; } };

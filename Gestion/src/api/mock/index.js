@@ -30,9 +30,11 @@ import * as R from './fixtures-l4e.js';
 import * as S1 from './structure-s1.js';
 import * as S1I from './structure-inscriptions.js';
 import { lireStages, poserStages } from './stages.js';
+import { serviceRealized } from './charge.js';
 import * as S1R from './referentiel.js';
 import * as S1P from './structure-plans.js';
 import * as SOCLE from './socle.js'; // S1 — MANDAT-39
+import { detailDesRoles } from './socle-roles.js'; // S1 — MANDAT-39 (lot 18)
 import * as EPREUVES from './exams.js'; // S1 — MANDAT-39
 import * as MOYENNES from './grades.js'; // S1 — MANDAT-39
 
@@ -364,6 +366,7 @@ const HANDLERS = {
   [SA + 'list_service_lines']: (p) => F.serviceLines(p).map((r) => ({ ...r, modified: r.modified || MOCK_MODIFIED })),
   [SA + 'get_service_reconciliation']: (p) => F.serviceReconciliation(p),
   [SA + 'get_instructor_service_summary']: (p) => F.teacherLoad(p),
+  [SA + 'get_service_realized']: (p) => serviceRealized(p),
   [SA + 'list_service_signals']: (p) => F.serviceSignals(p),
   // (get_service_progress : l'adaptateur compose list_service_lines + reconciliation)
   // Actes M2 g3 — mock + point d'appel ENSEMBLE. Réponses en FORME SERVEUR
@@ -559,6 +562,8 @@ const HANDLERS = {
   'portal_app.api.identity.role_administration.remove_role': (p) => raApplied(p),
   'portal_app.api.identity.role_administration.add_scope': (p) => raApplied(p),
   'portal_app.api.identity.role_administration.remove_scope': (p) => raApplied(p),
+  // ─── S1 — MANDAT-39 · lot 18 ───
+  'portal_app.api.identity.role_administration.get_user_roles_detail': (p) => detailDesRoles(p, Z.roleGrants(), raCatalog().roles),
 
   // ─── Étapes 1 et 2 · charpente (MANDAT-10, E3', maquette) ───────────────
   // Proposés (⏳ E3') : la lecture du calendrier, les fériés, l'année courante.
@@ -580,6 +585,13 @@ const HANDLERS = {
   // Ces lignes remplacent celles de la grappe 2 (la dernière clé d'un objet gagne) : même forme, avec la mémoire.
   [ST + 'get_internship_config']: (p) => lireStages(p),
   [ST + 'save_internship_config']: (p) => poserStages(p),
+  [ST + 'get_maquette_validation_status']: (p) => ({ program: p.program, academic_term: p.academic_term, counts: {},
+    by_doctype: { 'Course UE': [], Parcours: [], 'MHC Module': [{ name: 'MHC-ANG-3', academic_term: p.academic_term, validation_status: 'Brouillon' }] } }),
+  [ST + 'get_ue_shared_programs']: (p) => {
+    const actives = (F.ueDetail({ ...p, ue: S1.ueDOrigine(p.ue) }).shared_programs || []).filter((x) => x.is_active);
+    return { ue: p.ue, is_mutualized: !!actives.length, programs: actives.map((x, i) => ({ program: x.program,
+      responsables: i ? [] : [{ user: 'k.bio@lanem.test', full_name: 'Koffi Bio' }] })) };
+  },
   [ST + 'get_structure_tree']: (p) => S1.arbreGarde(arbreAuSemestreCourant(F.structureTree(p))),
   [ST + 'get_ue']: (p) => {
     const d = F.ueDetail({ ...p, ue: S1.ueDOrigine(p.ue) });
@@ -614,6 +626,11 @@ const HANDLERS = {
   [EN + 'enroll_student_in_mhc']: (p) => S1I.inscrireMhc(p),
   [EN + 'run_pedagogical_enrollment']: (p) => S1I.completer(p),
   [EN + 'list_moodle_orphans']: (p) => S1I.orphelins(p),
+  // Lot 15 : les réinscriptions.
+  [EN + 'list_reenrollments']: (p) => S1I.reinscriptions(p),
+  'portal_app.api.academic.reenrollment.reenroll_from_leave': (p) => S1I.reinscrire(p),
+  'portal_app.api.academic.reenrollment.reenroll_from_deliberation': (p) => S1I.reinscrire(p),
+  'portal_app.api.academic.reenrollment.activate_reoriented_student': (p) => S1I.constaterRentree(p),
   // Lot 4 : sites, partenaires, choix de parcours.
   [ST + 'list_sites']: (p) => S1R.listerSites(p),
   [ST + 'create_site']: (p) => S1R.creerSite(p),

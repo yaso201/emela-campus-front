@@ -73,6 +73,20 @@
       </section>
 
       <section>
+        <h3 class="mb-2 text-micro font-bold uppercase tracking-wider text-ln-gray-500">Groupes{{ etatGroupes === 'ready' || etatGroupes === 'empty' ? ' · ' + groupes.length : '' }}</h3>
+        <p v-if="etatGroupes !== 'ready'" class="rounded-md-ln border border-dashed border-ln-gray-300 bg-ln-gray-50 p-4 text-body-sm text-ln-gray-600">
+          {{ etatGroupes === 'empty' ? 'Cet étudiant n’est dans aucun groupe.' : etatGroupes === 'loading' ? 'Lecture des groupes…' : 'Ses groupes ne se lisent pas.' }}
+        </p>
+        <ul v-else class="rounded-md-ln border border-ln-gray-200 bg-white px-4 py-1" data-guichet="groupes">
+          <li v-for="g in groupes" :key="g.name" class="flex items-center gap-3 border-b border-ln-gray-100 py-2 text-body-sm last:border-b-0">
+            <span class="min-w-0 flex-1 break-words text-ln-gray-900">{{ g.student_group_name || g.name }}
+              <span class="block text-caption text-ln-gray-500">{{ [g.custom_group_type || 'Sans type', g.course, g.academic_term || g.academic_year].filter(Boolean).join(' · ') }}</span></span>
+            <StatusPill v-if="g.disabled || !g.active" status="brouillon" :label="g.disabled ? 'Groupe désactivé' : 'Retiré du groupe'" />
+          </li>
+        </ul>
+      </section>
+
+      <section>
         <h3 class="mb-2 text-micro font-bold uppercase tracking-wider text-ln-gray-500">Inscriptions aux MHC · {{ mhc.length }}</h3>
         <p v-if="!mhc.length" class="rounded-md-ln border border-dashed border-ln-gray-300 bg-ln-gray-50 p-4 text-body-sm text-ln-gray-600">Aucune inscription à une MHC.</p>
         <ul v-else class="rounded-md-ln border border-ln-gray-200 bg-white px-4 py-1">
@@ -111,7 +125,7 @@ import { useActe } from '../../composables/useActe.js';
 import { getAcademicCalendar, getProgramDetail } from '../../api/charpente.js';
 import { listPrograms } from '../../api/structure.js';
 import {
-  createProgramEnrollment, enrollStudentInCourse, getStudentEnrollments, listEnrollmentChoices,
+  createProgramEnrollment, enrollStudentInCourse, getStudentEnrollments, getStudentGroups, listEnrollmentChoices,
   runPedagogicalEnrollment, withdrawCourseEnrollment,
 } from '../../api/groups.js';
 import { enrollStudentInMhc } from '../../api/mhc.js';
@@ -149,7 +163,12 @@ const { jouer } = useActe(busy);
 let geste = 0;                // une préparation dépassée par un autre geste n'ouvre rien
 function fermer() { geste += 1; fenetre.value = null; erreurFenetre.value = ''; retrait.value = ''; }
 function nettoyer() { fermer(); fait.value = null; refus.value = ''; }
-const relire = () => lecture.load({ student: etudiant.value });
+// S1 — MANDAT-40, lot 18 (T4-08) : ses groupes se relisent après chaque acte ; illisibles, ils ne bloquent pas le guichet.
+const lectureGroupes = useResource(getStudentGroups, { localDenial: true, isEmpty: (d) => !d?.length });
+const etatGroupes = lectureGroupes.state;
+const groupes = computed(() => [...(lectureGroupes.data.value || [])].sort((a, b) => String(b.academic_year || '').localeCompare(String(a.academic_year || ''))
+  || String(a.student_group_name || a.name).localeCompare(String(b.student_group_name || b.name))));
+const relire = () => Promise.all([lecture.load({ student: etudiant.value }), lectureGroupes.load({ student: etudiant.value })]);
 function choisir(student) {
   nettoyer();
   etudiant.value = student;

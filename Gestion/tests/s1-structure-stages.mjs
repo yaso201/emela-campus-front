@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as Vue from 'vue';
 
 const { jouerEcran, calme } = await import('./s1-structure-ecran.mjs');
-const VALEURS = { weight_report: 40, weight_oral: 40, weight_company: 20, min_grade: 12, cap_threshold_1_pct: 10, cap_threshold_2_pct: 20, cap_threshold_3_pct: 33, tutor_validation_days: 3 };
+const VALEURS = { weight_report: 40, weight_oral: 40, weight_company: 20, cap_threshold_1_pct: 10, cap_threshold_2_pct: 20, cap_threshold_3_pct: 33, tutor_validation_days: 3 };
 
 async function stages({ config = null, garde = true, refuse = '', droits = {} } = {}) {
   const etat = { config }; const partis = [];
@@ -27,15 +27,15 @@ test('configurer : les valeurs du modèle sont proposées, puis relues', async (
   assert.deepEqual(partis[0], { program: 'LRC', values: { ...VALEURS, tutor_validation_days: 5 }, modified: undefined });
   assert.equal(e.lire('fenetre'), null);
   assert.equal(e.lire('fait').ok, true);
-  assert.match(e.lire('lignes')[3].valeur, /5 jours/);
+  assert.match(e.lire('lignes')[2].valeur, /5 jours/);
 });
 
 test('modifier : la version lue part ; une valeur que le serveur n\'a pas gardée se dit ; un refus garde la fenêtre', async () => {
   const { e, partis } = await stages({ config: { ...VALEURS, modified: 'v1' }, garde: false });
   e.l.ouvrir();
-  await e.l.enregistrer({ ...VALEURS, min_grade: 10 });
+  await e.l.enregistrer({ ...VALEURS, tutor_validation_days: 9 });
   assert.equal(partis[0].modified, 'v1');
-  assert.deepEqual([e.lire('fait').ok, /note minimale/.test(e.lire('fait').texte)], [false, true]);
+  assert.deepEqual([e.lire('fait').ok, /délai de validation/.test(e.lire('fait').texte)], [false, true]);
   const non = await stages({ config: { ...VALEURS, modified: 'v1' }, refuse: 'Modifiée par quelqu\'un d\'autre' });
   non.e.l.ouvrir();
   await non.e.l.enregistrer(VALEURS);
