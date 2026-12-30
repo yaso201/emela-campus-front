@@ -21,7 +21,7 @@
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
 
     <div v-if="report" class="mb-4">
-      <BatchReport title="Validation des lignes" :report="report"
+      <BatchReport :title="titreRapport" :report="report"
                    ok-label="validées" ko-label="en échec" failures-first :retryable="false"
                    footnote="Une ligne au-delà de la norme sans motif est refusée ; elle se rejoue après motivation." />
       <button type="button" class="ln-btn-secondary mt-2" @click="report = null">Fermer le rapport</button>
@@ -283,6 +283,9 @@ const busy = ref(false);
 // MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture de la file et du détail.
 const { jouer } = useActe(busy);
 const report = ref(null);
+// S1 — MANDAT-39 (D-GESTION-RAPPORT-VALIDATION-ANONYME-01) : le rapport reste à l'écran quand la file passe à la
+// proposition suivante ; il garde le nom de celle qu'il a validée, pris au moment de l'acte.
+const titreRapport = computed(() => ['Validation des lignes', report.value?.proposition].filter(Boolean).join(' — '));
 
 /** Les lignes à valider : cochées ET non bloquées par un motif manquant. */
 const checkedNames = computed(() =>
@@ -295,10 +298,11 @@ async function validateAll() {
   actError.value = ''; pending.value = '';
   if (!detailPret.value) return;
   const names = checkedNames.value;
+  const proposition = current.value.program_label;
   if (!names.length) { pending.value = 'Aucune ligne cochée à valider.'; return; }
   const envoi = { names, ...(derogationReason.value ? { derogation_reason: derogationReason.value } : {}) };
   try {
-    await jouer(async () => { report.value = await validateServicePlan(envoi); }, relire);
+    await jouer(async () => { report.value = { ...await validateServicePlan(envoi), proposition }; }, relire);
   } catch (e) {
     actError.value = e.message || 'Validation refusée.';
   }
