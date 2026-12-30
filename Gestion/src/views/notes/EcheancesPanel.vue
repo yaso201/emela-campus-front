@@ -75,8 +75,8 @@ const formError = ref('');
 const fait = ref('');
 const { busy, jouer } = useActe();
 const champs = computed(() => [{ key: 'deadline', label: 'Dernier jour de saisie', type: 'date', initial: cible.value.deadline || '',
-  hint: 'Laissez vide pour revenir à la règle. Un brouillon déjà commencé garde l’ancienne date jusqu’à son prochain enregistrement.',
-  live: (f) => { const t = alerteDate(f.deadline, ceJour); return t ? { text: t + ' Un brouillon déjà commencé garde l’ancienne date jusqu’à son prochain enregistrement.' } : null; } }]);
+  hint: 'Laissez vide pour revenir à la règle.',
+  live: (f) => { const t = alerteDate(f.deadline, ceJour); return t ? { text: t } : null; } }]);
 function ouvrir(m, c) {
   fait.value = ''; formError.value = '';
   cible.value = { course: m.course, titre: (m.module_code || m.course) + ' — ' + m.course_name, component: c.component, deadline: c.deadline };

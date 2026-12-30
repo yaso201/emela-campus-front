@@ -10,7 +10,7 @@
       </div>
       <div class="ml-auto">
         <!-- Règle 3 (C-10, MANDAT-10) : l'acte n'est rendu qu'au porteur de `grant_role` (System Manager). -->
-        <button v-if="can('grant_role')" type="button" class="ln-btn-primary" @click="grant">Doter une personne…</button>
+        <button v-if="can('grant_role')" type="button" class="ln-btn-primary" :disabled="relecture" @click="grant">Doter une personne…</button>
       </div>
     </header>
 
@@ -93,7 +93,9 @@
               <td :class="bodyTd" class="!text-left align-top text-caption text-ln-gray-500">
                 {{ p.granted_on }}
                 <!-- MANDAT-34 (D-LIBELLES-ROLES-NOM-01) : le nom de qui a attribué, le compte en repli. -->
-                <span class="block">par {{ p.granted_by_name || p.granted_by }}</span>
+                <!-- S1 — MANDAT-39 (D-ROLES-PAR-SANS-NOM-01) : une attribution d'avant le journal n'a ni date ni auteur. -->
+                <span v-if="p.granted_by_name || p.granted_by" class="block">par {{ p.granted_by_name || p.granted_by }}</span>
+                <span v-else class="block">Hors journal</span>
               </td>
             </tr>
           </tbody>
@@ -319,12 +321,19 @@ const grantOptions = computed(() => ({
 }));
 
 function grant() { pending.value = ''; panelOpen.value = true; }
-function onGranted() { panelOpen.value = false; reload(); }
+/**
+ * S1 — MANDAT-39 (D-GESTION-DOTATION-RELECTURE-01) : la relecture rend sa promesse, et « Doter une personne… » attend
+ * qu'elle finisse. Rouvert pendant qu'elle courait, le panneau proposait de retirer les rôles d'avant la dotation.
+ */
+const relecture = ref(false);
+async function onGranted() {
+  panelOpen.value = false;
+  relecture.value = true;
+  try { await reload(); } finally { relecture.value = false; }
+}
 
 function reload() {
-  res.load({ filter: filter.value });
-  anomaliesRes.load({});
-  journalRes.load({});
+  return Promise.all([res.load({ filter: filter.value }), anomaliesRes.load({}), journalRes.load({})]);
 }
 onMounted(async () => {
   reload();
