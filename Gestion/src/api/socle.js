@@ -93,3 +93,7 @@ export const getAttendanceSummary = (p) => call('attendance_app.lanem_attendance
 /* ─── Notifications en échec [GA] — `portal_app.api.messaging.notifications_admin` ─── */
 export const listFailedNotifications = (limit) => call('portal_app.api.messaging.notifications_admin.list_failed_notifications', { limit });
 export const replayNotification = (name) => call('portal_app.api.messaging.notifications_admin.replay_notification', { log_name: name });
+
+/* ─── Codes des filières [lecture : read:structure · comparer : GA, DE] — `portal_app.api.academic.structure_reconciliation` ─── */
+export const getReconciliationReports = (limit) => call('portal_app.api.academic.structure_reconciliation.get_reconciliation_reports', { limit });
+export const runReconciliation = () => call('portal_app.api.academic.structure_reconciliation.run_reconciliation');
