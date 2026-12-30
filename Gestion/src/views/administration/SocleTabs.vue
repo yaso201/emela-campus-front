@@ -18,6 +18,7 @@ import { useRoute } from 'vue-router';
 const TABS = [
   { name: 'socle-salles', label: 'Salles' },
   { name: 'socle-departements', label: 'Départements' },
+  { name: 'socle-enseignants', label: 'Enseignants' },
 ];
 const route = useRoute();
 const current = computed(() => String(route.name || ''));

@@ -227,6 +227,11 @@ const HANDLERS = {
   [SO + 'apply_staff_profile']: (p) => SOCLE.applyStaffProfile(p),
   [SO + 'resend_invitation']: (p) => SOCLE.resendInvitation(p),
   [SO + 'set_staff_account_enabled']: (p) => SOCLE.setStaffAccountEnabled(p),
+  [SO + 'list_teachers']: (p) => SOCLE.listTeachers(p),
+  [SO + 'create_teacher']: (p) => SOCLE.createTeacher(p),
+  [SO + 'update_teacher']: (p) => SOCLE.updateTeacher(p),
+  [SO + 'set_teacher_active']: (p) => SOCLE.setTeacherActive(p),
+  [SO + 'resend_teacher_invitation']: (p) => SOCLE.resendTeacherInvitation(p),
   // ─── fin S1 — MANDAT-39 ───
   // AN-09 (M3) : fermeture de session — cœur Frappe, no-op en simulacre.
   logout: (p) => ({}),
