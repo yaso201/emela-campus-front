@@ -65,3 +65,5 @@ export const listReplacementCandidates = (attendance_session) => call(SO + 'list
 export const assignReplacementTeacher = (p) => call(REMPLACANT + 'assign_replacement_teacher', {
   attendance_session: p.session, replacement_instructor: p.instructor, reason: p.reason ?? null,
 });
+export const listPlannedSessions = (p) => call(SO + 'list_planned_sessions', { date_from: p.date_from, date_to: p.date_to });
+export const createAttendanceSessions = (schedules) => call(SO + 'create_attendance_sessions', { schedules });

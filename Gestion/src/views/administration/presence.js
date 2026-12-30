@@ -1,4 +1,4 @@
-/** S1 — MANDAT-39, lot 13 — l'écran « Séances de présence » : dates, états, champs et phrases. Fonctions pures, essayées à part. */
+/** S1 — MANDAT-39, lots 13 et 14 — l'écran « Séances de présence » : dates, états, champs et phrases. Fonctions pures, essayées à part. */
 
 const PASTILLES = {
   Draft: ['brouillon', 'Brouillon'], Planned: ['recue', 'Prévue'], Open: ['valide', 'Ouverte'], Closed: ['echue', 'Fermée'],
@@ -46,4 +46,16 @@ export function champsRemplacement({ session, items }) {
 
 export function phraseRemplacement(s) {
   return s.replacement_name + ' remplace ' + (s.instructor_name || 'le titulaire') + ' : ' + seanceLue(s) + '.';
+}
+
+/** Lot 14 : ce que le planning propose à créer, sur les dates de l'écran. */
+export function phrasePlanning(r) {
+  const dates = 'du ' + jourLu(r.date_from) + ' au ' + jourLu(r.date_to);
+  if (!r.items.length) return 'Aucune séance à créer ' + dates + ' : le planning n’en a pas à venir, ou elles existent déjà. Un rattrapage se pose d’abord au planning.';
+  return 'Les séances à venir au planning, ' + dates + ', qui n’ont pas encore leur appel' + (r.truncated ? ', les ' + r.items.length + ' premières.' : '.')
+    + ' Un rattrapage se pose d’abord au planning.';
+}
+export const libelleCreer = (n) => (n > 1 ? 'Créer ' + n + ' séances' : 'Créer la séance');
+export function phraseCreation(items) {
+  return items.length === 1 ? 'La séance de présence est créée : ' + seanceLue(items[0]) + '.' : items.length + ' séances de présence sont créées.';
 }

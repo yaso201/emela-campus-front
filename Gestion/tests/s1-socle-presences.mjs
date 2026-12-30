@@ -1,4 +1,4 @@
-// tests/s1-socle-presences.mjs — S1, MANDAT-39 lot 13 : le PIN oublié d'un enseignant, et le remplaçant d'une séance de présence.
+// tests/s1-socle-presences.mjs — S1, MANDAT-39 lots 13 et 14 : le PIN oublié d'un enseignant, et le remplaçant d'une séance de présence, et sa création.
 //   Exécution : `node --test tests/s1-socle-presences.mjs`
 
 import { test } from 'node:test';
@@ -140,4 +140,34 @@ test('qui n’a pas la file « À traiter » arrive sur son premier écran', asy
     assert.deepEqual(o.vers, [], cles.join());
     assert.ok(o.barre.includes('queue'), cles.join());
   }
+});
+
+test('créer depuis le planning : proposées, créées, relues ; un refus reste dans la fenêtre', async () => {
+  let refuse = true; const lectures = [];
+  const { l, lire } = await jouerEcran('views/administration/SeancesPresenceView.vue', {
+    'useSession.js': permis,
+    'socle.js': { listAttendanceSessions: async (p) => { lectures.push(p); return M.listAttendanceSessions(p); }, listPlannedSessions: async (p) => M.listPlannedSessions(p),
+      createAttendanceSessions: async (schedules) => { if (refuse) throw new Error('Sa séance de présence existe déjà.'); return M.createAttendanceSessions({ schedules }); } },
+  });
+  await l.proposer();
+  assert.deepEqual(lire('planning').items.map((s) => !!s.refusal), [false, false, true]);
+  await l.creer(['EDU-CSH-0101']);
+  assert.equal(lire('formError'), 'Sa séance de présence existe déjà.');
+  assert.ok(lire('planning') && lectures.length === 1);
+  refuse = false;
+  await l.creer(['EDU-CSH-0101']);
+  assert.equal(lire('planning'), null);
+  assert.match(lire('fait'), /^La séance de présence est créée : Algorithmique, L1 Informatique A, /);
+  assert.ok(lire('items').some((s) => s.name === 'EDU-CSH-0101' && s.replaceable));
+  await l.proposer();
+  assert.ok(!lire('planning').items.some((s) => s.name === 'EDU-CSH-0101'), 'une séance créée se propose encore');
+});
+
+test('« Toutes » ne prend que ce qui peut se créer', async () => {
+  const rendu = M.listPlannedSessions({ date_from: P.jourISO(), date_to: P.jourISO(new Date(), 6) });
+  const { lire } = await jouerEcran('views/administration/DepuisLePlanning.vue', {}, { rendu });
+  assert.ok(lire('libres').length && lire('libres').every((s) => !s.refusal));
+  assert.equal(lire('toutes'), false);
+  assert.match(P.phrasePlanning({ ...rendu, items: [] }), /rattrapage se pose d’abord au planning/);
+  assert.equal(P.libelleCreer(3), 'Créer 3 séances');
 });
