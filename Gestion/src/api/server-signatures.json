@@ -790,6 +790,12 @@
   "names",
   "derogation_reason"
  ],
+ "portal_app.api.academic.socle.apply_staff_profile": [
+  "user",
+  "profile",
+  "programs",
+  "acknowledged_warnings"
+ ],
  "portal_app.api.academic.socle.create_department": [
   "department_name",
   "parent_department",
@@ -801,8 +807,25 @@
   "room_number",
   "site"
  ],
+ "portal_app.api.academic.socle.create_staff_account": [
+  "email",
+  "first_name",
+  "last_name",
+  "profile",
+  "programs",
+  "acknowledged_warnings"
+ ],
+ "portal_app.api.academic.socle.get_staff_options": [],
  "portal_app.api.academic.socle.list_departments": [],
  "portal_app.api.academic.socle.list_rooms": [],
+ "portal_app.api.academic.socle.list_staff_accounts": [],
+ "portal_app.api.academic.socle.resend_invitation": [
+  "user"
+ ],
+ "portal_app.api.academic.socle.set_staff_account_enabled": [
+  "user",
+  "enabled"
+ ],
  "portal_app.api.academic.socle.update_department": [
   "name",
   "values"
