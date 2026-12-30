@@ -11,7 +11,7 @@
  * l'affiche quand même — c'est tout l'intérêt de le porter dans la couche
  * d'appel plutôt que dans trente écrans.
  */
-import { computed, ref, shallowRef } from 'vue';
+import { computed, getCurrentScope, onScopeDispose, ref, shallowReactive, shallowRef } from 'vue';
 import { isDenied } from '../api/client.js';
 
 /**
@@ -87,6 +87,13 @@ function fingerprint(params) {
   return JSON.stringify(norm(params ?? {}));
 }
 
+/**
+ * S1 — MANDAT-39 (D-GESTION-RELECTURE-MUETTE-01) : une relecture qui GARDE l'écran court-elle, où que ce soit ? La coquille
+ * le dit, une fois pour toutes. Un écran quitté ne compte plus.
+ */
+const enRelecture = shallowReactive(new Set());
+export const relectureEnCours = computed(() => enRelecture.size > 0);
+
 export function useResource(loader, options = {}) {
   const {
     isEmpty = (data) => !data || (Array.isArray(data.items) && data.items.length === 0),
@@ -106,6 +113,12 @@ export function useResource(loader, options = {}) {
   // MANDAT-33 (lot E) : l'empreinte des paramètres de la donnée tenue, et le drapeau d'une relecture qui GARDE l'écran.
   let heldKey = null;
   const refreshing = ref(false);
+  let quittee = false;
+  function garder(oui) {
+    refreshing.value = oui;
+    if (oui && !quittee) enRelecture.add(refreshing); else enRelecture.delete(refreshing);
+  }
+  if (getCurrentScope()) onScopeDispose(() => { quittee = true; enRelecture.delete(refreshing); });
   const ownError = shallowRef(null);
   const partial = ref('');               // succès partiel : rédigé serveur
   // MANDAT-24 (E2) : `load()` a-t-il été appelé (et non court-circuité) ? Une ressource jamais chargée rend l'échec
@@ -150,7 +163,7 @@ export function useResource(loader, options = {}) {
     if (waitsForFailedContext(params)) {
       called.value = false;
       own.value = 'loading';
-      refreshing.value = false;
+      garder(false);
       ownError.value = null;
       partial.value = '';
       return;
@@ -166,7 +179,7 @@ export function useResource(loader, options = {}) {
     // déjà joué, resté à l'écran pendant la relecture, est inactif. Contrats : tests/l4i-relecture.mjs, tests/leg-acte.mjs.
     const key = fingerprint(params);
     const keep = (own.value === 'ready' || own.value === 'empty') && heldKey === key;
-    refreshing.value = keep;
+    garder(keep);
     if (!keep) {
       own.value = 'loading';
       partial.value = '';
@@ -183,10 +196,10 @@ export function useResource(loader, options = {}) {
       // Succès partiel : le serveur dit ce qui est passé et ce qui ne l'est pas (et rien, s'il ne dit rien).
       partial.value = (result && result.partial_message) || '';
       own.value = isEmpty(result) ? 'empty' : 'ready';
-      refreshing.value = false;
+      garder(false);
     } catch (err) {
       if (seq !== latest) return;      // l'échec d'un chargement dépassé n'efface pas le récent
-      refreshing.value = false;
+      garder(false);
       partial.value = '';
       if (isDenied(err)) {
         // Règle 5 — la coquille prend la suite (sauf refus local). MANDAT-33 (D-GESTION-CONTEXTE-REFUS-SESSION-01) : un

@@ -13,42 +13,51 @@
          des vues tombent d'eux-mêmes — leur composant se démonte. Celui-ci non. -->
     <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" />
 
-    <!-- RÈGLE 5, portée une fois : un refus de droit rend le refus expliqué à
-         la place de la page, où que le refus soit né. Aucune vue n'y pense. -->
-    <template v-if="denial">
-      <AccessDenied :title="denialTitle" :message="denial.message"
-                    :until-label="denialUntil" :allowed="denialAllowed"
-                    :missing-channel="denialChannel" />
-      <!-- MANDAT-33 (D-GESTION-CONTEXTE-REFUS-SESSION-01) : un refus de la SESSION ou du CONTEXTE se relit d'ici (après
-           une reconnexion dans un autre onglet, par exemple) ; changer d'écran le relit aussi. -->
-      <p v-if="denial.globalDenial" class="mt-3 flex flex-wrap items-center gap-3 text-body-sm text-ln-gray-700">
-        Reconnexion faite dans un autre onglet ?
-        <button type="button" class="ln-btn-secondary min-h-[44px]" :disabled="relecture" @click="relireRefus">
-          {{ relecture ? 'Relecture…' : 'Relire la session' }}
-        </button>
+    <!-- S1 — MANDAT-39 (D-GESTION-RELECTURE-MUETTE-01) : l'écran gardé pendant une relecture la dit, sans bouger la page. -->
+    <div role="status" aria-live="polite" class="pointer-events-none fixed bottom-20 right-4 z-30 md:bottom-4">
+      <p v-if="relectureDite" class="rounded-sm-ln border border-ln-gray-200 bg-white px-3 py-2 text-caption text-ln-gray-700 shadow-elevated">
+        Mise à jour de l’écran…
       </p>
-    </template>
-
-    <!-- MANDAT-33 (D-GESTION-APPEL-SANS-CONTEXTE-01) : la vue attend la session et le contexte (lus, refusés ou en
-         échec dit). Avant, elle était montée avant eux et lisait sans année, sans semestre ou sans filière. -->
-    <div v-else-if="!coquillePrete" data-etat="chargement" role="status" aria-live="polite"
-         class="rounded-md-ln border border-ln-gray-200 p-4">
-      <span class="ln-skeleton block h-2.5 w-1/3 rounded-full"></span>
-      <span class="ln-skeleton mt-4 block h-2.5 w-2/3 rounded-full"></span>
-      <p class="mt-4 text-caption text-ln-gray-600">Lecture de votre session et de l’année en cours…</p>
     </div>
 
-    <!-- MANDAT-33 (relecture du lot A) : une session qui n'a pas pu s'ouvrir (serveur muet, panne) SE DIT, avec sa
-         reprise — sinon la vue montait sans droits ni portée, et la navigation se vidait sans un mot. -->
-    <div v-else-if="sessionEnEchec" data-etat="erreur" role="alert"
-         class="rounded-md-ln border border-ln-error/20 bg-ln-error-bg px-6 py-8 text-center">
-      <p class="text-body-sm text-ln-gray-900">{{ phraseSession }}</p>
-      <button type="button" class="ln-btn-secondary mt-3 min-h-[44px]" :disabled="relecture" @click="relireSession">
-        {{ relecture ? 'Relecture…' : 'Réessayer' }}
-      </button>
-    </div>
+    <div :aria-busy="relectureDite">
+      <!-- RÈGLE 5, portée une fois : un refus de droit rend le refus expliqué à
+           la place de la page, où que le refus soit né. Aucune vue n'y pense. -->
+      <template v-if="denial">
+        <AccessDenied :title="denialTitle" :message="denial.message"
+                      :until-label="denialUntil" :allowed="denialAllowed"
+                      :missing-channel="denialChannel" />
+        <!-- MANDAT-33 (D-GESTION-CONTEXTE-REFUS-SESSION-01) : un refus de la SESSION ou du CONTEXTE se relit d'ici (après
+             une reconnexion dans un autre onglet, par exemple) ; changer d'écran le relit aussi. -->
+        <p v-if="denial.globalDenial" class="mt-3 flex flex-wrap items-center gap-3 text-body-sm text-ln-gray-700">
+          Reconnexion faite dans un autre onglet ?
+          <button type="button" class="ln-btn-secondary min-h-[44px]" :disabled="relecture" @click="relireRefus">
+            {{ relecture ? 'Relecture…' : 'Relire la session' }}
+          </button>
+        </p>
+      </template>
 
-    <router-view v-else />
+      <!-- MANDAT-33 (D-GESTION-APPEL-SANS-CONTEXTE-01) : la vue attend la session et le contexte (lus, refusés ou en
+           échec dit). Avant, elle était montée avant eux et lisait sans année, sans semestre ou sans filière. -->
+      <div v-else-if="!coquillePrete" data-etat="chargement" role="status" aria-live="polite"
+           class="rounded-md-ln border border-ln-gray-200 p-4">
+        <span class="ln-skeleton block h-2.5 w-1/3 rounded-full"></span>
+        <span class="ln-skeleton mt-4 block h-2.5 w-2/3 rounded-full"></span>
+        <p class="mt-4 text-caption text-ln-gray-600">Lecture de votre session et de l’année en cours…</p>
+      </div>
+
+      <!-- MANDAT-33 (relecture du lot A) : une session qui n'a pas pu s'ouvrir (serveur muet, panne) SE DIT, avec sa
+           reprise — sinon la vue montait sans droits ni portée, et la navigation se vidait sans un mot. -->
+      <div v-else-if="sessionEnEchec" data-etat="erreur" role="alert"
+           class="rounded-md-ln border border-ln-error/20 bg-ln-error-bg px-6 py-8 text-center">
+        <p class="text-body-sm text-ln-gray-900">{{ phraseSession }}</p>
+        <button type="button" class="ln-btn-secondary mt-3 min-h-[44px]" :disabled="relecture" @click="relireSession">
+          {{ relecture ? 'Relecture…' : 'Réessayer' }}
+        </button>
+      </div>
+
+      <router-view v-else />
+    </div>
 
     <!-- MANDAT-14 (C7) : la recherche du bandeau est BRANCHÉE — étudiants et personnel, par le serveur.
          Un étudiant trouvé ouvre ses actes de gestion ; aucun écran n'invente un « dossier étudiant ». -->
@@ -98,7 +107,7 @@ import { closeSession } from './api/session.js';
 import {
   useAcademicContext, coquilleReglee, relireApresRefus, sessionFailurePhrase,
 } from './composables/useAcademicContext.js';
-import { denial, clearDenial } from './composables/useResource.js';
+import { denial, clearDenial, relectureEnCours } from './composables/useResource.js';
 import { workQueueCounts } from './api/queues.js';
 
 const route = useRoute();
@@ -126,6 +135,16 @@ async function relireRefus() {
   relecture.value = true;
   try { await relireApresRefus(open, () => sessionReady.value); } finally { relecture.value = false; }
 }
+
+// S1 — MANDAT-39 : une relecture brève ne se dit pas, elle clignoterait à chaque acte. `aria-busy` suit le même délai : la
+// zone porte les annonces des écrans, et occupée au moment même d'un succès, elle le ferait taire.
+const relectureDite = ref(false);
+let minuterie;
+watch(relectureEnCours, (court) => {
+  clearTimeout(minuterie);
+  if (court) minuterie = setTimeout(() => { relectureDite.value = true; }, 400);
+  else relectureDite.value = false;
+});
 
 const counts = ref({ total: 0, by_domain: {}, overdue: 0 });
 const width = ref(window.innerWidth);

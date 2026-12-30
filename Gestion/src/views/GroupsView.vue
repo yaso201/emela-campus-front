@@ -150,14 +150,18 @@
         </div>
 
         <h4 class="mb-2 mt-6 text-micro font-bold uppercase tracking-wider text-ln-gray-500">Enseignants affectés</h4>
-        <div v-if="detailState === 'ready' && !instructors.length"
-             class="flex items-start gap-3 rounded-md-ln border border-dashed border-ln-gray-300 bg-ln-warning-bg p-4 text-caption leading-relaxed text-[var(--ln-warning-ink)]">
-          <span class="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-ln-warning"></span>
-          <p>
-            <b class="font-semibold">Aucun enseignant n'est affecté à ce groupe.</b> Les séances peuvent
-            être planifiées quand même — l'enseignant se choisit à la séance — mais aucune feuille de
-            présence n'a de titulaire. Ce groupe figure dans les orphelins.
-          </p>
+        <!-- S1 — MANDAT-39 (D-GESTION-AFFECTER-NOM-ANNONCE-01) : l'avertissement s'annonce quand il revient, après le
+             retrait du dernier enseignant ; sa bordure n'est plus celle d'un bouton d'ajout. -->
+        <div role="status" aria-live="polite">
+          <div v-if="detailState === 'ready' && !instructors.length"
+               class="flex items-start gap-3 rounded-md-ln border border-[#F3D9A6] bg-ln-warning-bg p-4 text-caption leading-relaxed text-[var(--ln-warning-ink)]">
+            <span class="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-ln-warning"></span>
+            <p>
+              <b class="font-semibold">Aucun enseignant n'est affecté à ce groupe.</b> Les séances peuvent
+              être planifiées quand même — l'enseignant se choisit à la séance — mais aucune feuille de
+              présence n'a de titulaire. Ce groupe figure dans les orphelins.
+            </p>
+          </div>
         </div>
         <!-- MANDAT-33 (Q-33-12, T23) : la liste et « + Affecter » sont rendues aussi sous l'avertissement — en
              `v-else-if`, un groupe sans enseignant n'offrait pas « + Affecter » et n'en recevait jamais. -->
@@ -171,9 +175,9 @@
                     :disabled="busy" :aria-label="'Retirer ' + i.instructor_name" @click="confirm = { kind: 'unassign', instructor: i }">×</button>
           </span>
           <!-- MANDAT-12 (M1) : S-7 rend les enseignants affectables — la liste vient du serveur. -->
-          <button v-if="can('write:groups')" type="button"
-                  class="inline-flex items-center rounded-sm-ln border border-dashed border-ln-gray-300 px-3 py-1.5 text-caption font-semibold text-ln-blue-600"
-                  @click="openAssign">+ Affecter</button>
+          <button v-if="can('write:groups')" ref="boutonAffecter" type="button" class="ln-btn-secondary"
+                  aria-label="Affecter un enseignant à ce groupe" :aria-expanded="assignOpen"
+                  :aria-controls="assignOpen ? 'affecter-enseignant' : undefined" @click="openAssign">+ Affecter</button>
         </div>
         <div v-if="confirm?.kind === 'unassign'" class="mt-3 rounded-md-ln border border-ln-gray-300 bg-white p-4" role="alertdialog">
           <p class="text-body-sm font-semibold text-ln-gray-900">Retirer {{ confirm.instructor.instructor_name }} de ce groupe ?</p>
@@ -183,10 +187,10 @@
           </p>
           <div class="mt-3 flex gap-2">
             <button type="button" class="ln-btn-secondary" @click="confirm = null">Annuler</button>
-            <button type="button" class="ln-btn-danger" :disabled="busy" @click="unassign(confirm.instructor)">Retirer l'enseignant</button>
+            <button ref="boutonRetrait" type="button" class="ln-btn-danger" :disabled="busy" @click="unassign(confirm.instructor)">Retirer l'enseignant</button>
           </div>
         </div>
-        <div v-if="assignOpen" class="mt-3 overflow-hidden rounded-md-ln border border-ln-gray-300 bg-white" role="dialog"
+        <div v-if="assignOpen" id="affecter-enseignant" class="mt-3 overflow-hidden rounded-md-ln border border-ln-gray-300 bg-white" role="dialog"
              aria-label="Affecter un enseignant">
           <header class="flex items-center gap-3 border-b border-ln-gray-200 bg-ln-gray-50 px-4 py-3">
             <div class="mr-auto">
@@ -290,7 +294,7 @@
  *   — un groupe sans enseignant le dit en ambre : les séances se planifient quand
  *     même, aucune feuille de présence n'a de titulaire.
  */
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { WorkQueue, DenseTable, StatusPill, StateBanner, BatchReport, headTh, bodyTd } from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
 import GroupForm from './groupes/GroupForm.vue';
@@ -462,7 +466,15 @@ function transfer() {
     () => { transferFor.value = null; return Promise.all([loadDetail(), loadGroups()]); });
 }
 function loadAssignable() { return selectedId.value ? assignableRes.load({ group: selectedId.value }) : undefined; }
-function openAssign() { assignOpen.value = true; loadAssignable(); }
+function openAssign() { assignOpen.value = !assignOpen.value; if (assignOpen.value) loadAssignable(); }
+// S1 — MANDAT-39 : le « × » cliqué part avec l'enseignant retiré ; le focus perdu revient à « + Affecter » — ou, si le
+// retrait est refusé, au bouton de la confirmation, restée ouverte.
+const boutonAffecter = ref(null);
+const boutonRetrait = ref(null);
+async function rendreFocus() {
+  await nextTick();
+  if (!document.activeElement || document.activeElement === document.body) (confirm.value ? boutonRetrait : boutonAffecter).value?.focus();
+}
 function assign(i) {
   const group = selectedId.value;
   act(() => assignGroupInstructor({ group, instructor: i.instructor }),
@@ -471,9 +483,9 @@ function assign(i) {
 }
 function unassign(i) {
   const group = selectedId.value;
-  act(() => removeGroupInstructor({ group, instructor: i.instructor }),
+  return act(() => removeGroupInstructor({ group, instructor: i.instructor }),
     () => { confirm.value = null; return loadDetail(); },
-    (out) => phraseRetraitEnseignant(out, i.instructor_name));
+    (out) => phraseRetraitEnseignant(out, i.instructor_name)).then(rendreFocus);
 }
 
 const totals = computed(() => {

@@ -16,6 +16,11 @@
       </div>
     </header>
 
+    <!-- S1 — MANDAT-39 (D-GESTION-RELECTURE-MUETTE-01) : le succès se dit, dans une région toujours montée. -->
+    <div ref="message" role="status" aria-live="polite" class="scroll-mt-28">
+      <StateBanner v-if="fait" variant="success" lead="Enregistré." :text="fait" />
+    </div>
+
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" class="mb-4" />
 
     <!-- ⚠️ L'AFFICHAGE PERMANENT REMPLACE LA TRANSMISSION, et cela doit être dit :
@@ -261,7 +266,7 @@
  *
  * 🔴 `list_council_preconisations` n'est pas tranché : voir `api/council.js`.
  */
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { StateBanner, StatusPill } from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
 import PreconisationForm from './council/PreconisationForm.vue';
@@ -290,6 +295,12 @@ const actError = ref('');
 const busy = ref(false);
 // MANDAT-33 (lot E, Q-33-10, VERDICT-MANDAT-33-STOP-E) : chaque acte tient son drapeau jusqu'à la fin de la relecture.
 const { jouer } = useActe(busy);
+// S1 — MANDAT-39 : le succès du dernier acte ; il tombe à l'acte suivant et au changement de contexte.
+const fait = ref('');
+const message = ref(null);
+/** Le semestre a changé pendant l'acte : le succès ne se dit pas au-dessus d'une autre liste. */
+function dire(semestre, phrase) { if (params.value.term === semestre) fait.value = phrase; }
+watch(fait, async (f) => { if (f) { await nextTick(); message.value?.scrollIntoView?.({ block: 'nearest' }); } });
 const filter = ref(null);
 const verdict = ref(null);
 const appreciation = ref('');
@@ -347,14 +358,16 @@ function open(p) {
 async function postFinding() {
   const p = firstMissing.value;
   if (!p || !complete.value) return;
-  actError.value = '';
+  actError.value = ''; fait.value = '';
   const finding = verdict.value;
+  const { term } = params.value;
   const note = appreciation.value.trim();
   try {
     await jouer(async () => {
       await postPreconisationFinding({ name: p.name, finding });
       await closePreconisation({ name: p.name, closure_note: note });
       verdict.value = null; appreciation.value = '';
+      dire(term, p.student_name + ' : le constat est posé, le contrat est clos.');
     }, reload);
   } catch (e) { actError.value = e.message || 'Le constat a échoué.'; }
 }
@@ -365,20 +378,25 @@ async function submitClose({ detail }) {
   const p = closeTarget.value;
   closeTarget.value = null; closeNote.value = '';
   if (!p) return;
-  actError.value = '';
+  const { term } = params.value;
+  actError.value = ''; fait.value = '';
   try {
-    await jouer(() => closePreconisation({ name: p.name, closure_note: detail }), reload);
+    await jouer(async () => {
+      await closePreconisation({ name: p.name, closure_note: detail });
+      dire(term, p.student_name + ' : la préconisation est close.');
+    }, reload);
   } catch (e) { actError.value = e.message || 'La clôture a échoué.'; }
 }
 
 // Ajouter une préconisation (add_preconisation) — DE. kind ∈ Select serveur.
 async function submitAdd(payload) {
-  addError.value = '';
+  addError.value = ''; actError.value = ''; fait.value = '';
   const envoi = { ...payload, academic_term: params.value.term };
   try {
     await jouer(async () => {
       await addCouncilPreconisation(envoi);
       addOpen.value = false;
+      dire(envoi.academic_term, 'La préconisation « ' + payload.kind + ' » est ajoutée.');
     }, reload);
   } catch (e) { addError.value = e.message || 'L’ajout a échoué.'; }
 }
@@ -395,5 +413,5 @@ function reload() { return res.load({ ...params.value, kind: filter.value }); }
 // recharge quand il arrive. (Les signatures serveur du conseil sont
 // positionnelles : un appel sans terme fait 500, pas un vide.)
 onMounted(() => { if (params.value.term) reload(); });
-watch(params, () => { if (params.value.term) reload(); });
+watch(params, () => { fait.value = ''; if (params.value.term) reload(); });
 </script>

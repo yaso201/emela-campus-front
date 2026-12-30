@@ -13,6 +13,11 @@
       </div>
     </header>
 
+    <!-- S1 — MANDAT-39 (D-GESTION-RELECTURE-MUETTE-01) : le succès se dit, dans une région toujours montée. -->
+    <div ref="message" role="status" aria-live="polite" class="scroll-mt-28">
+      <StateBanner v-if="fait" variant="success" lead="Enregistré." :text="fait" />
+    </div>
+
     <StateBanner variant="info" lead="Rien ne se déclenche seul.">
       Franchir un seuil ne produit ni avertissement, ni convocation, ni inscription au dossier. Le
       système compte et affiche ; <b class="font-semibold">l'acte appartient à quelqu'un</b>, et tant
@@ -144,7 +149,7 @@
  *
  * 🔴 `list_absence_thresholds` n'est pas tranché : voir `api/council.js`.
  */
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { StateBanner, StatusPill } from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
 import { useSession } from '../composables/useSession.js';
@@ -175,6 +180,12 @@ const actError = ref('');
 const busy = ref(false);
 // MANDAT-33 (lot E, Q-33-10, VERDICT-MANDAT-33-STOP-E) : l'acte tient son drapeau jusqu'à la fin de la relecture.
 const { jouer } = useActe(busy);
+// S1 — MANDAT-39 : le succès du dernier acte ; il tombe à l'acte suivant et au changement de contexte.
+const fait = ref('');
+const message = ref(null);
+/** Le semestre a changé pendant l'acte : le succès ne se dit pas au-dessus d'une autre liste. */
+function dire(semestre, phrase) { if (params.value.term === semestre) fait.value = phrase; }
+watch(fait, async (f) => { if (f) { await nextTick(); message.value?.scrollIntoView?.({ block: 'nearest' }); } });
 // Prononcer l'avertissement (motif obligatoire) — DE.
 const pronounceTarget = ref(null);
 const pronounceNote = ref('');
@@ -197,6 +208,7 @@ const subtitle = computed(() => {
 });
 
 function doAct(row, key) {
+  fait.value = '';
   if (key === 'seance' || key === 'preconisation') {
     pending.value = ACTS[key] + ' pour ' + row.student_name + ' mène à un écran de la grappe 8 '
       + 'dont la lecture n’est pas tranchée. Rien n’a été modifié.';
@@ -224,6 +236,7 @@ async function submitPronounce() {
     await jouer(async () => {
       await pronounceAbsenceWarning(envoi);
       pronounceTarget.value = null; pronounceNote.value = '';
+      dire(envoi.term, row.student_name + ' : l’avertissement est prononcé.');
     }, reload);
   } catch (e) { actError.value = e.message || 'L’avertissement a échoué.'; }
 }
@@ -240,5 +253,5 @@ function reload() { return res.load({ ...params.value }); }
 // recharge quand il arrive. (Les signatures serveur du conseil sont
 // positionnelles : un appel sans terme fait 500, pas un vide.)
 onMounted(() => { if (params.value.term) reload(); });
-watch(params, () => { if (params.value.term) reload(); });
+watch(params, () => { fait.value = ''; if (params.value.term) reload(); });
 </script>
