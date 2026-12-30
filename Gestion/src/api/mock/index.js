@@ -29,6 +29,7 @@ import * as R from './fixtures-l4e.js';
 // S1 — MANDAT-40 : les modifications de structure, gardées le temps de la page.
 import * as S1 from './structure-s1.js';
 import * as S1I from './structure-inscriptions.js';
+import { lireStages, poserStages } from './stages.js';
 import { serviceRealized } from './charge.js';
 import * as S1R from './referentiel.js';
 import * as S1P from './structure-plans.js';
@@ -600,6 +601,8 @@ const HANDLERS = {
 
   // ─── S1 — MANDAT-40 · lot 1 : les écrans relisent ce qu'ils ont enregistré ──────────────────────────────────────
   // Ces lignes remplacent celles de la grappe 2 (la dernière clé d'un objet gagne) : même forme, avec la mémoire.
+  [ST + 'get_internship_config']: (p) => lireStages(p),
+  [ST + 'save_internship_config']: (p) => poserStages(p),
   [ST + 'get_maquette_validation_status']: (p) => ({ program: p.program, academic_term: p.academic_term, counts: {},
     by_doctype: { 'Course UE': [], Parcours: [], 'MHC Module': [{ name: 'MHC-ANG-3', academic_term: p.academic_term, validation_status: 'Brouillon' }] } }),
   [ST + 'get_ue_shared_programs']: (p) => {
