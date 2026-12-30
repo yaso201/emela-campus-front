@@ -257,6 +257,11 @@ const HANDLERS = {
   'portal_app.api.academic.absence_justification.submit_justification': (p) => ABSENCES.submitJustification(p),
   'portal_app.api.academic.absence_justification.cancel_justification': (p) => ABSENCES.cancelJustification(p),
   'portal_app.api.academic.absence_justification.run_absence_requalification': (p) => ABSENCES.applyAbsenceDeadlines(p),
+  // ─── S1 — MANDAT-39 · lot 16 ───
+  'attendance_app.lanem_attendance.api.attendance_threshold_review.get_leave_threshold_reviews': (p) => ABSENCES.listThresholdReviews(p),
+  'attendance_app.lanem_attendance.api.attendance_threshold_review.decide_leave_threshold_review': (p) => ABSENCES.decideThresholdReview(p),
+  'attendance_app.lanem_attendance.api.attendance_threshold_review.create_leave_threshold_reviews': (p) => ABSENCES.computeThresholdReviews(p),
+  'attendance_app.lanem_attendance.api.attendance_summary.get_attendance_summary': (p) => ABSENCES.getAttendanceSummary(p),
   // AN-09 (M3) : fermeture de session — cœur Frappe, no-op en simulacre.
   logout: (p) => ({}),
   // ─── MANDAT-14 (L4-C) · lectures neuves ─────────────────────────────────
