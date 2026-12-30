@@ -51,7 +51,7 @@ const VIEWS = {
   DossiersView, AwaitingDeciderView,
   CouncilCandidatesView, CouncilSessionView, CouncilRecommendationsView, CouncilAbsenceView,
   DocumentsView, ClosureView, GraduationView, RolesView,
-  // S1 — MANDAT-39
+  // S1 — MANDAT-39 (la virgule sépare ce commentaire des noms, pour le lecteur de la carte),
   SallesView, DepartementsView,
 };
 
