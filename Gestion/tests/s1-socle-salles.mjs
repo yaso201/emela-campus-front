@@ -44,6 +44,16 @@ test('simulacre : la salle créée se relit, le nom pris est refusé', () => {
   assert.throws(() => M.createRoom({ room_name: 'salle d’essai', seating_capacity: 1 }), /déjà/);
 });
 
+test('le site : choisi, relu avec son nom, retiré à null', () => {
+  const lue = M.createRoom({ room_name: 'Salle à site', seating_capacity: 20, site: '12' });
+  assert.equal(lue.site_name, 'Site 2');
+  assert.deepEqual(M.listRooms({ __empty: true }).sites.map((s) => s.name), ['11', '12']); // le premier formulaire aussi
+  const values = modifications([{ key: 'site' }], lue, { });
+  assert.deepEqual(values, { site: null });
+  assert.equal(M.updateRoom({ name: lue.name, values }).site_name, null);
+  assert.match(src('views/administration/SallesView.vue'), /\(fermé\)/);
+});
+
 test('simulacre : le département créé porte le nom de son parent', () => {
   const lu = M.createDepartment({ department_name: 'Mathématiques', parent_department: 'Sciences et technologies - ULN', is_group: 0 });
   assert.equal(lu.parent_name, 'Sciences et technologies');

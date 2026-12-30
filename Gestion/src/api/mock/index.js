@@ -26,6 +26,7 @@ import * as K from './fixtures-charpente.js';
 import * as L from './fixtures-l4c.js';
 // MANDAT-16 (L4-E) : les reliquats.
 import * as R from './fixtures-l4e.js';
+import * as SOCLE from './socle.js'; // S1 — MANDAT-39
 
 
 const LATENCY = 260;
@@ -205,7 +206,29 @@ function s17Session(p = {}) {
 }
 const SA = 'portal_app.api.academic.service_allocation.';
 
+// S1 — MANDAT-39
+const SO = 'portal_app.api.academic.socle.';
+
 const HANDLERS = {
+  // ─── S1 — MANDAT-39 · le socle ───
+  [SO + 'list_rooms']: (p) => SOCLE.listRooms(p),
+  [SO + 'create_room']: (p) => SOCLE.createRoom(p),
+  [SO + 'update_room']: (p) => SOCLE.updateRoom(p),
+  [SO + 'list_departments']: (p) => SOCLE.listDepartments(p),
+  [SO + 'create_department']: (p) => SOCLE.createDepartment(p),
+  [SO + 'update_department']: (p) => SOCLE.updateDepartment(p),
+  [SO + 'list_staff_accounts']: (p) => SOCLE.listStaffAccounts(p),
+  [SO + 'get_staff_options']: (p) => SOCLE.getStaffOptions(p),
+  [SO + 'create_staff_account']: (p) => SOCLE.createStaffAccount(p),
+  [SO + 'apply_staff_profile']: (p) => SOCLE.applyStaffProfile(p),
+  [SO + 'resend_invitation']: (p) => SOCLE.resendInvitation(p),
+  [SO + 'set_staff_account_enabled']: (p) => SOCLE.setStaffAccountEnabled(p),
+  [SO + 'list_teachers']: (p) => SOCLE.listTeachers(p),
+  [SO + 'create_teacher']: (p) => SOCLE.createTeacher(p),
+  [SO + 'update_teacher']: (p) => SOCLE.updateTeacher(p),
+  [SO + 'set_teacher_active']: (p) => SOCLE.setTeacherActive(p),
+  [SO + 'resend_teacher_invitation']: (p) => SOCLE.resendTeacherInvitation(p),
+  // ─── fin S1 — MANDAT-39 ───
   // AN-09 (M3) : fermeture de session — cœur Frappe, no-op en simulacre.
   logout: (p) => ({}),
   // ─── MANDAT-14 (L4-C) · lectures neuves ─────────────────────────────────

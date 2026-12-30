@@ -11,7 +11,7 @@ const SO = 'portal_app.api.academic.socle.';
 /* ─── Salles [GA] ─────────────────────────────────────────────────────── */
 export const listRooms = () => call(SO + 'list_rooms', {});
 export const createRoom = (p) => call(SO + 'create_room', {
-  room_name: p.room_name, seating_capacity: p.seating_capacity, room_number: p.room_number ?? null,
+  room_name: p.room_name, seating_capacity: p.seating_capacity, room_number: p.room_number ?? null, site: p.site ?? null,
 });
 export const updateRoom = (p) => call(SO + 'update_room', { name: p.name, values: p.values });
 
