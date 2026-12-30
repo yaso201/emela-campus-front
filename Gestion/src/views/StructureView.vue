@@ -278,7 +278,7 @@ import BlockState from '../components/internal/BlockState.vue';
 import ModuleForm from './structure/ModuleForm.vue';
 import UeForm from './structure/UeForm.vue';
 import StructureTabs from './structure/StructureTabs.vue';
-import { constat, resynchroniser } from './structure/saisie.js';
+import { CAPACITES, constat, resynchroniser } from './structure/saisie.js';
 
 const { can } = useSession();
 const { params, term } = useAcademicContext();
@@ -663,7 +663,7 @@ const moduleFormKey = ref(0);
 // relecture du détail, part de celle-ci (la plus récente des deux), pas d'une version que le serveur a déjà dépassée.
 const versionsRendues = reactive({});
 const CHAMPS_MODULE = [{ key: 'label', label: 'Intitulé' }, { key: 'coefficient', label: 'Coefficient' },
-  { key: 'nature', label: 'Nature' }];
+  { key: 'nature', label: 'Nature' }, ...CAPACITES.map((key) => ({ key, label: 'Capacité ' + key.slice(-2).toUpperCase() }))];
 const versionLaPlusRecente = (m) => [m.modified, versionsRendues[m.id]].filter(Boolean).sort().pop();
 function openCatalogue() { catalogueOpen.value = true; catalogueRes.load({ ue: selectedUeId.value }); }
 /**
@@ -723,6 +723,7 @@ async function submitModule(values) {
       const lu = detailState.value === 'ready' ? modules.value.find((x) => x.id === nom) : null;
       const c = constat('Module ' + nom, CHAMPS_MODULE, {
         label: values.course_name.trim(), coefficient: values.custom_coefficient, nature: values.custom_module_nature,
+        ...Object.fromEntries(CAPACITES.filter((c) => (values[c] ?? null) !== (m?.[c] ?? null)).map((c) => [c, values[c]])),
       }, lu || await getModuleForm(nom).catch(() => null));
       if (c.ok) done.value = c.texte; else ecart.value = c.texte;
     });
