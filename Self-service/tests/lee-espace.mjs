@@ -1,7 +1,7 @@
 // tests/lee-espace.mjs — l'espace (MANDAT-34, lot C).
 //
-// - D-ESPACE-ONBOARDING-SUPPORT-01 : l'accueil nomme l'entrée d'aide comme le menu la nomme — « Support » dans le menu
-//   latéral, « Aide » dans la barre basse du téléphone (`navItems.js`) —, et ne parle plus d'un « bouton ».
+// - D-ESPACE-ONBOARDING-SUPPORT-01 : l'accueil nomme l'entrée d'aide comme le menu la nomme — « Aide » au menu
+//   latéral et dans la barre basse du téléphone (`navItems.js`) —, et ne parle plus d'un « bouton ».
 // - D-ESPACE-LIEN-DESK-DESKTOP-01 : le lien « Espace gestion » est dans le menu de bureau comme dans la surimpression :
 //   la même condition (`profile.canAccessDesk`), la même adresse, le même nouvel onglet ; les deux le disent.
 //
@@ -48,16 +48,14 @@ function descriptions() {
 test('D-ESPACE-ONBOARDING-SUPPORT-01 : l’accueil nomme l’entrée d’aide comme le menu, sans « bouton »', () => {
   const lateral = SIDE_NAV_ITEMS.find((i) => i.to === '/support');
   const basse = BOTTOM_NAV_ITEMS.find((i) => i.to === '/support');
-  assert.deepEqual([lateral?.label, basse?.label], ['Support', 'Aide'], 'les libellés du menu ont changé');
+  // S1 — MANDAT-39 (D-ESPACE-ENTREE-SUPPORT-AIDE-01, E-39-7) : un seul mot, « Aide », aux deux endroits.
+  assert.deepEqual([lateral?.label, basse?.label], ['Aide', 'Aide'], 'la même entrée porte deux noms');
   const aide = descriptions().find((d) => /question/i.test(d));
   assert.ok(aide, 'l’étape d’aide manque');
-  assert.ok(aide.includes(`« ${lateral.label} » dans le menu`), aide);
-  assert.ok(aide.includes(`« ${basse.label} » sur téléphone`), aide);
-  assert.doesNotMatch(aide, /bouton|"/, 'l’accueil parle encore d’un bouton, ou de guillemets droits');
+  assert.doesNotMatch(aide, /bouton|"|Support/, 'l’accueil parle encore d’un bouton, de « Support », ou de guillemets droits');
   // l'espace fine insécable avant « ? » (U+202F), comme les phrases de l'espace (audit de conception)
-  assert.ok(aide.startsWith('Une question ?'), aide);
-  assert.equal(aide, 'Une question ? Ouvrez « Support » dans le menu, ou « Aide » sur '
-    + 'téléphone, pour contacter nos équipes. Nous sommes là pour vous aider.');
+  assert.equal(aide, 'Une question ? Ouvrez « Aide » dans le menu pour contacter nos équipes. '
+    + 'Nous sommes là pour vous aider.');
 });
 
 // ── Le lien « Espace gestion » ───────────────────────────────────────────────────────────────────────────────────
