@@ -7,11 +7,17 @@
     <StateBanner v-if="actError" variant="error" lead="Rien n’a été enregistré." :text="actError" />
 
     <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[368px_1fr]">
+      <div>
+      <label for="moyennes-recherche" class="text-body-sm font-semibold text-ln-gray-900">Module ou groupe</label>
+      <input id="moyennes-recherche" v-model="texte" type="search" autocomplete="off" :disabled="busy"
+             class="mb-1 mt-1 h-9 w-full rounded-sm-ln border border-ln-gray-300 px-3 text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600" @input="programmer" />
+      <p class="mb-2 text-caption text-ln-gray-600" role="status">{{ liste.data.value?.truncated ? 'Les ' + file.length + ' plus récents seulement : cherchez un module ou un groupe pour voir les autres.' : '' }}</p>
       <WorkQueue title="Modules aux notes intégrées" :items="file" :selected-id="choisi"
                  :total="file.length" :state="liste.state.value === 'denied' ? 'loading' : liste.state.value"
-                 :state-title="liste.state.value === 'error' ? 'Les modules ne se lisent pas' : 'Aucun module à valider'"
+                 :state-title="liste.state.value === 'error' ? 'Les modules ne se lisent pas' : texte.trim() ? 'Aucun module ne porte ce nom' : 'Aucun module à valider'"
                  :state-message="liste.state.value === 'error' ? erreurDe(liste) : 'Une moyenne se propose dès qu’une première composante est intégrée, à l’onglet du contrôle.'"
                  @select="choisi = $event" @retry="relireListe" />
+      </div>
 
       <section v-if="module && lu" :aria-label="'Moyennes de ' + lu.course_name">
         <div class="mb-3">
@@ -104,7 +110,7 @@
  * dès que la moyenne s'écarte de la proposition ou que celle-ci est incomplète. Le lot part entier ou pas du tout : le
  * serveur annule tout au premier refus. La validation vise le module LU (`detail.dataParams`), jamais la sélection vivante.
  */
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { WorkQueue, StateBanner, StatusPill, headTh, bodyTd } from '../../components/index.js';
 import BlockState from '../../components/internal/BlockState.vue';
 import { useResource, memeContexte } from '../../composables/useResource.js';
@@ -128,7 +134,8 @@ const choisi = ref(null);
 const modules = computed(() => liste.data.value?.items || []);
 const module = computed(() => modules.value.find((m) => cle(m) === choisi.value) || null);
 const cible = computed(() => (module.value ? { course: module.value.course, student_group: module.value.student_group } : {}));
-const lu = computed(() => (memeContexte(detail.dataParams.value, cible.value) ? detail.data.value : null));
+// Une relecture en échec garde la donnée d'avant (`useResource`) : elle ne se montre pas, l'erreur se dit.
+const lu = computed(() => (detail.state.value === 'ready' && memeContexte(detail.dataParams.value, cible.value) ? detail.data.value : null));
 
 const file = computed(() => modules.value.map((m) => ({
   id: cle(m), title: (m.module_code || m.course) + ' — ' + m.course_name,
@@ -164,7 +171,12 @@ const reste = ref('');
 const actError = ref('');
 function taire() { fait.value = ''; reste.value = ''; actError.value = ''; }
 
-const relireListe = () => (params.value.academic_year ? liste.load({ academic_year: params.value.academic_year }) : undefined);
+const texte = ref('');
+let minuteur = null;
+const relireListe = () => (params.value.academic_year
+  ? liste.load({ academic_year: params.value.academic_year, query: texte.value.trim() }) : undefined);
+function programmer() { clearTimeout(minuteur); minuteur = setTimeout(relireListe, 250); }
+onBeforeUnmount(() => clearTimeout(minuteur));
 const relireDetail = () => (module.value ? detail.load({ ...cible.value }) : undefined);
 
 async function valider() {
@@ -184,6 +196,6 @@ async function valider() {
 }
 
 onMounted(relireListe);
-watch(() => params.value.academic_year, () => { choisi.value = null; taire(); relireListe(); });
+watch(() => params.value.academic_year, () => { choisi.value = null; texte.value = ''; taire(); relireListe(); });
 watch(choisi, () => { taire(); relireDetail(); });
 </script>

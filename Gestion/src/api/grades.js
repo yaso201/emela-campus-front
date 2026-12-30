@@ -143,7 +143,7 @@ export const validateModuleAverage = (p) => call(MG + 'validate_module_average',
  * `control:grades`. Le moteur propose, une personne valide : ces lectures n'écrivent rien.
  */
 const S1 = 'portal_app.api.academic.s1_evaluations.';
-export const listModuleAverages = (p) => call(S1 + 'list_module_averages', { academic_year: p && p.academic_year });
+export const listModuleAverages = (p) => call(S1 + 'list_module_averages', { academic_year: p && p.academic_year, query: (p && p.query) || null });
 export const getModuleAverages = (p) => call(S1 + 'get_module_averages', { course: p.course, student_group: p.student_group });
 
 /**

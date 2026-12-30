@@ -146,11 +146,11 @@
             Ajouter un candidat maintenant ne le prévient pas, en retirer un ne le décommande pas :
             dites-le-lui.
           </p>
-          <!-- S1 — MANDAT-39 : une séance publiée puis changée n'est pas un brouillon ; elle quitte le portail (`planning_hooks`). -->
+          <!-- S1 — MANDAT-39 : une séance publiée puis changée n'est pas un brouillon : elle reste au portail, dans son état neuf (`planning_hooks`). -->
           <p v-else-if="exam.custom_planning_status === 'Modifié'"
              class="border-t border-ln-gray-200 bg-ln-warning-bg px-4 py-3 text-caption leading-relaxed text-[var(--ln-warning-ink)]">
             <b class="font-semibold">Séance modifiée depuis sa publication.</b>
-            Les étudiants de son groupe avaient été prévenus ; ils ne la revoient qu'une fois republiée au planning.
+            Les étudiants de son groupe voient déjà la séance modifiée dans leur emploi du temps, sans avoir été prévenus du changement.
           </p>
           <!-- VIGILANCE F3-FORMES : deux FAITS distincts, deux affichages —
                une épreuve SANS séance liée n'est pas « non publiée » : son
@@ -369,7 +369,8 @@ const exams = computed(() => listRes.data.value || []);
 // Avant, l'en-tête et « Peupler… » suivaient la dernière donnée lue (jamais vidée), les actes `selectedId` : pendant la
 // lecture d'une autre épreuve, « Peupler » ajoutait des candidats à la nouvelle sous l'en-tête et la phrase de
 // l'ancienne (« personne ne sera prévenu », alors que, publiée, chaque ajout convoque).
-const exam = computed(() => (memeContexte(examRes.dataParams.value, { name: selectedId.value })
+// S1 — MANDAT-39 : une relecture en échec garde la donnée d'avant ; `examLue` dit l'échec, l'ancienne épreuve ne se montre pas.
+const exam = computed(() => (examRes.state.value !== 'error' && memeContexte(examRes.dataParams.value, { name: selectedId.value })
   ? epreuveComplete(examRes.data.value, exams.value.find((e) => e.name === selectedId.value)) : null));
 const examLue = computed(() => {
   if (examRes.state.value === 'error') return 'L’épreuve n’a pas pu être lue : ' + (examRes.error.value?.message || 'réessayez.');
@@ -533,7 +534,10 @@ const formError = ref('');
 const fait = ref(null);
 
 async function lireChoix(program) {
-  if (!choix.value[program]) choix.value = { ...choix.value, [program]: await listExamOptions({ program }) };
+  if (!choix.value[program]) {
+    const lus = await listExamOptions({ program });
+    choix.value = { ...choix.value, [program]: lus };   // après l'attente : une autre filière a pu être lue entre-temps
+  }
   return choix.value[program];
 }
 function annonces() { fait.value = null; formError.value = ''; actError.value = ''; pending.value = ''; sansEffet.value = ''; created.value = ''; }
@@ -563,7 +567,7 @@ async function inscrire(etudiants) {
       return out;
     }, async (out) => {
       await relireTout();
-      if (exam.value?.name !== examen) return;
+      if (selectedId.value !== examen) return;
       const { fait: ajoutes, reste } = phraseInscription(out, (s) => noms.get(s) || s);
       if (ajoutes) fait.value = { lead: 'Inscription faite.', text: ajoutes + (published.value ? ' Prévenez-les : la séance est déjà publiée.' : '') };
       sansEffet.value = reste;
@@ -583,8 +587,8 @@ async function modifierCalendrier(saisie) {
     }, async () => {
       await relireTout();
       const lue = exam.value;
-      if (lue?.name === e.name) {
-        fait.value = { lead: 'Épreuve modifiée.', text: horaire(lue) + (lue.room ? ', ' + nomSalle(lue.room, choixDe(lue)) : ', sans salle')
+      if (selectedId.value === e.name) {
+        fait.value = { lead: 'Épreuve modifiée.', text: !lue ? 'Elle n’a pas pu être relue.' : horaire(lue) + (lue.room ? ', ' + nomSalle(lue.room, choixDe(lue)) : ', sans salle')
           + (lue.has_linked_schedule ? '. La séance du planning, elle, n’a pas bougé.' : '.') };
       }
     });

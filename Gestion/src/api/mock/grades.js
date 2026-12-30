@@ -22,7 +22,8 @@ const trouver = (p) => MODULES.find((m) => m.course === p.course && m.student_gr
 
 export function listModuleAverages(p) {
   if (p.__empty) return { items: [], truncated: false };
-  return { truncated: false, items: MODULES.map(({ rows, ...m }) => ({ ...m, academic_year: '2026-2027', student_count: rows.length, validated_count: rows.filter((r) => r.current).length })) };
+  const q = String(p.query || '').trim().toLowerCase();
+  return { truncated: false, items: MODULES.filter((m) => (m.course_name + ' ' + m.module_code + ' ' + m.student_group).toLowerCase().includes(q)).map(({ rows, ...m }) => ({ ...m, academic_year: '2026-2027', student_count: rows.length, validated_count: rows.filter((r) => r.current).length })) };
 }
 export function getModuleAverages(p) {
   const m = trouver(p);
