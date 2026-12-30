@@ -81,6 +81,9 @@ export const PERMISSIONS = [
   // et personnel) — le personnel de gestion (garde PEOPLE_SEARCH_ROLES), un RF
   // dans la portée de sa filière.
   'read:people',
+
+  // S1 — MANDAT-39 (lot 13) : lire les séances de présence et y désigner un remplaçant (garde REPLACEMENT_ROLES).
+  'assign:replacement',
 ];
 
 /** Pour une recherche en temps constant, dans l'audit comme à l'exécution. */

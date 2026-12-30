@@ -1,4 +1,22 @@
 {
+ "attendance_app.lanem_attendance.api.attendance_replacement.assign_replacement_teacher": [
+  "attendance_session",
+  "replacement_instructor",
+  "reason"
+ ],
+ "attendance_app.lanem_attendance.api.teacher_pin.change_pin": [
+  "old_pin",
+  "pin",
+  "pin_confirmation"
+ ],
+ "attendance_app.lanem_attendance.api.teacher_pin.create_pin": [
+  "pin",
+  "pin_confirmation"
+ ],
+ "attendance_app.lanem_attendance.api.teacher_pin.get_pin_status": [],
+ "attendance_app.lanem_attendance.api.teacher_pin.reset_pin": [
+  "teacher"
+ ],
  "portal_app.api.academic.abandonment.create_abandonment_finding": [
   "student_id",
   "academic_term",
@@ -860,7 +878,14 @@
  ],
  "portal_app.api.academic.socle.get_school": [],
  "portal_app.api.academic.socle.get_staff_options": [],
+ "portal_app.api.academic.socle.list_attendance_sessions": [
+  "date_from",
+  "date_to"
+ ],
  "portal_app.api.academic.socle.list_departments": [],
+ "portal_app.api.academic.socle.list_replacement_candidates": [
+  "attendance_session"
+ ],
  "portal_app.api.academic.socle.list_rooms": [],
  "portal_app.api.academic.socle.list_staff_accounts": [],
  "portal_app.api.academic.socle.list_teachers": [],

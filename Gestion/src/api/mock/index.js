@@ -240,7 +240,12 @@ const HANDLERS = {
   [SO + 'get_school']: (p) => SOCLE.getSchool(p),
   [SO + 'update_school']: (p) => SOCLE.updateSchool(p),
   [SO + 'create_school']: (p) => SOCLE.createSchool(p),
+  [SO + 'list_attendance_sessions']: (p) => SOCLE.listAttendanceSessions(p),
+  [SO + 'list_replacement_candidates']: (p) => SOCLE.listReplacementCandidates(p),
   // ─── fin S1 — MANDAT-39 ───
+  // ─── S1 — MANDAT-39 · lot 13 ───
+  'attendance_app.lanem_attendance.api.teacher_pin.reset_pin': (p) => SOCLE.resetTeacherPin(p),
+  'attendance_app.lanem_attendance.api.attendance_replacement.assign_replacement_teacher': (p) => SOCLE.assignReplacementTeacher(p),
   // AN-09 (M3) : fermeture de session — cœur Frappe, no-op en simulacre.
   logout: (p) => ({}),
   // ─── MANDAT-14 (L4-C) · lectures neuves ─────────────────────────────────

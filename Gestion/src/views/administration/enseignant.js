@@ -45,6 +45,26 @@ export function etatDuCompte(e) {
   return e.is_active && !e.ever_connected ? 'jamais connecté' : '';
 }
 
+/** S1 — MANDAT-39, lot 13 : le PIN qui signe ses corrections de présence. L'écran en montre l'état, jamais la valeur. */
+export function etatDuPin(e) {
+  return e.is_active && e.user && e.pin_label ? 'PIN ' + e.pin_label : '';
+}
+
+/** « PIN oublié » : pour un PIN posé, d'un enseignant qui a un compte. Jamais posé ou déjà à redéfinir, il n'y a rien à
+ *  réinitialiser ; désactivé, le serveur refuse (Q-36-3 : la désactivation se lève sur la fiche du PIN). */
+export function pinReinitialisable(e) {
+  return !!(e.is_active && e.user && e.pin_status === 'Active');
+}
+
+export function textePin(e) {
+  return 'Son PIN actuel cesse de valoir tout de suite. ' + e.instructor_name
+    + ' en choisit un nouveau dans son espace, « Mon compte », « Mon code PIN ». D’ici là, ses corrections de présence sont bloquées.';
+}
+
+export function phrasePin(e) {
+  return 'Le PIN de ' + e.instructor_name + ' est réinitialisé. Prévenez l’enseignant : il en choisit un nouveau dans son espace, « Mon compte », « Mon code PIN ».';
+}
+
 export function phraseEnseignant(e) {
   const qui = e.instructor_name + (e.email ? ' (' + e.email + ')' : '') + ', ' + String(e.instructor_type || '').toLowerCase()
     + (e.department_name ? ', département ' + e.department_name : '') + '.';

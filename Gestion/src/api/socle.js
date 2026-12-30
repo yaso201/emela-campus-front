@@ -7,6 +7,8 @@
 import { call } from './client.js';
 
 const SO = 'portal_app.api.academic.socle.';
+const PIN = 'attendance_app.lanem_attendance.api.teacher_pin.';
+const REMPLACANT = 'attendance_app.lanem_attendance.api.attendance_replacement.';
 
 /* ─── Salles [GA] ─────────────────────────────────────────────────────── */
 export const listRooms = () => call(SO + 'list_rooms', {});
@@ -49,8 +51,17 @@ export const attachTeacher = (p) => call(SO + 'attach_teacher', {
 export const updateTeacher = (p) => call(SO + 'update_teacher', { name: p.name, values: p.values });
 export const setTeacherActive = (p) => call(SO + 'set_teacher_active', { name: p.name, active: p.active });
 export const resendTeacherInvitation = (name) => call(SO + 'resend_teacher_invitation', { name });
+/* Le PIN d'un enseignant [GA, EM] : réinitialiser, jamais lire ni choisir. */
+export const resetTeacherPin = (teacher) => call(PIN + 'reset_pin', { teacher });
 
 /* ─── Établissement [GA] ──────────────────────────────────────────────── */
 export const getSchool = () => call(SO + 'get_school', {});
 export const updateSchool = (values) => call(SO + 'update_school', { values });
 export const createSchool = (p) => call(SO + 'create_school', { company_name: p.company_name, abbr: p.abbr });
+
+/* ─── Séances de présence [EM, assistante de scolarité, PM dans sa portée] — la séance où se fait l'appel ─── */
+export const listAttendanceSessions = (p) => call(SO + 'list_attendance_sessions', { date_from: p.date_from, date_to: p.date_to });
+export const listReplacementCandidates = (attendance_session) => call(SO + 'list_replacement_candidates', { attendance_session });
+export const assignReplacementTeacher = (p) => call(REMPLACANT + 'assign_replacement_teacher', {
+  attendance_session: p.session, replacement_instructor: p.instructor, reason: p.reason ?? null,
+});
