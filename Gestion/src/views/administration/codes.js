@@ -33,7 +33,4 @@ export function issue(rendus) {
   if (!de('OK')) return { ok: false, text: 'Aucune source n’est reliée : rien n’a été comparé.' };
   return { ok: true, text: de('OK') === rendus.length ? 'Les codes sont les mêmes partout.' : 'Les codes sont les mêmes pour la source reliée ; l’autre n’est pas comparée.' };
 }
-export function momentLu(v) {
-  const d = new Date(String(v || '').replace(' ', 'T').slice(0, 19));
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + ' à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-}
+export { momentLu } from './portee.js';
