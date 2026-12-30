@@ -29,6 +29,8 @@
     <Confirmation v-if="aFermer" :title="'Désactiver ' + aFermer.instructor_name + ' ?'"
                   :text="texteFermeture(aFermer)"
                   confirm-label="Désactiver l’enseignant" :busy="busy" :error="formError" @cancel="aFermer = null" @confirm="basculer(aFermer)" />
+    <Confirmation v-if="pinDe" :title="'Réinitialiser le PIN de ' + pinDe.instructor_name + ' ?'" :text="textePin(pinDe)"
+                  confirm-label="Réinitialiser le PIN" :busy="busy" :error="formError" @cancel="pinDe = null" @confirm="reinitialiserPin" />
 
     <DenseTable :state="state === 'denied' ? 'loading' : state" :row-height="56" state-title="Aucun enseignant"
                 state-message="Le planning et la répartition ne proposent que les enseignants créés ici."
@@ -52,11 +54,13 @@
           <td :class="bodyTd" class="!h-14 !text-left">{{ e.department_name || '—' }}</td>
           <td :class="bodyTd" class="!h-14 !text-left">
             <StatusPill :status="e.is_active ? 'valide' : 'echue'" :label="e.is_active ? 'Actif' : 'Inactif'" />
-            <span v-if="etatDuCompte(e)" class="block text-caption text-ln-gray-500">{{ etatDuCompte(e) }}</span>
+            <span v-if="etatDuCompte(e) || etatDuPin(e)" class="block text-caption text-ln-gray-500">{{ [etatDuCompte(e), etatDuPin(e)].filter(Boolean).join(' · ') }}</span>
           </td>
           <td v-if="can('write:charpente')" :class="bodyTd" class="!h-14 !text-right">
             <button v-if="e.is_active && e.user && !e.ever_connected" type="button" class="ln-btn-secondary mr-2" :disabled="busy"
                     :aria-label="'Réinviter ' + e.instructor_name" @click="inviter(e)">Réinviter</button>
+            <button v-if="pinReinitialisable(e)" type="button" class="ln-btn-secondary mr-2" :disabled="busy"
+                    :aria-label="'PIN oublié… de ' + e.instructor_name" @click="demanderPin(e)">PIN oublié…</button>
             <button type="button" class="ln-btn-secondary mr-2" :disabled="busy" :aria-label="'Modifier ' + e.instructor_name" @click="open('edit', e)">Modifier…</button>
             <button type="button" class="ln-btn-secondary" :disabled="busy"
                     :aria-label="(e.is_active ? 'Désactiver ' : 'Réactiver ') + e.instructor_name"
@@ -77,11 +81,11 @@ import Confirmation from './Confirmation.vue';
 import RattacherEnseignant from './RattacherEnseignant.vue';
 import SocleTabs from './SocleTabs.vue';
 import { modifications } from './modifications.js';
-import { champsEnseignant, etatDuCompte, phraseEnseignant, phraseFermeture, texteFermeture } from './enseignant.js';
+import { champsEnseignant, etatDuCompte, etatDuPin, phraseEnseignant, phraseFermeture, phrasePin, pinReinitialisable, texteFermeture, textePin } from './enseignant.js';
 import { useSession } from '../../composables/useSession.js';
 import { useResource } from '../../composables/useResource.js';
 import { useActe } from '../../composables/useActe.js';
-import { listTeachers, createTeacher, attachTeacher, updateTeacher, setTeacherActive, resendTeacherInvitation } from '../../api/socle.js';
+import { listTeachers, createTeacher, attachTeacher, updateTeacher, setTeacherActive, resendTeacherInvitation, resetTeacherPin } from '../../api/socle.js';
 
 const { can } = useSession();
 const { state, data, load } = useResource(listTeachers);
@@ -89,6 +93,7 @@ const { busy, jouer } = useActe();
 const form = ref('');
 const editing = ref(null);
 const aFermer = ref(null);
+const pinDe = ref(null);
 const formError = ref('');
 const actError = ref('');
 const done = ref('');
@@ -135,6 +140,18 @@ async function rattacher(saisie) {
 async function inviter(e) {
   effacer();
   try { await jouer(async () => dire(phraseEnseignant(await resendTeacherInvitation(e.name))), relire); } catch (err) { actError.value = err.message || 'Refusé.'; }
+}
+function demanderPin(e) { effacer(); pinDe.value = e; }
+async function reinitialiserPin() {
+  formError.value = '';
+  const e = pinDe.value;
+  try {
+    await jouer(async () => {
+      await resetTeacherPin(e.name);
+      pinDe.value = null;
+      dire(phrasePin(e));
+    }, relire);
+  } catch (err) { formError.value = err.message || 'Refusé.'; }
 }
 function demander(e) { effacer(); aFermer.value = e; }
 async function basculer(e) {

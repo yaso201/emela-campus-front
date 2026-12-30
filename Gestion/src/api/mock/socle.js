@@ -78,9 +78,10 @@ export const setStaffAccountEnabled = (p) => ({ ...Object.assign(leCompte(p.user
 const ens = (first_name, last_name, email, instructor_type, department, reste = {}) => ({
   name: first_name + ' ' + last_name, instructor_name: first_name + ' ' + last_name, first_name, last_name, gender: 'Autre', email,
   date_of_birth: '1980-01-15', date_of_joining: '2024-09-01', instructor_type, department, is_active: 1, person: 'PERS-0000' + suite,
-  employee: 'HR-EMP-' + suite++, user: email, account_enabled: 1, account_kept: false, ever_connected: true, complete: true, ...reste });
+  employee: 'HR-EMP-' + suite++, user: email, account_enabled: 1, account_kept: false, ever_connected: true, complete: true,
+  pin_status: null, pin_label: 'non posé', ...reste });
 const ENSEIGNANTS = [
-  ens('Sena', 'Exemple', 'sena.exemple@example.com', 'Permanent', 'Informatique - ULN'),
+  ens('Sena', 'Exemple', 'sena.exemple@example.com', 'Permanent', 'Informatique - ULN', { pin_status: 'Active', pin_label: 'actif' }),
   ens('Yao', 'Modèle', 'yao.modele@example.com', 'Vacataire', null, { ever_connected: false }),
   ens('Efua', 'Fictive', 'efua.fictive@example.com', 'Permanent', 'Langues - ULN', { is_active: 0, account_enabled: 0 }),
 ];
@@ -126,9 +127,49 @@ export function updateTeacher(p) {
 }
 export const setTeacherActive = (p) => ({ ...nomDuDepartement(Object.assign(lEnseignant(p.name), { is_active: p.active }, lEnseignant(p.name).account_kept ? {} : { account_enabled: p.active })), upcoming_sessions: p.active ? 0 : 2 });
 export const resendTeacherInvitation = (p) => ({ ...nomDuDepartement(lEnseignant(p.name)), invited: true });
+// `teacher_pin.reset_pin` : le PIN ne vaut plus, l'enseignant en choisit un autre.
+export function resetTeacherPin(p) {
+  const e = lEnseignant(p.teacher);
+  if (e.pin_status === 'Disabled') refus('Ce PIN est désactivé, et une réinitialisation ne le rallume pas.');
+  Object.assign(e, { pin_status: 'Reset Required', pin_label: 'à redéfinir' });
+  return { status: 'reset_required', teacher: e.name };
+}
 
 let ecole = { name: ETABLISSEMENT, company_name: ETABLISSEMENT, abbr: 'ULN', country: 'Benin', default_currency: 'XOF', phone_no: '+229 01 00 00 00 00',
   email: 'contact@example.com', website: null, tax_id: null, registration_details: null, date_of_establishment: null };
 export const getSchool = (p) => (p.__empty ? { school: null, can_create: true, several: false } : { school: { ...ecole }, can_create: false, several: false });
 export const updateSchool = (p) => { ecole = { ...ecole, ...p.values }; return { ...ecole }; };
 export const createSchool = (p) => { ecole = { ...ecole, name: p.company_name, company_name: p.company_name, abbr: p.abbr.toUpperCase() }; return { ...ecole }; };
+
+// Les séances de présence : datées du jour, pour que l'écran s'ouvre sur quelque chose. Un remplacement se relit.
+const dansJours = (n) => { const d = new Date(); return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate() + n)).toISOString().slice(0, 10); };
+const seance = (n, jour, start, end, course_name, instructor, status, reste = {}) => ({
+  name: 'SEA-000' + n, session_id: 'SEA-000' + n, course: 'MOD-0' + n, course_name, course_schedule: null, student_group: 'L1 Informatique A',
+  session_date: dansJours(jour), start, end, room: 'B-204', status, instructor, replacement: null, replacement_reason: null, replacement_by: null, replacement_at: null, ...reste });
+const SEANCES = [
+  seance(1, 0, '08:00', '10:00', 'Algorithmique', 'Sena Exemple', 'Open'),
+  seance(2, 1, '10:00', '12:00', 'Bases de données', 'Yao Modèle', 'Planned'),
+  seance(3, 1, '10:30', '12:30', 'Anglais', 'Sena Exemple', 'Planned', { student_group: 'L1 Informatique B' }),
+  seance(4, 0, '13:00', '15:00', 'Réseaux', 'Yao Modèle', 'Closed'),
+];
+const seanceLue = (s) => ({ ...s, instructor_name: s.instructor, replacement_name: s.replacement, replaceable: ['Planned', 'Open'].includes(s.status) });
+const laSeance = (name) => SEANCES.find((s) => s.name === name) || refus('Séance de présence introuvable.');
+export function listAttendanceSessions(p) {
+  if (p.date_to < p.date_from) refus('La date de fin précède la date de début.');
+  const vues = SEANCES.filter((s) => s.session_date >= p.date_from && s.session_date <= p.date_to)
+    .sort((a, b) => (a.session_date + a.start).localeCompare(b.session_date + b.start));
+  return liste(p, vues.map(seanceLue), { date_from: p.date_from, date_to: p.date_to, truncated: false });
+}
+export function listReplacementCandidates(p) {
+  const s = laSeance(p.attendance_session);
+  const pris = new Set(SEANCES.filter((x) => x !== s && x.session_date === s.session_date && x.start < s.end && x.end > s.start).map((x) => x.replacement || x.instructor));
+  return { session: seanceLue(s), items: ENSEIGNANTS.filter((e) => e.is_active && e.name !== s.instructor)
+    .map((e) => ({ name: e.name, instructor_name: e.instructor_name, instructor_type: e.instructor_type, busy: pris.has(e.name) })) };
+}
+export function assignReplacementTeacher(p) {
+  const s = laSeance(p.attendance_session);
+  if (!seanceLue(s).replaceable) refus('Un remplaçant ne se désigne que sur une séance prévue ou ouverte.');
+  if (p.replacement_instructor === s.instructor) refus('Le remplaçant est déjà le titulaire de cette séance.');
+  Object.assign(s, { replacement: p.replacement_instructor, replacement_reason: p.reason || null });
+  return { ok: true, attendance_session: s.name, replacement_instructor: s.replacement, session_version: 2, event_id: 'teacher-replacement-essai' };
+}

@@ -71,6 +71,7 @@ export const NAV = [
       { key: 'socle-departements', label: 'Départements', path: '/administration/departements', icon: IconCog, view: 'DepartementsView', need: 'write:charpente', grappe: 11, hidden: true, hint: 'Départements : création, rattachement, activité.' },
       { key: 'socle-enseignants', label: 'Enseignants', path: '/administration/enseignants', icon: IconCog, view: 'EnseignantsView', need: 'write:charpente', grappe: 11, hidden: true, hint: 'Enseignants : création, modification, désactivation.' },
       { key: 'socle-etablissement', label: 'Fiche de l’établissement', path: '/administration/etablissement', icon: IconCog, view: 'EtablissementView', need: 'write:charpente', grappe: 11, hidden: true, hint: 'Établissement : coordonnées et références administratives.' },
+      { key: 'presences', label: 'Présences', path: '/presences/seances', icon: IconCalendar, view: 'SeancesPresenceView', need: 'assign:replacement', grappe: 5, hint: 'Séances de présence : l’appel, et le remplaçant d’un absent.' },
       // fin S1 — MANDAT-39
     ],
   },

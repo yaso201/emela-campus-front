@@ -122,7 +122,15 @@ const {
 const coquillePrete = computed(() => coquilleReglee({
   sessionPrete: sessionReady.value, sessionEchec: !!sessionFailure.value,
   contextePret: ctxReady.value, contexteEchec: !!ctxFailure.value, contexteRefuse: ctxDenied.value,
-}));
+}) && !detour.value);
+/** S1 — MANDAT-39 : la file « À traiter » n'est servie qu'au personnel de gestion et à l'administration des accès. L'assistante de
+ *  scolarité, qui n'a que les présences, arrive sur son écran, et la barre ne lui propose pas une file que le serveur refuse. */
+const FILE = '/a-traiter';
+const litLaFile = computed(() => can('read:structure') || can('grant_role'));
+const accueil = computed(() => (litLaFile.value ? FILE
+  : NAV.flatMap((g) => g.items).find((i) => !i.hidden && i.need && can(i.need))?.path || FILE));
+const detour = computed(() => sessionReady.value && route.path === FILE && accueil.value !== FILE);
+watch(detour, (oui) => { if (oui) router.replace(accueil.value); }, { immediate: true });
 /** MANDAT-33 : la session n'a pas pu s'ouvrir, et ce n'est pas un refus (qui se dit par `AccessDenied`). */
 const sessionEnEchec = computed(() => !sessionReady.value && !!sessionFailure.value && !denial.value);
 const phraseSession = computed(() => sessionFailurePhrase(sessionFailure.value));
@@ -207,6 +215,7 @@ const navGroups = computed(() =>
     items: group.items
       .filter((item) => !item.hidden)                     // déclarée pour le routeur, pas pour la barre
       .filter((item) => !item.need || can(item.need))     // règle 3 : non rendu, jamais grisé
+      .filter((item) => item.path !== FILE || litLaFile.value || accueil.value === FILE)
       .map((item) => ({
         ...item,
         count: item.countKey ? counts.value[item.countKey] || 0 : counts.value.by_domain?.[item.key] || 0,
@@ -218,7 +227,7 @@ const bottomItems = computed(() =>
   navGroups.value.flatMap((g) => g.items).filter((i) => BOTTOM_KEYS.includes(i.key)));
 
 function go(key) {
-  if (key === 'home') return router.push('/a-traiter');
+  if (key === 'home') return router.push(accueil.value);
   if (key === 'notifications') return;
   const target = NAV.flatMap((g) => g.items).find((i) => i.key === key);
   if (target) router.push(target.path);
