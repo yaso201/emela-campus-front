@@ -39,19 +39,19 @@
       </template>
       <template #body>
         <tr v-for="e in items" :key="e.name">
-          <td :class="bodyTd" class="!text-left">
+          <td :class="bodyTd" class="!h-14 !text-left">
             <b class="font-semibold text-ln-gray-900">{{ e.instructor_name }}</b>
             <span class="block text-caption text-ln-gray-500">{{ e.email || 'sans adresse' }}</span>
           </td>
-          <td :class="bodyTd" class="!text-left">{{ e.instructor_type || '—' }}</td>
-          <td :class="bodyTd" class="!text-left">{{ e.department_name || '—' }}</td>
-          <td :class="bodyTd" class="!text-left">
+          <td :class="bodyTd" class="!h-14 !text-left">{{ e.instructor_type || '—' }}</td>
+          <td :class="bodyTd" class="!h-14 !text-left">{{ e.department_name || '—' }}</td>
+          <td :class="bodyTd" class="!h-14 !text-left">
             <StatusPill :status="e.is_active ? 'valide' : 'echue'" :label="e.is_active ? 'Actif' : 'Inactif'" />
             <span v-if="etatDuCompte(e)" class="block text-caption text-ln-gray-500">{{ etatDuCompte(e) }}</span>
           </td>
-          <td v-if="can('write:charpente')" :class="bodyTd" class="!text-right">
+          <td v-if="can('write:charpente')" :class="bodyTd" class="!h-14 !text-right">
             <button v-if="e.is_active && e.user && !e.ever_connected" type="button" class="ln-btn-secondary mr-2" :disabled="busy"
-                    :aria-label="'Renvoyer l’invitation à ' + e.instructor_name" @click="inviter(e)">Renvoyer l’invitation</button>
+                    :aria-label="'Réinviter ' + e.instructor_name" @click="inviter(e)">Réinviter</button>
             <button type="button" class="ln-btn-secondary mr-2" :disabled="busy" :aria-label="'Modifier ' + e.instructor_name" @click="open('edit', e)">Modifier…</button>
             <button type="button" class="ln-btn-secondary" :disabled="busy"
                     :aria-label="(e.is_active ? 'Désactiver ' : 'Réactiver ') + e.instructor_name"
@@ -93,7 +93,7 @@ const fields = computed(() => champsEnseignant(data.value || {}, editing.value))
 const subtitle = computed(() => {
   if (state.value !== 'ready') return 'Les enseignants proposés au planning et à la répartition.';
   const actifs = items.value.filter((e) => e.is_active).length;
-  return actifs + (actifs > 1 ? ' enseignants actifs' : ' enseignant actif') + ' · ' + (items.value.length - actifs) + ' inactif(s)';
+  return actifs + (actifs > 1 ? ' enseignants actifs' : ' enseignant actif') + (items.value.length > actifs ? ' · ' + (items.value.length - actifs) + (items.value.length - actifs > 1 ? ' inactifs' : ' inactif') : '');
 });
 
 function effacer() { formError.value = ''; actError.value = ''; done.value = ''; }

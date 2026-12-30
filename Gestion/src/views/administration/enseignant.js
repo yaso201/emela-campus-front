@@ -28,7 +28,7 @@ export function phraseEnseignant(e) {
     + (e.department_name ? ', département ' + e.department_name : '') + '.';
   if (e.invited === undefined) return qui;
   return qui + (e.invited ? ' L’invitation est en cours d’envoi.'
-    : ' L’invitation n’est pas partie : la messagerie du site n’est pas réglée ou ne répond pas. « Renvoyer l’invitation » la relancera.');
+    : ' L’invitation n’est pas partie : la messagerie du site n’est pas réglée ou ne répond pas. « Réinviter » la relancera.');
 }
 
 export function phraseFermeture(e) {
