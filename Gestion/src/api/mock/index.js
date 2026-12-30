@@ -217,6 +217,12 @@ const HANDLERS = {
   [SO + 'list_departments']: (p) => SOCLE.listDepartments(p),
   [SO + 'create_department']: (p) => SOCLE.createDepartment(p),
   [SO + 'update_department']: (p) => SOCLE.updateDepartment(p),
+  [SO + 'list_staff_accounts']: (p) => SOCLE.listStaffAccounts(p),
+  [SO + 'get_staff_options']: (p) => SOCLE.getStaffOptions(p),
+  [SO + 'create_staff_account']: (p) => SOCLE.createStaffAccount(p),
+  [SO + 'apply_staff_profile']: (p) => SOCLE.applyStaffProfile(p),
+  [SO + 'resend_invitation']: (p) => SOCLE.resendInvitation(p),
+  [SO + 'set_staff_account_enabled']: (p) => SOCLE.setStaffAccountEnabled(p),
   // ─── fin S1 — MANDAT-39 ───
   // AN-09 (M3) : fermeture de session — cœur Frappe, no-op en simulacre.
   logout: (p) => ({}),
