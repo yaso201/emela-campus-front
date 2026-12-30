@@ -24,6 +24,10 @@ const UE_STATUS = { Brouillon: 'brouillon', 'Proposé': 'propose', 'Validé': 'v
 export const listAcademicYears = () => call(ST + 'list_academic_years');
 export const listAcademicTerms = (academic_year) =>
   call(ST + 'list_academic_terms', { academic_year });
+/** S1 — MANDAT-40 · 🟢 `update_academic_year(name, values)` [GA, SM] : les dates ; un autre nom est refusé au serveur. */
+export const updateAcademicYear = (p) => call(ST + 'update_academic_year', { name: p.name, values: p.values });
+/** S1 — MANDAT-40 · 🟢 `update_academic_term(name, values)` [GA, SM] : les dates ; un autre code est refusé au serveur. */
+export const updateAcademicTerm = (p) => call(ST + 'update_academic_term', { name: p.name, values: p.values });
 export const listPrograms = (p) => call(ST + 'list_programs', p);
 export const getProgram = (program) => call(ST + 'get_program', { program });
 
