@@ -7,20 +7,22 @@ const liste = (p, items, reste = {}) => (p.__empty ? { count: 0, items: [], ...r
 let suite = 100;
 
 const SALLES = [
-  { name: 'HTL-ROOM-2026-00001', room_name: 'Amphi A', room_number: 'A-001', seating_capacity: 240 },
-  { name: 'HTL-ROOM-2026-00002', room_name: 'Laboratoire réseaux', room_number: 'B-102', seating_capacity: 32 },
-  { name: 'HTL-ROOM-2026-00003', room_name: 'Salle 204', room_number: null, seating_capacity: 48 },
+  { name: 'HTL-ROOM-2026-00001', room_name: 'Amphi A', room_number: 'A-001', seating_capacity: 240, site: '11' },
+  { name: 'HTL-ROOM-2026-00002', room_name: 'Laboratoire réseaux', room_number: 'B-102', seating_capacity: 32, site: '11' },
+  { name: 'HTL-ROOM-2026-00003', room_name: 'Salle 204', room_number: null, seating_capacity: 48, site: null },
 ];
-export const listRooms = (p) => liste(p, SALLES);
+const SITES = [{ name: '11', site: 'Site 1' }, { name: '12', site: 'Site 2' }];
+const salle = (s) => ({ ...s, site_name: (SITES.find((x) => x.name === s.site) || {}).site || null });
+export const listRooms = (p) => liste(p, SALLES.map(salle), { sites: SITES });
 export function createRoom(p) {
   if (SALLES.some((s) => s.room_name.toLowerCase() === String(p.room_name).toLowerCase())) refus('Une salle porte déjà le nom « ' + p.room_name + ' ».');
-  const s = { name: 'HTL-ROOM-2026-' + String(suite++).padStart(5, '0'), room_name: p.room_name, room_number: p.room_number || null, seating_capacity: Number(p.seating_capacity) };
+  const s = { name: 'HTL-ROOM-2026-' + String(suite++).padStart(5, '0'), room_name: p.room_name, room_number: p.room_number || null, seating_capacity: Number(p.seating_capacity), site: p.site || null };
   SALLES.push(s);
-  return { ...s };
+  return salle(s);
 }
 export function updateRoom(p) {
   const s = SALLES.find((x) => x.name === p.name) || refus('Salle introuvable : ' + p.name + '.');
-  return { ...Object.assign(s, p.values) };
+  return salle(Object.assign(s, p.values));
 }
 
 const ETABLISSEMENT = 'Universite LaNEM';

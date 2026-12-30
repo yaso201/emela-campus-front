@@ -22,11 +22,12 @@
 
     <DenseTable :state="state === 'denied' ? 'loading' : state" :row-height="44" state-title="Aucune salle"
                 state-message="Le planning et les examens ne proposent que les salles créées ici."
-                :skeleton-widths="[220, 120, 90, 90]" @retry="load({})">
+                :skeleton-widths="[220, 120, 160, 90, 90]" @retry="load({})">
       <template #head>
         <tr>
           <th :class="headTh" class="!text-left">Salle</th>
           <th :class="headTh" class="!text-left">Numéro</th>
+          <th :class="headTh" class="!text-left">Site</th>
           <th :class="headTh" class="!text-right">Capacité</th>
           <th v-if="can('write:charpente')" :class="headTh"><span class="sr-only">Action</span></th>
         </tr>
@@ -35,6 +36,7 @@
         <tr v-for="r in items" :key="r.name">
           <td :class="bodyTd" class="!h-11 !text-left font-semibold">{{ r.room_name }}</td>
           <td :class="bodyTd" class="!h-11 !text-left">{{ r.room_number || '—' }}</td>
+          <td :class="bodyTd" class="!h-11 !text-left">{{ r.site_name || '—' }}</td>
           <td :class="bodyTd" class="!h-11 !text-right">{{ r.seating_capacity ? r.seating_capacity + ' places' : 'non renseignée' }}</td>
           <td v-if="can('write:charpente')" :class="bodyTd" class="!h-11 !text-right">
             <button type="button" class="ln-btn-secondary" :disabled="busy" :aria-label="'Modifier ' + r.room_name" @click="open('edit', r)">Modifier…</button>
@@ -73,6 +75,13 @@ const subtitle = computed(() => {
   return n + (n > 1 ? ' salles' : ' salle') + ' · ' + places + ' places au total';
 });
 
+/** Les sites ouverts, et celui de la salle s'il a fermé depuis : le formulaire ne doit pas le montrer vide. */
+const sites = computed(() => {
+  const ouverts = (data.value?.sites || []).map((s) => ({ value: s.name, label: s.site }));
+  const sien = editing.value?.site;
+  if (sien && !ouverts.some((o) => o.value === sien)) ouverts.push({ value: sien, label: (editing.value.site_name || sien) + ' (fermé)' });
+  return [{ value: '', label: 'Aucun site' }, ...ouverts];
+});
 const fields = computed(() => [
   { key: 'room_name', label: 'Nom', required: true, placeholder: 'Ex. Amphi A', initial: editing.value?.room_name },
   { key: 'seating_capacity', label: 'Capacité (places)', type: 'number', min: 1, required: true,
@@ -80,6 +89,7 @@ const fields = computed(() => [
     live: (f) => (f.seating_capacity !== '' && f.seating_capacity != null && !(Number.isInteger(Number(f.seating_capacity)) && Number(f.seating_capacity) >= 1)
       ? { text: 'Un nombre entier d’au moins 1.', tone: 'error' } : null) },
   { key: 'room_number', label: 'Numéro', placeholder: 'Ex. B-204', initial: editing.value?.room_number },
+  { key: 'site', label: 'Site', type: 'select', initial: editing.value?.site || '', options: sites.value },
 ]);
 
 function open(which, room = null) {
@@ -100,7 +110,7 @@ async function submit(saisie) {
       const lue = cible ? await updateRoom({ name: cible.name, values }) : await createRoom(saisie);
       close();
       done.value = '« ' + lue.room_name + ' », ' + (lue.seating_capacity || 0) + ' places'
-        + (lue.room_number ? ', numéro ' + lue.room_number : '') + '.';
+        + (lue.room_number ? ', numéro ' + lue.room_number : '') + (lue.site_name ? ', ' + lue.site_name : '') + '.';
     }, () => load({}));
   } catch (e) { formError.value = e.message || 'Refusé.'; }
 }
