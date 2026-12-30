@@ -43,8 +43,6 @@
             </div>
           </div>
           <p class="-mt-2 text-caption text-ln-gray-500">Durée en multiples de trente minutes, alignée sur la demi-heure — validation serveur.</p>
-          <StateBanner v-if="options?.group_busy" variant="warning" lead="Le groupe a déjà une séance sur ce créneau."
-                       text="Le serveur refusera le chevauchement à l'enregistrement." />
 
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
@@ -77,14 +75,14 @@
         <div>
           <label for="ses-instr" class="text-body-sm font-semibold text-ln-gray-900">Enseignant</label>
           <select id="ses-instr" v-model="form.instructor" :class="field">
-            <option value="">{{ suggested ? 'Celui de la répartition — ' + suggested : '—' }}</option>
+            <option value="">{{ suggested ? 'Celui de la répartition — ' + (noms[suggested] || suggested) : '—' }}</option>
             <option v-for="i in options?.instructors || []" :key="i.instructor" :value="i.instructor">
               {{ i.instructor_name }} · {{ i.instructor_type }}{{ i.busy ? ' — déjà en séance sur ce créneau' : '' }}
             </option>
           </select>
           <p class="mt-1.5 text-caption leading-snug text-ln-gray-500">
             <template v-if="suggested">
-              La ligne de service validée propose <b class="font-semibold text-ln-gray-700">{{ suggested }}</b> pour ce
+              La ligne de service validée propose <b class="font-semibold text-ln-gray-700">{{ noms[suggested] || suggested }}</b> pour ce
               module et ce type. En choisir un autre n'est jamais refusé : l'écart est enregistré.
             </template>
             <template v-else-if="form.course && form.custom_session_type">
@@ -94,6 +92,7 @@
           </p>
         </div>
 
+        <SessionChecks :seance="{ ...form, instructor: form.instructor || suggested, avant: initial }" :noms="noms" :exclude="mode === 'create' ? null : initial?.name" />
         <StateBanner v-if="error" variant="error" lead="Enregistrement refusé." :text="error" />
       </div>
 
@@ -111,6 +110,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { StateBanner } from '../../components/index.js';
 import { listScheduleOptions } from '../../api/planning.js';
 import { listGroups } from '../../api/groups.js';
+import SessionChecks from './SessionChecks.vue';
 
 const props = defineProps({
   mode: { type: String, default: 'create' },       // create | edit | instructor
@@ -150,6 +150,9 @@ const suggested = computed(() => {
   const c = (options.value?.courses || []).find((x) => x.course === form.course);
   return (c && c.suggested && c.suggested[form.custom_session_type]) || '';
 });
+// Les libellés des identifiants que rendent les contrôles et la répartition.
+const noms = computed(() => Object.fromEntries([...(options.value?.instructors || []).map((i) => [i.instructor, i.instructor_name]),
+  ...(options.value?.rooms || []).map((r) => [r.name, r.room_name])]));
 const complete = computed(() => {
   if (props.mode === 'instructor') return !!form.instructor && form.instructor !== props.initial?.instructor;
   return !!(form.student_group && form.schedule_date && form.from_time && form.to_time && form.course

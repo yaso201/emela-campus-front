@@ -197,7 +197,7 @@ export function schedule(params = {}) {
   // maintenant exige la dérogation (le serveur l'établit, le front ne compte pas les jours).
   const j7Late = !!s.is_exam && ['mon', 'tue', 'wed'].includes(s.day);
   return {
-    ...enrich(s), program: 'L2 Génie logiciel', custom_j7_override_reason: null,
+    ...enrich(s), instructor_service_suggested: SERVICE_LINES[s.course + '|' + s.custom_session_type] || null, program: 'L2 Génie logiciel', custom_j7_override_reason: null,
     j7_derogations: J7_DEROGATIONS[s.name] || [],
     j7_publication: s.custom_planning_status === 'Publié' ? null : { needs_derogation: j7Late, min_days: 7 },
   };
@@ -337,7 +337,7 @@ export function scheduleConflicts(params = {}) {
   const date = params.schedule_date || '2026-09-16';
   const from = params.from_time || '10:00';
   const to = params.to_time || '12:00';
-  const overlaps = (s) => s.schedule_date === date && s.custom_status !== 'Annulé'
+  const overlaps = (s) => s.name !== params.exclude && s.schedule_date === date && s.custom_status !== 'Annulé'
     && s.from_time < to && s.to_time > from;
   const rows = SESSIONS.map(enrich).filter(overlaps);
   const conflicts = {};
@@ -401,7 +401,7 @@ export function publishReport(params = {}) {
 /** `get_instructor_day_load(instructor, day)`. */
 export function instructorDayLoad(params = {}) {
   const rows = SESSIONS.map(enrich)
-    .filter((s) => s.instructor === params.instructor && s.custom_status !== 'Annulé');
+    .filter((s) => s.instructor === params.instructor && s.custom_status !== 'Annulé' && (!params.day || s.schedule_date === params.day));
   return {
     instructor: params.instructor,
     day: params.day || '2026-09-16',
@@ -418,18 +418,13 @@ export function instructorDayLoad(params = {}) {
  * Le système ne requalifie rien seul.
  */
 export function tpRequalification(params = {}) {
-  if (params.__empty) return { items: [] };
-  return {
-    items: [
-      { schedule: 'CS-0203', course: 'RES-102', course_name: 'Réseaux',
-        schedule_date: '2026-03-12', student_group: 'SG-L2GL-RES',
-        indices: ['une fiche d’examen existe pour cette date',
-                  'une convocation a été envoyée aux étudiants'] },
-      { schedule: 'CS-0217', course: 'INF-204', course_name: 'Programmation objet',
-        schedule_date: '2026-04-02', student_group: 'SG-L2GL-A',
-        indices: ['des notes ont été saisies sur cette séance'] },
-    ],
-  };
+  const tp = SESSIONS.filter((s) => s.custom_session_type === 'TP').map((s, i) => ({ ...enrich(s),
+    linked_exam_schedule: i ? null : 'EX-0043', custom_portal_published: s.custom_planning_status === 'Publié' ? 1 : 0 }))
+    .map((s) => ({ ...s, hint_likely_exam: !!(s.linked_exam_schedule || s.custom_portal_published) }));
+  const sans = [{ name: 'EX-0031', course: 'RES-102', program: 'L2 Génie logiciel', exam_type: 'DS', schedule_date: '2026-04-02' }];
+  return { items: tp, // lu par scripts/audit.mjs
+    note: 'LECTURE SEULE', tp_sessions: params.__empty ? [] : tp, tp_sessions_count: tp.length,
+    exams_without_modality: params.__empty ? [] : sans, exams_without_modality_count: sans.length };
 }
 
 /** `list_exam_schedules(...)` — inscrire n'est pas convoquer. */
