@@ -330,7 +330,7 @@
  * la convocation est l'acte, et un écran qui promet ce qu'il ne fait pas est le
  * défaut que la grappe 3 a nommé.
  */
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import {
   WorkQueue, DenseTable, StatusPill, StateBanner, BatchReport, headTh, bodyTd,
 } from '../components/index.js';
@@ -692,6 +692,14 @@ async function createExam() {
       + ', ' + f.from_time + ' – ' + f.to_time + (r.room_name ? ', ' + r.room_name : ''),
     'à peupler, puis à publier (' + out.name + ').'].join(' : ');
     creating.value = false;
+    // Q-40-11 : un module partagé est porté par une autre filière, et l'épreuve est rangée sous elle : l'écran le dit
+    // et y va, sinon l'épreuve créée ne serait pas dans la liste montrée.
+    if (out.program && out.program !== scope.program.value) {
+      const porteuse = scope.options.value.find((p) => p.name === out.program);
+      created.value += ' Ce module est porté par la filière « ' + ((porteuse && porteuse.program_name) || out.program) + ' » : '
+        + (porteuse ? 'l’épreuve y est rangée, la liste la montre.' : 'l’épreuve y est rangée, hors de la liste montrée ici.');
+      if (porteuse) { scope.pick(out.program); await nextTick(); }
+    }
     selectedId.value = out.name;
     // Relecture G4 (constat 5) : le drapeau de la création tient jusqu'à la relecture de la liste — avant, il
     // retombait pendant qu'elle courait.

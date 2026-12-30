@@ -150,6 +150,30 @@ test('sans semestre, les écrans lus par semestre le disent, ne lisent rien et n
   }
 });
 
+test('une épreuve sur un module partagé est rangée sous la filière qui le porte : l\'écran le dit, et la liste y va', async () => {
+  const creer = async (rendue, filieres) => {
+    const p = portee('LRC', filieres);
+    const e = await jouerEcran('views/ExamView.vue', { 'planning.js': { ...await import('../src/api/planning.js'),
+      listExamSchedules: async (q) => (q.program === 'LIS' ? [{ name: 'EX-0' }, { name: 'EX-1' }] : [{ name: 'EX-9' }]),
+      getExamSchedule: async ({ name }) => ({ name }),
+      listExamOptions: async () => ({ courses: [{ course: 'Algo', module_code: 'ALG' }], rooms: [], instructors: [] }),
+      createExamSchedule: async () => ({ name: 'EX-1', program: rendue }) },
+    'useSession.js': session, 'useAcademicContext.js': contexte().module, 'useProgramScope.js': p.module });
+    await e.l.openCreate(); await calme();
+    e.l.form.value = { ...e.l.form.value, course: 'Algo', schedule_date: '2031-01-08', from_time: '08:00', to_time: '10:00' };
+    await e.l.createExam(); await calme();
+    return { filiere: p.program.value, choisie: e.lire('selectedId'), dit: e.lire('created'), liste: e.lire('exams').map((x) => x.name) };
+  };
+  const LRC = { name: 'LRC', program_name: 'Réseaux' }, LIS = { name: 'LIS', program_name: 'Systèmes' };
+  const partage = await creer('LIS', [LRC, LIS]);
+  assert.deepEqual([partage.filiere, partage.choisie, partage.liste], ['LIS', 'EX-1', ['EX-0', 'EX-1']]);
+  assert.match(partage.dit, /porté par la filière « Systèmes » : l’épreuve y est rangée, la liste la montre/);
+  const sienne = await creer('LRC', [LRC, LIS]);
+  assert.equal(sienne.filiere, 'LRC'); assert.doesNotMatch(sienne.dit, /porté par/);
+  const ailleurs = await creer('LIS', [LRC]);   // une filière que ce lecteur ne voit pas : dite, pas choisie
+  assert.equal(ailleurs.filiere, 'LRC'); assert.match(ailleurs.dit, /hors de la liste montrée ici/);
+});
+
 test('la semaine : le lundi, les jours, le titre', () => {
   assert.equal(S.lundiDe('2026-12-27'), '2026-12-21', 'un dimanche appartient à la semaine qui finit');
   assert.equal(S.lundiParDefaut({ start: '2026-09-01', end: '2027-01-31' }, '2026-12-30'), '2026-12-28');

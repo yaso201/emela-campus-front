@@ -448,7 +448,7 @@ const HANDLERS = {
   [PL + 'list_exam_options']: (p) => P.examOptions(p),
   [EX + 'create_exam_schedule']: (p) => {
     const v = typeof (p || {}).values === 'string' ? JSON.parse(p.values) : ((p || {}).values || {});
-    return { name: 'EXAM-MOCK-0001', program: 'L2 Génie logiciel', academic_year: v.academic_year || null,
+    return { name: 'EXAM-MOCK-0001', program: 'L2-GL', academic_year: v.academic_year || null,
       academic_term: v.academic_term || null };
   },
   [EX + 'populate_exam_students_from_group']: (p) => N.examPopulateReport(p),
