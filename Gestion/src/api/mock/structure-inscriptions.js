@@ -22,6 +22,7 @@ const MHC = [
 
 const etat = {};  // étudiant → { pes, mhc }
 let suite = 0;
+const retraits = [];
 const ce = (m) => ({ name: 'CE-MOCK-' + (suite += 1), course: m.course, course_name: m.course_name, ue: m.ue, ue_name: m.ue_name, enrollment_date: '2026-10-05' });
 const pe = (program, annee, niveau, courses, plus = {}) => {
   const fiche = programDetail({ program });
@@ -74,6 +75,9 @@ export function retirerModule(p) {
   if (!cible) throw refus('Inscription au module inconnue : ' + p.course_enrollment + '. Elle a peut-être déjà été retirée.');
   const [c] = cible.courses.splice(cible.courses.findIndex((x) => x.name === p.course_enrollment), 1);
   const groupe = c.course + ' — TD 1';
+  const student = Object.keys(etat).find((k) => etat[k].pes.includes(cible));
+  retraits.unshift({ name: 'IL-MOCK-' + (suite += 1), source_name: c.name, creation: '2026-12-30 10:00:00',
+    pivots: { student, course: c.course, withdrawn_on: '2026-12-30 10:00:00', reason: p.reason } });
   return { withdrawn: true, orphan_log: 'IL-MOCK', groups_left: cible.year_closed ? [] : [groupe],
     groups_not_left: cible.year_closed ? [{ group: groupe, reason: 'année close' }] : [] };
 }
@@ -84,3 +88,11 @@ export function inscrireMhc(p) {
   s.mhc.push({ ...m, name: nom, mhc_module: m.name, status: 'Inscrit', enrollment_date: '2026-10-05' });
   return { name: nom };
 }
+/** `run_pedagogical_enrollment` : les MHC obligatoires et les groupes manquants de l'inscription la plus récente. */
+export function completer(p) {
+  const { s } = de(p.student);
+  const neuves = MHC.filter((m) => m.mhc_type === 'Obligatoire' && !s.mhc.some((x) => x.mhc_module === m.name));
+  for (const m of neuves) inscrireMhc({ student: p.student, mhc_module: m.name });
+  return { ues_enrolled: 0, courses_enrolled: 0, mhc_enrolled: neuves.length, groups_added: 1, errors: [], program_enrollment: s.pes[0]?.name };
+}
+export const orphelins = (p) => (p.__empty ? [] : structuredClone(retraits));

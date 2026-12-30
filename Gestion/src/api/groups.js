@@ -320,7 +320,23 @@ export const listIncompleteEnrollments = (p = {}) =>
  * n'a pas de source lue. Elle redevient un manque nommé plutôt qu'un affichage
  * adossé à rien.
  */
-export const listMoodleOrphans = (p) => call(ENROLL + 'list_moodle_orphans', p);
+/*
+ * S1 — MANDAT-40, lot 3 : le serveur rend une LISTE de lignes `{name, source_name, creation, pivots: {student, course,
+ * withdrawn_on, reason}}` ; l'onglet lit `{families: [{key, title, description, items}]}`. Sans cette mise en forme, il
+ * disait « Aucun orphelin » quel que soit le serveur, et le guichet y renvoie après chaque retrait.
+ */
+export function orphelinsMoodle(lignes) {
+  const items = (lignes || []).map((l) => {
+    const p = l.pivots || {};
+    const le = (p.withdrawn_on || l.creation || '').slice(0, 10).split('-').reverse().join('/');
+    return { id: l.name, subject: p.student || l.source_name, status: 'propose', status_label: 'À retirer de Moodle',
+      detail: ['Module ' + (p.course || 'inconnu'), le && 'retiré le ' + le, p.reason].filter(Boolean).join(' · ') };
+  });
+  return { families: items.length ? [{ key: 'moodle', title: 'Retraits à reporter dans Moodle', items,
+    description: 'L’étudiant est retiré du module ici ; son accès au cours Moodle se retire à la main.' }] : [] };
+}
+export const listMoodleOrphans = (p = {}) =>
+  call(ENROLL + 'list_moodle_orphans', { limit: p.limit || 200 }).then(orphelinsMoodle);
 
 /** 🟢 `enrollment_mgmt.py:55` — `run_pedagogical_enrollment(student)`. ÉCRITURE. */
 export const runPedagogicalEnrollment = (p) =>

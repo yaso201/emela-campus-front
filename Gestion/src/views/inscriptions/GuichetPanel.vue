@@ -1,7 +1,9 @@
 <template>
   <div class="flex flex-col gap-4" data-guichet="inscriptions">
-    <StateBanner v-if="fait" :variant="fait.ok ? 'success' : 'warning'" :lead="fait.ok ? 'Enregistré.' : 'À vérifier.'" :text="fait.texte" />
-    <StateBanner v-if="refus" variant="warning" lead="Acte refusé." :text="refus" />
+    <div v-if="fait || refus" ref="messages" class="scroll-mt-24">
+      <StateBanner v-if="fait" :variant="fait.ok ? 'success' : 'warning'" :lead="fait.ok ? 'Enregistré.' : 'À vérifier.'" :text="fait.texte" />
+      <StateBanner v-if="refus" variant="warning" lead="Acte refusé." :text="refus" />
+    </div>
 
     <!-- Pendant un acte, l'étudiant ne change pas : la relecture dit ce qui a été écrit pour LUI. -->
     <fieldset :disabled="busy" class="min-w-0 max-w-2xl">
@@ -45,6 +47,8 @@
           <div class="flex flex-wrap gap-2 px-4 pt-3" v-if="!pe.year_closed && !blocage">
             <button v-if="agitCours" type="button" class="ln-btn-secondary" :disabled="busy" @click="ouvrirModule(pe)">Inscrire à un module…</button>
             <button v-if="agitMhc" type="button" class="ln-btn-secondary" :disabled="busy" @click="ouvrirMhc(pe)">Inscrire à une MHC…</button>
+            <!-- La complétion du serveur vise l'inscription la plus RÉCENTE : l'acte ne s'offre que sur elle. -->
+            <button v-if="agitCours && i === 0" type="button" class="ln-btn-secondary" :disabled="busy" @click="completer(pe)">Poser les groupes et les MHC obligatoires</button>
           </div>
           <p v-if="!pe.courses.length" class="px-4 py-3 text-body-sm text-ln-gray-600">Aucun module inscrit.</p>
           <ul v-else class="px-4 py-2">
@@ -95,7 +99,7 @@
  * Chaque acte est suivi d'une relecture, et la phrase de succès dit ce que la relecture montre, pas ce qui a été envoyé.
  * Les droits : filière et modules `write:groups` (la scolarité) ; MHC, elle et `decide:mhc` (l'EM). Le serveur garde de même.
  */
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { ReasonStep, StateBanner, StatusPill } from '../../components/index.js';
 import BlockState from '../../components/internal/BlockState.vue';
 import PeopleSearch from '../../components/PeopleSearch.vue';
@@ -107,7 +111,8 @@ import { useActe } from '../../composables/useActe.js';
 import { getAcademicCalendar, getProgramDetail } from '../../api/charpente.js';
 import { listPrograms } from '../../api/structure.js';
 import {
-  createProgramEnrollment, enrollStudentInCourse, getStudentEnrollments, listEnrollmentChoices, withdrawCourseEnrollment,
+  createProgramEnrollment, enrollStudentInCourse, getStudentEnrollments, listEnrollmentChoices,
+  runPedagogicalEnrollment, withdrawCourseEnrollment,
 } from '../../api/groups.js';
 import { enrollStudentInMhc } from '../../api/mhc.js';
 
@@ -132,6 +137,9 @@ const modulesDits = (n) => (n > 1 ? n + ' modules' : n === 1 ? '1 module' : 'auc
 
 const fait = ref(null);       // { ok, texte }
 const refus = ref('');
+// Le bouton d'un retrait est au bas d'une longue liste : sans ce défilement, le refus et le succès se diraient hors écran.
+const messages = ref(null);
+watch([fait, refus], async () => { await nextTick(); messages.value?.scrollIntoView?.({ block: 'nearest' }); });
 const retrait = ref('');      // l'inscription au module dont l'étape de motif est ouverte
 const fenetre = ref(null);    // { key, title, fields, footnote, acte(values), dire(rendu) }
 const erreurFenetre = ref('');
@@ -184,6 +192,7 @@ async function chargerNiveaux(program) {
   niveaux.value = { ...niveaux.value, [program]: lus };
 }
 async function suivre(form) {
+  erreurFenetre.value = '';
   try { await chargerNiveaux(form.program); } catch (err) { erreurFenetre.value = 'Les niveaux ne se lisent pas : ' + err.message; }
 }
 function ouvrirProgramme() {
@@ -220,7 +229,7 @@ function ouvrirProgramme() {
         const pe = inscriptions.value.find((p) => p.name === rendu.name);
         if (!pe) return NON_RELU('Inscription à la filière');
         return { ok: true, texte: pe.program_label + ', ' + pe.academic_year + ', ' + (pe.academic_level_label || 'sans niveau') + ' — '
-          + modulesDits(pe.courses.length) + '.' + (rendu.badge_missing ? ' Le badge d’accès n’est pas créé par l’inscription : il s’émet à part.' : '') };
+          + modulesDits(pe.courses.length) + '. Restent à poser ses groupes et ses MHC obligatoires.' + (rendu.badge_missing ? ' Le badge d’accès n’est pas créé par l’inscription : il s’émet à part.' : '') };
       },
     };
   });
@@ -262,6 +271,20 @@ async function inscrire(values) {
   const f = fenetre.value;
   erreurFenetre.value = '';
   try { await agir((qui) => f.acte(qui, values), f.dire); } catch (err) { erreurFenetre.value = err.message || 'L’inscription a échoué.'; }
+}
+
+/** L'inscription à une filière ne pose que les modules ; les groupes et les MHC obligatoires viennent de cet acte. */
+async function completer(pe) {
+  nettoyer();
+  try {
+    await agir((qui) => runPedagogicalEnrollment({ student: qui }), (r) => {
+      const manques = r.errors || [];
+      const n = (v, un, des) => (v || 0) + ' ' + (v > 1 ? des : un);
+      return { ok: !manques.length, texte: pe.program_label + ', ' + pe.academic_year + ' — ajoutés : ' + n(r.groups_added, 'groupe', 'groupes') + ', '
+        + n(r.mhc_enrolled, 'MHC', 'MHC') + ', ' + n(r.courses_enrolled, 'module', 'modules') + '.'
+        + (manques.length ? ' Non posé : ' + manques.join(' ; ') : '') };
+    });
+  } catch (err) { refus.value = err.message || 'La complétion a échoué.'; }
 }
 
 /* ── Retirer d'un module (C-12) ── */

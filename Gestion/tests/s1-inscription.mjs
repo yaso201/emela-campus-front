@@ -8,7 +8,7 @@ import * as Vue from 'vue';
 
 const { jouerEcran, calme, racine } = await import('./s1-structure-ecran.mjs');
 
-async function guichet({ cles = ['write:groups'], garde = true, refuse = '', bloque = null, gardes = [], calendrier = true } = {}) {
+async function guichet({ cles = ['write:groups'], garde = true, refuse = '', bloque = null, gardes = [], manques = [], calendrier = true } = {}) {
   const partis = [];
   const base = {
     'ETU-1': [{ name: 'PE-1', program: 'LIS', program_label: 'Licence IS', academic_year: '2026-2027', academic_level_label: 'Licence 1',
@@ -43,6 +43,7 @@ async function guichet({ cles = ['write:groups'], garde = true, refuse = '', blo
           academic_level_label: 'Licence 1', courses: [{ name: 'CE-8', course_name: 'A' }, { name: 'CE-9', course_name: 'B' }] });
         return { name: 'PE-9', badge_missing: true };
       }),
+      runPedagogicalEnrollment: acte('completer', () => ({ groups_added: 2, mhc_enrolled: 1, courses_enrolled: 0, errors: manques })),
       enrollStudentInCourse: acte('module', (p) => {
         if (garde) base[p.student][0].courses.push({ name: 'CE-2', course: p.course, course_name: p.course });
         return { name: 'CE-2' };
@@ -76,7 +77,7 @@ test('C-11 : un étudiant existant s\'inscrit à une filière ; l\'écran dit ce
   assert.deepEqual(partis[0][1], { student: 'ETU-1', program: 'LIS', academic_year: '2026-2027', academic_term: null, academic_level: 'LIS-L1', pathway: null });
   assert.equal(e.lire('fenetre'), null);
   assert.equal(e.lire('fait').ok, true);
-  assert.match(e.lire('fait').texte, /Licence IS, 2026-2027, Licence 1 — 2 modules\. Le badge/);
+  assert.match(e.lire('fait').texte, /Licence IS, 2026-2027, Licence 1 — 2 modules\. Restent à poser ses groupes et ses MHC obligatoires\. Le badge/);
 });
 
 test('C-12 : un module et une MHC s\'inscrivent sous l\'inscription choisie', async () => {
@@ -107,6 +108,26 @@ test('C-12 : un retrait part avec son motif, et dit les groupes quittés ou gard
   assert.match(g.e.lire('fait').texte, /reste dans TD 2 \(année close\)/);
 });
 
+test('C-11 : les groupes et les MHC obligatoires se posent d\'un acte, et ce qui manque se dit', async () => {
+  const { e, partis, pe } = await guichet();
+  await e.l.completer(pe());
+  assert.deepEqual(partis[0], ['completer', { student: 'ETU-1' }]);
+  assert.match(e.lire('fait').texte, /2 groupes, 1 MHC, 0 module\./);
+  const m = await guichet({ manques: ['Groupe TD 1: complet'] });
+  await m.e.l.completer(m.pe());
+  assert.equal(m.e.lire('fait').ok, false);
+  assert.match(m.e.lire('fait').texte, /Non posé : Groupe TD 1: complet/);
+});
+
+test('C-12 : un retrait paraît parmi les orphelins, à la forme que le SERVEUR rend', async () => {
+  const { orphelinsMoodle } = await import('../src/api/groups.js');
+  const { families } = orphelinsMoodle([{ name: 'IL-1', source_name: 'CE-1', creation: '2026-12-30 10:00:00',
+    pivots: { student: 'ETU-1', course: 'Algo', withdrawn_on: '2026-12-30 09:00:00', reason: 'Erreur de saisie' } }]);
+  assert.equal(families[0].items[0].subject, 'ETU-1');
+  assert.equal(families[0].items[0].detail, 'Module Algo · retiré le 30/12/2026 · Erreur de saisie');
+  assert.deepEqual(orphelinsMoodle([]), { families: [] });
+});
+
 test('un succès que la relecture ne montre pas n\'est pas annoncé comme un succès', async () => {
   const { e, pe } = await guichet({ garde: false });
   await e.l.ouvrirModule(pe()); await e.l.inscrire({ course: 'Python' });
@@ -125,6 +146,18 @@ test('un refus du serveur se dit, la fenêtre et la saisie restent ; un calendri
   await muet.e.l.ouvrirProgramme();
   assert.equal(muet.e.lire('fenetre'), null);
   assert.equal(muet.e.lire('refus'), 'Serveur muet.');
+});
+
+test('le message d\'un acte est amené à l\'écran ; une saisie efface l\'erreur de la précédente', async () => {
+  const { e, pe } = await guichet({ refuse: 'Un résultat est déjà calculé.' });
+  let vus = 0;
+  e.l.messages.value = { scrollIntoView: () => { vus += 1; } };
+  await e.l.retirer(pe(), pe().courses[0], { reason: 'Erreur de saisie', detail: '' }); await calme();
+  assert.equal(e.lire('refus'), 'Un résultat est déjà calculé.');
+  assert.equal(vus, 1);
+  e.l.erreurFenetre.value = 'Les niveaux ne se lisent pas';
+  await e.l.suivre({ program: 'LIS' });
+  assert.equal(e.lire('erreurFenetre'), '');
 });
 
 test('changer d\'étudiant ferme la fenêtre et abandonne une préparation en cours', async () => {

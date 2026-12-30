@@ -561,6 +561,8 @@ const HANDLERS = {
   [EN + 'enroll_student_in_course']: (p) => S1I.inscrireModule(p),
   [EN + 'withdraw_course_enrollment']: (p) => S1I.retirerModule(p),
   [EN + 'enroll_student_in_mhc']: (p) => S1I.inscrireMhc(p),
+  [EN + 'run_pedagogical_enrollment']: (p) => S1I.completer(p),
+  [EN + 'list_moodle_orphans']: (p) => S1I.orphelins(p),
 };
 
 /* ── Acte de peuplement de groupe (M2 g4) — rapport de masse, forme serveur ── */

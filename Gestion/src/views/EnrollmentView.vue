@@ -261,15 +261,16 @@
 
     <!-- ══ Les orphelins ══════════════════════════════════════════════════ -->
     <template v-else>
-      <StateBanner variant="info" lead="Deux natures, une seule liste.">
-        Un étudiant sans groupe n'apparaît à aucune feuille de présence. Un groupe sans enseignant n'a
-        aucun titulaire de présence. Ni l'un ni l'autre n'est une erreur — les deux sont des trous que
-        personne ne voit sans cette liste.
+      <!-- S1 — MANDAT-40, lot 3 : le serveur ne connaît que les retraits à reporter dans Moodle ; l'écran ne promet plus
+           les étudiants sans groupe ni les groupes sans enseignant, que rien ne lit. -->
+      <StateBanner variant="info" lead="Un retrait ne passe pas tout seul dans Moodle.">
+        Un étudiant retiré d'un module garde son accès au cours Moodle tant que personne ne l'y retire. Cette liste dit
+        ce qui reste à faire là-bas.
       </StateBanner>
 
       <BlockState v-if="orphansState !== 'ready'" :state="orphansState === 'denied' ? 'loading' : orphansState"
-                  title="Aucun orphelin"
-                  message="Chaque étudiant inscrit porte un groupe, chaque groupe porte un enseignant."
+                  :title="orphansState === 'error' ? 'La liste ne se lit pas' : 'Aucun orphelin'"
+                  :message="orphansState === 'error' ? orphansRes.error.value?.message : 'Aucun retrait de module n’attend d’être reporté dans Moodle.'"
                   :rows="4" :skeleton-widths="[210, 260, 140]" :row-height="42"
                   @retry="loadOrphans">
         <template #action>
@@ -295,10 +296,6 @@
           <span class="min-w-0 flex-1 text-caption text-ln-gray-500">{{ o.detail }}</span>
           <span class="flex flex-shrink-0 items-center gap-3">
             <StatusPill :status="o.status" :label="o.status_label" />
-            <router-link :to="{ name: 'groups' }"
-                         class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2.5 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400">
-              Ouvrir les groupes
-            </router-link>
           </span>
         </div>
       </section>
@@ -476,7 +473,7 @@ const subtitle = computed(() => {
   if (tab.value === 'guichet') return 'Inscrire un étudiant existant à une filière, à un module, à une MHC ; le retirer d’un module';
   if (tab.value === 'mhc') return 'Étape 5 — statuer sur les inscriptions aux MHC du semestre';
   if (tab.value === 'replay') return 'Journaux échoués ou partiels — la reprise ne duplique rien';
-  if (tab.value === 'orphans') return 'Étudiants sans groupe, groupes sans enseignant';
+  if (tab.value === 'orphans') return 'Retraits de module à reporter dans Moodle';
   return report.value ? 'Journal ' + report.value.log_name + ' · cascade en ' + (report.value.lines || []).length + ' étapes'
     : 'Chargement du rapport';
 });
