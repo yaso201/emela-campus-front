@@ -120,7 +120,7 @@ test('lot 11 : le formulaire du module saisit les capacités, un nombre effacé 
 test('lot 11 : l\'écran a sa route, son onglet, et lit les capacités du serveur', async () => {
   const lire = (f) => readFileSync(path.join(racine, f), 'utf8');
   assert.match(lire('nav.js'), /key: 'group-plans'[^\n]*path: '\/structure\/plans-de-groupes'[^\n]*view: 'PlansView'/);
-  assert.match(lire('router.js'), /^ {2}PlansView,/m);
+  assert.match(lire('router.js'), /\bPlansView, \/\//);
   assert.match(lire('views/structure/StructureTabs.vue'), /name: 'group-plans'/);
   const signatures = JSON.parse(lire('api/server-signatures.json'));
   assert.deepEqual(signatures['portal_app.api.academic.structure.update_group_plan'], ['plan', 'values', 'modified']);
