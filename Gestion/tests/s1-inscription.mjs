@@ -36,6 +36,8 @@ async function guichet({ cles = ['write:groups'], garde = true, refuse = '', blo
       getStudentEnrollments: async ({ student }) => structuredClone({
         student: { name: student, student_name: 'Étudiant ' + student, program: 'LIS', academic_level: 'LIS-L1' },
         blocked_reason: bloque, program_enrollments: base[student], mhc_enrollments: mhc }),
+      getStudentGroups: async ({ student }) => { if (plus.groupesMuets) throw new Error('muet'); return [
+        { name: 'G-0', student_group_name: 'L1 — A', academic_year: '2025-2026', active: 0 }, { name: 'G-1 ' + student, academic_year: '2026-2027', active: 1 }]; },
       listEnrollmentChoices: async () => ({ courses: [{ course: 'Python', course_name: 'Python', ue: 'LIS-S1-01', academic_term: '2026-2027 (S1)', debt: true }],
         mhc: mhc.length ? [] : [{ name: 'MHC-1', mhc_code: 'MHC-1', mhc_name: 'Anglais', mhc_type: 'Obligatoire', academic_term: '2026-2027 (S1)' }] }),
       createProgramEnrollment: acte('filiere', (p) => {
@@ -214,4 +216,11 @@ test('les actes suivent les droits, et un étudiant bloqué n\'en reçoit aucun'
   assert.match(gabarit, /v-if="!pe\.year_closed && !blocage"/);
   assert.match(readFileSync(path.join(racine, 'views/EnrollmentView.vue'), 'utf8'),
     /can\('write:groups'\) \|\| can\('decide:mhc'\) \? \[\{ key: 'guichet'/);
+});
+
+test('lot 18 : les groupes de l\'étudiant se lisent, les récents d\'abord ; illisibles, le guichet reste ouvert', async () => {
+  const { e } = await guichet();
+  assert.deepEqual(e.lire('groupes').map((g) => g.name), ['G-1 ETU-1', 'G-0']);
+  const muet = await guichet({ plus: { groupesMuets: true } });
+  assert.deepEqual([muet.e.lire('etatGroupes'), muet.e.lire('state')], ['error', 'ready']);
 });

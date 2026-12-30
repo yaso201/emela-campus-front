@@ -59,12 +59,16 @@ const EXAM = 'portal_app.api.academic.exam_mgmt.';
  */
 const EXAM_SESSION_TYPES = new Set(['DS', 'CC', 'EXM', 'ORAL', 'Colle', 'Soutenance']);
 const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+/** Le serveur écrit « hors répartition » (`service_provenance_for_session`) ; l'écran lisait « choisi » : un enseignant
+ * remplacé se lisait « aucune ligne de service ». S1 — MANDAT-40, lot 17. */
+export const provenance = (r) => r && ({ ...r,
+  instructor_service_source: r.instructor_service_source === 'hors répartition' ? 'choisi' : r.instructor_service_source });
 export const listSchedules = async (p) => {
   const q = { ...p };
   delete q.academic_year; delete q.term;
   const rows = await call(PLAN + 'list_schedules', q);
   return (rows || []).map((r) => ({
-    ...r,
+    ...provenance(r),
     day: r.schedule_date ? DAY_KEYS[new Date(r.schedule_date + 'T00:00:00').getDay()] : r.day,
     is_exam: EXAM_SESSION_TYPES.has(r.custom_session_type),
   }));
@@ -75,9 +79,10 @@ export const listSchedules = async (p) => {
  * 🟢 `planning_mgmt.py:44` — `get_schedule(name)`.
  *
  * Rend en plus des champs de liste : `instructor_service_source` (dérivée),
- * `custom_j7_override_reason`, `program`, `custom_programs[]`.
+ * `instructor_service_suggested` (l'enseignant que la répartition proposait), `custom_j7_override_reason`, `program`,
+ * `custom_programs[]`.
  */
-export const getSchedule = (p) => call(PLAN + 'get_schedule', p);
+export const getSchedule = (p) => call(PLAN + 'get_schedule', p).then(provenance);
 
 /**
  * Alloué contre planifié, par type de séance, pour un module.

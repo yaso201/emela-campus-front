@@ -26,7 +26,8 @@ function serveur({ garde = true } = {}) {
   };
   const vrai = STRUCTURE;
   return { etat, api: {
-    etatDuSemestre: vrai.etatDuSemestre,
+    etatDuSemestre: vrai.etatDuSemestre, semestreComplet: vrai.semestreComplet,
+    getMaquetteValidationStatus: async () => ({ by_doctype: {} }), getUeSharedPrograms: async () => ({ programs: [] }),
     getStructureTree: async () => ({ nodes: [{ id: 'T-1', level: 1, label: 'S1' },
       { id: etat.ue.name, level: 2, parent: 'T-1', label: etat.ue.name },
       ...etat.ue.modules.map((m) => ({ id: m.id, level: 3, parent: etat.ue.name, label: m.label }))],
@@ -360,4 +361,45 @@ test('lot 12 : le formulaire n\'envoie que les heures changées ; un type effac�
   const neuf = await jouerEcran('views/structure/ModuleForm.vue', {}, { initial: null });
   neuf.l.heures.CM = 24;
   assert.deepEqual(neuf.l.saisie().hours, { CM: 24 });
+});
+
+test('lot 20 : une MHC en brouillon dans un semestre aux unités validées laisse « Proposer » ouvert, et l\'écran la nomme', async () => {
+  const s = serveur();
+  const lireArbre = s.api.getStructureTree;
+  s.api.getStructureTree = async (p) => ({ ...await lireArbre(p), semestres: [{ name: 'T-1', state: 'valide', proposable: false, validable: false, renvoyable: false }] });
+  const partis = [];
+  s.api.getMaquetteValidationStatus = async (p) => { partis.push(p); return { by_doctype: { 'MHC Module': [{ name: 'M1', validation_status: 'Brouillon' }],
+    Parcours: [{ name: 'P1', validation_status: 'Proposé' }, { name: 'P2', validation_status: 'Validé' }] } }; };
+  s.api.proposeMaquette = async (p) => { partis.push(p); return {}; };
+  const e = await maquette(s);
+  await calme();
+  assert.deepEqual(partis[0], { program: 'LIS', academic_term: 'T-1' });
+  assert.deepEqual(e.lire('actions').map((a) => a.visible), [true, true, true]);
+  assert.match(e.lire('actionHint'), /Hors des unités : 1 MHC en brouillon, 1 parcours à valider\./);
+  await e.l.act('propose');
+  assert.deepEqual(partis.slice(1), [{ program: 'LIS', academic_term: 'T-1' }, { program: 'LIS', academic_term: 'T-1' }], 'proposer, puis relire l\'état');
+});
+
+test('lot 20 : l\'état des MHC illisible ne retire rien aux unités, et se dit', async () => {
+  const s = serveur();
+  s.api.getMaquetteValidationStatus = async () => { throw new Error('muet'); };
+  const lireArbre = s.api.getStructureTree;
+  s.api.getStructureTree = async (p) => ({ ...await lireArbre(p), semestres: [{ name: 'T-1', state: 'brouillon', proposable: true }] });
+  const e = await maquette(s);
+  await calme();
+  assert.equal(e.lire('actions')[0].visible, true);
+  assert.match(e.lire('actionHint'), /ne se lit pas/);
+});
+
+test('lot 20 : une unité partagée nomme qui prévenir ; « personne » et « pas lu » restent deux choses', async () => {
+  for (const muet of [false, true]) {
+    const s = serveur();
+    s.etat.ue.partners = [{ id: 'LRC', program: 'LRC', active: true }, { id: 'LGC', program: 'LGC', active: true }];
+    s.api.getUeSharedPrograms = async () => { if (muet) throw new Error('muet'); return { programs: [{ program: 'LRC', responsables: [{ user: 'b@x', full_name: 'Bio' }] }, { program: 'LGC', responsables: [] }] }; };
+    const e = await maquette(s);
+    await calme();
+    const [lrc, lgc] = e.lire('partners');
+    assert.deepEqual(lrc.responsables, muet ? null : [{ user: 'b@x', full_name: 'Bio' }]);
+    assert.equal(e.l.sansResponsable(lgc), muet ? 'responsables illisibles' : 'aucun responsable lié à cette filière');
+  }
 });

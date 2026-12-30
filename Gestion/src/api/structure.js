@@ -21,9 +21,6 @@ const UE_STATUS = { Brouillon: 'brouillon', 'Proposé': 'propose', 'Validé': 'v
 
 /* ─── Charpente · lecture ────────────────────────────────────────────────── */
 
-export const listAcademicYears = () => call(ST + 'list_academic_years');
-export const listAcademicTerms = (academic_year) =>
-  call(ST + 'list_academic_terms', { academic_year });
 /** S1 — MANDAT-40 · 🟢 `update_academic_year(name, values)` [GA, SM] : les dates ; un autre nom est refusé au serveur. */
 export const updateAcademicYear = (p) => call(ST + 'update_academic_year', { name: p.name, values: p.values });
 /** S1 — MANDAT-40 · 🟢 `update_academic_term(name, values)` [GA, SM] : les dates ; un autre code est refusé au serveur. */
@@ -161,7 +158,7 @@ function adaptTree(d) {
  * modifiée dans un semestre validé repasse seule au brouillon (règle Q2 du contrôleur), et doit pouvoir être reproposée
  * (relecture G4 des lots B et C, constat 1). `trace` : la première trace de proposition des UE propres, pour le
  * cartouche du semestre. Borne (T11) : l'arbre ne porte pas le statut des modules MHC ni des parcours, que les
- * transitions déplacent aussi.
+ * transitions déplacent aussi ; `semestreComplet` les ajoute.
  */
 export function etatDesUes(ues) {
   const propres = (ues || []).filter((u) => !u.is_shared_in);
@@ -223,12 +220,11 @@ export const getUe = (ue) => call(ST + 'get_ue', { ue }).then((d) => d && ({
   })),
 }));
 
-export const getModule = (course) => call(ST + 'get_module', { course });
 /**
  * MANDAT-33 (C2) : le module relu pour le formulaire (« Relire », après un 409) — la forme de `getUe().modules[]`.
  * 🟢 `get_module(course)` rend `MODULE_FIELDS`, `modified` compris (MANDAT-35).
  */
-export const getModuleForm = (course) => getModule(course).then((m) => m && ({
+export const getModuleForm = (course) => call(ST + 'get_module', { course }).then((m) => m && ({
   id: m.name,
   code: m.custom_module_code,
   label: m.course_name,
@@ -238,6 +234,8 @@ export const getModuleForm = (course) => getModule(course).then((m) => m && ({
   volumes: Object.fromEntries((m.custom_hour_allocation || []).map((h) => [(h.activity_type || '').toLowerCase(), h.hours])),
   modified: m.modified,
 }));
+/** 🟢 `get_ue_shared_programs(ue)` [lecture staff] : `{ue, is_mutualized, programs: [{program, responsables: [{user, full_name}]}]}`,
+ * filières partenaires ACTIVES seules. S1 — MANDAT-40, lot 20. */
 export const getUeSharedPrograms = (ue) => call(ST + 'get_ue_shared_programs', { ue });
 
 /* ─── Maquette · écriture ────────────────────────────────────────────────── */
@@ -270,8 +268,30 @@ export const detachModuleFromUe = (p) => call(ST + 'detach_module_from_ue', p);
 export const proposeMaquette = (p) => call(ST + 'propose_maquette', p);
 export const validateMaquette = (p) => call(ST + 'validate_maquette', p);
 export const returnMaquetteToDraft = (p) => call(ST + 'return_maquette_to_draft', p);
+/** 🟢 `get_maquette_validation_status(program, academic_term)` [lecture staff] : `{counts, by_doctype: {doctype: [{name,
+ * academic_term, validation_status}]}}` pour les trois Doctypes que les transitions déplacent. */
 export const getMaquetteValidationStatus = (p) =>
-  call(ST + 'get_maquette_validation_status', p);
+  call(ST + 'get_maquette_validation_status', { program: p.program, academic_term: p.academic_term });
+
+/**
+ * S1 — MANDAT-40, lot 20 : l'état d'un semestre, MHC et parcours compris. L'arbre ne porte que celui des unités : un
+ * semestre aux unités validées et à la MHC en brouillon n'offrait plus « Proposer », alors que le serveur la prendrait.
+ * `ailleurs` dit ce que ces deux familles ajoutent. `etats` illisible (`null`) : l'état des unités seul, comme avant.
+ */
+export function semestreComplet(s, etats) {
+  if (!s || !etats) return s;
+  const FAMILLES = [['MHC Module', 'MHC', 'MHC'], ['Parcours', 'parcours', 'parcours']];
+  const compte = (d, st) => ((etats.by_doctype || {})[d] || []).filter((r) => r.validation_status === st).length;
+  const a = (st) => FAMILLES.some(([d]) => compte(d, st));
+  return {
+    ...s,
+    proposable: s.proposable || a('Brouillon'),
+    validable: s.validable || a('Proposé'),
+    renvoyable: s.renvoyable || a('Proposé'),
+    ailleurs: [['Brouillon', 'en brouillon'], ['Proposé', 'à valider']].flatMap(([st, dit]) => FAMILLES
+      .filter(([d]) => compte(d, st)).map(([d, un, pl]) => compte(d, st) + ' ' + (compte(d, st) > 1 ? pl : un) + ' ' + dit)),
+  };
+}
 
 /* ─── Usage aval ─────────────────────────────────────────────────────────── */
 
