@@ -2,7 +2,7 @@
   <!-- S1 — MANDAT-39, lot 8 : décider une demande de modification de note. La décision est définitive, elle prévient
        l'enseignant, et elle n'écrit aucune note : l'écran le dit avant l'acte. -->
   <div>
-    <StateBanner v-if="fait" variant="success" lead="Décision enregistrée." :text="fait">
+    <StateBanner v-if="fait" variant="success" lead="Décision enregistrée.">
       {{ fait }} <button v-if="accordee" type="button" class="font-semibold text-ln-blue-700 underline" @click="emit('moyennes')">Ajuster la moyenne du module</button>
     </StateBanner>
     <StateBanner v-if="actError" variant="error" lead="Rien n’a été enregistré." :text="actError" />
