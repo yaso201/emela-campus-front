@@ -184,6 +184,17 @@ export function etatDuSemestre(arbre, term) {
   return (arbre.semestres || []).find((s) => s.name === term) || null;
 }
 
+/**
+ * S1 — MANDAT-40, lot 11 : les capacités d'un module (étudiants par groupe), que `update_module` écrivait sans qu'aucun
+ * écran les saisisse. FORMES : zéro serveur (champ entier jamais rempli) → `null`, « non renseignée ».
+ */
+const capacitesDe = (m) => ({
+  custom_max_students_cm: m.custom_max_students_cm || null,
+  custom_max_students_td: m.custom_max_students_td || null,
+  custom_max_students_tp: m.custom_max_students_tp || null,
+  custom_max_students_pj: m.custom_max_students_pj || null,
+});
+
 /** 🟢 get_ue(ue) — UE_TREE_FIELDS + modules(volumes) + shared_programs. */
 export const getUe = (ue) => call(ST + 'get_ue', { ue }).then((d) => d && ({
   code: d.ue_code,                                 // FORMES : ue_code serveur → code écran
@@ -200,6 +211,7 @@ export const getUe = (ue) => call(ST + 'get_ue', { ue }).then((d) => d && ({
     // (`custom_coefficient`, pas le coefficient de composition `coefficient`), lus, jamais supposés.
     coefficient: m.custom_coefficient ?? null,     // FORMES : custom_coefficient serveur → coefficient du formulaire
     nature: m.custom_module_nature ?? null,        // FORMES : custom_module_nature serveur → nature du formulaire
+    ...capacitesDe(m),                             // S1 — MANDAT-40, lot 11
     modified: m.modified,                          // MANDAT-35 : la version lue, renvoyée par `updateModule`
   })),
   partners: (d.shared_programs || []).map((sp) => ({
@@ -222,6 +234,7 @@ export const getModuleForm = (course) => getModule(course).then((m) => m && ({
   label: m.course_name,
   coefficient: m.custom_coefficient ?? null,
   nature: m.custom_module_nature ?? null,
+  ...capacitesDe(m),
   modified: m.modified,
 }));
 export const getUeSharedPrograms = (ue) => call(ST + 'get_ue_shared_programs', { ue });
@@ -275,3 +288,17 @@ export const getUeDownstreamUsage = (ue) =>
     locked: !!(d.lock || {}).locked,               // FORMES : lock.locked → locked (le VERROU, pas la validation)
     locked_by: (d.lock || {}).origin,              // FORMES : lock.origin (le PREMIER usage aval) → locked_by
   }));
+
+/* ─── S1 — MANDAT-40, lot 11 · le plan de groupes d'un module (`Module Group Plan`) ─────────────────────────────── */
+
+/**
+ * 🟢 `list_group_plans(program, academic_year)` [staff ; filière du RF et du PM] : `{program, academic_year, can_write,
+ * modules: [{course, course_name, module_code, ue, ue_name, academic_term, enrolled, activities, missing_capacity, plans:
+ * [{name, student_count, notes, modified, outdated, counts: {cm|ta|td|tp|pj: {groups, sessions}}}]}]}`.
+ * `enrolled` : les inscrits de l'année au niveau de l'unité ; `outdated` : la maquette a changé depuis le calcul.
+ */
+export const listGroupPlans = (p) => call(ST + 'list_group_plans', { program: p.program, academic_year: p.academic_year });
+/** 🟢 `create_group_plan(course, values)` [RF de la filière, EM] — `{student_count, notes}` → `{name}`. ÉCRITURE. */
+export const createGroupPlan = (p) => call(ST + 'create_group_plan', { course: p.course, values: p.values });
+/** 🟢 `update_group_plan(plan, values, modified)` [mêmes] — tout enregistrement recalcule ; plan changé depuis → 409. */
+export const updateGroupPlan = (p) => call(ST + 'update_group_plan', { plan: p.plan, values: p.values, modified: p.modified });

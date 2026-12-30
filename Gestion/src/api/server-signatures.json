@@ -923,6 +923,10 @@
   "year_start_date",
   "year_end_date"
  ],
+ "portal_app.api.academic.structure.create_group_plan": [
+  "course",
+  "values"
+ ],
  "portal_app.api.academic.structure.create_mhc": [
   "values"
  ],
@@ -982,6 +986,10 @@
   "academic_year"
  ],
  "portal_app.api.academic.structure.list_academic_years": [],
+ "portal_app.api.academic.structure.list_group_plans": [
+  "program",
+  "academic_year"
+ ],
  "portal_app.api.academic.structure.list_partners": [],
  "portal_app.api.academic.structure.list_path_choices": [
   "program",
@@ -1033,6 +1041,11 @@
  "portal_app.api.academic.structure.update_academic_year": [
   "name",
   "values"
+ ],
+ "portal_app.api.academic.structure.update_group_plan": [
+  "plan",
+  "values",
+  "modified"
  ],
  "portal_app.api.academic.structure.update_mhc": [
   "mhc",

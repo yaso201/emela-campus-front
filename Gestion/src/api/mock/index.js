@@ -30,6 +30,7 @@ import * as R from './fixtures-l4e.js';
 import * as S1 from './structure-s1.js';
 import * as S1I from './structure-inscriptions.js';
 import * as S1R from './referentiel.js';
+import * as S1P from './structure-plans.js';
 import * as SOCLE from './socle.js'; // S1 — MANDAT-39
 import * as EPREUVES from './exams.js'; // S1 — MANDAT-39
 import * as MOYENNES from './grades.js'; // S1 — MANDAT-39
@@ -613,6 +614,11 @@ const HANDLERS = {
   [ST + 'list_path_choices']: (p) => S1R.listerChoix(p),
   [ST + 'create_path_choice']: (p) => S1R.poserChoix(p),
   [ST + 'update_path_choice']: (p) => S1R.changerChoix(p),
+  // Lot 11 : les plans de groupes ; écrivent le RF et l'EM (le lecteur par défaut porte l'EM).
+  [ST + 'list_group_plans']: (p) => S1P.listerPlans(p, p.__empty ? {} : S1.arbreGarde(F.structureTree({})),
+    readerRoles().some((r) => ['Responsable de formation', 'Education Manager'].includes(r))),
+  [ST + 'create_group_plan']: (p) => S1P.creerPlan(p, S1.arbreGarde(F.structureTree({}))),
+  [ST + 'update_group_plan']: (p) => S1P.modifierPlan(p, S1.arbreGarde(F.structureTree({}))),
 
   // ─── S1 — MANDAT-39 · lot 7 : les épreuves et les moyennes de module se relisent après l'acte ───
   [EX + 'list_exam_schedules']: (p) => P.examSchedules(p).map(EPREUVES.relire),
