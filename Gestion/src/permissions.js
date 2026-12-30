@@ -88,6 +88,8 @@ export const PERMISSIONS = [
   'create:attendance',
   // Lot 15 : instruire les absences justifiées (garde ABSENCE_DECISION_ROLES).
   'decide:absences',
+  // Lot 19 : comparer les codes des filières (garde RUN_ROLES de structure_reconciliation).
+  'run:reconciliation',
 ];
 
 /** Pour une recherche en temps constant, dans l'audit comme à l'exécution. */
