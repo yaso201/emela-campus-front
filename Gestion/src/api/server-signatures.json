@@ -1036,6 +1036,12 @@
  "portal_app.api.academic.structure.get_ue_shared_programs": [
   "ue"
  ],
+ "portal_app.api.academic.structure.link_moodle_space": [
+  "course",
+  "moodle_course_id",
+  "shortname",
+  "modified"
+ ],
  "portal_app.api.academic.structure.list_academic_terms": [
   "academic_year"
  ],
@@ -1043,6 +1049,9 @@
  "portal_app.api.academic.structure.list_group_plans": [
   "program",
   "academic_year"
+ ],
+ "portal_app.api.academic.structure.list_moodle_spaces": [
+  "program"
  ],
  "portal_app.api.academic.structure.list_partners": [],
  "portal_app.api.academic.structure.list_path_choices": [
@@ -1087,6 +1096,10 @@
   "program",
   "is_active",
   "reason"
+ ],
+ "portal_app.api.academic.structure.unlink_moodle_space": [
+  "course",
+  "modified"
  ],
  "portal_app.api.academic.structure.update_academic_level": [
   "academic_level",
