@@ -614,6 +614,11 @@ const HANDLERS = {
   'portal_app.api.academic.s1_evaluations.list_module_averages': (p) => MOYENNES.listModuleAverages(p),
   'portal_app.api.academic.s1_evaluations.get_module_averages': (p) => MOYENNES.getModuleAverages(p),
   [MG + 'validate_module_average']: (p) => MOYENNES.validateModuleAverage(p),
+  // ─── S1 — MANDAT-39 · lot 8 : demandes de modification de note, échéances de saisie ───
+  'portal_app.api.academic.s1_evaluations.list_modification_requests': (p) => MOYENNES.listModificationRequests(p),
+  [GC + 'decide_modification']: (p) => MOYENNES.decideModification(p),
+  'portal_app.api.academic.s1_evaluations.list_module_deadlines': (p) => MOYENNES.listModuleDeadlines(p),
+  [GC + 'set_module_deadline']: (p) => MOYENNES.setModuleDeadline(p),
   // ─── fin S1 — MANDAT-39 ───
 };
 

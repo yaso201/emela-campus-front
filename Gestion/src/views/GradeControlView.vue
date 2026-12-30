@@ -1,9 +1,9 @@
 <template>
   <div>
     <!-- MANDAT-14 (G-M3, C6) : le contrôle des soumissions, et la note de rattrapage (étape 11).
-         S1 — MANDAT-39, lot 7 : entre les deux, la moyenne de module, que la scolarité valide. -->
-    <div class="mb-4 inline-flex overflow-hidden rounded-sm-ln border border-ln-gray-300" role="tablist" aria-label="Notes">
-      <button v-for="o in [{ k: 'controle', l: 'Contrôle des soumissions' }, { k: 'moyennes', l: 'Moyennes de module' }, { k: 'rattrapage', l: 'Rattrapage' }]" :key="o.k"
+         S1 — MANDAT-39, lots 7 et 8 : la moyenne de module, les demandes de modification, les échéances de saisie. -->
+    <div class="mb-4 inline-flex max-w-full flex-wrap overflow-hidden rounded-sm-ln border border-ln-gray-300" role="tablist" aria-label="Notes">
+      <button v-for="o in ONGLETS" :key="o.k"
               type="button" role="tab" :aria-selected="onglet === o.k" class="h-[32px] px-3 text-caption font-semibold"
               :class="onglet === o.k ? 'bg-ln-blue-900 text-white' : 'bg-white text-ln-gray-700'" @click="onglet = o.k">{{ o.l }}</button>
     </div>
@@ -22,6 +22,22 @@
         <p class="mt-1 text-body-sm text-ln-gray-500">Le calcul propose, vous validez : une moyenne ne compte dans l’UE qu’une fois validée ici.</p>
       </header>
       <MoyennesPanel />
+    </template>
+    <template v-else-if="onglet === 'demandes'">
+      <header class="mb-4">
+        <p class="mb-2 text-caption text-ln-gray-500">Notes · <b class="font-semibold text-ln-gray-900">Demandes de modification</b></p>
+        <h1 class="text-h1 tracking-tight text-ln-gray-900">Demandes de modification de note</h1>
+        <p class="mt-1 text-body-sm text-ln-gray-500">Un enseignant demande à corriger une note déjà intégrée. Il est prévenu de votre décision.</p>
+      </header>
+      <DemandesPanel @moyennes="onglet = 'moyennes'" />
+    </template>
+    <template v-else-if="onglet === 'echeances'">
+      <header class="mb-4">
+        <p class="mb-2 text-caption text-ln-gray-500">Notes · <b class="font-semibold text-ln-gray-900">Échéances de saisie</b></p>
+        <h1 class="text-h1 tracking-tight text-ln-gray-900">Échéances de saisie</h1>
+        <p class="mt-1 text-body-sm text-ln-gray-500">Le dernier jour où un enseignant soumet ses notes, module par module.</p>
+      </header>
+      <EcheancesPanel />
     </template>
     <template v-else>
     <header class="mb-4 flex flex-wrap items-start justify-between gap-5">
@@ -181,9 +197,13 @@ import { useActe } from '../composables/useActe.js';
 import { listSubmissionsForControl, processSubmission, integrateSubmission, rejectSubmission } from '../api/grades.js';
 import RetakePanel from './notes/RetakePanel.vue';
 import MoyennesPanel from './notes/MoyennesPanel.vue';
-// MANDAT-14 (G-M3) : `?onglet=rattrapage` (ou `moyennes`, S1 — MANDAT-39) ouvre l'onglet directement.
+import DemandesPanel from './notes/DemandesPanel.vue';
+import EcheancesPanel from './notes/EcheancesPanel.vue';
+// MANDAT-14 (G-M3) : `?onglet=rattrapage` (ou un autre, S1 — MANDAT-39) ouvre l'onglet directement.
+const ONGLETS = [{ k: 'controle', l: 'Contrôle des soumissions' }, { k: 'moyennes', l: 'Moyennes de module' }, { k: 'demandes', l: 'Demandes de modification' },
+  { k: 'rattrapage', l: 'Rattrapage' }, { k: 'echeances', l: 'Échéances de saisie' }];
 const demande = new URLSearchParams(location.search).get('onglet');
-const onglet = ref(['rattrapage', 'moyennes'].includes(demande) ? demande : 'controle');
+const onglet = ref(ONGLETS.some((o) => o.k === demande) ? demande : 'controle');
 
 const { can } = useSession();
 const { params } = useAcademicContext();
