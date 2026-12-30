@@ -51,12 +51,12 @@
                 <span class="text-caption text-ln-gray-500">{{ o.frozen ? 'figée depuis le ' : 'modifiable jusqu’au début du semestre, le ' }}{{ jour(o.fixed_from) }}</span></span>
               <span v-if="!e.options.length" class="text-ln-gray-500">Aucune</span>
             </td>
-            <td :class="bodyTd" class="!text-left">
+            <td :class="bodyTd" class="!whitespace-normal !text-left">
               <StatusPill v-for="k in e.pending" :key="k" status="incomplete" :label="nomDuPool(k)" />
-              <span v-if="!e.pending.length" class="text-ln-gray-500">Rien</span>
+              <span v-if="!e.pending.length" class="text-ln-gray-500">{{ e.closed || 'Rien' }}</span>
             </td>
             <td v-if="ecrit" :class="bodyTd">
-              <button v-if="choisissables.length" type="button" :disabled="busy" :aria-label="(e.choice ? 'Changer' : 'Poser') + ' le choix de ' + e.student_name"
+              <button v-if="choisissables.length && !e.closed" type="button" :disabled="busy" :aria-label="(e.choice ? 'Changer' : 'Poser') + ' le choix de ' + e.student_name"
                       class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                       @click="ouvrir(e)">{{ e.choice ? 'Changer…' : 'Poser…' }}</button>
             </td>
@@ -67,7 +67,7 @@
 
     <CharpenteForm v-if="fenetre" :key="fenetre.key" :name="fenetre.key" :title="fenetre.title" :subtitle="fenetre.subtitle" :fields="fenetre.fields"
                    modification confirm-label="Enregistrer le choix" refusal-lead="Choix refusé." :error="erreur" :busy="busy"
-                   footnote="Les modules suivent au guichet : « Poser les groupes et les MHC obligatoires » y ajoute ceux de l’option."
+                   footnote="Les modules suivent au guichet : « Poser les groupes et les MHC obligatoires » y ajoute ceux de l’option retenue, et nomme ceux d’une option quittée, à retirer un à un."
                    @cancel="fermer" @submit="enregistrer" />
   </div>
 </template>
@@ -126,8 +126,10 @@ function ouvrir(e) {
   erreur.value = '';
   const aujourdhui = new Date().toISOString().slice(0, 10);
   const gardees = new Set();
+  // Le début lu au calendrier vaut pour l'année affichée : proposé à un étudiant d'un autre niveau, il figerait le choix.
+  const duNiveau = (p) => p.levels.includes(e.academic_level);
   // Les pools de son niveau d'abord ; les autres se posent à l'avance.
-  const siens = [...choisissables.value].sort((a, b) => b.levels.includes(e.academic_level) - a.levels.includes(e.academic_level));
+  const siens = [...choisissables.value].sort((a, b) => duNiveau(b) - duNiveau(a));
   const blocs = siens.map((p, i) => {
     const prises = e.options.filter((o) => p.options.some((x) => x.key === o.key));
     const fige = prises.some((o) => o.frozen);
@@ -148,7 +150,8 @@ function ouvrir(e) {
         return [
           p.to_choose === 1 ? { key: choix, label, type: 'select', aucun: 'Pas encore choisi', options, initial: prises[0]?.key }
             : { key: choix, label, type: 'multiselect', options, initial: prises.map((o) => o.key), hint: p.to_choose + ' options à retenir (touche Ctrl ou Cmd pour en prendre plusieurs).' },
-          { key: debut, label: 'Début de ce semestre — ' + p.label, type: 'date', initial: prises[0]?.fixed_from || p.start_date || undefined,
+          { key: debut, label: 'Début de ce semestre — ' + p.label, type: 'date', initial: prises[0]?.fixed_from || (duNiveau(p) && p.start_date) || undefined,
+           hint: duNiveau(p) ? '' : 'Ce pool n’est pas de son niveau actuel : donnez le début du semestre où l’étudiant le suivra.',
             live: (f) => ([].concat(f[choix] || []).length && f[debut] && f[debut] <= aujourdhui
               ? { text: 'Cette date est passée : le choix sera figé dès l’enregistrement.', tone: 'info' } : null) },
         ];

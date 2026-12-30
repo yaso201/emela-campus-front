@@ -65,6 +65,11 @@ export const NAV = [
       { key: 'council-absences', label: 'Seuils d’absence', path: '/conseil/absences', icon: IconLife, view: 'CouncilAbsenceView', need: 'read:council', grappe: 8, hidden: true, hint: 'Seuils d’absence franchis, signaux et avertissements.' },
       { key: 'documents', label: 'Documents', path: '/documents', icon: IconDoc, view: 'DocumentsView', need: 'emit:documents', grappe: 9, hint: 'Demandes de documents officiels : émission, refus motivé.' },
       { key: 'graduation', label: 'Diplomation', path: '/diplomation', icon: IconAward, view: 'GraduationView', need: 'read:graduation', grappe: 10, hint: 'Dossiers de diplomation : jury, mentions, émission.' },
+      // S1 — MANDAT-39 : le socle de l'école, une entrée de barre et ses onglets (SocleTabs). La garde serveur admet le
+      // seul porteur de `write:charpente` (GA), en lecture comme en écriture.
+      { key: 'socle-salles', label: 'Établissement', path: '/administration/salles', icon: IconCog, view: 'SallesView', need: 'write:charpente', grappe: 11, hint: 'Salles et départements de l’établissement.' },
+      { key: 'socle-departements', label: 'Départements', path: '/administration/departements', icon: IconCog, view: 'DepartementsView', need: 'write:charpente', grappe: 11, hidden: true, hint: 'Départements : création, rattachement, activité.' },
+      // fin S1 — MANDAT-39
     ],
   },
   {

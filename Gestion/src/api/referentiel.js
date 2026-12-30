@@ -7,7 +7,8 @@
  * 🟢 `structure.list_path_choices(program, academic_year)` [GA, EM, SM] : `{program, academic_year, pools: [{key, label,
  * academic_term, to_choose, automatic, unmarked, start_date, levels, options: [{key, parcours, course_ue, label, ues}]}],
  * students: [{student, student_name, academic_level, academic_level_label, choice, notes, modified, options: [{key, parcours,
- * course_ue, label, fixed_from, frozen}], pending: [clé de pool]}]}`.
+ * course_ue, label, fixed_from, frozen}], pending: [clé de pool], closed}]}` ; `closed` dit pourquoi rien ne se pose (parti, ou
+ * passé à une autre filière), sinon `null`.
  * 🟢 `create_path_choice`, `update_path_choice` [GA, SM] (clé `write:groups`) → `{name}`. ÉCRITURE.
  * `modified` est la version lue : une fiche changée depuis se refuse (409).
  */

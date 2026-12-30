@@ -108,6 +108,8 @@ test('B-8 : un choix se pose avec le début de son semestre, et l\'écran dit ce
   const cles = e.lire('fenetre').fields.map((f) => f.key);
   assert.deepEqual(cles, ['choix0', 'debut0', 'choix1', 'debut1', 'notes'], 'un pool que la maquette ne marque pas ne se choisit pas');
   assert.equal(e.lire('fenetre').fields[1].initial, '2099-02-15');
+  assert.equal(e.lire('fenetre').fields[3].initial, undefined, 'la date de cette année figerait le choix d\'un semestre à venir');
+  assert.match(e.lire('fenetre').fields[3].hint, /pas de son niveau actuel/);
   await e.l.enregistrer({ choix0: 'A|', debut0: '2099-02-15', choix1: [], debut1: '2099-09-01', notes: null });
   assert.deepEqual(partis[1], ['poser', { student: 'E1', program: 'LIS', options: [{ parcours: 'A', course_ue: null, fixed_from: '2099-02-15' }], notes: null }]);
   assert.deepEqual(e.lire('fait'), { ok: true, texte: 'Un : Génie.' });
@@ -134,6 +136,13 @@ test('B-8 : une date passée prévient que le choix sera figé ; un refus garde 
   await e.l.enregistrer({ choix0: 'A|', debut0: '2099-02-15' });
   assert.equal(e.lire('erreur'), 'Le pool demande 1 option.');
   assert.ok(e.lire('fenetre'));
+});
+
+test('B-8 : un étudiant parti ou passé ailleurs se dit, sans bouton', () => {
+  const gabarit = readFileSync(path.join(racine, 'views/inscriptions/ChoixPanel.vue'), 'utf8');
+  assert.match(gabarit, /\{\{ e\.closed \|\| 'Rien' \}\}/);
+  assert.match(gabarit, /<button v-if="choisissables\.length && !e\.closed"/);
+  assert.match(gabarit, /nomme ceux d’une option quittée, à retirer/);
 });
 
 test('B-8 : l\'EM lit les choix, la scolarité seule les pose', async () => {

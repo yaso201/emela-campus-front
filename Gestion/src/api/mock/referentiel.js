@@ -53,15 +53,16 @@ const POOLS = [
     start_date: '2027-02-15', levels: ['LIS-L3'], options: [] },
 ];
 const etudiant = (student, student_name, niveau, plus = {}) => ({ student, student_name, academic_level: 'LIS-L' + niveau,
-  academic_level_label: 'Licence ' + niveau, choice: null, notes: null, modified: null, options: [], ...plus });
+  academic_level_label: 'Licence ' + niveau, choice: null, notes: null, modified: null, options: [], closed: null, ...plus });
 const prise = (pool, i, frozen) => ({ ...POOLS[pool].options[i], fixed_from: POOLS[pool].start_date, frozen });
 const etudiants = [
   etudiant('ETU-25-0133', 'Marie Kponou', 2),
   etudiant('ETU-24-0087', 'Aristide Houngbo', 3, { choice: 'CHX-2026-00001', modified: '2026-09-02 09:00:00', notes: 'Vœu du 20 juin',
     options: [prise(1, 0, true), prise(1, 1, true)] }),
   etudiant('ETU-25-0121', 'Marius Kpossou', 2, { choice: 'CHX-2026-00002', modified: '2026-12-01 09:00:00', options: [prise(0, 1, false)] }),
+  etudiant('ETU-25-0140', 'Prisca Dossou', 2, { closed: 'Il suit maintenant la filière Licence RC.' }),
 ];
-const reste = (e) => POOLS.filter((p) => !p.unmarked && p.levels.includes(e.academic_level)
+const reste = (e) => POOLS.filter((p) => !e.closed && !p.unmarked && p.levels.includes(e.academic_level)
   && p.options.filter((o) => e.options.some((x) => x.key === o.key)).length < p.to_choose).map((p) => p.key);
 
 export function listerChoix(p) {
