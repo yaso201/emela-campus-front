@@ -300,6 +300,25 @@ test('l\'unité part avec la version lue ; changée entre-temps, elle n\'est pas
   assert.equal(s.etat.ue.label, 'Le mien, relu');
 });
 
+test('une relecture faite pour un autre acte n\'emporte pas la valeur d\'un autre : l\'enregistrement se refuse', async () => {
+  const s = serveurAVersions();
+  s.api.proposeMaquette = async () => ({});
+  const lireArbre = s.api.getStructureTree;
+  s.api.getStructureTree = async (p) => ({ ...await lireArbre(p), semestres: [{ name: 'T-1', state: 'brouillon', proposable: true }] });
+  const e = await maquette(s);
+  e.l.form.label = 'Le mien';
+  Object.assign(s.etat.ue, { label: 'Celui du collègue', modified: 'u2' });
+  for (let i = 0; i < 2; i += 1) { await e.l.act('propose'); await calme(); }   // deux relectures : le conflit tient
+  assert.equal(e.l.form.label, 'Le mien');
+  await e.l.save(); await calme();
+  assert.equal(s.etat.ue.label, 'Celui du collègue', 'la valeur du collègue est effacée sans un mot');
+  assert.equal(e.lire('uePerimee'), 'LIS-S1-01');
+  await e.l.reprendreUe(); await calme();
+  e.l.form.label = 'Le mien, relu';
+  await e.l.save(); await calme();
+  assert.equal(s.etat.ue.label, 'Le mien, relu');
+});
+
 test('proposer la maquette change la version des unités : l\'enregistrement qui suit n\'est pas refusé', async () => {
   const s = serveurAVersions();
   s.api.proposeMaquette = async () => { s.etat.ue.modified = 'u7'; return {}; };

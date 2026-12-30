@@ -88,8 +88,9 @@ export const getCohortOverview = (p) => call(GROUPS + 'get_cohort_overview', p);
  * vide et le serveur lève « Student Group Name is required »). */
 export const createGroup = (values) => call(GROUPS + 'create_group', { values });
 
-/** 🟢 `groups.py:63` — `update_group(name, values)`. */
-export const updateGroup = (p) => call(GROUPS + 'update_group', p);
+/** 🟢 `groups.py:60` — `update_group(name, values, modified)` → `{name, modified}`. `modified` : la version LUE
+ * (`list_groups`, `get_group`) ; le groupe a changé depuis → 409 (`VersionPerimee`), rien n'est écrit. */
+export const updateGroup = (p) => call(GROUPS + 'update_group', { name: p.name, values: p.values, modified: p.modified });
 
 /** 🟢 `groups.py:69` — `set_group_disabled(name, disabled)`. */
 export const setGroupDisabled = (p) => call(GROUPS + 'set_group_disabled', p);
@@ -359,6 +360,7 @@ export const createProgramEnrollment = (p) =>
 export const getStudentEnrollments = (p) => call(ENROLL + 'get_student_enrollments', { student: p.student });
 export const listEnrollmentChoices = (p) =>
   call(ENROLL + 'list_enrollment_choices', { program_enrollment: p.program_enrollment });
+/** Rend `{name, groups_joined, groups_not_joined: [{group, reason}], groups_to_choose: [[groupes d'un même type]]}`. ÉCRITURE. */
 export const enrollStudentInCourse = (p) => call(ENROLL + 'enroll_student_in_course',
   { student: p.student, course: p.course, program_enrollment: p.program_enrollment });
 /** Rend `{withdrawn, orphan_log, groups_left, groups_not_left: [{group, reason}]}`. ÉCRITURE. */

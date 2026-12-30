@@ -369,8 +369,9 @@ const HANDLERS = {
   [SA + 'carry_over_service_lines']: () => svcCarryReport(),
 
   // ─── Grappe 4 · groupes et inscriptions ─────────────────────────────────
-  [GR + 'list_groups']: (p) => G.groups(p),
-  [GR + 'get_group']: (p) => G.group(p),
+  // MANDAT-40 (dettes) : un groupe porte sa version, comme au serveur ; `update_group` refuse une version périmée.
+  [GR + 'list_groups']: (p) => G.groups(p).map((g) => ({ ...g, modified: MOCK_MODIFIED })),
+  [GR + 'get_group']: (p) => { const g = G.group(p); return g && { ...g, modified: MOCK_MODIFIED }; },
   [GR + 'list_group_candidates']: (p) => G.groupCandidates(p),
   [GR + 'get_cohort_overview']: (p) => G.cohortOverview(p),
   [GR + 'get_student_groups']: (p) => G.studentGroupsOf(p),
@@ -380,7 +381,11 @@ const HANDLERS = {
   [GR + 'deactivate_students_in_group']: (p) => ({ deactivated: (p.students || []) }),
   // MANDAT-12 (M1) — S-7 et les actes du détail d'un groupe, forme serveur.
   [GR + 'list_assignable_instructors']: (p) => G.assignableInstructors(p),
-  [GR + 'update_group']: (p) => ({ name: p.name }),
+  [GR + 'update_group']: (p) => {
+    gardeDeVersion(p && p.modified, "Ce groupe a été modifié par quelqu'un d'autre depuis que vous l'avez ouvert : "
+      + "votre modification n'est pas enregistrée. Relisez-le, puis recommencez.");
+    return { name: p.name, modified: MOCK_MODIFIED };
+  },
   [GR + 'set_group_disabled']: (p) => ({ name: p.name, disabled: p.disabled }),
   [GR + 'transfer_student']: (p) => ({ status: 'transferred', student: p.student, from_group: p.from_group, to_group: p.to_group }),
   [GR + 'assign_instructor']: (p) => ({ group: p.group, status: 'assigned' }),

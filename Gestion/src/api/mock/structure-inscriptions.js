@@ -68,7 +68,7 @@ export function inscrireModule(p) {
   const cible = peNommee(p.program_enrollment);
   const c = ce(MODULES.find((m) => m.course === p.course));
   cible.courses.push(c);
-  return { name: c.name };
+  return { name: c.name, groups_joined: [c.course], groups_not_joined: [], groups_to_choose: [[c.course + ' — TD 1', c.course + ' — TD 2']] };
 }
 export function retirerModule(p) {
   const cible = Object.values(etat).flatMap((s) => s.pes).find((x) => x.courses.some((c) => c.name === p.course_enrollment));

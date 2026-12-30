@@ -548,7 +548,7 @@ async function save() {
   const codeLu = detail.data.value?.code || '';
   const saisie = { code: tape.code.trim() === codeLu ? codeLu : tape.code.trim().toUpperCase(), label: tape.label.trim() };
   const envoi = { ue, values: { ue_name: saisie.label, ...(saisie.code !== codeLu ? { ue_code: saisie.code } : {}) },
-    ...(detail.data.value?.modified ? { modified: detail.data.value.modified } : {}) };
+    ...(versionSaisie ? { modified: versionSaisie } : {}) };
   let nom = ue;
   try {
     // La relecture porte aussi le détail : sans elle, le formulaire restait « modifié » après l'enregistrement.
@@ -749,7 +749,15 @@ async function relireModule() {
 }
 // S1 — MANDAT-40 (D-GESTION-LIBELLE-REECRIT-01) : toute relecture de l'unité (un module créé, composé, retiré) réécrivait
 // le code et l'intitulé en cours de saisie. La relecture de la MÊME unité ne touche plus un champ que l'on a modifié.
+// La version envoyée est celle des valeurs SAISIES. Une relecture qui apporte une autre valeur d'un champ modifié ne
+// l'avance pas : l'enregistrement se refuserait, au lieu d'effacer la valeur d'un autre sans le dire.
+let versionSaisie = null;
+let conflit = false;
 watch(() => detail.data.value, (d) => {
+  const meme = ueLue.cle === (detail.dataParams.value?.ue || null);
+  const modifies = meme && d ? ['code', 'label'].filter((k) => form[k] !== ueLue[k]) : [];
+  conflit = modifies.length > 0 && (conflit || modifies.some((k) => (d[k] || '') !== ueLue[k]));
+  if (!conflit) versionSaisie = d?.modified || null;
   resynchroniser(form, ueLue, detail.dataParams.value?.ue || null, d, ['code', 'label']);
 });
 </script>

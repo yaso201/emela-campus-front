@@ -8,7 +8,7 @@ import * as Vue from 'vue';
 
 const { jouerEcran, calme, racine } = await import('./s1-structure-ecran.mjs');
 
-async function guichet({ cles = ['write:groups'], garde = true, refuse = '', bloque = null, gardes = [], manques = [], plus = {}, calendrier = true } = {}) {
+async function guichet({ cles = ['write:groups'], garde = true, refuse = '', bloque = null, gardes = [], manques = [], plus = {}, calendrier = true, entree = {} } = {}) {
   const partis = [];
   const base = {
     'ETU-1': [{ name: 'PE-1', program: 'LIS', program_label: 'Licence IS', academic_year: '2026-2027', academic_level_label: 'Licence 1',
@@ -46,7 +46,7 @@ async function guichet({ cles = ['write:groups'], garde = true, refuse = '', blo
       runPedagogicalEnrollment: acte('completer', () => ({ groups_added: 2, mhc_enrolled: 1, courses_enrolled: 0, errors: manques, ...plus })),
       enrollStudentInCourse: acte('module', (p) => {
         if (garde) base[p.student][0].courses.push({ name: 'CE-2', course: p.course, course_name: p.course });
-        return { name: 'CE-2' };
+        return { name: 'CE-2', ...entree };
       }),
       withdrawCourseEnrollment: acte('retrait', (p) => {
         if (garde) base['ETU-1'][0].courses = base['ETU-1'][0].courses.filter((c) => c.name !== p.course_enrollment);
@@ -94,6 +94,24 @@ test('C-12 : un module et une MHC s\'inscrivent sous l\'inscription choisie', as
   await e.l.ouvrirMhc(pe());
   assert.equal(e.lire('fenetre'), null);
   assert.match(e.lire('refus'), /Aucune MHC à proposer/);
+});
+
+test('dette : l\'inscription à un module dit les groupes rejoints, refusés, à choisir ; la complétion, ceux où il revient', async () => {
+  const dire = async (entree) => {
+    const { e, pe } = await guichet({ entree });
+    await e.l.ouvrirModule(pe());
+    await e.l.inscrire({ course: 'Python' });
+    return e.lire('fait');
+  };
+  const joints = await dire({ groups_joined: ['PY-CM', 'PY-TD1'], groups_not_joined: [], groups_to_choose: [] });
+  assert.deepEqual([joints.ok, joints.texte], [true, 'Inscrit au module « Python ». Groupes rejoints : PY-CM, PY-TD1.']);
+  const reste = await dire({ groups_joined: [], groups_not_joined: [{ group: 'PY-CM', reason: 'Effectif maximal atteint.' }], groups_to_choose: [['PY-TD1', 'PY-TD2']] });
+  assert.equal(reste.ok, false, 'un groupe manquant passerait pour réglé');
+  assert.match(reste.texte, /Non rejoint : PY-CM \(Effectif maximal atteint\)\. Groupe à choisir, à l’écran Groupes : PY-TD1 ou PY-TD2\./);
+  const c = await guichet({ plus: { groups_rejoined: ['PY-TD1'], groups_to_choose: [['A', 'B']] } });
+  await c.e.l.completer(c.pe());
+  assert.equal(c.e.lire('fait').ok, false);
+  assert.match(c.e.lire('fait').texte, /Remis dans : PY-TD1\. Groupe à choisir, à l’écran Groupes : A ou B\./);
 });
 
 test('C-12 : un retrait part avec son motif, et dit les groupes quittés ou gardés', async () => {
