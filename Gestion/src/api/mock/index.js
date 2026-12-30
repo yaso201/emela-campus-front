@@ -251,6 +251,7 @@ const HANDLERS = {
   'attendance_app.lanem_attendance.api.attendance_replacement.assign_replacement_teacher': (p) => SOCLE.assignReplacementTeacher(p),
   // ─── S1 — MANDAT-39 · lot 15 ───
   'portal_app.api.academic.absence_justification.get_absence_justification_dashboard': (p) => ABSENCES.listAbsenceRequests(p),
+  'portal_app.api.academic.absence_justification.get_my_justifications': (p) => ABSENCES.listStudentJustifications(p),
   'portal_app.api.academic.absence_justification.review_justification': (p) => ABSENCES.reviewJustification(p),
   'portal_app.api.academic.absence_justification.create_justification': (p) => ABSENCES.createJustification(p),
   'portal_app.api.academic.absence_justification.submit_justification': (p) => ABSENCES.submitJustification(p),

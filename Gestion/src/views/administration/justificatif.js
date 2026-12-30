@@ -48,6 +48,15 @@ export function echeance(a) {
 }
 export const absenceLue = (a) => a.student_name + ', absence du ' + jourLu(a.date);
 
+/** Les demandes de l'étudiant, sans celle qu'on décide ni les brouillons jamais déposés. */
+export const autresDemandes = (lignes, name) => (lignes || []).filter((x) => x.name !== name && x.status !== 'Brouillon' && x.status !== 'Annulée');
+export const periode = (d) => (d.from_date === d.to_date ? jourLu(d.from_date) : 'du ' + jourLu(d.from_date) + ' au ' + jourLu(d.to_date));
+export function resume(autres) {
+  if (!autres.length) return 'Aucune.';
+  const n = (s) => autres.filter((x) => x.status === s).length;
+  return autres.length + (autres.length > 1 ? ' demandes' : ' demande') + ', dont ' + n('Approuvée') + ' acceptée(s) et ' + n('Rejetée') + ' refusée(s).';
+}
+
 /** Ce qu'il manque au dépôt ; vide quand il peut partir. `absence` : un justificatif ; sinon une absence prévue. */
 export function manque(form, absence) {
   if (!absence && !form.student) return 'Choisissez l’étudiant.';

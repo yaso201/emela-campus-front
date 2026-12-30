@@ -120,6 +120,16 @@ test('annuler un brouillon se confirme ; son refus reste dans la fenêtre', asyn
   assert.equal(lire('brouillon'), null); assert.equal(lire('fait'), 'AJ-9 annulée.');
 });
 
+test('décider se fait en voyant les demandes d’avant, sans elle ni les annulées', async () => {
+  const lignes = [{ name: 'A', status: 'Soumise' }, { name: 'B', status: 'Rejetée' }, { name: 'C', status: 'Approuvée' }, { name: 'D', status: 'Annulée' }];
+  assert.deepEqual(J.autresDemandes(lignes, 'A').map((x) => x.name), ['B', 'C']);
+  assert.equal(J.resume(J.autresDemandes(lignes, 'A')), '2 demandes, dont 1 acceptée(s) et 1 refusée(s).');
+  const lus = [];
+  const { lire } = await jouerEcran('views/administration/DecisionAbsence.vue', { 'socle.js': { listStudentJustifications: async (s) => { lus.push(s); return lignes; } } }, { demande: { name: 'A', student: 'ETU-1', student_name: 'X' } });
+  assert.deepEqual(lus, ['ETU-1']);
+  assert.equal(lire('autres').length, 2);
+});
+
 test('l’API : les noms des paramètres sont ceux du serveur', () => {
   const carte = JSON.parse(src('api/server-signatures.json'));
   const dit = carte['portal_app.api.academic.absence_justification.create_justification'];

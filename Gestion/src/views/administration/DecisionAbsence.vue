@@ -21,6 +21,14 @@
         </ul>
         <p v-if="demande.deadline_line" class="text-ln-gray-700">{{ demande.deadline_line }}</p>
         <ul class="list-disc space-y-1 pl-5 text-caption leading-normal text-ln-gray-700"><li>{{ demande.accept_effect }}</li><li>{{ demande.refuse_effect }}</li></ul>
+        <!-- Ses demandes d'avant : on ne décide pas la troisième panne de transport comme la première. -->
+        <div>
+          <p class="font-semibold">Ses autres demandes</p>
+          <p class="mt-1 text-caption text-ln-gray-600" role="status">{{ PHRASES[state] || resume(autres) }}</p>
+          <ul v-if="state === 'ready' && autres.length" class="mt-2 max-h-[110px] space-y-1 overflow-y-auto text-caption text-ln-gray-700">
+            <li v-for="a in autres" :key="a.name">{{ periode(a) }} · {{ a.status }} · {{ a.reason }}</li>
+          </ul>
+        </div>
         <div>
           <label for="absence-motif" class="font-semibold">Motif de la décision <span class="font-normal text-ln-gray-600">— obligatoire pour refuser ; l’étudiant le lit</span></label>
           <textarea id="absence-motif" v-model="motif" rows="3" :disabled="busy"
@@ -38,10 +46,12 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { StateBanner } from '../../components/index.js';
 import { jourLu } from './presence.js';
-import { piece } from './justificatif.js';
+import { autresDemandes, periode, piece, resume } from './justificatif.js';
+import { useResource } from '../../composables/useResource.js';
+import { listStudentJustifications } from '../../api/socle.js';
 
 const props = defineProps({
   demande: { type: Object, required: true },
@@ -50,6 +60,10 @@ const props = defineProps({
 });
 const emit = defineEmits(['cancel', 'submit']);
 const motif = ref('');
+const PHRASES = { loading: 'Lecture…', error: 'Elles ne se lisent pas pour l’instant.', denied: 'Elles ne se lisent pas pour l’instant.' };
+const { state, data, load } = useResource(listStudentJustifications, { isEmpty: () => false });
+const autres = computed(() => autresDemandes(data.value, props.demande.name));
+onMounted(() => load(props.demande.student));
 const lien = computed(() => piece(props.demande));
 const heures = (s) => [s.from_time, s.to_time].filter(Boolean).map((h) => h.slice(0, 5)).join(' – ');
 </script>

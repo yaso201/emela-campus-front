@@ -71,6 +71,7 @@ export const createAttendanceSessions = (schedules) => call(SO + 'create_attenda
 
 /* ─── Justificatifs d'absence [EM, GA, assistante de scolarité] — `portal_app.api.academic.absence_justification` ─── */
 export const listAbsenceRequests = (p) => call(ABSENCE + 'get_absence_justification_dashboard', { status: p.status, limit: p.limit });
+export const listStudentJustifications = (student) => call(ABSENCE + 'get_my_justifications', { student_id: student });
 export const reviewJustification = (p) => call(ABSENCE + 'review_justification', { name: p.name, decision: p.decision, decision_reason: p.decision_reason || null });
 export const createJustification = (p) => call(ABSENCE + 'create_justification', {
   student_id: p.student, justification_type: p.justification_type, from_date: p.from_date, to_date: p.to_date,

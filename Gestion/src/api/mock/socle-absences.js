@@ -37,6 +37,7 @@ export function listAbsenceRequests(p = {}) {
   return { mode: 'staff', justifications: DEMANDES.filter(garde).map(lue), pending_absences: attente.map((a) => ({ ...a })),
     summary_cards: [{ key: 'to_decide', label: 'À décider', value: DEMANDES.filter((d) => ['Soumise', 'En revue'].includes(d.status)).length }, { key: 'pending', label: 'Absences à justifier', value: attente.length }] };
 }
+export const listStudentJustifications = (p) => DEMANDES.filter((d) => d.student === p.student_id).map((d) => ({ ...d }));
 export function reviewJustification(p) {
   const d = laDemande(p.name);
   if (!lue(d).can_review) refus('Cette demande est « ' + LIBELLES[d.status] + ' » : elle ne se décide plus.');
