@@ -20,6 +20,7 @@ const TABS = [
   { name: 'calendar', label: 'Calendrier académique' },
   { name: 'catalogue', label: 'Catalogue des filières' },
   { name: 'structure', label: 'Maquette' },
+  { name: 'referentiel', label: 'Sites et partenaires' }, // S1 — MANDAT-40, lot 4
 ];
 const route = useRoute();
 const current = computed(() => String(route.name || ''));

@@ -8,7 +8,7 @@ import * as Vue from 'vue';
 
 const { jouerEcran, calme, racine } = await import('./s1-structure-ecran.mjs');
 
-async function guichet({ cles = ['write:groups'], garde = true, refuse = '', bloque = null, gardes = [], manques = [], calendrier = true } = {}) {
+async function guichet({ cles = ['write:groups'], garde = true, refuse = '', bloque = null, gardes = [], manques = [], plus = {}, calendrier = true } = {}) {
   const partis = [];
   const base = {
     'ETU-1': [{ name: 'PE-1', program: 'LIS', program_label: 'Licence IS', academic_year: '2026-2027', academic_level_label: 'Licence 1',
@@ -43,7 +43,7 @@ async function guichet({ cles = ['write:groups'], garde = true, refuse = '', blo
           academic_level_label: 'Licence 1', courses: [{ name: 'CE-8', course_name: 'A' }, { name: 'CE-9', course_name: 'B' }] });
         return { name: 'PE-9', badge_missing: true };
       }),
-      runPedagogicalEnrollment: acte('completer', () => ({ groups_added: 2, mhc_enrolled: 1, courses_enrolled: 0, errors: manques })),
+      runPedagogicalEnrollment: acte('completer', () => ({ groups_added: 2, mhc_enrolled: 1, courses_enrolled: 0, errors: manques, ...plus })),
       enrollStudentInCourse: acte('module', (p) => {
         if (garde) base[p.student][0].courses.push({ name: 'CE-2', course: p.course, course_name: p.course });
         return { name: 'CE-2' };
@@ -117,6 +117,10 @@ test('C-11 : les groupes et les MHC obligatoires se posent d\'un acte, et ce qui
   await m.e.l.completer(m.pe());
   assert.equal(m.e.lire('fait').ok, false);
   assert.match(m.e.lire('fait').texte, /Non posé : Groupe TD 1: complet/);
+  const q = await guichet({ plus: { options_quittees: ['Algo'], choix_a_poser: ['UE libres (S5)'] } });
+  await q.e.l.completer(q.pe());
+  assert.equal(q.e.lire('fait').ok, false, 'les modules de l\'option quittée passeraient pour retirés');
+  assert.match(q.e.lire('fait').texte, /À retirer, l’option est quittée : .+\. Choix de parcours à poser : UE libres \(S5\)\./);
 });
 
 test('C-12 : un retrait paraît parmi les orphelins, à la forme que le SERVEUR rend', async () => {

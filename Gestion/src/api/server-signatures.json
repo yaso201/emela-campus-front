@@ -872,8 +872,20 @@
  "portal_app.api.academic.structure.create_parcours": [
   "values"
  ],
+ "portal_app.api.academic.structure.create_partner": [
+  "values"
+ ],
+ "portal_app.api.academic.structure.create_path_choice": [
+  "student",
+  "program",
+  "options",
+  "notes"
+ ],
  "portal_app.api.academic.structure.create_program": [
   "program_name",
+  "values"
+ ],
+ "portal_app.api.academic.structure.create_site": [
   "values"
  ],
  "portal_app.api.academic.structure.create_ue": [
@@ -908,10 +920,16 @@
   "academic_year"
  ],
  "portal_app.api.academic.structure.list_academic_years": [],
+ "portal_app.api.academic.structure.list_partners": [],
+ "portal_app.api.academic.structure.list_path_choices": [
+  "program",
+  "academic_year"
+ ],
  "portal_app.api.academic.structure.list_programs": [
   "program_type",
   "include_inactive"
  ],
+ "portal_app.api.academic.structure.list_sites": [],
  "portal_app.api.academic.structure.list_structure_options": [],
  "portal_app.api.academic.structure.list_ue_module_catalogue": [
   "ue"
@@ -969,9 +987,25 @@
   "values",
   "modified"
  ],
+ "portal_app.api.academic.structure.update_partner": [
+  "partner",
+  "values",
+  "modified"
+ ],
+ "portal_app.api.academic.structure.update_path_choice": [
+  "choice",
+  "options",
+  "notes",
+  "modified"
+ ],
  "portal_app.api.academic.structure.update_program": [
   "name",
   "values"
+ ],
+ "portal_app.api.academic.structure.update_site": [
+  "site",
+  "values",
+  "modified"
  ],
  "portal_app.api.academic.structure.update_ue": [
   "ue",

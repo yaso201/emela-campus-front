@@ -280,9 +280,15 @@ async function completer(pe) {
     await agir((qui) => runPedagogicalEnrollment({ student: qui }), (r) => {
       const manques = r.errors || [];
       const n = (v, un, des) => (v || 0) + ' ' + (v > 1 ? des : un);
-      return { ok: !manques.length, texte: pe.program_label + ', ' + pe.academic_year + ' — ajoutés : ' + n(r.groups_added, 'groupe', 'groupes') + ', '
+      // Les modules d'une option quittée restent inscrits : le serveur les nomme, la scolarité les retire.
+      const quittes = r.options_quittees || [];
+      const nom = (course) => inscriptions.value.flatMap((p) => p.courses).find((c) => c.course === course)?.course_name || course;
+      const choix = r.choix_a_poser || [];
+      return { ok: !manques.length && !quittes.length && !choix.length, texte: pe.program_label + ', ' + pe.academic_year + ' — ajoutés : ' + n(r.groups_added, 'groupe', 'groupes') + ', '
         + n(r.mhc_enrolled, 'MHC', 'MHC') + ', ' + n(r.courses_enrolled, 'module', 'modules') + '.'
-        + (manques.length ? ' Non posé : ' + manques.join(' ; ') : '') };
+        + (manques.length ? ' Non posé : ' + manques.join(' ; ') + '.' : '')
+        + (quittes.length ? ' À retirer, l’option est quittée : ' + quittes.map(nom).join(', ') + '.' : '')
+        + (choix.length ? ' Choix de parcours à poser : ' + choix.join(', ') + '.' : '') };
     });
   } catch (err) { refus.value = err.message || 'La complétion a échoué.'; }
 }

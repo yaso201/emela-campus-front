@@ -29,6 +29,7 @@ import * as R from './fixtures-l4e.js';
 // S1 — MANDAT-40 : les modifications de structure, gardées le temps de la page.
 import * as S1 from './structure-s1.js';
 import * as S1I from './structure-inscriptions.js';
+import * as S1R from './referentiel.js';
 import * as SOCLE from './socle.js'; // S1 — MANDAT-39
 
 
@@ -581,6 +582,16 @@ const HANDLERS = {
   [EN + 'enroll_student_in_mhc']: (p) => S1I.inscrireMhc(p),
   [EN + 'run_pedagogical_enrollment']: (p) => S1I.completer(p),
   [EN + 'list_moodle_orphans']: (p) => S1I.orphelins(p),
+  // Lot 4 : sites, partenaires, choix de parcours.
+  [ST + 'list_sites']: (p) => S1R.listerSites(p),
+  [ST + 'create_site']: (p) => S1R.creerSite(p),
+  [ST + 'update_site']: (p) => S1R.modifierSite(p),
+  [ST + 'list_partners']: (p) => S1R.listerPartenaires(p),
+  [ST + 'create_partner']: (p) => S1R.creerPartenaire(p),
+  [ST + 'update_partner']: (p) => S1R.modifierPartenaire(p),
+  [ST + 'list_path_choices']: (p) => S1R.listerChoix(p),
+  [ST + 'create_path_choice']: (p) => S1R.poserChoix(p),
+  [ST + 'update_path_choice']: (p) => S1R.changerChoix(p),
 };
 
 /* ── Acte de peuplement de groupe (M2 g4) — rapport de masse, forme serveur ── */
