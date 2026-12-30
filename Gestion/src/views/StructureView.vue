@@ -16,6 +16,7 @@
 
     <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" />
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
+    <StateBanner v-if="done" variant="success" lead="Enregistré." :text="done" />
 
     <UeForm v-if="createOpen" :program="program" :term-label="termLabel"
             :options="{ levels: tree.data.value?.levels || [] }" :error="createError" :busy="busy"
@@ -271,6 +272,7 @@ import BlockState from '../components/internal/BlockState.vue';
 import ModuleForm from './structure/ModuleForm.vue';
 import UeForm from './structure/UeForm.vue';
 import StructureTabs from './structure/StructureTabs.vue';
+import { constat, resynchroniser } from './structure/saisie.js';
 
 const { can } = useSession();
 const { params, term } = useAcademicContext();
@@ -289,6 +291,8 @@ const usage = useResource((p) => getUeDownstreamUsage(p.ue), { isEmpty: () => fa
 const selectedId = ref(null);
 const collapsed = reactive({});
 const form = reactive({ code: '', label: '' });
+/** S1 — MANDAT-40 : l'unité lue et la dernière valeur lue de chaque champ (`resynchroniser`). */
+const ueLue = { cle: null, code: '', label: '' };
 const reasonOpen = ref(false);
 
 /** Les états, exposés au patron comme refs de premier niveau. */
@@ -494,6 +498,8 @@ function expandAll() { Object.keys(collapsed).forEach((k) => { collapsed[k] = fa
  */
 const pending = ref('');
 const actError = ref('');
+// S1 — MANDAT-40 : ce qui a été enregistré, tel que RELU au serveur.
+const done = ref('');
 const busy = ref(false);
 // MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture de l'arbre ou du détail.
 const { jouer } = useActe(busy);
@@ -513,7 +519,7 @@ function add() {
 }
 /** La vue AJOUTE les clés de contexte (program, academic_term) — le formulaire n'en fabrique aucune. */
 async function submitUe(values) {
-  createError.value = '';
+  createError.value = ''; done.value = '';
   if (!arbreDuContexte.value || !params.value.term) return;
   const envoi = { values: { ...values, program: program.value, academic_term: params.value.term } };
   try {
@@ -522,19 +528,37 @@ async function submitUe(values) {
 }
 
 async function save() {
-  actError.value = ''; pending.value = '';
+  actError.value = ''; pending.value = ''; done.value = '';
   const ue = selectedUeId.value;
   if (!ue || !detailDuChoix.value) return;
-  const envoi = { ue, values: { ue_name: form.label } };
+  // S1 — MANDAT-40 (D-GESTION-UE-CODE-PERDU-01) : un code modifié PART — avant, seul l'intitulé partait, et le code saisi
+  // disparaissait sous un succès. Le serveur renomme l'unité, ou refuse en disant pourquoi. Il rend le code en capitales.
+  const saisie = { code: form.code.trim().toUpperCase(), label: form.label.trim() };
+  const envoi = { ue, values: { ue_name: saisie.label,
+    ...(saisie.code !== (detail.data.value?.code || '') ? { ue_code: saisie.code } : {}) } };
+  let nom = ue;
   try {
     // La relecture porte aussi le détail : sans elle, le formulaire restait « modifié » après l'enregistrement.
-    await jouer(() => updateUe(envoi), () => Promise.all([loadTree(), relireUe(ue)]));
+    await jouer(async () => {
+      const out = await updateUe(envoi);
+      nom = out?.name || ue;
+      // Ce qui part est enregistré : la relecture peut le remplacer (capitales, espaces). Une frappe arrivée depuis reste.
+      ueLue.code = form.code; ueLue.label = form.label;
+    }, async () => {
+      await loadTree();
+      if (selectedId.value === ue && nom !== ue) { ueLue.cle = nom; selectedId.value = nom; }
+      await relireUe(nom);
+      const lu = memeContexte(detail.dataParams.value, { ue: nom }) && detailState.value === 'ready' ? detail.data.value : null;
+      const c = constat('Unité ' + nom, [{ key: 'code', label: 'Code' }, { key: 'label', label: 'Intitulé' }], saisie, lu);
+      if (selectedUeId.value !== nom) return;
+      if (c.ok) done.value = c.texte; else actError.value = c.texte;
+    });
   } catch (e) { actError.value = e.message || 'Enregistrement refusé.'; }
 }
 
 async function act(key) {
   if (key === 'draft') { if (semestre.value?.renvoyable) reasonOpen.value = true; return; }
-  actError.value = ''; pending.value = '';
+  actError.value = ''; pending.value = ''; done.value = '';
   const s = semestre.value;
   if (!s || (key === 'propose' && !s.proposable) || (key === 'validate' && !s.validable)) return;
   const base = { program: program.value, academic_term: params.value.term };
@@ -547,7 +571,7 @@ async function act(key) {
 }
 
 async function submitDraft({ reason, detail }) {
-  actError.value = '';
+  actError.value = ''; done.value = '';
   if (!semestre.value?.renvoyable) { reasonOpen.value = false; return; }
   const motif = [reason, detail].filter(Boolean).join(' — ');
   const envoi = { program: program.value, academic_term: params.value.term, reason: motif };
@@ -589,6 +613,7 @@ watch(() => tree.data.value, (d) => {
 // dans la même unité ne recharge rien.
 watch(selectedUeId, (id) => {
   if (!id) return;
+  if (!busy.value) done.value = '';
   catalogueOpen.value = false; detachTarget.value = null;
   detail.load({ ue: id });
   usage.load({ ue: id });
@@ -612,6 +637,8 @@ const moduleFormKey = ref(0);
 // MANDAT-33 (C2) : la version que `update_module` a rendue, par module — un second enregistrement, avant ou sans la
 // relecture du détail, part de celle-ci (la plus récente des deux), pas d'une version que le serveur a déjà dépassée.
 const versionsRendues = reactive({});
+const CHAMPS_MODULE = [{ key: 'label', label: 'Intitulé' }, { key: 'coefficient', label: 'Coefficient' },
+  { key: 'nature', label: 'Nature' }];
 const versionLaPlusRecente = (m) => [m.modified, versionsRendues[m.id]].filter(Boolean).sort().pop();
 function openCatalogue() { catalogueOpen.value = true; catalogueRes.load({ ue: selectedUeId.value }); }
 /**
@@ -622,7 +649,7 @@ function openCatalogue() { catalogueOpen.value = true; catalogueRes.load({ ue: s
 const relireUe = (ue) => (selectedUeId.value === ue ? detail.load({ ue }) : undefined);
 const relireCatalogue = (ue) => (selectedUeId.value === ue && catalogueOpen.value ? catalogueRes.load({ ue }) : undefined);
 async function moduleAct(fn, after) {
-  actError.value = '';
+  actError.value = ''; done.value = '';
   try { await jouer(fn, after); }
   catch (e) { actError.value = e.message || 'Acte refusé.'; }
 }
@@ -644,21 +671,36 @@ function openModule(m) {
   moduleFormKey.value += 1;
 }
 async function submitModule(values) {
-  moduleError.value = ''; modulePerime.value = false; moduleRelu.value = false;
+  moduleError.value = ''; modulePerime.value = false; moduleRelu.value = false; done.value = '';
   const m = moduleForm.value && moduleForm.value.initial;
   const ue = selectedUeId.value;
   if (!m && !ue) return;
+  let nom = '';
   try {
     await jouer(async () => {
       if (m) {
         // MANDAT-33 (contrat de MANDAT-35) : la version lue part au premier niveau ; la rendue est gardée.
         const out = await updateModule({ course: m.id, values, modified: m.modified });
-        if (out && out.modified) versionsRendues[m.id] = out.modified;
+        // S1 — MANDAT-40 : un module renommé change de nom au serveur — la version suit le nom rendu.
+        nom = out?.name || m.id;
+        if (out && out.modified) versionsRendues[nom] = out.modified;
       } else {
-        await createModule({ course_name: values.course_name, ue, values });
+        const out = await createModule({ course_name: values.course_name, ue, values });
+        nom = out?.name || '';
       }
       moduleForm.value = null;
-    }, () => (ue ? relireUe(ue) : undefined));
+    }, async () => {
+      // L'arbre porte le nom des modules : il se relit avec l'unité. La sélection suit le module renommé.
+      await loadTree();
+      if (m && nom !== m.id && selectedId.value === m.id) selectedId.value = nom;
+      if (ue) await relireUe(ue);
+      if (!nom || selectedUeId.value !== ue) return;
+      const lu = detailState.value === 'ready' ? modules.value.find((x) => x.id === nom) : null;
+      const c = constat('Module ' + nom, CHAMPS_MODULE, {
+        label: values.course_name.trim(), coefficient: values.custom_coefficient, nature: values.custom_module_nature,
+      }, lu || await getModuleForm(nom).catch(() => null));
+      if (c.ok) done.value = c.texte; else actError.value = c.texte;
+    });
   } catch (e) {
     moduleError.value = e.message || 'Enregistrement refusé.';
     modulePerime.value = !!m && versionPerimee(e);
@@ -680,8 +722,9 @@ async function relireModule() {
     modulePerime.value = true;
   } finally { relectureModule.value = false; }
 }
+// S1 — MANDAT-40 (D-GESTION-LIBELLE-REECRIT-01) : toute relecture de l'unité (un module créé, composé, retiré) réécrivait
+// le code et l'intitulé en cours de saisie. La relecture de la MÊME unité ne touche plus un champ que l'on a modifié.
 watch(() => detail.data.value, (d) => {
-  form.code = d?.code || '';
-  form.label = d?.label || '';
+  resynchroniser(form, ueLue, detail.dataParams.value?.ue || null, d, ['code', 'label']);
 });
 </script>
