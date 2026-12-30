@@ -9,6 +9,8 @@ import { call } from './client.js';
 const SO = 'portal_app.api.academic.socle.';
 const PIN = 'attendance_app.lanem_attendance.api.teacher_pin.';
 const REMPLACANT = 'attendance_app.lanem_attendance.api.attendance_replacement.';
+const SEUILS = 'attendance_app.lanem_attendance.api.attendance_threshold_review.';
+const ABSENCE = 'portal_app.api.academic.absence_justification.';
 
 /* ─── Salles [GA] ─────────────────────────────────────────────────────── */
 export const listRooms = () => call(SO + 'list_rooms', {});
@@ -67,3 +69,27 @@ export const assignReplacementTeacher = (p) => call(REMPLACANT + 'assign_replace
 });
 export const listPlannedSessions = (p) => call(SO + 'list_planned_sessions', { date_from: p.date_from, date_to: p.date_to });
 export const createAttendanceSessions = (schedules) => call(SO + 'create_attendance_sessions', { schedules });
+
+/* ─── Justificatifs d'absence [EM, GA, assistante de scolarité] — `portal_app.api.academic.absence_justification` ─── */
+export const listAbsenceRequests = (p) => call(ABSENCE + 'get_absence_justification_dashboard', { status: p.status, limit: p.limit });
+export const listStudentJustifications = (student) => call(ABSENCE + 'get_my_justifications', { student_id: student });
+export const reviewJustification = (p) => call(ABSENCE + 'review_justification', { name: p.name, decision: p.decision, decision_reason: p.decision_reason || null });
+export const createJustification = (p) => call(ABSENCE + 'create_justification', {
+  student_id: p.student, justification_type: p.justification_type, from_date: p.from_date, to_date: p.to_date,
+  reason: p.reason, linked_attendance: p.linked_attendance ?? null, attachment: p.attachment ?? null,
+});
+export const submitJustification = (name) => call(ABSENCE + 'submit_justification', { name });
+export const cancelJustification = (name) => call(ABSENCE + 'cancel_justification', { name });
+export const applyAbsenceDeadlines = () => call(ABSENCE + 'run_absence_requalification', {});
+
+/* ─── Seuils d'absence [EM, GA, assistante de scolarité] et assiduité d'un étudiant — `attendance_app` ─── */
+export const listThresholdReviews = (p) => call(SEUILS + 'get_leave_threshold_reviews', { status: p.status, limit: p.limit });
+export const decideThresholdReview = (p) => call(SEUILS + 'decide_leave_threshold_review', {
+  review: p.review, decision_action: p.decision_action, decision_reason: p.decision_reason, council_minutes_url: p.council_minutes_url || null,
+});
+export const computeThresholdReviews = (p) => call(SEUILS + 'create_leave_threshold_reviews', { start_date: p.start_date, end_date: p.end_date, student: p.student });
+export const getAttendanceSummary = (p) => call('attendance_app.lanem_attendance.api.attendance_summary.get_attendance_summary', { student: p.student, academic_term: p.academic_term });
+
+/* ─── Notifications en échec [GA] — `portal_app.api.messaging.notifications_admin` ─── */
+export const listFailedNotifications = (limit) => call('portal_app.api.messaging.notifications_admin.list_failed_notifications', { limit });
+export const replayNotification = (name) => call('portal_app.api.messaging.notifications_admin.replay_notification', { log_name: name });

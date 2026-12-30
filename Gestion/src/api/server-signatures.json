@@ -4,6 +4,26 @@
   "replacement_instructor",
   "reason"
  ],
+ "attendance_app.lanem_attendance.api.attendance_summary.get_attendance_summary": [
+  "student",
+  "academic_term"
+ ],
+ "attendance_app.lanem_attendance.api.attendance_threshold_review.create_leave_threshold_reviews": [
+  "start_date",
+  "end_date",
+  "student",
+  "student_group"
+ ],
+ "attendance_app.lanem_attendance.api.attendance_threshold_review.decide_leave_threshold_review": [
+  "review",
+  "decision_action",
+  "decision_reason",
+  "council_minutes_url"
+ ],
+ "attendance_app.lanem_attendance.api.attendance_threshold_review.get_leave_threshold_reviews": [
+  "status",
+  "limit"
+ ],
  "attendance_app.lanem_attendance.api.teacher_pin.change_pin": [
   "old_pin",
   "pin",
@@ -48,6 +68,51 @@
  "portal_app.api.academic.abandonment.record_abandonment_response": [
   "name",
   "response_text"
+ ],
+ "portal_app.api.academic.absence_justification.cancel_justification": [
+  "name"
+ ],
+ "portal_app.api.academic.absence_justification.create_attendance_absence_justification": [
+  "linked_attendance",
+  "reason",
+  "attachment",
+  "student_attendances"
+ ],
+ "portal_app.api.academic.absence_justification.create_justification": [
+  "student_id",
+  "justification_type",
+  "from_date",
+  "to_date",
+  "reason",
+  "linked_attendance",
+  "attachment"
+ ],
+ "portal_app.api.academic.absence_justification.declare_planned_absence": [
+  "from_date",
+  "to_date",
+  "reason",
+  "attachment"
+ ],
+ "portal_app.api.academic.absence_justification.get_absence_justification_dashboard": [
+  "status",
+  "student",
+  "student_group",
+  "limit"
+ ],
+ "portal_app.api.academic.absence_justification.get_my_justifications": [
+  "student_id"
+ ],
+ "portal_app.api.academic.absence_justification.review_justification": [
+  "name",
+  "decision",
+  "decision_reason"
+ ],
+ "portal_app.api.academic.absence_justification.run_absence_requalification": [
+  "reference_date",
+  "limit"
+ ],
+ "portal_app.api.academic.absence_justification.submit_justification": [
+  "name"
  ],
  "portal_app.api.academic.academic_leave_request.arbitrate_coa_request": [
   "name",
@@ -1269,5 +1334,11 @@
   "kind",
   "value"
  ],
- "portal_app.api.identity.session_context.get_session_context": []
+ "portal_app.api.identity.session_context.get_session_context": [],
+ "portal_app.api.messaging.notifications_admin.list_failed_notifications": [
+  "limit"
+ ],
+ "portal_app.api.messaging.notifications_admin.replay_notification": [
+  "log_name"
+ ]
 }
