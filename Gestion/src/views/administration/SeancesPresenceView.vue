@@ -1,9 +1,11 @@
 <template>
   <div>
-    <header class="mb-4">
+    <header class="mb-4 flex flex-wrap items-start justify-between gap-5"><div>
       <p class="mb-2 text-caption text-ln-gray-500">Présences · <b class="font-semibold text-ln-gray-900">Séances</b></p>
       <h1 class="text-h1 tracking-tight text-ln-gray-900">Séances de présence</h1>
       <p class="mt-1 text-body-sm text-ln-gray-500" role="status">{{ sousTitre(state === 'ready' ? data : null) }}</p>
+      </div>
+      <button v-if="can('create:attendance')" type="button" class="ln-btn-primary" :disabled="busy || !dates.date_from || !dates.date_to" @click="proposer">+ Créer depuis le planning…</button>
     </header>
 
     <div ref="message" role="status" aria-live="polite" class="scroll-mt-28">
@@ -23,9 +25,10 @@
     <CharpenteForm v-if="choix" :key="choix.session.name" name="remplacement" :title="'Remplacer — ' + (choix.session.course_name || 'séance')"
                    :subtitle="seanceLue(choix.session)" :fields="champs" confirm-label="Désigner le remplaçant"
                    refusal-lead="Désignation refusée." :error="formError" :busy="busy" @cancel="choix = null" @submit="designer" />
+    <DepuisLePlanning v-if="planning" :rendu="planning" :error="formError" :busy="busy" @cancel="planning = null" @submit="creer" />
 
     <DenseTable :state="state === 'denied' ? 'loading' : state" :row-height="64" :state-title="state === 'error' ? 'Les séances ne se lisent pas' : 'Aucune séance de présence à ces dates'"
-                :state-message="state === 'error' ? (error?.message || 'La lecture a échoué.') : 'Une séance du planning n’est pas une séance de présence : le planning n’en crée pas.'"
+                :state-message="state === 'error' ? (error?.message || 'La lecture a échoué.') : can('create:attendance') ? 'Le planning n’en crée pas : créez-les à partir de ses séances.' : 'Le planning n’en crée pas : elles se créent ici, par les études (Education Manager).'"
                 :skeleton-widths="[170, 260, 220, 90, 130]" @retry="relire">
       <template #head>
         <tr>
@@ -62,16 +65,17 @@
 </template>
 
 <script setup>
-/** S1 — MANDAT-39, lot 13 : les séances où se fait l'appel, et leurs remplaçants. Lecture et acte sous `assign:replacement`,
+/** S1 — MANDAT-39, lots 13 et 14 : les séances où se fait l'appel, leurs remplaçants, leur création (`create:attendance`). Lecture et acte sous `assign:replacement`,
  *  la garde de `assign_replacement_teacher` (Education Manager, assistante de scolarité, Program Manager dans sa portée). */
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { DenseTable, StateBanner, StatusPill, headTh, bodyTd } from '../../components/index.js';
 import CharpenteForm from '../structure/CharpenteForm.vue';
-import { champsRemplacement, jourISO, jourLu, pastille, phraseRemplacement, seanceLue, sousTitre } from './presence.js';
+import DepuisLePlanning from './DepuisLePlanning.vue';
+import { champsRemplacement, jourISO, jourLu, pastille, phraseCreation, phraseRemplacement, seanceLue, sousTitre } from './presence.js';
 import { useSession } from '../../composables/useSession.js';
 import { useResource } from '../../composables/useResource.js';
 import { useActe } from '../../composables/useActe.js';
-import { assignReplacementTeacher, listAttendanceSessions, listReplacementCandidates } from '../../api/socle.js';
+import { assignReplacementTeacher, createAttendanceSessions, listAttendanceSessions, listPlannedSessions, listReplacementCandidates } from '../../api/socle.js';
 
 const BORNES = [{ key: 'date_from', label: 'Du' }, { key: 'date_to', label: 'Au' }];
 const { can } = useSession();
@@ -79,6 +83,7 @@ const { state, data, error, load } = useResource(listAttendanceSessions);
 const { busy, jouer } = useActe();
 const dates = reactive({ date_from: jourISO(), date_to: jourISO(new Date(), 6) });
 const choix = ref(null);          // { session, items } : la séance RELUE au serveur, et qui peut la prendre
+const planning = ref(null);       // ce que le planning propose à créer, aux dates de l'écran
 const formError = ref('');
 const actError = ref('');
 const fait = ref('');
@@ -92,6 +97,20 @@ function effacer() { formError.value = ''; actError.value = ''; fait.value = '';
 async function ouvrir(s) {
   effacer();
   try { await jouer(async () => { choix.value = await listReplacementCandidates(s.name); }); } catch (e) { actError.value = e.message || 'La liste des enseignants ne se lit pas.'; }
+}
+async function proposer() {
+  effacer();
+  try { await jouer(async () => { planning.value = await listPlannedSessions({ ...dates }); }); } catch (e) { actError.value = e.message || 'Le planning ne se lit pas.'; }
+}
+async function creer(noms) {
+  formError.value = '';
+  try {
+    await jouer(async () => {
+      const rendu = await createAttendanceSessions(noms);
+      planning.value = null;
+      fait.value = phraseCreation(rendu.items);
+    }, relire);
+  } catch (e) { formError.value = e.message || 'Refusé.'; }
 }
 async function designer(saisie) {
   formError.value = '';

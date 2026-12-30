@@ -843,6 +843,9 @@
   "date_of_joining",
   "department"
  ],
+ "portal_app.api.academic.socle.create_attendance_sessions": [
+  "schedules"
+ ],
  "portal_app.api.academic.socle.create_department": [
   "department_name",
   "parent_department",
@@ -883,6 +886,10 @@
   "date_to"
  ],
  "portal_app.api.academic.socle.list_departments": [],
+ "portal_app.api.academic.socle.list_planned_sessions": [
+  "date_from",
+  "date_to"
+ ],
  "portal_app.api.academic.socle.list_replacement_candidates": [
   "attendance_session"
  ],

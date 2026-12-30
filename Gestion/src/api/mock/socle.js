@@ -173,3 +173,26 @@ export function assignReplacementTeacher(p) {
   Object.assign(s, { replacement: p.replacement_instructor, replacement_reason: p.reason || null });
   return { ok: true, attendance_session: s.name, replacement_instructor: s.replacement, session_version: 2, event_id: 'teacher-replacement-essai' };
 }
+
+// Le planning propose ; la création en retire la ligne et l'ajoute aux séances de présence.
+const AU_PLANNING = [
+  { name: 'EDU-CSH-0101', jour: 1, start: '14:00', end: '16:00', course_name: 'Algorithmique', instructor: 'Sena Exemple', student_group: 'L1 Informatique A', session_type: 'TD' },
+  { name: 'EDU-CSH-0102', jour: 2, start: '08:00', end: '10:00', course_name: 'Réseaux', instructor: 'Yao Modèle', student_group: 'L1 Informatique B', session_type: 'CM' },
+  { name: 'EDU-CSH-0103', jour: 2, start: '10:00', end: '12:00', course_name: 'Anglais', instructor: 'Yao Modèle', student_group: null, session_type: 'CM', refusal: 'cette séance n’a pas de groupe : personne à appeler.' },
+];
+export function listPlannedSessions(p) {
+  const vues = AU_PLANNING.map((s) => ({ ...s, instructor_name: s.instructor, session_date: dansJours(s.jour), refusal: s.refusal || null }))
+    .filter((s) => s.session_date >= p.date_from && s.session_date <= p.date_to);
+  return liste(p, vues, { date_from: p.date_from, date_to: p.date_to, truncated: false });
+}
+export function createAttendanceSessions(p) {
+  const choisies = (p.schedules || []).map((n) => AU_PLANNING.find((s) => s.name === n) || refus('Séance du planning introuvable : ' + n + '.'));
+  if (!choisies.length) refus('Choisissez au moins une séance du planning.');
+  for (const s of choisies) if (s.refusal) refus(s.refusal);
+  const creees = choisies.map((s) => {
+    AU_PLANNING.splice(AU_PLANNING.indexOf(s), 1);
+    return seance(suite++, s.jour, s.start, s.end, s.course_name, s.instructor, 'Planned', { name: s.name, session_id: s.name, course_schedule: s.name, student_group: s.student_group });
+  });
+  SEANCES.push(...creees);
+  return { count: creees.length, items: creees.map(seanceLue) };
+}

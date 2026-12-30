@@ -241,6 +241,8 @@ const HANDLERS = {
   [SO + 'create_school']: (p) => SOCLE.createSchool(p),
   [SO + 'list_attendance_sessions']: (p) => SOCLE.listAttendanceSessions(p),
   [SO + 'list_replacement_candidates']: (p) => SOCLE.listReplacementCandidates(p),
+  [SO + 'list_planned_sessions']: (p) => SOCLE.listPlannedSessions(p),
+  [SO + 'create_attendance_sessions']: (p) => SOCLE.createAttendanceSessions(p),
   // ─── fin S1 — MANDAT-39 ───
   // ─── S1 — MANDAT-39 · lot 13 ───
   'attendance_app.lanem_attendance.api.teacher_pin.reset_pin': (p) => SOCLE.resetTeacherPin(p),

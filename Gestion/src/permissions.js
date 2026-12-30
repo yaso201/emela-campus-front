@@ -84,6 +84,8 @@ export const PERMISSIONS = [
 
   // S1 — MANDAT-39 (lot 13) : lire les séances de présence et y désigner un remplaçant (garde REPLACEMENT_ROLES).
   'assign:replacement',
+  // Lot 14 : créer la séance de présence d'une séance du planning (garde CREATION_ROLES, le DocPerm « create »).
+  'create:attendance',
 ];
 
 /** Pour une recherche en temps constant, dans l'audit comme à l'exécution. */
