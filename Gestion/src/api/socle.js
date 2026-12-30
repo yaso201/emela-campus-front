@@ -44,3 +44,8 @@ export const createTeacher = (p) => call(SO + 'create_teacher', {
 export const updateTeacher = (p) => call(SO + 'update_teacher', { name: p.name, values: p.values });
 export const setTeacherActive = (p) => call(SO + 'set_teacher_active', { name: p.name, active: p.active });
 export const resendTeacherInvitation = (name) => call(SO + 'resend_teacher_invitation', { name });
+
+/* ─── Établissement [GA] ──────────────────────────────────────────────── */
+export const getSchool = () => call(SO + 'get_school', {});
+export const updateSchool = (values) => call(SO + 'update_school', { values });
+export const createSchool = (p) => call(SO + 'create_school', { company_name: p.company_name, abbr: p.abbr });

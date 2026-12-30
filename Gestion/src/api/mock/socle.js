@@ -103,3 +103,9 @@ export function updateTeacher(p) {
 }
 export const setTeacherActive = (p) => ({ ...nomDuDepartement(Object.assign(lEnseignant(p.name), { is_active: p.active, account_enabled: p.active })), upcoming_sessions: p.active ? 0 : 2 });
 export const resendTeacherInvitation = (p) => ({ ...nomDuDepartement(lEnseignant(p.name)), invited: true });
+
+let ecole = { name: ETABLISSEMENT, company_name: ETABLISSEMENT, abbr: 'ULN', country: 'Benin', default_currency: 'XOF', phone_no: '+229 01 00 00 00 00',
+  email: 'contact@example.com', website: null, tax_id: null, registration_details: null, date_of_establishment: null };
+export const getSchool = (p) => (p.__empty ? { school: null, can_create: true, several: false } : { school: { ...ecole }, can_create: false, several: false });
+export const updateSchool = (p) => { ecole = { ...ecole, ...p.values }; return { ...ecole }; };
+export const createSchool = (p) => { ecole = { ...ecole, name: p.company_name, company_name: p.company_name, abbr: p.abbr.toUpperCase() }; return { ...ecole }; };

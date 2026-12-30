@@ -232,6 +232,9 @@ const HANDLERS = {
   [SO + 'update_teacher']: (p) => SOCLE.updateTeacher(p),
   [SO + 'set_teacher_active']: (p) => SOCLE.setTeacherActive(p),
   [SO + 'resend_teacher_invitation']: (p) => SOCLE.resendTeacherInvitation(p),
+  [SO + 'get_school']: (p) => SOCLE.getSchool(p),
+  [SO + 'update_school']: (p) => SOCLE.updateSchool(p),
+  [SO + 'create_school']: (p) => SOCLE.createSchool(p),
   // ─── fin S1 — MANDAT-39 ───
   // AN-09 (M3) : fermeture de session — cœur Frappe, no-op en simulacre.
   logout: (p) => ({}),

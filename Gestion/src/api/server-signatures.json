@@ -807,6 +807,10 @@
   "room_number",
   "site"
  ],
+ "portal_app.api.academic.socle.create_school": [
+  "company_name",
+  "abbr"
+ ],
  "portal_app.api.academic.socle.create_staff_account": [
   "email",
   "first_name",
@@ -825,6 +829,7 @@
   "instructor_type",
   "department"
  ],
+ "portal_app.api.academic.socle.get_school": [],
  "portal_app.api.academic.socle.get_staff_options": [],
  "portal_app.api.academic.socle.list_departments": [],
  "portal_app.api.academic.socle.list_rooms": [],
@@ -850,6 +855,9 @@
  ],
  "portal_app.api.academic.socle.update_room": [
   "name",
+  "values"
+ ],
+ "portal_app.api.academic.socle.update_school": [
   "values"
  ],
  "portal_app.api.academic.socle.update_teacher": [
