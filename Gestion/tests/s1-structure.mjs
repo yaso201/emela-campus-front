@@ -100,19 +100,17 @@ test('un serveur qui répond un succès sans garder la saisie est démenti par l
   e.l.form.label = 'Perdu';
   await e.l.save(); await calme();
   assert.equal(e.lire('done'), '', 'l\'écran annonce un enregistrement qui n\'a pas eu lieu');
-  assert.match(e.lire('actError'), /n’a pas gardé intitulé/);
+  assert.match(e.lire('ecart'), /n’a pas gardé intitulé/);
 });
 
 test('un refus du serveur garde la saisie et se dit', async () => {
   const s = serveur();
-  const e = await maquette(s);
   s.api.updateUe = async () => { throw new Error('Le code ne change plus : usage aval.'); };
-  const e2 = await maquette(s);
-  e2.l.form.code = 'LIS-S1-09';
-  await e2.l.save(); await calme();
-  assert.match(e2.lire('actError'), /usage aval/);
-  assert.equal(e2.l.form.code, 'LIS-S1-09', 'le refus a effacé la saisie');
-  assert.ok(e);
+  const e = await maquette(s);
+  e.l.form.code = 'LIS-S1-09';
+  await e.l.save(); await calme();
+  assert.match(e.lire('actError'), /usage aval/);
+  assert.equal(e.l.form.code, 'LIS-S1-09', 'le refus a effacé la saisie');
 });
 
 test('D-GESTION-LIBELLE-REECRIT-01 : créer un module pendant la saisie ne réécrit ni le code ni l\'intitulé', async () => {
@@ -143,7 +141,37 @@ test('D-BACK-MODULE-RENOMMAGE-IGNORE-01 : un module renommé est relu sous son n
   await e2.l.submitModule({ course_name: 'Algorithmes', custom_coefficient: 4, custom_module_nature: 'Standard' });
   await calme();
   assert.equal(e2.lire('done'), '');
-  assert.match(e2.lire('actError'), /n’a pas gardé intitulé/);
+  assert.match(e2.lire('ecart'), /n’a pas gardé intitulé/);
+});
+
+test('ce que l\'on tape PENDANT l\'enregistrement reste ; un code non touché ne part pas, même écrit en minuscules', async () => {
+  const s = serveur();
+  s.etat.ue.code = 'Lis-S1-01';
+  const vraie = s.api.updateUe;
+  let lacher;
+  s.api.updateUe = async (p) => { await new Promise((r) => { lacher = r; }); return vraie(p); };
+  const e = await maquette(s);
+  e.l.form.label = 'Premier';
+  const fini = e.l.save(); await calme();
+  e.l.form.label = 'Premier, puis la suite';
+  lacher(); await fini; await calme();
+  assert.deepEqual(s.etat.partis[0][1].values, { ue_name: 'Premier' });
+  assert.equal(e.l.form.label, 'Premier, puis la suite', 'la relecture a effacé la frappe');
+  assert.match(e.lire('done'), /Intitulé : Premier\./);
+});
+
+test('une relecture qui échoue après un succès n\'est pas dite « l\'acte a échoué »', async () => {
+  const s = serveur();
+  const lire = s.api.getUe;
+  let coupe = false;
+  s.api.getUe = async (ue) => { if (coupe) throw new Error('coupure'); return lire(ue); };
+  const e = await maquette(s);
+  e.l.form.label = 'Accepté';
+  coupe = true;
+  await e.l.save(); await calme();
+  assert.equal(e.lire('actError'), '');
+  assert.equal(e.lire('done'), '');
+  assert.match(e.lire('ecart'), /a accepté la modification/);
 });
 
 /* ── B-5 : le calendrier. ── */
@@ -200,7 +228,7 @@ test('B-5 : modifier les dates d\'un semestre ; un refus reste dans la fenêtre 
   muet.e.l.editYear();
   await muet.e.l.submitEdit({ year_end_date: '2027-09-10' }); await calme();
   assert.equal(muet.e.lire('done'), '');
-  assert.match(muet.e.lire('actError'), /n’a pas gardé dernier jour/);
+  assert.match(muet.e.lire('ecart'), /n’a pas gardé dernier jour/);
 });
 
 test('le formulaire de modification envoie un champ vidé, et jamais un champ fixe', async () => {

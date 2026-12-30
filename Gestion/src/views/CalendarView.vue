@@ -14,6 +14,7 @@
       </div>
     </header>
 
+    <StateBanner v-if="ecart" variant="warning" lead="À vérifier." :text="ecart" />
     <StateBanner v-if="done" variant="success" lead="Enregistré." :text="done" />
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
 
@@ -319,11 +320,13 @@ const CURRENT_REASONS = [{ key: 'c', label: 'Motif', options: [
   { value: 'correction', label: 'Correction d’une désignation erronée' },
 ] }];
 
-function open(which) { form.value = which; formError.value = ''; actError.value = ''; done.value = ''; }
+function open(which) { form.value = which; formError.value = ''; actError.value = ''; done.value = ''; ecart.value = ''; }
 function close() { form.value = ''; }
 
 /* ── S1 — MANDAT-40 (B-5) : modifier les dates d'une année, d'un semestre. ── */
 const editing = ref(null);
+// La relecture dément l'enregistrement, ou n'a pas abouti : l'acte, lui, n'a pas échoué.
+const ecart = ref('');
 const ordre = (debut, fin) => (f) => (f[debut] && f[fin] && f[fin] <= f[debut]
   ? { text: 'La fin précède le début.', tone: 'error' } : null);
 function ouvrirModification(m) { open(''); editing.value = m; }
@@ -370,7 +373,7 @@ async function submitEdit(values) {
       await load();
       const champs = m.fields.filter((f) => !f.fixed).map((f) => ({ key: f.key, label: f.label, dire: shortDate }));
       const c = constat(m.objet, champs, values, state.value === 'ready' ? m.relu() : null);
-      if (c.ok) done.value = c.texte; else actError.value = c.texte;
+      if (c.ok) done.value = c.texte; else ecart.value = c.texte;
     });
   } catch (e) { formError.value = e.message || 'Modification refusée.'; }
 }
@@ -416,6 +419,6 @@ async function load() {
   await res.load({});
   if (!selected.value) selectedId.value = (years.value.find((y) => y.is_current) || years.value[0])?.name || null;
 }
-watch(selectedId, () => { done.value = ''; actError.value = ''; editing.value = null; });
+watch(selectedId, () => { done.value = ''; ecart.value = ''; actError.value = ''; editing.value = null; });
 onMounted(load);
 </script>

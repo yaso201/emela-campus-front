@@ -16,6 +16,7 @@
 
     <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" />
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
+    <StateBanner v-if="ecart" variant="warning" lead="À vérifier." :text="ecart" />
     <StateBanner v-if="done" variant="success" lead="Enregistré." :text="done" />
 
     <UeForm v-if="createOpen" :program="program" :term-label="termLabel"
@@ -500,6 +501,8 @@ const pending = ref('');
 const actError = ref('');
 // S1 — MANDAT-40 : ce qui a été enregistré, tel que RELU au serveur.
 const done = ref('');
+// La relecture dément l'enregistrement, ou n'a pas abouti : l'acte, lui, n'a pas échoué.
+const ecart = ref('');
 const busy = ref(false);
 // MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture de l'arbre ou du détail.
 const { jouer } = useActe(busy);
@@ -519,7 +522,7 @@ function add() {
 }
 /** La vue AJOUTE les clés de contexte (program, academic_term) — le formulaire n'en fabrique aucune. */
 async function submitUe(values) {
-  createError.value = ''; done.value = '';
+  createError.value = ''; done.value = ''; ecart.value = '';
   if (!arbreDuContexte.value || !params.value.term) return;
   const envoi = { values: { ...values, program: program.value, academic_term: params.value.term } };
   try {
@@ -528,14 +531,15 @@ async function submitUe(values) {
 }
 
 async function save() {
-  actError.value = ''; pending.value = ''; done.value = '';
+  actError.value = ''; pending.value = ''; done.value = ''; ecart.value = '';
   const ue = selectedUeId.value;
   if (!ue || !detailDuChoix.value) return;
   // S1 — MANDAT-40 (D-GESTION-UE-CODE-PERDU-01) : un code modifié PART — avant, seul l'intitulé partait, et le code saisi
   // disparaissait sous un succès. Le serveur renomme l'unité, ou refuse en disant pourquoi. Il rend le code en capitales.
-  const saisie = { code: form.code.trim().toUpperCase(), label: form.label.trim() };
-  const envoi = { ue, values: { ue_name: saisie.label,
-    ...(saisie.code !== (detail.data.value?.code || '') ? { ue_code: saisie.code } : {}) } };
+  const tape = { code: form.code, label: form.label };
+  const codeLu = detail.data.value?.code || '';
+  const saisie = { code: tape.code.trim() === codeLu ? codeLu : tape.code.trim().toUpperCase(), label: tape.label.trim() };
+  const envoi = { ue, values: { ue_name: saisie.label, ...(saisie.code !== codeLu ? { ue_code: saisie.code } : {}) } };
   let nom = ue;
   try {
     // La relecture porte aussi le détail : sans elle, le formulaire restait « modifié » après l'enregistrement.
@@ -543,7 +547,7 @@ async function save() {
       const out = await updateUe(envoi);
       nom = out?.name || ue;
       // Ce qui part est enregistré : la relecture peut le remplacer (capitales, espaces). Une frappe arrivée depuis reste.
-      ueLue.code = form.code; ueLue.label = form.label;
+      if (ueLue.cle === ue) Object.assign(ueLue, tape);
     }, async () => {
       await loadTree();
       if (selectedId.value === ue && nom !== ue) { ueLue.cle = nom; selectedId.value = nom; }
@@ -551,14 +555,14 @@ async function save() {
       const lu = memeContexte(detail.dataParams.value, { ue: nom }) && detailState.value === 'ready' ? detail.data.value : null;
       const c = constat('Unité ' + nom, [{ key: 'code', label: 'Code' }, { key: 'label', label: 'Intitulé' }], saisie, lu);
       if (selectedUeId.value !== nom) return;
-      if (c.ok) done.value = c.texte; else actError.value = c.texte;
+      if (c.ok) done.value = c.texte; else ecart.value = c.texte;
     });
   } catch (e) { actError.value = e.message || 'Enregistrement refusé.'; }
 }
 
 async function act(key) {
   if (key === 'draft') { if (semestre.value?.renvoyable) reasonOpen.value = true; return; }
-  actError.value = ''; pending.value = ''; done.value = '';
+  actError.value = ''; pending.value = ''; done.value = ''; ecart.value = '';
   const s = semestre.value;
   if (!s || (key === 'propose' && !s.proposable) || (key === 'validate' && !s.validable)) return;
   const base = { program: program.value, academic_term: params.value.term };
@@ -571,7 +575,7 @@ async function act(key) {
 }
 
 async function submitDraft({ reason, detail }) {
-  actError.value = ''; done.value = '';
+  actError.value = ''; done.value = ''; ecart.value = '';
   if (!semestre.value?.renvoyable) { reasonOpen.value = false; return; }
   const motif = [reason, detail].filter(Boolean).join(' — ');
   const envoi = { program: program.value, academic_term: params.value.term, reason: motif };
@@ -613,7 +617,7 @@ watch(() => tree.data.value, (d) => {
 // dans la même unité ne recharge rien.
 watch(selectedUeId, (id) => {
   if (!id) return;
-  if (!busy.value) done.value = '';
+  if (!busy.value) { done.value = ''; ecart.value = ''; }
   catalogueOpen.value = false; detachTarget.value = null;
   detail.load({ ue: id });
   usage.load({ ue: id });
@@ -649,7 +653,7 @@ function openCatalogue() { catalogueOpen.value = true; catalogueRes.load({ ue: s
 const relireUe = (ue) => (selectedUeId.value === ue ? detail.load({ ue }) : undefined);
 const relireCatalogue = (ue) => (selectedUeId.value === ue && catalogueOpen.value ? catalogueRes.load({ ue }) : undefined);
 async function moduleAct(fn, after) {
-  actError.value = ''; done.value = '';
+  actError.value = ''; done.value = ''; ecart.value = '';
   try { await jouer(fn, after); }
   catch (e) { actError.value = e.message || 'Acte refusé.'; }
 }
@@ -671,7 +675,7 @@ function openModule(m) {
   moduleFormKey.value += 1;
 }
 async function submitModule(values) {
-  moduleError.value = ''; modulePerime.value = false; moduleRelu.value = false; done.value = '';
+  moduleError.value = ''; modulePerime.value = false; moduleRelu.value = false; done.value = ''; ecart.value = '';
   const m = moduleForm.value && moduleForm.value.initial;
   const ue = selectedUeId.value;
   if (!m && !ue) return;
@@ -699,7 +703,7 @@ async function submitModule(values) {
       const c = constat('Module ' + nom, CHAMPS_MODULE, {
         label: values.course_name.trim(), coefficient: values.custom_coefficient, nature: values.custom_module_nature,
       }, lu || await getModuleForm(nom).catch(() => null));
-      if (c.ok) done.value = c.texte; else actError.value = c.texte;
+      if (c.ok) done.value = c.texte; else ecart.value = c.texte;
     });
   } catch (e) {
     moduleError.value = e.message || 'Enregistrement refusé.';
