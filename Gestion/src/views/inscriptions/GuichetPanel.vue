@@ -208,7 +208,7 @@ function ouvrirProgramme() {
         { key: 'academic_level', label: 'Niveau', type: 'select', required: true, options: (f) => niveaux.value[f.program] || [],
           initial: (niveaux.value[depart] || []).some((n) => n.value === fiche.value.academic_level) ? fiche.value.academic_level : undefined },
         { key: 'academic_year', label: 'Année académique', type: 'select', required: true, options: annees.map((y) => y.name),
-          initial: annees.some((y) => y.name === ici) ? ici : undefined },
+          initial: (annees.find((y) => y.name === ici) || annees.find((y) => y.is_current))?.name },
         { key: 'academic_term', label: 'Semestre', type: 'select', aucun: 'Année entière',
           options: (f) => (annees.find((y) => y.name === f.academic_year)?.terms || []).map((t) => ({ value: t.name, label: t.term_name })) },
         { key: 'pathway', label: 'Voie', type: 'select', aucun: 'Aucune', options: ['PG', 'PI'],
