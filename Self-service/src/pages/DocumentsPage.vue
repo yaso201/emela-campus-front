@@ -15,6 +15,7 @@ import EmptyState from '@/components/ui/EmptyState.vue';
 // MANDAT-14 (E-M7) : l'onglet « Mes demandes » — demander un relevé, suivre ses demandes.
 import { useRoute, useRouter } from 'vue-router';
 import MesDemandesDocuments from '@/components/documents/MesDemandesDocuments.vue';
+import MaDiplomation from '@/components/dossier/MaDiplomation.vue';
 
 const profile = useProfileStore();
 const route = useRoute();
@@ -320,6 +321,9 @@ const showProfileGuard = computed(() => !profile.isLoading && !profile.isGuest &
       </div>
 
       <div v-else class="flex flex-col gap-6">
+        <!-- S1 — MANDAT-40, lot 19 : la décision du jury et les numéros du diplôme ; rien sans décision. -->
+        <MaDiplomation />
+
         <!-- Loading API -->
         <div v-if="libraryResource.loading" class="grid gap-4">
           <BlockSkeleton :lines="3" :show-title="true" />

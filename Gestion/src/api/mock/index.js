@@ -31,6 +31,7 @@ import * as S1 from './structure-s1.js';
 import * as S1I from './structure-inscriptions.js';
 import { lireStages, poserStages } from './stages.js';
 import { serviceRealized } from './charge.js';
+import * as DIP from './diplomation.js';
 import { mutualisation } from './mutualisation.js';
 import { rouvrirAcces, suspensionsActives, suspensionsARouvrir } from './suspensions.js';
 import * as S1R from './referentiel.js';
@@ -565,8 +566,16 @@ const HANDLERS = {
 
   // ─── Grappe 10 · diplomation ────────────────────────────────────────────
   // 🟢 RF-G-01 — chemins réels confrontés et posés (graduation.py, mêmes noms).
-  'portal_app.api.academic.graduation.list_graduation_dossiers': (p) => Z.graduationDossiers(p),
-  'portal_app.api.academic.graduation.get_graduation_dossier': (p) => Z.graduationDossier(p),
+  // S1 — MANDAT-40, lot 19 : la liste a sa mémoire, les actes l'écrivent (`?as=direction` pour ceux du jury).
+  'portal_app.api.academic.graduation.list_graduation_dossiers': (p) => DIP.lister(p, readerRoles()),
+  'portal_app.api.academic.graduation.create_graduation_dossier': (p) => DIP.ecrire.create_graduation_dossier(p, readerRoles()),
+  'portal_app.api.academic.graduation.attest_national_exam': (p) => DIP.ecrire.attest_national_exam(p, readerRoles()),
+  'portal_app.api.academic.graduation.present_eligibility': (p) => DIP.ecrire.present_eligibility(p, readerRoles()),
+  'portal_app.api.academic.graduation.open_graduation_jury': (p) => DIP.ecrire.open_graduation_jury(p, readerRoles()),
+  'portal_app.api.academic.graduation.decide_graduation': (p) => DIP.ecrire.decide_graduation(p, readerRoles()),
+  'portal_app.api.academic.graduation.reopen_after_adjournment': (p) => DIP.ecrire.reopen_after_adjournment(p, readerRoles()),
+  'portal_app.api.academic.graduation.award_felicitations': (p) => DIP.ecrire.award_felicitations(p, readerRoles()),
+  'portal_app.api.academic.graduation.issue_graduation_document': (p) => DIP.ecrire.issue_graduation_document(p, readerRoles()),
 
   // ─── Grappe 11 · attribution des rôles ──────────────────────────────────
   // 🔴 Le trou T5 : les rôles existent depuis F3-V0, rien ne permet de les
