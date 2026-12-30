@@ -114,7 +114,7 @@ test('lot 11 : le formulaire du module saisit les capacités, un nombre effacé 
   const { l } = await jouerEcran('views/structure/ModuleForm.vue', {}, { initial });
   l.form.custom_max_students_cm = '';
   l.form.custom_max_students_tp = 16;
-  assert.deepEqual(Object.values(l.saisie()).slice(3), [null, 25, 16, null]);
+  assert.deepEqual(Object.values(l.saisie()).slice(3), [null, 25, 16, null], 'sans heure changée, aucune heure ne part');
 });
 
 test('lot 11 : l\'écran a sa route, son onglet, et lit les capacités du serveur', async () => {

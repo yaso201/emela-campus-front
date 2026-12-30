@@ -235,6 +235,7 @@ export const getModuleForm = (course) => getModule(course).then((m) => m && ({
   coefficient: m.custom_coefficient ?? null,
   nature: m.custom_module_nature ?? null,
   ...capacitesDe(m),
+  volumes: Object.fromEntries((m.custom_hour_allocation || []).map((h) => [(h.activity_type || '').toLowerCase(), h.hours])),
   modified: m.modified,
 }));
 export const getUeSharedPrograms = (ue) => call(ST + 'get_ue_shared_programs', { ue });

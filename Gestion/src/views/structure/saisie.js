@@ -8,6 +8,11 @@
 /** Les capacités par type d'un module : le formulaire les saisit, le plan de groupes divise par elles (lot 11). */
 export const CAPACITES = ['custom_max_students_cm', 'custom_max_students_td', 'custom_max_students_tp', 'custom_max_students_pj'];
 
+/** Les types d'activité de l'allocation horaire d'un module (`Module Hour Allocation`), dans l'ordre du modèle (lot 12). */
+export const ACTIVITES = ['CM', 'TA', 'TD', 'TP', 'PJ', 'Autres'];
+/** Les heures par type en champs plats, pour `constat` : `{ CM: 20 }` ou les volumes lus `{ cm: 20 }` → `{ h_CM: 20 }`. */
+export const heuresPlates = (heures, types = ACTIVITES) => Object.fromEntries(types.map((t) => ['h_' + t, heures?.[t] || heures?.[t.toLowerCase()] || null]));
+
 const vide = (v) => (v === null || v === undefined ? '' : String(v));
 
 /**

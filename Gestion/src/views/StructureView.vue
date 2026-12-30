@@ -278,17 +278,16 @@ import BlockState from '../components/internal/BlockState.vue';
 import ModuleForm from './structure/ModuleForm.vue';
 import UeForm from './structure/UeForm.vue';
 import StructureTabs from './structure/StructureTabs.vue';
-import { CAPACITES, constat, resynchroniser } from './structure/saisie.js';
+import { ACTIVITES, CAPACITES, constat, heuresPlates, resynchroniser } from './structure/saisie.js';
 
 const { can } = useSession();
 const { params, term } = useAcademicContext();
 const { program, load: loadProgram } = useProgramScope();
 const termLabel = computed(() => term.value?.label || params.value.term || '');
 
-const ACTIVITIES = [
-  { key: 'cm', label: 'CM' }, { key: 'td', label: 'TD' },
-  { key: 'tp', label: 'TP' }, { key: 'pj', label: 'PJ' },
-];
+// S1 — MANDAT-40, lot 12 : TA et Autres se montrent quand une unité en prévoit ; tus, ils manquaient au total.
+const ACTIVITIES = computed(() => ACTIVITES.map((t) => ({ key: t.toLowerCase(), label: t }))
+  .filter((c) => !['ta', 'autres'].includes(c.key) || modules.value.some((m) => Number(m.volumes?.[c.key]))));
 
 const tree = useResource(getStructureTree, { isEmpty: (d) => !d?.nodes?.length });
 const detail = useResource((p) => getUe(p.ue), { isEmpty: (d) => !d });
@@ -418,7 +417,7 @@ const dirty = computed(() =>
   !!selectedUeId.value && (form.code !== (detail.data.value?.code || '') || form.label !== (detail.data.value?.label || '')));
 
 const ueTotal = computed(() => modules.value.reduce((sum, m) => sum + moduleTotal(m), 0));
-function moduleTotal(m) { return ACTIVITIES.reduce((s, c) => s + (Number(m.volumes?.[c.key]) || 0), 0); }
+function moduleTotal(m) { return ACTIVITIES.value.reduce((s, c) => s + (Number(m.volumes?.[c.key]) || 0), 0); }
 
 /**
  * MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : l'arbre montré est-il celui de l'année et de la filière du contexte ?
@@ -663,7 +662,8 @@ const moduleFormKey = ref(0);
 // relecture du détail, part de celle-ci (la plus récente des deux), pas d'une version que le serveur a déjà dépassée.
 const versionsRendues = reactive({});
 const CHAMPS_MODULE = [{ key: 'label', label: 'Intitulé' }, { key: 'coefficient', label: 'Coefficient' },
-  { key: 'nature', label: 'Nature' }, ...CAPACITES.map((key) => ({ key, label: 'Capacité ' + key.slice(-2).toUpperCase() }))];
+  { key: 'nature', label: 'Nature' }, ...CAPACITES.map((key) => ({ key, label: 'Capacité ' + key.slice(-2).toUpperCase() })),
+  ...ACTIVITES.map((t) => ({ key: 'h_' + t, label: 'Heures ' + t, dire: (h) => h + ' h' }))];
 const versionLaPlusRecente = (m) => [m.modified, versionsRendues[m.id]].filter(Boolean).sort().pop();
 function openCatalogue() { catalogueOpen.value = true; catalogueRes.load({ ue: selectedUeId.value }); }
 /**
@@ -721,10 +721,12 @@ async function submitModule(values) {
       if (ue) await relireUe(ue);
       if (!nom || selectedUeId.value !== ue) return;
       const lu = detailState.value === 'ready' ? modules.value.find((x) => x.id === nom) : null;
+      const relu = lu || await getModuleForm(nom).catch(() => null);
       const c = constat('Module ' + nom, CHAMPS_MODULE, {
         label: values.course_name.trim(), coefficient: values.custom_coefficient, nature: values.custom_module_nature,
         ...Object.fromEntries(CAPACITES.filter((c) => (values[c] ?? null) !== (m?.[c] ?? null)).map((c) => [c, values[c]])),
-      }, lu || await getModuleForm(nom).catch(() => null));
+        ...(values.hours ? heuresPlates(values.hours, Object.keys(values.hours)) : {}),
+      }, relu && { ...relu, ...heuresPlates(relu.volumes) });
       if (c.ok) done.value = c.texte; else ecart.value = c.texte;
     });
   } catch (e) {

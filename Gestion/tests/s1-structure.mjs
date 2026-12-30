@@ -49,7 +49,10 @@ function serveur({ garde = true } = {}) {
       etat.partis.push(['updateModule', structuredClone(p)]);
       const m = etat.ue.modules.find((x) => x.id === p.course);
       m.coefficient = p.values.custom_coefficient;
-      if (garde) { m.id = p.values.course_name; m.label = p.values.course_name; }
+      if (garde) {
+        m.id = p.values.course_name; m.label = p.values.course_name;
+        for (const [t, h] of Object.entries(p.values.hours || {})) m.volumes[t.toLowerCase()] = h;
+      }
       m.modified = 'v2';
       return { name: m.id, modified: 'v2' };
     },
@@ -330,4 +333,31 @@ test('proposer la maquette change la version des unités : l\'enregistrement qui
   await e.l.save(); await calme();
   assert.equal(e.lire('actError'), '');
   assert.equal(s.etat.ue.label, 'Après la proposition');
+});
+
+test('lot 12 : les heures d\'un module s\'enregistrent, le total suit, et des heures non gardées se disent', async () => {
+  const s = serveur();
+  const e = await maquette(s);
+  const valeurs = { course_name: 'Algo 1', custom_coefficient: 3, custom_module_nature: 'Standard', hours: { CM: 20, TA: 8 } };
+  assert.deepEqual(e.lire('ACTIVITIES').map((c) => c.label), ['CM', 'TD', 'TP', 'PJ']);
+  e.l.openModule(e.lire('modules')[0]);
+  await e.l.submitModule(valeurs); await calme();
+  assert.match(e.lire('done'), /Heures CM : 20 h · Heures TA : 8 h/);
+  assert.equal(e.lire('ueTotal'), 28, 'un type prévu manquait au total');
+  assert.deepEqual(e.lire('ACTIVITIES').map((c) => c.label), ['CM', 'TA', 'TD', 'TP', 'PJ']);
+  const e2 = await maquette(serveur({ garde: false }));
+  e2.l.openModule(e2.lire('modules')[0]);
+  await e2.l.submitModule(valeurs); await calme();
+  assert.match(e2.lire('ecart'), /n’a pas gardé heures cm, heures ta/);
+});
+
+test('lot 12 : le formulaire n\'envoie que les heures changées ; un type effacé part à zéro ; « Relire » les remet', async () => {
+  const initial = { id: 'A', label: 'A', coefficient: 2, nature: 'Standard', volumes: { cm: 20, td: 30, autres: 4 } };
+  const { l } = await jouerEcran('views/structure/ModuleForm.vue', {}, { initial });
+  assert.equal('hours' in l.saisie(), false, 'renommer un module réécrirait ses heures');
+  Object.assign(l.heures, { CM: '', TD: 30, TP: 12 });
+  assert.deepEqual(l.saisie().hours, { CM: 0, TP: 12 });
+  const neuf = await jouerEcran('views/structure/ModuleForm.vue', {}, { initial: null });
+  neuf.l.heures.CM = 24;
+  assert.deepEqual(neuf.l.saisie().hours, { CM: 24 });
 });
