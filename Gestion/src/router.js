@@ -29,6 +29,7 @@ import RolesView from './views/RolesView.vue';
 import CalendarView from './views/CalendarView.vue';
 import CatalogueView from './views/CatalogueView.vue';
 import ReliquatsView from './views/ReliquatsView.vue';
+import ReferentielView from './views/referentiel/ReferentielView.vue'; // S1 — MANDAT-40, lot 4
 
 /**
  * Le routeur DÉRIVE de la navigation déclarée : ajouter un écran, c'est ajouter
@@ -48,6 +49,7 @@ const VIEWS = {
   DossiersView, AwaitingDeciderView,
   CouncilCandidatesView, CouncilSessionView, CouncilRecommendationsView, CouncilAbsenceView,
   DocumentsView, ClosureView, GraduationView, RolesView,
+  ReferentielView, // S1 — MANDAT-40, lot 4
 };
 
 const routes = NAV_ITEMS.map((item) => {

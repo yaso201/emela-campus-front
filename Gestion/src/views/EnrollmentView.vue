@@ -23,6 +23,8 @@
 
     <!-- S1 — MANDAT-40, lot 3 (C-11, C-12) : le guichet d'un étudiant existant. -->
     <GuichetPanel v-else-if="tab === 'guichet'" />
+    <!-- S1 — MANDAT-40, lot 4 (B-8) : les choix de parcours. -->
+    <ChoixPanel v-else-if="tab === 'choix'" />
 
     <!-- ══ Une inscription et son rapport ligne à ligne ══════════════════ -->
     <template v-else-if="tab === 'report'">
@@ -337,6 +339,7 @@ import {
 } from '../api/groups.js';
 import MhcPanel from './groupes/MhcPanel.vue';
 import GuichetPanel from './inscriptions/GuichetPanel.vue';
+import ChoixPanel from './inscriptions/ChoixPanel.vue';
 
 const { can } = useSession();
 const { params } = useAcademicContext();
@@ -458,7 +461,7 @@ const refusedContract = computed(() => toContract(refused.value?.lines));
 
 const tabs = computed(() => [
   // S1 — MANDAT-40 : l'onglet n'existe que pour qui inscrit (la scolarité ; l'EM pour les MHC).
-  ...(can('write:groups') || can('decide:mhc') ? [{ key: 'guichet', label: 'Guichet' }] : []),
+  ...(can('write:groups') || can('decide:mhc') ? [{ key: 'guichet', label: 'Guichet' }, { key: 'choix', label: 'Choix de parcours' }] : []),
   { key: 'report', label: 'Rapport d’inscription' },
   // Revue adversariale (MANDAT-20) : le badge compte TOUT ce que l'onglet porte — les reprises et les refus du pont.
   // Un badge « 0 » devant trois refus à rejouer disait au gestionnaire qu'il n'avait rien à faire.
@@ -471,6 +474,7 @@ const tabs = computed(() => [
 
 const subtitle = computed(() => {
   if (tab.value === 'guichet') return 'Inscrire un étudiant existant à une filière, à un module, à une MHC ; le retirer d’un module';
+  if (tab.value === 'choix') return 'Les options retenues par chaque étudiant, et celles qui restent à poser';
   if (tab.value === 'mhc') return 'Étape 5 — statuer sur les inscriptions aux MHC du semestre';
   if (tab.value === 'replay') return 'Journaux échoués ou partiels — la reprise ne duplique rien';
   if (tab.value === 'orphans') return 'Retraits de module à reporter dans Moodle';
