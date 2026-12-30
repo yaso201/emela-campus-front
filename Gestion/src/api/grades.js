@@ -147,6 +147,13 @@ export const listModuleAverages = (p) => call(S1 + 'list_module_averages', { aca
 export const getModuleAverages = (p) => call(S1 + 'get_module_averages', { course: p.course, student_group: p.student_group });
 
 /**
+ * S1 — MANDAT-39, lot 8. Les demandes de modification de note, à décider ou décidées (garde de `decide_modification`) ;
+ * les échéances de saisie par module et par composante, avec le délai de la règle (garde de `set_module_deadline`).
+ */
+export const listModificationRequests = (p) => call(S1 + 'list_modification_requests', { decided: p && p.decided ? 1 : 0 });
+export const listModuleDeadlines = (p) => call(S1 + 'list_module_deadlines', { academic_year: p && p.academic_year, query: (p && p.query) || null });
+
+/**
  * Les moyennes AJUSTÉES — celles où le jury ou l'EM a écarté le calcul.
  * 🟢 `:33` — `list_adjusted_module_averages(course, student, limit)`.
  *
