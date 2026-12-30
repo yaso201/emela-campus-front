@@ -86,6 +86,8 @@ export const PERMISSIONS = [
   'assign:replacement',
   // Lot 14 : créer la séance de présence d'une séance du planning (garde CREATION_ROLES, le DocPerm « create »).
   'create:attendance',
+  // Lot 15 : instruire les absences justifiées (garde ABSENCE_DECISION_ROLES).
+  'decide:absences',
 ];
 
 /** Pour une recherche en temps constant, dans l'audit comme à l'exécution. */

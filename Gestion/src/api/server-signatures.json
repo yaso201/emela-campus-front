@@ -49,6 +49,51 @@
   "name",
   "response_text"
  ],
+ "portal_app.api.academic.absence_justification.cancel_justification": [
+  "name"
+ ],
+ "portal_app.api.academic.absence_justification.create_attendance_absence_justification": [
+  "linked_attendance",
+  "reason",
+  "attachment",
+  "student_attendances"
+ ],
+ "portal_app.api.academic.absence_justification.create_justification": [
+  "student_id",
+  "justification_type",
+  "from_date",
+  "to_date",
+  "reason",
+  "linked_attendance",
+  "attachment"
+ ],
+ "portal_app.api.academic.absence_justification.declare_planned_absence": [
+  "from_date",
+  "to_date",
+  "reason",
+  "attachment"
+ ],
+ "portal_app.api.academic.absence_justification.get_absence_justification_dashboard": [
+  "status",
+  "student",
+  "student_group",
+  "limit"
+ ],
+ "portal_app.api.academic.absence_justification.get_my_justifications": [
+  "student_id"
+ ],
+ "portal_app.api.academic.absence_justification.review_justification": [
+  "name",
+  "decision",
+  "decision_reason"
+ ],
+ "portal_app.api.academic.absence_justification.run_absence_requalification": [
+  "reference_date",
+  "limit"
+ ],
+ "portal_app.api.academic.absence_justification.submit_justification": [
+  "name"
+ ],
  "portal_app.api.academic.academic_leave_request.arbitrate_coa_request": [
   "name",
   "decision",
