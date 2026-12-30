@@ -579,6 +579,13 @@ const HANDLERS = {
 
   // ─── S1 — MANDAT-40 · lot 1 : les écrans relisent ce qu'ils ont enregistré ──────────────────────────────────────
   // Ces lignes remplacent celles de la grappe 2 (la dernière clé d'un objet gagne) : même forme, avec la mémoire.
+  [ST + 'get_maquette_validation_status']: (p) => ({ program: p.program, academic_term: p.academic_term, counts: {},
+    by_doctype: { 'Course UE': [], Parcours: [], 'MHC Module': [{ name: 'MHC-ANG-3', academic_term: p.academic_term, validation_status: 'Brouillon' }] } }),
+  [ST + 'get_ue_shared_programs']: (p) => {
+    const actives = (F.ueDetail({ ...p, ue: S1.ueDOrigine(p.ue) }).shared_programs || []).filter((x) => x.is_active);
+    return { ue: p.ue, is_mutualized: !!actives.length, programs: actives.map((x, i) => ({ program: x.program,
+      responsables: i ? [] : [{ user: 'k.bio@lanem.test', full_name: 'Koffi Bio' }] })) };
+  },
   [ST + 'get_structure_tree']: (p) => S1.arbreGarde(arbreAuSemestreCourant(F.structureTree(p))),
   [ST + 'get_ue']: (p) => {
     const d = F.ueDetail({ ...p, ue: S1.ueDOrigine(p.ue) });
