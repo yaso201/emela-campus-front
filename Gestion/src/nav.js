@@ -39,6 +39,8 @@ export const NAV = [
       { key: 'group-plans', label: 'Plans de groupes', path: '/structure/plans-de-groupes', icon: IconTree, view: 'PlansView', need: 'read:structure', grappe: 2, hidden: true, hint: 'Groupes et séances que chaque module demande pour son effectif.' },
       // S1 — MANDAT-40, lot 22 : sans espace, les inscrits d'un module n'entrent pas dans Moodle.
       { key: 'moodle-spaces', label: 'Espaces Moodle', path: '/structure/espaces-moodle', icon: IconTree, view: 'MoodleView', need: 'read:structure', grappe: 2, hidden: true, hint: 'L’espace de cours Moodle que chaque module ouvre à ses inscrits.' },
+      // S1 — MANDAT-39, lot 19 (T4-58) : là où mène l'alerte de DEC-207.
+      { key: 'codes-filieres', label: 'Codes des filières', path: '/structure/codes', icon: IconTree, view: 'CodesFilieresView', need: 'run:reconciliation', grappe: 2, hint: 'Les codes du campus, comparés à ceux de l’admission et du site.' },
       { key: 'service', label: 'Répartition', path: '/repartition', icon: IconShare, view: 'RepartitionView', need: 'read:service', grappe: 3, hint: 'Lignes de service prévisionnelles de la filière.' },
       { key: 'service-validate', label: 'Valider les répartitions', path: '/repartition/validation', icon: IconShare, view: 'RepartitionValidationView', need: 'validate:service', grappe: 3, hint: 'Validation des répartitions proposées (Directeur des Études).' },
       // Le bilan porte SON SUJET dans l'URL : un bilan de charge sans enseignant

@@ -1,12 +1,17 @@
 <template>
   <div>
-    <header class="mb-4">
-      <p class="mb-2 text-caption text-ln-gray-500">
-        Diplomation · <b class="font-semibold text-ln-gray-900">Dossiers</b>
-      </p>
-      <h1 class="text-h1 tracking-tight text-ln-gray-900">Dossiers de diplomation</h1>
-      <p class="mt-1 text-body-sm text-ln-gray-500">{{ subtitle }}</p>
+    <header class="mb-4 flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <p class="mb-2 text-caption text-ln-gray-500">
+          Diplomation · <b class="font-semibold text-ln-gray-900">Dossiers</b>
+        </p>
+        <h1 class="text-h1 tracking-tight text-ln-gray-900">Dossiers de diplomation</h1>
+        <p class="mt-1 text-body-sm text-ln-gray-500">{{ subtitle }}</p>
+      </div>
+      <button v-if="data.can_create && !ouverture" type="button" class="ln-btn-primary" @click="ouverture = true; message = ''">Ouvrir un dossier…</button>
     </header>
+    <StateBanner v-if="message" variant="success" lead="Enregistré." :text="message" class="mb-4" />
+    <OuvrirDossier v-if="ouverture" @fermer="ouverture = false" @cree="cree" />
 
     <!-- ⚠️ LA THÈSE DU DOMAINE : la machine présente, le jury tranche. Un écran qui
          afficherait « non éligible » comme un refus ferait du jury un enregistreur,
@@ -24,8 +29,10 @@
                 :rows="4" :row-height="56" :skeleton-widths="[180, 240, 120]"
                 @retry="reload" />
 
-    <div v-else class="grid items-start gap-5 xl:grid-cols-[392px_1fr]">
+    <div v-else class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[392px_1fr]">
       <div class="flex flex-col gap-5">
+        <StateBanner v-if="data.count > data.items.length" variant="warning" lead="Liste incomplète."
+                     :text="'Les ' + data.items.length + ' dossiers les plus récents sont affichés, sur ' + data.count + '.'" />
         <WorkQueue title="Dossiers" :items="queueItems" :selected-id="selectedId"
                    :total="data.count" state="ready" @select="select" />
 
@@ -178,10 +185,14 @@
             </p>
           </div>
 
+          <ActeDiplomation v-if="acte" :key="dossier.name + acte" :acte="acte" :dossier="dossier" :issues="data.outcomes"
+                           @fermer="acte = null" @fait="fait" />
+
           <template #actions>
             <ActionBar :actions="actions"
                        attribution="Décision <b>souveraine</b> de la Direction. L'instruction appartient au responsable de la scolarité."
-                       :hint="hint" @act="act" />
+                       :hint="hint" @act="ouvrirActe" />
+            <p v-if="!actions.length && !acte" class="border-t border-ln-gray-200 px-4 py-3 text-caption text-ln-gray-500">{{ attente }}</p>
           </template>
         </ObjectPanel>
 
@@ -190,8 +201,6 @@
                      state-message="Choisissez un dossier pour voir ses conditions, sa mention dérivée et son émission." />
       </div>
     </div>
-
-    <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" class="mt-4" />
   </div>
 </template>
 
@@ -218,8 +227,8 @@
  * aurait promis ce qui n'existe pas.
  *
  * 🟢 MANDAT-16 (X5, D-FRONT-DIPLOMATION-LECTURE-01) : la lecture est branchée — elle
- * rend ce que le dossier garde, et l'adaptateur (`api/graduation.js`) range. Les actes
- * ne sont pas branchés sur cet écran (D-FRONT-DIPLOMATION-ACTES-01).
+ * rend ce que le dossier garde, et l'adaptateur (`api/graduation.js`) range.
+ * S1 — MANDAT-40, lot 19 : les actes sont branchés. Le serveur dit ceux du lecteur (`available_acts`).
  */
 import { computed, onMounted, ref, watch } from 'vue';
 import { ActionBar, ObjectPanel, StateBanner, StatusPill, WorkQueue } from '../components/index.js';
@@ -227,11 +236,16 @@ import BlockState from '../components/internal/BlockState.vue';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
 import { listGraduationDossiers } from '../api/graduation.js';
+import OuvrirDossier from './diplomation/OuvrirDossier.vue';
+import ActeDiplomation from './diplomation/ActeDiplomation.vue';
+import { ACTES } from './diplomation/actes.js';
 
 const { params } = useAcademicContext();
 const res = useResource(listGraduationDossiers, { isEmpty: (d) => !d?.items?.length });
 const state = res.state;
-const pending = ref('');
+const message = ref('');
+const ouverture = ref(false);
+const acte = ref(null);
 const selectedId = ref(null);
 
 const data = computed(() => res.data.value || { items: [], outcomes: [] });
@@ -279,34 +293,18 @@ const panelSubtitle = computed(() => {
 
 function decimal(v) { return v == null ? '—' : Number(v).toFixed(2).replace('.', ','); }
 
-/**
- * ⚠️ LES TROIS ISSUES SONT TOUJOURS OFFERTES, y compris « Diplômé » sur un dossier
- * non éligible. C'est le règlement : le jury est souverain, et l'indulgence est
- * motivée. Un écran qui masquerait l'issue lui retirerait ce pouvoir.
- *
- * Les félicitations sont un ACTE distinct (49.1) — jamais une conséquence de la
- * moyenne.
- */
-const actions = computed(() => {
-  const d = dossier.value;
-  if (!d) return [];
-  if (d.decision === 'Ajourné') {
-    return [{ key: 'reopen', label: 'Nouvelle présentation…', kind: 'primary' }];
-  }
-  if (d.decision === 'Non-attribué') return [];
-  if (d.decision) {
-    const reste = (d.documents || []).some((x) => !x.registry);
-    return [{ key: 'emettre', label: 'Émettre le document suivant…', kind: 'primary', visible: reste },
-      { key: 'felicitations', label: 'Attribuer les félicitations…', kind: 'secondary',
-        visible: !d.felicitations }];
-  }
-  // MANDAT-16 (X5) : on ne décide qu'un dossier AU JURY (contrôleur : En jury → décision).
-  if (d.status !== 'En jury') return [];
-  return (data.value.outcomes || []).map((o, i) => ({
-    key: o.key, label: o.label + (o.needs_reason ? '…' : (d.eligible ? '' : '…')),
-    kind: i === 0 ? 'primary' : 'secondary',
-  }));
-});
+// Les actes que le serveur ouvre à CE lecteur sur ce dossier ; un acte ouvert remplace la barre.
+const actions = computed(() => (!dossier.value || acte.value ? [] : (dossier.value.available_acts || []).filter((k) => ACTES[k])
+  .map((k, i) => ({ key: k, label: ACTES[k].label(dossier.value) + '…', kind: i === 0 ? 'primary' : 'secondary' }))));
+
+/** Sans acte pour ce lecteur : qui le dossier attend. */
+const ATTENTE = {
+  Brouillon: 'Le responsable de la scolarité présente l’éligibilité.', 'Présenté': 'La Direction ouvre le jury.',
+  'En jury': 'Le jury décide ; la Direction enregistre.', 'Ajourné': 'L’étudiant apporte son complément, puis la Direction rouvre le dossier.',
+  'Diplômé': 'La Direction émet les documents.', 'Non-attribué': 'La décision est définitive ; le recours de l’article 53 reste ouvert.',
+  'Émis': 'Les deux documents sont émis.',
+};
+const attente = computed(() => ATTENTE[dossier.value?.status] || '');
 
 const hint = computed(() => {
   const d = dossier.value;
@@ -331,22 +329,18 @@ const hint = computed(() => {
 });
 
 // Audit de conception (lot 7) : le bandeau d'un dossier ne survit pas au choix d'un autre dossier.
-function select(id) { selectedId.value = id; pending.value = ''; }
-
-function act(key) {
-  // MANDAT-16 : le chemin de chaque acte est connu (`api/graduation.js`) ; ce qui manque, c'est son branchement sur
-  // cet écran (D-FRONT-DIPLOMATION-ACTES-01, Q21). Audit de conception (lot 7) : la phrase nomme l'acte comme
-  // l'utilisateur le lit, jamais par le nom d'une fonction du serveur.
-  const actes = {
-    diplome: 'La décision « Diplômé »', ajourne: 'La décision « Ajourné »',
-    non_attribue: 'La décision « Non attribué »', reopen: 'La réouverture après ajournement',
-    emettre: 'L’émission du document', felicitations: 'L’attribution des félicitations',
-  };
-  pending.value = (actes[key] || 'Cet acte') + ' n’est pas encore disponible sur cet écran. Rien n’a été enregistré.';
+function select(id) { selectedId.value = id; message.value = ''; acte.value = null; }
+function ouvrirActe(k) { acte.value = k; message.value = ''; }
+async function fait(phrase) { acte.value = null; await reload(); message.value = phrase; }
+async function cree({ name, nom }) {
+  ouverture.value = false;
+  await reload();
+  selectedId.value = name;
+  message.value = 'Dossier ' + name + ' ouvert pour ' + nom + '.';
 }
 
-function reload() { res.load({ ...params.value }); }
+function reload() { return res.load({ ...params.value }); }
 onMounted(reload);
 // Répétition du lot 6 (08/12) : un contexte qui arrive après le montage, ou qui change, relit les dossiers.
-watch(params, () => { pending.value = ''; reload(); });
+watch(params, () => { message.value = ''; acte.value = null; reload(); });
 </script>
