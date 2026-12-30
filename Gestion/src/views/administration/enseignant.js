@@ -27,8 +27,8 @@ export function phraseEnseignant(e) {
   const qui = e.instructor_name + (e.email ? ' (' + e.email + ')' : '') + ', ' + String(e.instructor_type || '').toLowerCase()
     + (e.department_name ? ', département ' + e.department_name : '') + '.';
   if (e.invited === undefined) return qui;
-  return qui + (e.invited ? ' L’invitation est partie.'
-    : ' L’invitation n’est pas partie : la messagerie du site ne répond pas. « Renvoyer l’invitation » la relancera.');
+  return qui + (e.invited ? ' L’invitation est en cours d’envoi.'
+    : ' L’invitation n’est pas partie : la messagerie du site n’est pas réglée ou ne répond pas. « Renvoyer l’invitation » la relancera.');
 }
 
 export function phraseFermeture(e) {
