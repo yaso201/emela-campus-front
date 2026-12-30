@@ -55,7 +55,7 @@ function adaptContext(c) {
     y.id ? y : { id: y.name, label: y.name, current: !!y.is_current, closed: !!y.closed });
   const terms = (c.terms || []).map((t) =>
     t.id ? t : { id: t.name, label: t.term_name || t.name, parity: t.parity,
-      academic_year: t.academic_year });
+      academic_year: t.academic_year, start: t.term_start_date, end: t.term_end_date });
   return {
     ...c, years, terms,
     current: { year: c.current_academic_year || null, term: c.current_term || null },

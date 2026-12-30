@@ -105,7 +105,7 @@ const route = useRoute();
 const router = useRouter();
 const { person, roles, spaces, open, can, ready: sessionReady, failure: sessionFailure } = useSession();
 const {
-  year, term, note, params, ready: ctxReady, load: loadCtx, setYear, setTerm, years, terms,
+  year, term, note, params, ready: ctxReady, load: loadCtx, setYear, setTerm, years, yearTerms,
   candidateTerms, needsTermChoice, failure: ctxFailure, denied: ctxDenied,
 } = useAcademicContext();
 
@@ -218,8 +218,9 @@ function pick(which) {
     const i = years.value.findIndex((y) => y.id === year.value?.id);
     setYear(years.value[(i + 1) % years.value.length]?.id);
   } else {
-    const i = terms.value.findIndex((t) => t.id === term.value?.id);
-    setTerm(terms.value[(i + 1) % terms.value.length]?.id);
+    // D-GESTION-SEMESTRE-AUTRE-ANNEE-01 : on tourne dans les semestres de l'année choisie, jamais au-delà.
+    const i = yearTerms.value.findIndex((t) => t.id === term.value?.id);
+    setTerm(yearTerms.value[(i + 1) % yearTerms.value.length]?.id);
   }
 }
 /**

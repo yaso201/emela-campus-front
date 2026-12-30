@@ -11,6 +11,7 @@
         <p class="mt-1 text-body-sm text-ln-gray-500">{{ subtitle }}</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
+        <ProgramPicker />
         <!-- MANDAT-16 (G-E7, l'étape 9 « à l'écran ») : la création d'une épreuve, au RF, à l'EM et au PM
              (`exam_mgmt.create_exam_schedule(values)`, garde de rôle et portée du RF au contrôleur ; le
              formulaire lit `planning_mgmt.list_exam_options`, même garde — VERDICT-MANDAT-16-PC2A). -->
@@ -329,7 +330,7 @@
  * la convocation est l'acte, et un écran qui promet ce qu'il ne fait pas est le
  * défaut que la grappe 3 a nommé.
  */
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import {
   WorkQueue, DenseTable, StatusPill, StateBanner, BatchReport, headTh, bodyTd,
 } from '../components/index.js';
@@ -691,6 +692,12 @@ async function createExam() {
       + ', ' + f.from_time + ' – ' + f.to_time + (r.room_name ? ', ' + r.room_name : ''),
     'à peupler, puis à publier (' + out.name + ').'].join(' : ');
     creating.value = false;
+    // Un module partagé appartient à une autre filière : l'épreuve est rangée sous elle, la liste y va.
+    if (out.program && out.program !== scope.program.value) {
+      created.value += ' Le module est porté par une autre filière (' + out.program + ') : l’épreuve y est rangée.';
+      scope.pick(out.program);
+      await nextTick();
+    }
     selectedId.value = out.name;
     // Relecture G4 (constat 5) : le drapeau de la création tient jusqu'à la relecture de la liste — avant, il
     // retombait pendant qu'elle courait.
@@ -703,13 +710,19 @@ function dateFr(iso) {
 }
 watch(() => scope.program.value, () => { if (creating.value) loadExamOptions(); });
 
-function reload() { return listRes.load({ ...params.value }); }
+// D-GESTION-FILIERE-NON-FILTREE-01 : la liste est celle de la filière choisie, comme son titre le dit.
+function reload() {
+  const filiere = scope.program.value;
+  // Une portée lue et vide (aucune filière) se lit sans filière : le serveur rend une liste vide, et l'écran le dit.
+  if (!params.value.academic_year || (!filiere && !scope.loaded.value)) return undefined;
+  return listRes.load({ ...params.value, ...(filiere ? { program: filiere } : {}) });
+}
 function loadExam() { return selectedId.value ? examRes.load({ name: selectedId.value }) : undefined; }
 
-onMounted(reload);
+onMounted(async () => { await scope.load().catch(() => {}); reload(); });
 // Revue adversariale (lot 7) : une épreuve d'un autre semestre ne reste pas affichée sous le contexte nouveau.
 // Relecture G4 (constat 5) : le peuplement ouvert visait l'épreuve d'avant — il se ferme avec elle.
-watch(params, () => { selectedId.value = null; populateOpen.value = false; fermerActes(); reload(); });
+watch([params, scope.program], () => { selectedId.value = null; populateOpen.value = false; fermerActes(); reload(); });
 watch(exams, (e) => { if (e.length && !selectedId.value) selectedId.value = e[0].name; });
 watch(selectedId, () => {
   sansEffet.value = '';

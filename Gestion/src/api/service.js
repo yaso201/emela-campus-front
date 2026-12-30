@@ -272,6 +272,8 @@ export const getTeacherLoad = async (p) => {
     computed_at: s.as_of,                          // FORMES : as_of serveur → millésime écran
     computed_at_label: dateLabel(s.as_of),
     own_hours: ownHours,
+    // Les filières des lignes rendues : le titre du tableau les nomme (il restait vide).
+    program_label: [...new Set((s.lines || []).map((l) => l.program).filter(Boolean))].sort().join(', '),
     elsewhere_hours: oos.hours || 0,               // FORMES : out_of_scope.hours → elsewhere_hours
     elsewhere_lines: oos.count || 0,               // FORMES : out_of_scope.count → elsewhere_lines
     // FORMES : le COMPTE de filières hors périmètre n'est PAS rendu par le
@@ -374,7 +376,10 @@ export const getServiceProgress = async (p) => {
     call(SA + 'get_service_reconciliation',
       { instructor: t, academic_year: academic_year }).catch(() => null))))
     .filter(Boolean);
-  const lines = recs.flatMap((r) => (r.lines || []).map((l) => ({
+  // D-GESTION-FILIERE-NON-FILTREE-01 : un rapprochement porte TOUTES les lignes de l'enseignant ; l'écran montre une
+  // filière. Les totaux sont ceux des lignes montrées, pas ceux de l'enseignant.
+  const garder = (l) => !(p && p.program) || !l.program || l.program === p.program;
+  const lines = recs.flatMap((r) => (r.lines || []).filter(garder).map((l) => ({
     id: l.name,                                    // FORMES : name serveur → id écran
     teacher: r.instructor,                         // FORMES : le rapprochement est PAR enseignant — le sujet vient du rapport
     activity: act(l.activity_type),
@@ -385,15 +390,15 @@ export const getServiceProgress = async (p) => {
     gap: l.gap_hours,                              // FORMES : gap_hours SIGNÉ serveur → gap (jamais recalculé ici)
     shared_count: l.shared_key ? 1 : 0,            // FORMES : shared_key booléen → compte minimal (1)
   })));
-  const sum = (k) => recs.reduce((a, r) => a + (r[k] || 0), 0);
+  const sum = (k) => Math.round(lines.reduce((a, l) => a + (Number(l[k]) || 0), 0) * 100) / 100;
   const computedAt = (recs.find((r) => r.computed_at) || {}).computed_at;
   return {
     program_label: p && p.program,
     line_count: lines.length,
     lines,
-    planned_hours: sum('planned_hours'),
-    done_hours: sum('realized_hours'),             // FORMES : realized_hours serveur → done_hours écran
-    gap_hours: sum('gap_hours'),
+    planned_hours: sum('planned'),
+    done_hours: sum('done'),                       // FORMES : realized_hours serveur → done_hours écran
+    gap_hours: sum('gap'),
     computed_at: computedAt,                       // FORMES : computed_at serveur — le millésime, obligatoire
     computed_at_label: dateLabel(computedAt),
     note: 'Concaténation des rapprochements PAR ENSEIGNANT (provisoire — '

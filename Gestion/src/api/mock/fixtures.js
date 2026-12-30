@@ -117,8 +117,11 @@ export const academicContext = {
     { id: 'AY-2025', label: '2025-2026', current: false },
   ],
   terms: [
-    { id: 'T-1', label: 'Semestre 1', parity: 'impair' },
-    { id: 'T-2', label: 'Semestre 2', parity: 'pair' },
+    // Les dates tiennent le planning du simulacre à sa semaine : ses séances sont du 14 au 18 septembre 2026.
+    { id: 'T-1', label: 'Semestre 1', parity: 'impair', academic_year: 'AY-2026', start: '2026-09-14', end: '2026-09-18' },
+    { id: 'T-2', label: 'Semestre 2', parity: 'pair', academic_year: 'AY-2026' },
+    { id: 'T-1-2025', label: 'Semestre 1', parity: 'impair', academic_year: 'AY-2025' },
+    { id: 'T-2-2025', label: 'Semestre 2', parity: 'pair', academic_year: 'AY-2025' },
   ],
   current: { year: 'AY-2026', term: 'T-1' },
   note: 'Nous sommes le 10 septembre — la répartition validée alimente le planning.',

@@ -20,8 +20,8 @@
     </StateBanner>
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                title="Aucun seuil franchi"
-                message="Aucun étudiant n’atteint le premier seuil sur ce semestre. C’est l’état normal d’un semestre sans décrochage."
+                :title="sansSemestre ? 'Aucun semestre choisi' : 'Aucun seuil franchi'"
+                :message="sansSemestre ? 'Choisissez le semestre dans le bandeau du contexte : les seuils d’absence se comptent par semestre.' : 'Aucun étudiant n’atteint le premier seuil sur ce semestre. C’est l’état normal d’un semestre sans décrochage.'"
                 :rows="5" :row-height="56" :skeleton-widths="[180, 'auto', 220]"
                 @retry="reload" />
 
@@ -166,7 +166,10 @@ const { params } = useAcademicContext();
 const res = useResource(listAbsenceThresholds, {
   isEmpty: (d) => !(d?.blocks || []).some((b) => b.items.length),
 });
-const state = res.state;
+// D-GESTION-SEMESTRE-AUTRE-ANNEE-01 : sans semestre, rien ne se lit et l'écran le dit — ni l'autre année, ni un chargement
+// sans fin, ni une lecture sans semestre (le serveur rendrait toutes les années).
+const sansSemestre = computed(() => !params.value.term);
+const state = computed(() => (sansSemestre.value ? 'empty' : res.state.value));
 const pending = ref('');
 const actError = ref('');
 const busy = ref(false);
@@ -180,6 +183,7 @@ const data = computed(() => res.data.value || {});
 const blocks = computed(() => data.value.blocks || []);
 
 const subtitle = computed(() => {
+  if (sansSemestre.value) return 'Aucun semestre choisi';
   if (state.value !== 'ready') return 'Chargement des signaux';
   const first = blocks.value.find((b) => b.level === 1);
   const second = blocks.value.find((b) => b.level === 2);
@@ -236,5 +240,5 @@ function reload() { return res.load({ ...params.value }); }
 // recharge quand il arrive. (Les signatures serveur du conseil sont
 // positionnelles : un appel sans terme fait 500, pas un vide.)
 onMounted(() => { if (params.value.term) reload(); });
-watch(params, reload);
+watch(params, () => { if (params.value.term) reload(); });
 </script>

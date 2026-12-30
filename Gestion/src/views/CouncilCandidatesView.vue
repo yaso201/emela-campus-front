@@ -210,7 +210,7 @@ const res = useResource(listCouncilCandidates, { isEmpty: (d) => !d?.items?.leng
 // MANDAT-33 (relecture G4 du lot D, constat 2) : sans semestre, aucune lecture ne part — l'écran le dit, au lieu d'un
 // squelette sans fin (annoncé « Chargement en cours » pour toujours).
 const sansSemestre = computed(() => !params.value?.term);
-const state = computed(() => (sansSemestre.value && res.state.value === 'loading' ? 'empty' : res.state.value));
+const state = computed(() => (sansSemestre.value ? 'empty' : res.state.value));
 const pending = ref('');
 const actError = ref('');
 const busy = ref(false);

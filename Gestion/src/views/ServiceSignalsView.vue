@@ -6,7 +6,10 @@
         <h1 class="text-h1 tracking-tight text-ln-gray-900">Signaux de répartition</h1>
         <p class="mt-1 text-body-sm text-ln-gray-500">{{ subtitle }}</p>
       </div>
-      <button type="button" class="ln-btn-secondary" @click="notBuilt('Export de la liste')">Exporter la liste</button>
+      <div class="flex flex-wrap items-center gap-2">
+        <ProgramPicker />
+        <button type="button" class="ln-btn-secondary" @click="notBuilt('Export de la liste')">Exporter la liste</button>
+      </div>
     </header>
 
     <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" />
@@ -92,10 +95,13 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { StatusPill, StateBanner } from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
+import { useProgramScope } from '../composables/useProgramScope.js';
 import { useResource } from '../composables/useResource.js';
+import ProgramPicker from './planning/ProgramPicker.vue';
 import { listServiceSignals } from '../api/service.js';
 
 const { params } = useAcademicContext();
+const { program, label: programLabel, loaded, load: loadProgram } = useProgramScope();
 const res = useResource(listServiceSignals, { isEmpty: (d) => !d?.families?.some((f) => f.items?.length) });
 const state = res.state;
 const pending = ref('');
@@ -103,9 +109,10 @@ const pending = ref('');
 const families = computed(() => res.data.value?.families || []);
 const total = computed(() => families.value.reduce((n, f) => n + (f.items?.length || 0), 0));
 const subtitle = computed(() =>
-  state.value !== 'ready' ? 'Calcul des signaux'
-    : total.value + ' signaux sur ' + (res.data.value?.program_count || 0) +
-      ' filières · aucun ne suspend une action');
+  state.value === 'empty' ? 'Aucun signal' : state.value !== 'ready' ? 'Calcul des signaux'
+    // Le serveur ne borne à la filière que la couverture ; le dépassement concerne un enseignant, toutes filières.
+    : total.value + (total.value > 1 ? ' signaux' : ' signal') + ' · couverture ' + (programLabel.value ? 'de ' + programLabel.value : 'de votre périmètre')
+      + ', dépassements et planning de toutes les filières · aucun ne suspend une action');
 
 /**
  * Un signal qui nomme une personne doit transmettre cette personne. Le serveur
@@ -116,8 +123,13 @@ function linkTo(s) {
 }
 
 function notBuilt(what) { pending.value = what + " — pas encore branché au serveur. Rien n'a été produit."; }
-function reload() { res.load(params.value); }
+// D-GESTION-FILIERE-NON-FILTREE-01 : la filière part à la lecture ; aucun appel sans année ni sans filière (§5).
+function reload() {
+  if (!params.value.academic_year || (!program.value && !loaded.value)) return;
+  // Une portée lue et vide (aucune filière) se lit sans filière : le serveur dit ce qu'il en est.
+  res.load({ ...params.value, ...(program.value ? { program: program.value } : {}) });
+}
 
-onMounted(() => { if (params.value.academic_year) reload(); });  // pas d'appel sans contexte (§5)
-watch(params, reload);
+onMounted(async () => { await loadProgram().catch(() => {}); reload(); });
+watch([params, program], reload);
 </script>

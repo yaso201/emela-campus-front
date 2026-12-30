@@ -5,11 +5,16 @@
         <p class="mb-2 text-caption text-ln-gray-500">
           Planning · <b class="font-semibold text-ln-gray-900">Séances</b>
         </p>
-        <h1 class="text-h1 tracking-tight text-ln-gray-900">Semaine du 14 au 18 septembre 2026</h1>
+        <h1 class="text-h1 tracking-tight text-ln-gray-900">{{ titreDe(jours) }}</h1>
         <p class="mt-1 text-body-sm text-ln-gray-500">{{ subtitle }}</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <ProgramPicker />
+        <div class="flex items-center gap-1" role="group" aria-label="Semaine affichée">
+          <button type="button" class="ln-btn-secondary" aria-label="Semaine précédente" :disabled="busy" @click="semaine(-7)">‹</button>
+          <button type="button" class="ln-btn-secondary" :disabled="busy || lundi === lundiCourant" @click="allerA(lundiCourant)">Cette semaine</button>
+          <button type="button" class="ln-btn-secondary" aria-label="Semaine suivante" :disabled="busy" @click="semaine(7)">›</button>
+        </div>
         <button v-if="can('write:planning')" type="button" class="ln-btn-secondary" @click="openSession('create')">
           + Nouvelle séance
         </button>
@@ -335,10 +340,17 @@ import {
   getSchedule, createSchedule, updateSchedule, assignScheduleInstructor,
 } from '../api/planning.js';
 import SessionForm from './planning/SessionForm.vue';
+import { aujourdhui, decaler, joursDe, lundiDe, lundiParDefaut, titreDe } from './planning/semaine.js';
 
 const { can } = useSession();
-const { params } = useAcademicContext();
+const { params, term } = useAcademicContext();
 const { program, label: programLabel, load: loadProgram } = useProgramScope();
+
+// D-GESTION-FILIERE-NON-FILTREE-01 : la semaine montrée se choisit ; elle était écrite en dur.
+const lundiCourant = lundiDe(aujourdhui());
+const lundi = ref(lundiParDefaut(term.value));
+function allerA(l) { lundi.value = l; selectedId.value = null; closePublish(); return reload(); }
+function semaine(n) { allerA(decaler(lundi.value, n)); }
 
 const weekRes = useResource(listSchedules, { isEmpty: (d) => !d?.length });
 const examsRes = useResource(listExamSchedules, { isEmpty: (d) => !d?.length });
@@ -362,6 +374,7 @@ const { jouer } = useActe(busy);
 const semaineDuContexte = computed(() => memeContexte(weekRes.dataParams.value, {
   academic_year: params.value.academic_year, program: program.value,
   ...(params.value.term ? { term: params.value.term } : {}),
+  date_from: lundi.value,
 }));
 const cancelOpen = ref(false);
 const cancelTarget = ref(null);
@@ -377,22 +390,16 @@ const cancelReasons = [{
   ],
 }];
 
-const DAYS = [
-  { key: 'mon', label: 'Lundi', dayNumber: 14 },
-  { key: 'tue', label: 'Mardi', dayNumber: 15 },
-  { key: 'wed', label: 'Mercredi', dayNumber: 16, today: true },
-  { key: 'thu', label: 'Jeudi', dayNumber: 17 },
-  { key: 'fri', label: 'Vendredi', dayNumber: 18 },
-];
-
 /**
  * ⚠️ Les demi-heures sont RÉELLES : « les séances durent un multiple de trente
  * minutes et s'alignent sur la demi-heure — c'est une validation serveur ». La
  * grille reçoit donc `step: 0.5`, elle ne le devine pas.
  */
-const week = computed(() => ({ days: DAYS, hours: { from: 8, to: 18, step: 0.5 } }));
-
 const sessions = computed(() => weekRes.data.value || []);
+// Une semaine quittée ne prête pas son samedi à celle qu'on ouvre : les colonnes suivent les séances de CETTE semaine.
+const jours = computed(() => joursDe(lundi.value, semaineDuContexte.value ? sessions.value : []));
+const week = computed(() => ({ days: jours.value, hours: { from: 8, to: 18, step: 0.5 } }));
+
 const exams = computed(() => examsRes.data.value || []);
 const expected = computed(() => weekRes.expected.value);
 
@@ -403,6 +410,8 @@ const draftCount = computed(() =>
   sessions.value.filter((s) => s.custom_planning_status === 'Brouillon').length);
 
 const subtitle = computed(() => {
+  if (gridStateRaw.value === 'empty') return [programLabel.value, 'aucune séance cette semaine'].filter(Boolean).join(' · ');
+  if (gridStateRaw.value === 'error') return 'Séances indisponibles';
   if (gridStateRaw.value !== 'ready') return 'Chargement des séances';
   const off = sessions.value.filter((s) => s.instructor_service_source === 'choisi').length;
   return [programLabel.value,
@@ -461,14 +470,13 @@ watch(selectedId, (n) => { derogateOne.value = false; if (n) detailRes.load({ na
 /* ── MANDAT-12 (M2) — créer, modifier, remplacer l'enseignant (S-9) ; dérogation du DE (Q15 de MANDAT-10) ── */
 const sessionForm = ref(null);
 const sessionError = ref('');
-const DATE_OF = Object.fromEntries(DAYS.map((d) => [d.key, '2026-09-' + d.dayNumber]));
 function openSession(mode, s = null) {
   sessionError.value = '';
   sessionForm.value = {
     mode,
-    initial: s ? { ...s, schedule_date: DATE_OF[s.day], from_time: s.from_time, to_time: s.to_time } : null,
+    initial: s ? { ...s } : null,
     // K-b (PC1B) : pas de clic sur une case vide — le bouton d'en-tête ouvre un créneau prérempli.
-    slot: s ? null : { schedule_date: DATE_OF.tue, from_time: '14:00', to_time: '16:00' },
+    slot: s ? null : { schedule_date: decaler(lundi.value, 1), from_time: '14:00', to_time: '16:00' },
   };
 }
 async function submitSession(values) {
@@ -480,6 +488,8 @@ async function submitSession(values) {
       else if (mode === 'edit') await updateSchedule({ name: initial.name, values });
       else await assignScheduleInstructor({ schedules: [initial.name], instructor: values.instructor });
       sessionForm.value = null;
+      // Une séance posée dans une autre semaine se montre là où elle est.
+      if (values.schedule_date) lundi.value = lundiDe(values.schedule_date);
     }, reload);
   } catch (e) { sessionError.value = e.message || 'Enregistrement refusé.'; }
 }
@@ -535,7 +545,7 @@ function shortGroup(name) {
   return String(name).replace(/^SG-L2GL-/, '');
 }
 function dayLabel(key) {
-  const d = DAYS.find((x) => x.key === key);
+  const d = jours.value.find((x) => x.key === key);
   return d ? d.label + ' ' + d.dayNumber : '';
 }
 /** MANDAT-14 (P16, D-FRONT-LARGEURS-ETROITES-01) : « 14:00:00 » → « 14 h 00 » — jamais de secondes à l'écran. */
@@ -622,7 +632,7 @@ const contextePret = () => !!(params.value.academic_year && program.value);
 function reload() {
   if (!contextePret()) return undefined;
   return Promise.all([
-    weekRes.load({ ...params.value, program: program.value, date_from: '2026-09-14', date_to: '2026-09-18' }),
+    weekRes.load({ ...params.value, program: program.value, date_from: lundi.value, date_to: decaler(lundi.value, 6) }),
     // Revue adversariale MANDAT-12 (M5) : un acte relit AUSSI le détail de la séance choisie — sinon la lecture
     // d'avant l'acte (salle, enseignant, « Brouillon », encart J-7) recouvrait la ligne fraîche de la semaine.
     selectedId.value ? detailRes.load({ name: selectedId.value }) : null,
@@ -640,5 +650,11 @@ onMounted(async () => {
 });
 // MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : un changement de contexte ou de filière ferme la séance ouverte — elle
 // est d'une autre semaine ; ses actes (modifier, remplacer, annuler, déroger) ne restent pas sous la nouvelle.
-watch([params, program], () => { selectedId.value = null; closePublish(); reload(); loadExams(); });
+watch([params, program], ([neuf], [avant]) => {
+  selectedId.value = null; closePublish();
+  // Le semestre a changé : sa semaine s'ouvre.
+  if (neuf.term !== avant.term) lundi.value = lundiParDefaut(term.value);
+  reload();
+  loadExams();
+});
 </script>

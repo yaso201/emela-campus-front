@@ -3,10 +3,13 @@
     <header class="mb-4 flex flex-wrap items-start justify-between gap-5">
       <div>
         <p class="mb-2 text-caption text-ln-gray-500">Répartition · <b class="font-semibold text-ln-gray-900">Prévu / réalisé</b></p>
-        <h1 class="text-h1 tracking-tight text-ln-gray-900">Prévu contre réalisé — {{ data.program_label || '…' }}</h1>
+        <h1 class="text-h1 tracking-tight text-ln-gray-900">Prévu contre réalisé — {{ programLabel || '…' }}</h1>
         <p class="mt-1 text-body-sm text-ln-gray-500">{{ subtitle }}</p>
       </div>
-      <button type="button" class="ln-btn-secondary" @click="notBuilt">Exporter</button>
+      <div class="flex flex-wrap items-center gap-2">
+        <ProgramPicker />
+        <button type="button" class="ln-btn-secondary" @click="notBuilt">Exporter</button>
+      </div>
     </header>
 
     <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" />
@@ -104,11 +107,14 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { DenseTable, StateBanner, headTh, bodyTd } from '../components/index.js';
 import ActivityTag from './repartition/ActivityTag.vue';
+import ProgramPicker from './planning/ProgramPicker.vue';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
+import { useProgramScope } from '../composables/useProgramScope.js';
 import { useResource } from '../composables/useResource.js';
 import { getServiceProgress } from '../api/service.js';
 
 const { params } = useAcademicContext();
+const { program, label: programLabel, loaded, load: loadProgram } = useProgramScope();
 const res = useResource(getServiceProgress, { isEmpty: (d) => !d?.lines?.length });
 const state = res.state;
 const pending = ref('');
@@ -118,6 +124,7 @@ const lines = computed(() => data.value.lines || []);
 
 const subtitle = computed(() => {
   const d = data.value;
+  if (state.value === 'empty') return 'Aucune ligne validée pour cette filière';
   if (state.value !== 'ready') return 'Chargement du réalisé';
   return [d.planned_hours + ' h prévues', d.done_hours + ' h réalisées',
     d.computed_at_label ? 'arrêté au ' + d.computed_at_label : 'sans millésime — chiffre non opposable',
@@ -152,8 +159,13 @@ const notes = computed(() => {
 });
 
 function notBuilt() { pending.value = "L'export n'est pas encore branché au serveur. Rien n'a été produit."; }
-function reload() { res.load(params.value); }
+// D-GESTION-FILIERE-NON-FILTREE-01 : la filière part à la lecture ; aucun appel sans année ni sans filière (§5).
+function reload() {
+  if (!params.value.academic_year || (!program.value && !loaded.value)) return;
+  // Une portée lue et vide (aucune filière) se lit sans filière : le serveur dit ce qu'il en est.
+  res.load({ ...params.value, ...(program.value ? { program: program.value } : {}) });
+}
 
-onMounted(() => { if (params.value.academic_year) reload(); });  // pas d'appel sans contexte (§5)
-watch(params, reload);
+onMounted(async () => { await loadProgram().catch(() => {}); reload(); });
+watch([params, program], reload);
 </script>
