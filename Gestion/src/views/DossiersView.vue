@@ -105,6 +105,9 @@
                         safeguard="Rien n'a été enregistré." @retry="detailRes.load({ name: selectedId })" />
             <template v-else>
               <FactsPanel :detail="detailOf.detail" :labels="detailOf.detail_labels || {}" />
+              <MutualisationPanel v-if="current.kind === 'reorientation' && detailOf.detail?.origin_program && detailOf.detail?.target_program"
+                                  :key="detailOf.name" :origine="detailOf.detail.origin_program" :visee="detailOf.detail.target_program"
+                                  :constat="detailOf.detail.mutualization_term || null" />
               <ActsPanel :available="detailOf.available_acts" :blocked="detailOf.blocked_acts"
                          :waiting-roles="detailOf.waiting_for_roles" :busy="busy" :choices="choices" @act="onAct" />
             </template>
@@ -186,6 +189,7 @@ import {
 import BlockState from '../components/internal/BlockState.vue';
 import FactsPanel from './dossiers/FactsPanel.vue';
 import ActsPanel from './dossiers/ActsPanel.vue';
+import MutualisationPanel from './dossiers/MutualisationPanel.vue';
 import OpenDossierForm from './dossiers/OpenDossierForm.vue';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
