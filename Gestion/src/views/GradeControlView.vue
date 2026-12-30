@@ -1,8 +1,9 @@
 <template>
   <div>
-    <!-- MANDAT-14 (G-M3, C6) : deux onglets — le contrôle des soumissions, et la note de rattrapage (étape 11). -->
+    <!-- MANDAT-14 (G-M3, C6) : le contrôle des soumissions, et la note de rattrapage (étape 11).
+         S1 — MANDAT-39, lot 7 : entre les deux, la moyenne de module, que la scolarité valide. -->
     <div class="mb-4 inline-flex overflow-hidden rounded-sm-ln border border-ln-gray-300" role="tablist" aria-label="Notes">
-      <button v-for="o in [{ k: 'controle', l: 'Contrôle des soumissions' }, { k: 'rattrapage', l: 'Rattrapage' }]" :key="o.k"
+      <button v-for="o in [{ k: 'controle', l: 'Contrôle des soumissions' }, { k: 'moyennes', l: 'Moyennes de module' }, { k: 'rattrapage', l: 'Rattrapage' }]" :key="o.k"
               type="button" role="tab" :aria-selected="onglet === o.k" class="h-[32px] px-3 text-caption font-semibold"
               :class="onglet === o.k ? 'bg-ln-blue-900 text-white' : 'bg-white text-ln-gray-700'" @click="onglet = o.k">{{ o.l }}</button>
     </div>
@@ -13,6 +14,14 @@
         <p class="mt-1 text-body-sm text-ln-gray-500">Après la session principale, avant le jury de fin d’année (Art. 26, 29, 31.1).</p>
       </header>
       <RetakePanel />
+    </template>
+    <template v-else-if="onglet === 'moyennes'">
+      <header class="mb-4">
+        <p class="mb-2 text-caption text-ln-gray-500">Notes · <b class="font-semibold text-ln-gray-900">Moyennes de module</b></p>
+        <h1 class="text-h1 tracking-tight text-ln-gray-900">Moyennes de module</h1>
+        <p class="mt-1 text-body-sm text-ln-gray-500">Le calcul propose, vous validez : une moyenne ne compte dans l’UE qu’une fois validée ici.</p>
+      </header>
+      <MoyennesPanel />
     </template>
     <template v-else>
     <header class="mb-4 flex flex-wrap items-start justify-between gap-5">
@@ -171,8 +180,10 @@ import { useResource, memeContexte } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
 import { listSubmissionsForControl, processSubmission, integrateSubmission, rejectSubmission } from '../api/grades.js';
 import RetakePanel from './notes/RetakePanel.vue';
-// MANDAT-14 (G-M3) : l'onglet du rattrapage ; `?onglet=rattrapage` l'ouvre directement.
-const onglet = ref(new URLSearchParams(location.search).get('onglet') === 'rattrapage' ? 'rattrapage' : 'controle');
+import MoyennesPanel from './notes/MoyennesPanel.vue';
+// MANDAT-14 (G-M3) : `?onglet=rattrapage` (ou `moyennes`, S1 — MANDAT-39) ouvre l'onglet directement.
+const demande = new URLSearchParams(location.search).get('onglet');
+const onglet = ref(['rattrapage', 'moyennes'].includes(demande) ? demande : 'controle');
 
 const { can } = useSession();
 const { params } = useAcademicContext();

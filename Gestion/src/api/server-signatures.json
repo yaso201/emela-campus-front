@@ -731,6 +731,18 @@
  "portal_app.api.academic.resignation.retract_resignation": [
   "name"
  ],
+ "portal_app.api.academic.s1_evaluations.get_module_averages": [
+  "course",
+  "student_group"
+ ],
+ "portal_app.api.academic.s1_evaluations.list_exam_candidates": [
+  "exam_schedule",
+  "query"
+ ],
+ "portal_app.api.academic.s1_evaluations.list_module_averages": [
+  "academic_year",
+  "query"
+ ],
  "portal_app.api.academic.service_allocation.carry_over_service_lines": [
   "program",
   "from_year",

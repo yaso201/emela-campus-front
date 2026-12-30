@@ -138,6 +138,15 @@ export const proposeModuleAverage = (p) => call(MG + 'propose_module_average', p
 export const validateModuleAverage = (p) => call(MG + 'validate_module_average', p);
 
 /**
+ * S1 — MANDAT-39, lot 7. Les modules qui ont des notes intégrées (`list_module_averages`), et la proposition d'un module
+ * avec le nom de chacun, la moyenne déjà validée et ce qui ferme la ligne (`get_module_averages`). Garde
+ * `control:grades`. Le moteur propose, une personne valide : ces lectures n'écrivent rien.
+ */
+const S1 = 'portal_app.api.academic.s1_evaluations.';
+export const listModuleAverages = (p) => call(S1 + 'list_module_averages', { academic_year: p && p.academic_year, query: (p && p.query) || null });
+export const getModuleAverages = (p) => call(S1 + 'get_module_averages', { course: p.course, student_group: p.student_group });
+
+/**
  * Les moyennes AJUSTÉES — celles où le jury ou l'EM a écarté le calcul.
  * 🟢 `:33` — `list_adjusted_module_averages(course, student, limit)`.
  *

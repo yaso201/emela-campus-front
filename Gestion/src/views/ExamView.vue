@@ -18,6 +18,11 @@
                 @click="openCreate">Nouvelle épreuve…</button>
         <button v-if="exam && can('write:exams')" type="button" class="ln-btn-secondary" :disabled="busy"
                 @click="populateOpen = true">Peupler depuis un groupe…</button>
+        <!-- S1 — MANDAT-39, lot 7 : inscrire un à un, et changer le calendrier de l'épreuve. -->
+        <button v-if="exam && can('write:exams')" type="button" class="ln-btn-secondary" :disabled="busy"
+                @click="ouvrirInscription">Inscrire des étudiants…</button>
+        <button v-if="exam && can('write:exams')" type="button" class="ln-btn-secondary" :disabled="busy"
+                @click="ouvrirCalendrier">Modifier…</button>
         <!-- ⚠️ Le bouton dit PUBLIER, jamais « convoquer » — mais la phrase qui
              l'accompagne dit que publier convoque. L'acte a un nom, ses effets en
              ont un autre, et l'écran porte les deux. -->
@@ -29,6 +34,12 @@
     </header>
 
     <StateBanner v-if="created" variant="success" lead="Épreuve créée." :text="created" />
+    <StateBanner v-if="fait" variant="success" :lead="fait.lead" :text="fait.text" />
+    <InscrireEtudiants v-if="exam && inscription" :epreuve="exam.name" :titre="exam.course + ' — ' + exam.exam_type + ', ' + horaire(exam)"
+                       :filiere="exam.program || ''" :error="formError" :busy="busy" @cancel="inscription = false" @submit="inscrire" />
+    <CharpenteForm v-if="exam && calendrier" name="calendrier-epreuve" title="Modifier l’épreuve" :subtitle="avertissementSeance(exam)"
+                   :fields="calendrier" modification confirm-label="Enregistrer" refusal-lead="Modification refusée."
+                   :error="formError" :busy="busy" @cancel="calendrier = null" @saisie="formError = ''" @submit="modifierCalendrier" />
     <!-- Audit de conception (lot 7) : une fenêtre en ligne (`role="dialog"`, non modale) — l'observateur des fenêtres
          lui donne le focus, Échap la ferme par « Annuler » ; le bouton grisé dit ce qui manque. -->
     <section v-if="creating" class="mb-5 rounded-md-ln border border-ln-blue-200 bg-white p-4" role="dialog" aria-label="Nouvelle épreuve">
@@ -129,11 +140,17 @@
           <!-- Deux états, deux phrases — et elles ne se ressemblent pas. -->
           <p v-if="published"
              class="border-t border-ln-gray-200 bg-ln-success-bg px-4 py-3 text-caption leading-relaxed text-[#0B5341]">
-            <b class="font-semibold">Publiée le {{ exam.published_on }} —
-            {{ exam.student_count >= 2 ? 'les ' + exam.student_count + ' candidats inscrits ont été convoqués.'
-              : exam.student_count === 1 ? 'le candidat inscrit a été convoqué.' : 'aucun candidat inscrit.' }}</b> Ajouter un candidat maintenant le convoque à son tour ; en
-            retirer un ne le décommande pas automatiquement. À partir d'ici, chaque modification de la
-            liste a un effet visible pour un étudiant.
+            <!-- S1 — MANDAT-39, lot 7 : ce que fait le serveur. La publication prévient les étudiants du GROUPE de la
+                 séance (`planning_hooks`) ; la liste des candidats, elle, ne prévient personne (DC-P3-1). -->
+            <b class="font-semibold">Séance publiée — les étudiants de son groupe ont été prévenus.</b>
+            Ajouter un candidat maintenant ne le prévient pas, en retirer un ne le décommande pas :
+            dites-le-lui.
+          </p>
+          <!-- S1 — MANDAT-39 : une séance publiée puis changée n'est pas un brouillon : elle reste au portail, dans son état neuf (`planning_hooks`). -->
+          <p v-else-if="exam.custom_planning_status === 'Modifié'"
+             class="border-t border-ln-gray-200 bg-ln-warning-bg px-4 py-3 text-caption leading-relaxed text-[var(--ln-warning-ink)]">
+            <b class="font-semibold">Séance modifiée depuis sa publication.</b>
+            Les étudiants de son groupe voient déjà la séance modifiée dans leur emploi du temps, sans avoir été prévenus du changement.
           </p>
           <!-- VIGILANCE F3-FORMES : deux FAITS distincts, deux affichages —
                une épreuve SANS séance liée n'est pas « non publiée » : son
@@ -227,7 +244,7 @@
           <p class="mt-1 text-body-sm leading-relaxed text-ln-gray-500">
             Les étudiants du groupe sont ajoutés à la liste des candidats.
             <template v-if="published">
-              <b class="font-semibold text-[var(--ln-warning-ink)]">L'épreuve est publiée : chaque ajout convoque.</b>
+              <b class="font-semibold text-[var(--ln-warning-ink)]">La séance est publiée : un étudiant ajouté maintenant n'est pas prévenu.</b>
             </template>
             <template v-else>L'épreuve est en brouillon — personne ne sera prévenu.</template>
           </p>
@@ -322,11 +339,18 @@ import { useResource, memeContexte } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
 import {
   listExamSchedules, getExamSchedule, populateExamStudentsFromGroup, removeExamStudents,
-  listExamOptions, createExamSchedule, phraseRetraitCandidats,
+  listExamOptions, createExamSchedule, phraseRetraitCandidats, addExamStudents, updateExamSchedule,
 } from '../api/planning.js';
 import { getGroup, listGroups } from '../api/groups.js';
 import { useProgramScope } from '../composables/useProgramScope.js';
 import ProgramPicker from './planning/ProgramPicker.vue';
+// S1 — MANDAT-39, lot 7
+import CharpenteForm from './structure/CharpenteForm.vue';
+import InscrireEtudiants from './notes/InscrireEtudiants.vue';
+import { modifications } from './administration/modifications.js';
+import {
+  avertissementSeance, calendrierEnPlace, champsCalendrier, epreuveComplete, horaire, nomSalle, nomSurveillant, phraseInscription,
+} from './notes/epreuve.js';
 
 const { can } = useSession();
 const { params } = useAcademicContext();
@@ -345,8 +369,9 @@ const exams = computed(() => listRes.data.value || []);
 // Avant, l'en-tête et « Peupler… » suivaient la dernière donnée lue (jamais vidée), les actes `selectedId` : pendant la
 // lecture d'une autre épreuve, « Peupler » ajoutait des candidats à la nouvelle sous l'en-tête et la phrase de
 // l'ancienne (« personne ne sera prévenu », alors que, publiée, chaque ajout convoque).
-const exam = computed(() => (memeContexte(examRes.dataParams.value, { name: selectedId.value })
-  ? examRes.data.value || null : null));
+// S1 — MANDAT-39 : une relecture en échec garde la donnée d'avant ; `examLue` dit l'échec, l'ancienne épreuve ne se montre pas.
+const exam = computed(() => (examRes.state.value !== 'error' && memeContexte(examRes.dataParams.value, { name: selectedId.value })
+  ? epreuveComplete(examRes.data.value, exams.value.find((e) => e.name === selectedId.value)) : null));
 const examLue = computed(() => {
   if (examRes.state.value === 'error') return 'L’épreuve n’a pas pu être lue : ' + (examRes.error.value?.message || 'réessayez.');
   if (examRes.state.value === 'empty') return 'Cette épreuve n’est plus au registre.';
@@ -365,10 +390,10 @@ const candidatesState = computed(() => {
 const queueItems = computed(() => exams.value.map((e) => ({
   id: e.name,
   title: e.course + ' · ' + e.exam_type,
-  subtitle: e.schedule_date + ' · ' + e.from_time + ' – ' + e.to_time + ' · ' + e.room,
+  subtitle: horaire(e) + ' · ' + nomSalle(e.room, choixDe(e)),
   status: e.custom_planning_status === 'Publié' ? 'valide' : 'brouillon',
   statusLabel: e.custom_planning_status === 'Publié'
-    ? plural(e.student_count, 'convoqué')
+    ? plural(e.student_count, 'inscrit') + ', publiée'
     : (e.student_count ? plural(e.student_count, 'inscrit') + ', non publiée' : 'liste vide'),
 })));
 
@@ -378,12 +403,15 @@ const examRows = computed(() => {
   return [
     { k: 'Module', v: e.course + ' — ' + e.course_name },
     { k: 'Type d’épreuve', v: e.exam_type },
-    { k: 'Date et horaire', v: e.schedule_date + ' · ' + e.from_time + ' – ' + e.to_time },
-    { k: 'Salle', v: e.room },
-    // Deux champs distincts, comme au planning : le cycle et la publication.
-    { k: 'Séance', v: e.custom_status,
-      pill: { Annulé: 'suspendue', Réalisé: 'valide', Confirmé: 'valide', Planifié: 'propose' }[e.custom_status] || 'propose' },
-    { k: 'Publication', v: e.custom_planning_status,
+    { k: 'Modalité', v: e.exam_modality || '—' },
+    { k: 'Date et horaire', v: horaire(e) },
+    { k: 'Salle', v: nomSalle(e.room, choixDe(e)) },
+    { k: 'Surveillant', v: nomSurveillant(e.examiner, choixDe(e)) },
+    // Deux champs distincts, comme au planning : le cycle et la publication. S1 — MANDAT-39 : le serveur ne rend le
+    // cycle nulle part, et la publication n'existe que pour une épreuve liée à une séance ; absents, ils se taisent.
+    ...(e.custom_status ? [{ k: 'Séance', v: e.custom_status,
+      pill: { Annulé: 'suspendue', Réalisé: 'valide', Confirmé: 'valide', Planifié: 'propose' }[e.custom_status] || 'propose' }] : []),
+    { k: 'Publication', v: e.custom_planning_status || (e.has_linked_schedule === false ? 'Aucune séance liée' : '—'),
       pill: e.custom_planning_status === 'Publié' ? 'valide' : 'brouillon' },
     { k: 'Candidats', v: plural(e.student_count, 'inscrit') },
   ];
@@ -396,9 +424,9 @@ const subtitle = computed(() => {
   if (listState.value !== 'ready') return 'Chargement des épreuves';
   const e = exam.value;
   if (!e) return plural(exams.value.length, 'épreuve') + ' au registre';
-  return [e.course_name, e.schedule_date, e.room,
-    published.value ? plural(e.student_count, 'candidat') + ' convoqué' + (e.student_count > 1 ? 's' : '')
-      : plural(e.student_count, 'candidat') + ' inscrit' + (e.student_count > 1 ? 's' : '') + ', non convoqué' + (e.student_count > 1 ? 's' : ''),
+  return [e.course_name, horaire(e), e.room && nomSalle(e.room, choixDe(e)),
+    plural(e.student_count, 'candidat') + ' inscrit' + (e.student_count > 1 ? 's' : ''),
+    published.value ? 'séance publiée' : 'non publiée',
   ].filter(Boolean).join(' · ');
 });
 
@@ -493,6 +521,81 @@ async function removeCandidate(row) {
       });
   } catch (e) { actError.value = e.message || 'Retrait refusé.'; }
 }
+
+/* ── S1 — MANDAT-39, lot 7 : inscrire des étudiants, modifier le calendrier ──
+ * Les deux actes visent l'épreuve MONTRÉE (`exam`). Après l'acte, l'épreuve et la liste sont relues, et la phrase de
+ * succès dit ce que la relecture montre. Les noms des salles et des enseignants viennent de `list_exam_options`, à la
+ * garde de l'acte : qui ne peut pas écrire voit les identifiants. */
+const choix = ref({});               // { filière: { courses, rooms, instructors } }
+const choixDe = (e) => choix.value[e?.program];
+const inscription = ref(false);
+const calendrier = ref(null);
+const formError = ref('');
+const fait = ref(null);
+
+async function lireChoix(program) {
+  if (!choix.value[program]) {
+    const lus = await listExamOptions({ program });
+    choix.value = { ...choix.value, [program]: lus };   // après l'attente : une autre filière a pu être lue entre-temps
+  }
+  return choix.value[program];
+}
+function annonces() { fait.value = null; formError.value = ''; actError.value = ''; pending.value = ''; sansEffet.value = ''; created.value = ''; }
+function fermerActes() { inscription.value = false; calendrier.value = null; fait.value = null; formError.value = ''; }
+function ouvrirInscription() { annonces(); inscription.value = true; }
+async function ouvrirCalendrier() {
+  annonces();
+  const e = exam.value;
+  try {
+    await jouer(async () => {
+      const lus = await lireChoix(e.program);
+      if (exam.value?.name === e.name) calendrier.value = champsCalendrier(exam.value, lus, EXAM_TYPES, MODALITIES);
+    });
+  } catch (err) { actError.value = err.message || 'Les salles et les enseignants n’ont pas pu être lus.'; }
+}
+const relireTout = () => Promise.all([loadExam(), reload()]);
+
+async function inscrire(etudiants) {
+  const examen = exam.value?.name;
+  if (!examen) return;
+  formError.value = '';
+  const noms = new Map(etudiants.map((s) => [s.student, s.student_name]));
+  try {
+    await jouer(async () => {
+      const out = await addExamStudents({ exam_schedule: examen, students: JSON.stringify([...noms.keys()]) });
+      inscription.value = false;
+      return out;
+    }, async (out) => {
+      await relireTout();
+      if (selectedId.value !== examen) return;
+      const { fait: ajoutes, reste } = phraseInscription(out, (s) => noms.get(s) || s);
+      if (ajoutes) fait.value = { lead: 'Inscription faite.', text: ajoutes + (published.value ? ' Prévenez-les : la séance est déjà publiée.' : '') };
+      sansEffet.value = reste;
+    });
+  } catch (e) { formError.value = e.message || 'Rien n’a été enregistré.'; }
+}
+async function modifierCalendrier(saisie) {
+  const e = exam.value;
+  if (!e) return;
+  formError.value = '';
+  const values = modifications(calendrier.value.filter((c) => !c.fixed), calendrierEnPlace(e), saisie);
+  if (!values) { formError.value = 'Rien n’a changé.'; return; }
+  try {
+    await jouer(async () => {
+      await updateExamSchedule({ name: e.name, values });
+      calendrier.value = null;
+    }, async () => {
+      await relireTout();
+      const lue = exam.value;
+      if (selectedId.value === e.name) {
+        fait.value = { lead: 'Épreuve modifiée.', text: !lue ? 'Elle n’a pas pu être relue.' : horaire(lue) + (lue.room ? ', ' + nomSalle(lue.room, choixDe(lue)) : ', sans salle')
+          + (lue.has_linked_schedule ? '. La séance du planning, elle, n’a pas bougé.' : '.') };
+      }
+    });
+  } catch (err) { formError.value = err.message || 'Rien n’a été enregistré.'; }
+}
+// Les noms affichés : lus une fois par filière, sans bruit s'ils ne se lisent pas (l'identifiant reste).
+watch(() => can('write:exams') && exam.value?.program, (p) => { if (p) lireChoix(p).catch(() => {}); });
 
 function notBuilt(what) {
   pending.value = what + " — cet acte n'est pas encore branché au serveur. Rien n'a été enregistré.";
@@ -606,10 +709,11 @@ function loadExam() { return selectedId.value ? examRes.load({ name: selectedId.
 onMounted(reload);
 // Revue adversariale (lot 7) : une épreuve d'un autre semestre ne reste pas affichée sous le contexte nouveau.
 // Relecture G4 (constat 5) : le peuplement ouvert visait l'épreuve d'avant — il se ferme avec elle.
-watch(params, () => { selectedId.value = null; populateOpen.value = false; reload(); });
+watch(params, () => { selectedId.value = null; populateOpen.value = false; fermerActes(); reload(); });
 watch(exams, (e) => { if (e.length && !selectedId.value) selectedId.value = e[0].name; });
 watch(selectedId, () => {
   sansEffet.value = '';
+  fermerActes();
   if (populateOpen.value) { populateOpen.value = false; populateError.value = ''; report.value = null; }
   loadExam();
 });

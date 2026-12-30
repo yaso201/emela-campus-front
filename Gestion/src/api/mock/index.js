@@ -31,6 +31,8 @@ import * as S1 from './structure-s1.js';
 import * as S1I from './structure-inscriptions.js';
 import * as S1R from './referentiel.js';
 import * as SOCLE from './socle.js'; // S1 — MANDAT-39
+import * as EPREUVES from './exams.js'; // S1 — MANDAT-39
+import * as MOYENNES from './grades.js'; // S1 — MANDAT-39
 
 
 const LATENCY = 260;
@@ -602,6 +604,17 @@ const HANDLERS = {
   [ST + 'list_path_choices']: (p) => S1R.listerChoix(p),
   [ST + 'create_path_choice']: (p) => S1R.poserChoix(p),
   [ST + 'update_path_choice']: (p) => S1R.changerChoix(p),
+
+  // ─── S1 — MANDAT-39 · lot 7 : les épreuves et les moyennes de module se relisent après l'acte ───
+  [EX + 'list_exam_schedules']: (p) => P.examSchedules(p).map(EPREUVES.relire),
+  [EX + 'get_exam_schedule']: (p) => EPREUVES.relire(N.examSchedule(p)),
+  'portal_app.api.academic.s1_evaluations.list_exam_candidates': (p) => EPREUVES.listExamCandidates(p),
+  [EX + 'add_exam_students']: (p) => EPREUVES.addExamStudents(p),
+  [EX + 'update_exam_schedule']: (p) => EPREUVES.updateExamSchedule(p),
+  'portal_app.api.academic.s1_evaluations.list_module_averages': (p) => MOYENNES.listModuleAverages(p),
+  'portal_app.api.academic.s1_evaluations.get_module_averages': (p) => MOYENNES.getModuleAverages(p),
+  [MG + 'validate_module_average']: (p) => MOYENNES.validateModuleAverage(p),
+  // ─── fin S1 — MANDAT-39 ───
 };
 
 /* ── Acte de peuplement de groupe (M2 g4) — rapport de masse, forme serveur ── */
