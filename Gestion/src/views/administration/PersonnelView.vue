@@ -30,24 +30,24 @@
       </template>
       <template #body>
         <tr v-for="c in items" :key="c.user">
-          <td :class="bodyTd" class="!text-left">
+          <td :class="bodyTd" class="!h-14 !text-left">
             <b class="font-semibold text-ln-gray-900">{{ c.full_name }}</b>
             <span class="block text-caption text-ln-gray-500">{{ c.user }}</span>
           </td>
-          <td :class="bodyTd" class="!whitespace-normal !text-left">
+          <td :class="bodyTd" class="!h-14 !whitespace-normal !text-left">
             {{ c.profile || 'Aucun profil' }}
             <span v-if="c.programs.length" class="block text-caption text-ln-gray-500">{{ c.programs.join(', ') }}</span>
             <span v-else-if="c.needs_program" class="block text-caption font-semibold text-ln-error">Aucune filière : cette personne ne voit rien.</span>
           </td>
-          <td :class="bodyTd" class="!text-left">
+          <td :class="bodyTd" class="!h-14 !text-left">
             <StatusPill :status="c.enabled ? 'valide' : 'echue'" :label="c.enabled ? 'Actif' : 'Désactivé'" />
             <span v-if="c.enabled && !c.ever_connected" class="block text-caption text-ln-gray-500">jamais connecté</span>
           </td>
-          <td v-if="can('grant_role')" :class="bodyTd" class="!text-right">
+          <td v-if="can('grant_role')" :class="bodyTd" class="!h-14 !text-right">
             <button v-if="c.enabled && !c.profile" type="button" class="ln-btn-secondary mr-2" :disabled="busy"
                     :aria-label="'Appliquer un profil à ' + c.full_name" @click="ouvrir(c)">Appliquer un profil…</button>
             <button v-if="c.enabled && !c.ever_connected" type="button" class="ln-btn-secondary mr-2" :disabled="busy"
-                    :aria-label="'Renvoyer l’invitation à ' + c.full_name" @click="inviter(c)">Renvoyer l’invitation</button>
+                    :aria-label="'Réinviter ' + c.full_name" @click="inviter(c)">Réinviter</button>
             <button type="button" class="ln-btn-secondary" :disabled="busy"
                     :aria-label="(c.enabled ? 'Désactiver le compte de ' : 'Réactiver le compte de ') + c.full_name"
                     @click="c.enabled ? demander(c) : basculer(c)">{{ c.enabled ? 'Désactiver…' : 'Réactiver' }}</button>
@@ -91,7 +91,7 @@ const items = computed(() => data.value?.items || []);
 const subtitle = computed(() => {
   if (state.value !== 'ready') return 'Une personne, un compte, un profil.';
   const actifs = items.value.filter((c) => c.enabled).length;
-  return actifs + (actifs > 1 ? ' comptes actifs' : ' compte actif') + ' · ' + (items.value.length - actifs) + ' désactivé(s)';
+  return actifs + (actifs > 1 ? ' comptes actifs' : ' compte actif') + (items.value.length > actifs ? ' · ' + (items.value.length - actifs) + (items.value.length - actifs > 1 ? ' désactivés' : ' désactivé') : '');
 });
 
 function effacer() { formError.value = ''; actError.value = ''; done.value = ''; }
