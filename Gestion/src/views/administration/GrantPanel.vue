@@ -169,12 +169,17 @@ const valueOptions = computed(() => {
 });
 
 // Simuler dès que (personne, changement, valeur) sont posés — sans appliquer.
+// S1 — MANDAT-39 (D-GESTION-SIMULATION-SANS-SEQUENCE-01) : seule la DERNIÈRE simulation s'écrit. Une réponse lente
+// s'affichait sur le choix suivant, et rendait l'acte cliquable sur les effets d'un autre changement.
+let derniere = 0;
 watch([target, kind, value], async () => {
+  const demande = ++derniere;
   sim.value = null; acked.value = []; error.value = '';
   if (!target.value || !kind.value || !value.value) return;
   try {
-    sim.value = await previewGrantEffect({ target_user: target.value, kind: kind.value, value: value.value });
-  } catch (e) { error.value = e.message || 'Simulation refusée.'; }
+    const lue = await previewGrantEffect({ target_user: target.value, kind: kind.value, value: value.value });
+    if (demande === derniere) sim.value = lue;
+  } catch (e) { if (demande === derniere) error.value = e.message || 'Simulation refusée.'; }
 });
 // Changer de type remet la valeur à zéro (les options changent).
 watch(kind, () => { value.value = ''; });
