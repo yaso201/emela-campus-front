@@ -44,3 +44,39 @@ export function validateModuleAverage(p) {
     return { student: d.student, status: 'validated', is_adjusted: r.current.is_adjusted };
   }) };
 }
+
+/* ─── Lot 8 : demandes de modification de note, échéances de saisie ─── */
+const dem = (name, reste) => ({ name, status: 'Soumise', academic_status: 'ACT', academic_status_label: 'Actif', course: 'INF-204', course_name: 'Programmation objet', module_code: 'INF-204',
+  evaluation_component: 'CC', case_type: 'Erreur de saisie', instructor_name: 'K. Adjovi', jury_already_passed: 0, is_urgent: 0, locked_reason: null, decision_reason: null, decision_by: null, decision_at: null, ...reste });
+const DEMANDES = [
+  dem('GMOD-0001', { student: 'ETU-24-0188', student_name: 'Fabrice Ahodékon', current_grade: 9, requested_grade: 12.5, reason: 'Total mal reporté : la page 3 n’était pas comptée.', submitted_at: '2027-02-04 09:12:00' }),
+  dem('GMOD-0002', { student: 'ETU-23-0091', student_name: 'Mariam Issa', evaluation_component: 'DE', current_grade: 11, requested_grade: 13, case_type: 'Réclamation étudiant',
+    reason: 'L’étudiante conteste la question 4.', submitted_at: '2027-02-06 15:40:00', jury_already_passed: 1, is_urgent: 1, locked_reason: 'Le jury a clos ce semestre (DELIB-3) : la moyenne ne change plus.' }),
+];
+const ouverte = (r) => ['Soumise', 'En traitement'].includes(r.status);
+export function listModificationRequests(p) {
+  if (p.__empty) return { items: [], truncated: false };
+  return { truncated: false, items: DEMANDES.filter((r) => ouverte(r) !== !!Number(p.decided)).map((r) => ({ ...r })) };
+}
+export function decideModification(p) {
+  const r = DEMANDES.find((x) => x.name === p.name) || refus('Demande introuvable : ' + p.name + '.');
+  if (!ouverte(r)) refus('Transition de décision non autorisée : ' + r.status + ' → ' + p.decision + '.');
+  if (p.decision === 'Rejetée' && !p.reason) refus('Le motif de décision est obligatoire pour un rejet.');
+  Object.assign(r, { status: p.decision, decision_reason: p.reason || null }, p.decision === 'En traitement' ? {} : { decision_by: 'Edwige Mensah', decision_at: '2027-02-10 09:00:00' });
+  return { name: r.name, status: r.status, decision_by: r.decision_by, decision_at: r.decision_at, decision_reason: r.decision_reason };
+}
+
+const ech = (course, course_name, poids, dates = {}) => ({ course, course_name, module_code: course, program: 'LINFO', academic_term: 'Semestre 3',
+  components: ['CC', 'TP', 'PJ', 'DE'].map((component) => ({ component, deadline: dates[component] || null, weight_percent: poids[component] || null })) });
+const ECHEANCES = [ech('INF-204', 'Programmation objet', { CC: 40, DE: 60 }, { CC: '2027-01-20' }), ech('MAT-118', 'Probabilités', { CC: 30, PJ: 20, DE: 50 })];
+export function listModuleDeadlines(p) {
+  const q = String(p.query || '').trim().toLowerCase();
+  return { default_days: 17, truncated: false, items: p.__empty ? [] : ECHEANCES.filter((m) => (m.course_name + ' ' + m.module_code + ' ' + m.program).toLowerCase().includes(q))
+    .map((m) => ({ ...m, components: m.components.map((c) => ({ ...c })) })) };
+}
+export function setModuleDeadline(p) {
+  const m = ECHEANCES.find((x) => x.course === p.course) || refus('Module introuvable : ' + p.course + '.');
+  const c = m.components.find((x) => x.component === p.evaluation_component) || refus('Composante invalide : ' + p.evaluation_component + ' (attendu : CC, TP, PJ, DE).');
+  c.deadline = p.deadline_date || null;
+  return { course: m.course, fieldname: 'custom_deadline_' + c.component.toLowerCase(), deadline: c.deadline };
+}
