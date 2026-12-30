@@ -5,6 +5,9 @@
  * `constat` : après un enregistrement, l'écran dit ce que le serveur REND à la relecture, jamais ce qu'il suppose —
  * une réponse 200 ne prouve pas que chaque champ a été gardé (D-BACK-MODULE-RENOMMAGE-IGNORE-01).
  */
+/** Les capacités par type d'un module : le formulaire les saisit, le plan de groupes divise par elles (lot 11). */
+export const CAPACITES = ['custom_max_students_cm', 'custom_max_students_td', 'custom_max_students_tp', 'custom_max_students_pj'];
+
 const vide = (v) => (v === null || v === undefined ? '' : String(v));
 
 /**

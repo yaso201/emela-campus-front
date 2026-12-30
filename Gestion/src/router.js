@@ -30,6 +30,7 @@ import CalendarView from './views/CalendarView.vue';
 import CatalogueView from './views/CatalogueView.vue';
 import ReliquatsView from './views/ReliquatsView.vue';
 import ReferentielView from './views/referentiel/ReferentielView.vue'; // S1 — MANDAT-40, lot 4
+import PlansView from './views/structure/PlansView.vue'; // S1 — MANDAT-40, lot 11
 // S1 — MANDAT-39 : le socle de l'école.
 import SallesView from './views/administration/SallesView.vue';
 import DepartementsView from './views/administration/DepartementsView.vue';
@@ -56,6 +57,7 @@ const VIEWS = {
   CouncilCandidatesView, CouncilSessionView, CouncilRecommendationsView, CouncilAbsenceView,
   DocumentsView, ClosureView, GraduationView, RolesView,
   ReferentielView, // S1 — MANDAT-40, lot 4
+  PlansView, // S1 — MANDAT-40, lot 11
   // S1 — MANDAT-39 (la virgule sépare ce commentaire des noms, pour le lecteur de la carte),
   SallesView, DepartementsView, PersonnelView, EnseignantsView, EtablissementView,
 };

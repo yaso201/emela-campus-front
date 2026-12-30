@@ -34,6 +34,17 @@
             </select>
           </div>
         </div>
+        <!-- S1 — MANDAT-40, lot 11 : sans capacité, le plan de groupes compte zéro groupe. -->
+        <fieldset>
+          <legend class="text-body-sm font-semibold text-ln-gray-900">Étudiants par groupe</legend>
+          <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div v-for="c in CAPACITES_DITES" :key="c.key">
+              <label :for="'mod-' + c.key" class="mt-2 block text-caption text-ln-gray-500">{{ c.label }}</label>
+              <input :id="'mod-' + c.key" v-model.number="form[c.key]" type="number" min="1" step="1" :class="field" />
+            </div>
+          </div>
+          <p class="mt-1 text-caption text-ln-gray-500">Le plan de groupes divise l’effectif par ces nombres. Le TA suit le TD.</p>
+        </fieldset>
         <p class="text-caption leading-snug text-ln-gray-500">
           Le code du module est attribué par le serveur à partir du sigle de la filière ; il ne se saisit pas.
         </p>
@@ -56,7 +67,7 @@
         <!-- Relecture G4 (D5) : « Annuler » attend la réponse — fermé pendant l'envoi, le refus tombait dans le vide. -->
         <button type="button" class="ln-btn-secondary" :disabled="busy" @click="emit('cancel')">Annuler</button>
         <button type="button" class="ln-btn-primary" :disabled="!form.course_name.trim() || busy || relecture"
-                @click="emit('submit', { ...form })">
+                @click="emit('submit', saisie())">
           {{ busy ? 'Enregistrement…' : (relecture ? 'Relecture…' : (initial ? 'Enregistrer' : 'Créer le module')) }}
         </button>
       </footer>
@@ -67,6 +78,7 @@
 <script setup>
 import { nextTick, reactive, watch } from 'vue';
 import { StateBanner } from '../../components/index.js';
+import { CAPACITES } from './saisie.js';
 
 const props = defineProps({
   ueLabel: { type: String, default: '' },
@@ -84,6 +96,7 @@ const props = defineProps({
 const emit = defineEmits(['cancel', 'submit', 'relire']);
 // Les natures du champ `Course.custom_module_nature` (fixture emela_core : « Standard », « Stage »).
 const NATURES = ['Standard', 'Stage'];
+const CAPACITES_DITES = CAPACITES.map((key) => ({ key, label: key.slice(-2).toUpperCase() }));
 const field = 'mt-2 h-11 w-full rounded-sm-ln border border-ln-gray-300 bg-white px-3 text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600';
 /**
  * MANDAT-33 (T1, Q-33-3) : une MODIFICATION part des valeurs LUES — avant, `coefficient || 2` et `nature ||
@@ -95,8 +108,11 @@ const valeursDe = (initial) => ({
   course_name: initial?.label || '',
   custom_coefficient: initial ? (initial.coefficient ?? null) : 2,
   custom_module_nature: initial ? (initial.nature ?? null) : 'Standard',
+  ...Object.fromEntries(CAPACITES.map((c) => [c, initial?.[c] ?? null])),
 });
 const form = reactive(valeursDe(props.initial));
+// Un nombre effacé vaut `''` dans le champ : il part vide, pas en texte.
+const saisie = () => ({ ...form, ...Object.fromEntries(CAPACITES.map((c) => [c, form[c] || null])) });
 /**
  * MANDAT-33 (relecture G4, A1) : le module relu remet les champs à ses valeurs SANS remonter la fenêtre — remontée,
  * elle perdait le bouton où rendre le focus en se fermant. « Relire » disparaît avec le refus : le focus va au nom.
