@@ -178,7 +178,7 @@ test('une relecture qui échoue après un succès n\'est pas dite « l\'acte a �
 const ANNEES = () => [{ name: '2026-2027', year_start_date: '2026-09-01', year_end_date: '2027-08-31', is_current: true,
   closed: false, holidays: [], terms: [{ name: '2026-2027 (S1)', term_name: 'S1', parity: 'impair',
     term_start_date: '2026-09-15', term_end_date: '2027-01-31' }] }];
-async function calendrier({ refuse = false, muet = false } = {}) {
+async function calendrier({ refuse = false, muet = false, cles = null } = {}) {
   const years = ANNEES();
   const partis = [];
   const ecrire = (nom, trouver) => async (p) => {
@@ -189,7 +189,7 @@ async function calendrier({ refuse = false, muet = false } = {}) {
   };
   const rien = async () => ({});
   const e = await jouerEcran('views/CalendarView.vue', {
-    'useSession.js': session,
+    'useSession.js': cles ? { useSession: () => ({ can: (k) => cles.includes(k) }) } : session,
     'charpente.js': { getAcademicCalendar: async () => structuredClone({ years, current_academic_year: '2026-2027' }),
       createAcademicYear: rien, createAcademicTerm: rien, addHoliday: rien, removeHoliday: rien, setCurrentAcademicYear: rien },
     'structure.js': { updateAcademicYear: ecrire('annee', () => years[0]), updateAcademicTerm: ecrire('semestre', () => years[0].terms[0]) },
@@ -229,6 +229,17 @@ test('B-5 : modifier les dates d\'un semestre ; un refus reste dans la fenêtre 
   await muet.e.l.submitEdit({ year_end_date: '2027-09-10' }); await calme();
   assert.equal(muet.e.lire('done'), '');
   assert.match(muet.e.lire('ecart'), /n’a pas gardé dernier jour/);
+});
+
+test('B-5 : qui lit le calendrier sans `write:calendar` ne voit aucun acte de modification', async () => {
+  const lecteur = await calendrier({ cles: ['read:structure', 'write:structure'] });
+  assert.equal(lecteur.e.lire('writable'), false);
+  assert.equal((await calendrier({ cles: ['read:structure', 'write:calendar'] })).e.lire('writable'), true);
+  const patron = readFileSync(path.join(racine, 'views/CalendarView.vue'), 'utf8').split('<script setup>')[0];
+  for (const acte of ['editYear', 'editTerm(t)']) {
+    const avant = patron.slice(0, patron.indexOf('@click="' + acte + '"'));
+    assert.match(avant.slice(avant.lastIndexOf(acte === 'editYear' ? '<button' : '<td')), /v-if="writable"/, acte + ' s\'affiche sans la clé');
+  }
 });
 
 test('le formulaire de modification envoie un champ vidé, et jamais un champ fixe', async () => {
