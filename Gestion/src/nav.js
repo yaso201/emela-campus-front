@@ -75,6 +75,7 @@ export const NAV = [
       { key: 'socle-etablissement', label: 'Fiche de l’établissement', path: '/administration/etablissement', icon: IconCog, view: 'EtablissementView', need: 'write:charpente', grappe: 11, hidden: true, hint: 'Établissement : coordonnées et références administratives.' },
       { key: 'presences', label: 'Présences', path: '/presences/seances', icon: IconCalendar, view: 'SeancesPresenceView', need: 'assign:replacement', grappe: 5, hint: 'Séances de présence : l’appel, et le remplaçant d’un absent.' },
       { key: 'justificatifs', label: 'Justificatifs', path: '/presences/justificatifs', icon: IconDoc, view: 'JustificatifsView', need: 'decide:absences', grappe: 5, hint: 'Justificatifs d’absence : décider, déposer pour un étudiant.' },
+      { key: 'seuils', label: 'Seuils d’absence', path: '/presences/seuils', icon: IconDoc, view: 'SeuilsView', need: 'decide:absences', grappe: 5, hint: 'Revues du seuil de congés, et assiduité d’un étudiant.' },
       // fin S1 — MANDAT-39
     ],
   },

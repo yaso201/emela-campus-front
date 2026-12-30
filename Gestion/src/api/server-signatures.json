@@ -4,6 +4,26 @@
   "replacement_instructor",
   "reason"
  ],
+ "attendance_app.lanem_attendance.api.attendance_summary.get_attendance_summary": [
+  "student",
+  "academic_term"
+ ],
+ "attendance_app.lanem_attendance.api.attendance_threshold_review.create_leave_threshold_reviews": [
+  "start_date",
+  "end_date",
+  "student",
+  "student_group"
+ ],
+ "attendance_app.lanem_attendance.api.attendance_threshold_review.decide_leave_threshold_review": [
+  "review",
+  "decision_action",
+  "decision_reason",
+  "council_minutes_url"
+ ],
+ "attendance_app.lanem_attendance.api.attendance_threshold_review.get_leave_threshold_reviews": [
+  "status",
+  "limit"
+ ],
  "attendance_app.lanem_attendance.api.teacher_pin.change_pin": [
   "old_pin",
   "pin",

@@ -9,6 +9,7 @@ import { call } from './client.js';
 const SO = 'portal_app.api.academic.socle.';
 const PIN = 'attendance_app.lanem_attendance.api.teacher_pin.';
 const REMPLACANT = 'attendance_app.lanem_attendance.api.attendance_replacement.';
+const SEUILS = 'attendance_app.lanem_attendance.api.attendance_threshold_review.';
 const ABSENCE = 'portal_app.api.academic.absence_justification.';
 
 /* ─── Salles [GA] ─────────────────────────────────────────────────────── */
@@ -80,3 +81,11 @@ export const createJustification = (p) => call(ABSENCE + 'create_justification',
 export const submitJustification = (name) => call(ABSENCE + 'submit_justification', { name });
 export const cancelJustification = (name) => call(ABSENCE + 'cancel_justification', { name });
 export const applyAbsenceDeadlines = () => call(ABSENCE + 'run_absence_requalification', {});
+
+/* ─── Seuils d'absence [EM, GA, assistante de scolarité] et assiduité d'un étudiant — `attendance_app` ─── */
+export const listThresholdReviews = (p) => call(SEUILS + 'get_leave_threshold_reviews', { status: p.status, limit: p.limit });
+export const decideThresholdReview = (p) => call(SEUILS + 'decide_leave_threshold_review', {
+  review: p.review, decision_action: p.decision_action, decision_reason: p.decision_reason, council_minutes_url: p.council_minutes_url || null,
+});
+export const computeThresholdReviews = (p) => call(SEUILS + 'create_leave_threshold_reviews', { start_date: p.start_date, end_date: p.end_date, student: p.student });
+export const getAttendanceSummary = (p) => call('attendance_app.lanem_attendance.api.attendance_summary.get_attendance_summary', { student: p.student, academic_term: p.academic_term });
