@@ -1216,6 +1216,10 @@
   "academic_term",
   "items"
  ],
+ "portal_app.api.academic.structure_reconciliation.get_reconciliation_reports": [
+  "limit"
+ ],
+ "portal_app.api.academic.structure_reconciliation.run_reconciliation": [],
  "portal_app.api.academic.ue_debt.get_debt": [
   "name"
  ],
