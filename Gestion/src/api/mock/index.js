@@ -34,6 +34,7 @@ import * as S1R from './referentiel.js';
 import * as S1P from './structure-plans.js';
 import * as SOCLE from './socle.js'; // S1 — MANDAT-39
 import * as ABSENCES from './socle-absences.js'; // S1 — MANDAT-39 (lot 15)
+import * as ENVOIS from './socle-notifications.js'; // S1 — MANDAT-39 (lot 17)
 import { detailDesRoles } from './socle-roles.js'; // S1 — MANDAT-39 (lot 18)
 import * as EPREUVES from './exams.js'; // S1 — MANDAT-39
 import * as MOYENNES from './grades.js'; // S1 — MANDAT-39
@@ -264,6 +265,9 @@ const HANDLERS = {
   'attendance_app.lanem_attendance.api.attendance_threshold_review.decide_leave_threshold_review': (p) => ABSENCES.decideThresholdReview(p),
   'attendance_app.lanem_attendance.api.attendance_threshold_review.create_leave_threshold_reviews': (p) => ABSENCES.computeThresholdReviews(p),
   'attendance_app.lanem_attendance.api.attendance_summary.get_attendance_summary': (p) => ABSENCES.getAttendanceSummary(p),
+  // ─── S1 — MANDAT-39 · lot 17 ───
+  'portal_app.api.messaging.notifications_admin.list_failed_notifications': () => ENVOIS.listFailedNotifications(),
+  'portal_app.api.messaging.notifications_admin.replay_notification': (p) => ENVOIS.replayNotification(p),
   // AN-09 (M3) : fermeture de session — cœur Frappe, no-op en simulacre.
   logout: (p) => ({}),
   // ─── MANDAT-14 (L4-C) · lectures neuves ─────────────────────────────────

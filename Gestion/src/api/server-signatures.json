@@ -1313,5 +1313,11 @@
   "kind",
   "value"
  ],
- "portal_app.api.identity.session_context.get_session_context": []
+ "portal_app.api.identity.session_context.get_session_context": [],
+ "portal_app.api.messaging.notifications_admin.list_failed_notifications": [
+  "limit"
+ ],
+ "portal_app.api.messaging.notifications_admin.replay_notification": [
+  "log_name"
+ ]
 }

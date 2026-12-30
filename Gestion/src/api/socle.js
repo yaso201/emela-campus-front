@@ -89,3 +89,7 @@ export const decideThresholdReview = (p) => call(SEUILS + 'decide_leave_threshol
 });
 export const computeThresholdReviews = (p) => call(SEUILS + 'create_leave_threshold_reviews', { start_date: p.start_date, end_date: p.end_date, student: p.student });
 export const getAttendanceSummary = (p) => call('attendance_app.lanem_attendance.api.attendance_summary.get_attendance_summary', { student: p.student, academic_term: p.academic_term });
+
+/* ─── Notifications en échec [GA] — `portal_app.api.messaging.notifications_admin` ─── */
+export const listFailedNotifications = (limit) => call('portal_app.api.messaging.notifications_admin.list_failed_notifications', { limit });
+export const replayNotification = (name) => call('portal_app.api.messaging.notifications_admin.replay_notification', { log_name: name });
