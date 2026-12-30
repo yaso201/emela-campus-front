@@ -40,22 +40,22 @@
             </thead>
             <tbody>
               <tr v-for="r in lignes" :key="r.student" class="align-top" :class="r.locked_reason ? 'bg-ln-gray-50' : ''">
-                <td :class="bodyTd" class="!text-left">
-                  <input v-if="!r.locked_reason && peut" v-model="saisies[r.student].choisi" type="checkbox" class="mt-2 h-4 w-4" :disabled="busy"
+                <td :class="bodyTd" class="!py-2 !text-left">
+                  <input v-if="!r.locked_reason && peut" v-model="saisies[r.student].choisi" type="checkbox" class="mt-1 h-4 w-4" :disabled="busy"
                          :aria-label="'Valider la moyenne de ' + r.student_name" />
                 </td>
-                <td :class="bodyTd" class="!text-left">
+                <td :class="bodyTd" class="!py-2 !text-left">
                   <b class="font-semibold text-ln-gray-900">{{ r.student_name }}</b>
                   <span class="block text-caption text-ln-gray-500"><span class="font-mono text-[11.5px]">{{ r.student }}</span>{{ r.academic_status && r.academic_status !== 'ACT' ? ' · ' + r.academic_status_label : '' }}</span>
                 </td>
-                <td :class="bodyTd" class="max-w-[260px] !whitespace-normal">
+                <td :class="bodyTd" class="!py-2 max-w-[260px] !whitespace-normal">
                   <template v-if="r.status === 'complete'">{{ num(r.proposed_average) }}</template>
                   <template v-else>
                     <StatusPill status="incomplete" label="Incomplète" />
                     <span class="mt-1 block text-left text-caption text-ln-gray-600">Manque : {{ r.missing.map(manquante).join(', ') }}. {{ variantes(r) }}</span>
                   </template>
                 </td>
-                <td :class="bodyTd" class="min-w-[230px] !whitespace-normal !text-left">
+                <td :class="bodyTd" class="!py-2 min-w-[230px] !whitespace-normal !text-left">
                   <p v-if="r.locked_reason" class="text-caption text-ln-gray-600">{{ toutFerme ? 'Fermée (voir ci-dessus).' : r.locked_reason }}</p>
                   <template v-else-if="peut">
                     <input v-model="saisies[r.student].moyenne" type="text" inputmode="decimal" placeholder="/20" :disabled="busy"
@@ -67,7 +67,7 @@
                     <p v-if="saisies[r.student].choisi && manque(r, saisies[r.student])" class="mt-1 text-caption font-semibold text-ln-error">Il manque {{ manque(r, saisies[r.student]) }}.</p>
                   </template>
                 </td>
-                <td :class="bodyTd" class="max-w-[240px] !whitespace-normal !text-left">
+                <td :class="bodyTd" class="!py-2 max-w-[240px] !whitespace-normal !text-left">
                   <template v-if="r.current">
                     <b class="font-semibold text-ln-gray-900">{{ num(r.current.module_average) }}</b>{{ r.current.is_retake_result ? ' au rattrapage' : r.current.is_adjusted ? ', ajustée' : '' }}
                     <span class="block text-caption text-ln-gray-600">{{ trace(r.current) }}</span>
@@ -80,9 +80,7 @@
         </div>
 
         <div v-if="peut && !toutFerme && lu.rows.length" class="mt-3 flex flex-wrap items-center gap-3">
-          <button type="button" class="ln-btn-secondary" :disabled="busy || !attendues.length" @click="cocherTout">
-            {{ attendues.length ? 'Cocher les propositions complètes (' + attendues.length + ')' : 'Aucune proposition complète en attente' }}
-          </button>
+          <button v-if="attendues.length" type="button" class="ln-btn-secondary" :disabled="busy" @click="cocherTout">Cocher les propositions complètes ({{ attendues.length }})</button>
           <p class="ml-auto text-caption text-ln-gray-600" role="status">{{ bloquees ? bloquees + (bloquees > 1 ? ' lignes cochées à compléter.' : ' ligne cochée à compléter.') : '' }}</p>
           <button type="button" class="ln-btn-primary" :disabled="busy || !aEnvoyer.length || bloquees > 0" @click="valider">
             {{ aEnvoyer.length > 1 ? 'Valider ' + aEnvoyer.length + ' moyennes' : 'Valider la moyenne' }}

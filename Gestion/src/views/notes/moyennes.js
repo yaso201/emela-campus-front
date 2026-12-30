@@ -55,8 +55,8 @@ export function variantes(row) {
 }
 
 export function etatModule(m) {
-  if (m.student_count && m.validated_count >= m.student_count) return { status: 'valide', statusLabel: 'validées' };
-  return { status: 'propose', statusLabel: m.validated_count + ' sur ' + m.student_count + ' validée' + (m.validated_count > 1 ? 's' : '') };
+  if (m.student_count && m.validated_count >= m.student_count) return { status: 'valide', statusLabel: 'toutes validées' };
+  return { status: 'propose', statusLabel: m.validated_count + ' validée' + (m.validated_count > 1 ? 's' : '') + ' sur ' + m.student_count };
 }
 
 export function phraseValidation(out, nom = (s) => s) {

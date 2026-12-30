@@ -39,7 +39,7 @@
                        :filiere="exam.program || ''" :error="formError" :busy="busy" @cancel="inscription = false" @submit="inscrire" />
     <CharpenteForm v-if="exam && calendrier" name="calendrier-epreuve" title="Modifier l’épreuve" :subtitle="avertissementSeance(exam)"
                    :fields="calendrier" modification confirm-label="Enregistrer" refusal-lead="Modification refusée."
-                   :error="formError" :busy="busy" @cancel="calendrier = null" @submit="modifierCalendrier" />
+                   :error="formError" :busy="busy" @cancel="calendrier = null" @saisie="formError = ''" @submit="modifierCalendrier" />
     <!-- Audit de conception (lot 7) : une fenêtre en ligne (`role="dialog"`, non modale) — l'observateur des fenêtres
          lui donne le focus, Échap la ferme par « Annuler » ; le bouton grisé dit ce qui manque. -->
     <section v-if="creating" class="mb-5 rounded-md-ln border border-ln-blue-200 bg-white p-4" role="dialog" aria-label="Nouvelle épreuve">
@@ -145,6 +145,12 @@
             <b class="font-semibold">Séance publiée — les étudiants de son groupe ont été prévenus.</b>
             Ajouter un candidat maintenant ne le prévient pas, en retirer un ne le décommande pas :
             dites-le-lui.
+          </p>
+          <!-- S1 — MANDAT-39 : une séance publiée puis changée n'est pas un brouillon ; elle quitte le portail (`planning_hooks`). -->
+          <p v-else-if="exam.custom_planning_status === 'Modifié'"
+             class="border-t border-ln-gray-200 bg-ln-warning-bg px-4 py-3 text-caption leading-relaxed text-[var(--ln-warning-ink)]">
+            <b class="font-semibold">Séance modifiée depuis sa publication.</b>
+            Les étudiants de son groupe avaient été prévenus ; ils ne la revoient qu'une fois republiée au planning.
           </p>
           <!-- VIGILANCE F3-FORMES : deux FAITS distincts, deux affichages —
                une épreuve SANS séance liée n'est pas « non publiée » : son
@@ -404,7 +410,7 @@ const examRows = computed(() => {
     // cycle nulle part, et la publication n'existe que pour une épreuve liée à une séance ; absents, ils se taisent.
     ...(e.custom_status ? [{ k: 'Séance', v: e.custom_status,
       pill: { Annulé: 'suspendue', Réalisé: 'valide', Confirmé: 'valide', Planifié: 'propose' }[e.custom_status] || 'propose' }] : []),
-    { k: 'Publication', v: e.custom_planning_status || 'Aucune séance liée',
+    { k: 'Publication', v: e.custom_planning_status || (e.has_linked_schedule === false ? 'Aucune séance liée' : '—'),
       pill: e.custom_planning_status === 'Publié' ? 'valide' : 'brouillon' },
     { k: 'Candidats', v: plural(e.student_count, 'inscrit') },
   ];
