@@ -72,3 +72,32 @@ export function createStaffAccount(p) {
 export const applyStaffProfile = (p) => ({ ...poser(leCompte(p.user), p) });
 export const resendInvitation = (p) => ({ ...leCompte(p.user), invited: true });
 export const setStaffAccountEnabled = (p) => ({ ...Object.assign(leCompte(p.user), { enabled: p.enabled }) });
+
+const ens = (first_name, last_name, email, instructor_type, department, reste = {}) => ({
+  name: first_name + ' ' + last_name, instructor_name: first_name + ' ' + last_name, first_name, last_name, gender: 'Autre', email,
+  date_of_birth: '1980-01-15', date_of_joining: '2024-09-01', instructor_type, department, is_active: 1, person: 'PERS-0000' + suite,
+  employee: 'HR-EMP-' + suite++, user: email, account_enabled: 1, ever_connected: true, complete: true, ...reste });
+const ENSEIGNANTS = [
+  ens('Sena', 'Exemple', 'sena.exemple@example.com', 'Permanent', 'Informatique - ULN'),
+  ens('Yao', 'Modèle', 'yao.modele@example.com', 'Vacataire', null, { ever_connected: false }),
+  ens('Efua', 'Fictive', 'efua.fictive@example.com', 'Permanent', 'Langues - ULN', { is_active: 0, account_enabled: 0 }),
+];
+const nomDuDepartement = (e) => ({ ...e, department_name: (DEPARTEMENTS.find((d) => d.name === e.department) || {}).department_name || null });
+const lEnseignant = (name) => ENSEIGNANTS.find((e) => e.name === name) || refus('Enseignant introuvable : ' + name + '.');
+export const listTeachers = (p) => liste(p, ENSEIGNANTS.map(nomDuDepartement), {
+  types: ['Permanent', 'Vacataire'], genders: ['Féminin', 'Masculin', 'Autre'],
+  departments: DEPARTEMENTS.filter((d) => !d.disabled).map(({ name, department_name }) => ({ name, department_name })) });
+export function createTeacher(p) {
+  if (ENSEIGNANTS.some((e) => e.email === p.email.toLowerCase())) refus('L’adresse ' + p.email + ' est déjà celle d’une personne ou d’un compte.');
+  const e = ens(p.first_name, p.last_name, p.email.toLowerCase(), p.instructor_type, p.department || null, {
+    gender: p.gender, date_of_birth: p.date_of_birth, date_of_joining: p.date_of_joining, ever_connected: false });
+  ENSEIGNANTS.push(e);
+  return { ...nomDuDepartement(e), invited: true };
+}
+export function updateTeacher(p) {
+  const e = Object.assign(lEnseignant(p.name), p.values);
+  e.instructor_name = e.first_name + ' ' + e.last_name;
+  return nomDuDepartement(e);
+}
+export const setTeacherActive = (p) => ({ ...nomDuDepartement(Object.assign(lEnseignant(p.name), { is_active: p.active, account_enabled: p.active })), upcoming_sessions: p.active ? 0 : 2 });
+export const resendTeacherInvitation = (p) => ({ ...nomDuDepartement(lEnseignant(p.name)), invited: true });

@@ -34,3 +34,13 @@ export const applyStaffProfile = (p) => call(SO + 'apply_staff_profile', {
 });
 export const resendInvitation = (user) => call(SO + 'resend_invitation', { user });
 export const setStaffAccountEnabled = (p) => call(SO + 'set_staff_account_enabled', { user: p.user, enabled: p.enabled });
+
+/* ─── Enseignants [GA] — une saisie : personne, compte, employé, enseignant ─── */
+export const listTeachers = () => call(SO + 'list_teachers', {});
+export const createTeacher = (p) => call(SO + 'create_teacher', {
+  email: p.email, first_name: p.first_name, last_name: p.last_name, gender: p.gender, date_of_birth: p.date_of_birth,
+  date_of_joining: p.date_of_joining, instructor_type: p.instructor_type, department: p.department ?? null,
+});
+export const updateTeacher = (p) => call(SO + 'update_teacher', { name: p.name, values: p.values });
+export const setTeacherActive = (p) => call(SO + 'set_teacher_active', { name: p.name, active: p.active });
+export const resendTeacherInvitation = (name) => call(SO + 'resend_teacher_invitation', { name });
