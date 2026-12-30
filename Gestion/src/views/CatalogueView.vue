@@ -440,7 +440,7 @@ function ouvrirModification(m) {
 }
 function editLevel(l) {
   ouvrirModification({
-    key: 'cat-level-edit', act: updateAcademicLevel, name: l.name, objet: 'Niveau ' + l.level_code, liste: 'levels',
+    key: 'cat-level-edit', act: updateAcademicLevel, name: l.name, modified: l.modified, objet: 'Niveau ' + l.level_code, liste: 'levels',
     title: 'Modifier le niveau ' + l.level_code, footnote: 'Le nombre de semestres borne la maquette du niveau.',
     fields: remplir(LEVEL_FIELDS, l, 'level_code',
       'Le code ne se modifie pas : les inscriptions, les unités et les groupes désignent le niveau par lui.'),
@@ -454,15 +454,17 @@ async function semestres(actuel) {
     .flatMap((y) => (y.terms || []).map((t) => ({ value: t.name, label: y.name + ' · ' + t.term_name })));
   return actuel && !noms.some((t) => t.value === actuel) ? [{ value: actuel, label: actuel }, ...noms] : noms;
 }
-/** Ce qu'un formulaire doit lire avant de s'ouvrir : illisible, l'écran le dit et la fenêtre ne s'ouvre pas. */
+/** Ce qu'un formulaire doit lire avant de s'ouvrir : illisible, l'écran le dit et la fenêtre ne s'ouvre pas. Un autre
+ * geste entre-temps (une fenêtre ouverte, une autre filière) : la préparation est abandonnée, elle ne ferme rien. */
+let ouverture = 0;
 async function preparer(lectures) {
-  const filiere = program.value.name;
   open('');
+  const demande = ouverture;
   try {
     const lu = await Promise.all(lectures());
-    return program.value?.name === filiere ? lu : null;
+    return demande === ouverture ? lu : null;
   } catch (e) {
-    if (program.value?.name === filiere) formError.value = 'Le calendrier académique n’a pas pu être lu : réessayez. ' + (e.message || '');
+    if (demande === ouverture) formError.value = 'Le calendrier académique n’a pas pu être lu : réessayez. ' + (e.message || '');
     return null;
   }
 }
@@ -475,7 +477,7 @@ async function editParcours(p) {
   ueOptions.value = [...portees.filter((u) => !ueOptions.value.some((o) => o.value === u.course_ue))
     .map((u) => ({ value: u.course_ue, label: u.course_ue + ' ' + (u.ue_name || '') })), ...ueOptions.value];
   ouvrirModification({
-    key: 'cat-parcours-edit', act: updateParcours, name: p.name, objet: 'Parcours ' + p.parcours_code, liste: 'parcours',
+    key: 'cat-parcours-edit', act: updateParcours, name: p.name, modified: p.modified, objet: 'Parcours ' + p.parcours_code, liste: 'parcours',
     title: 'Modifier le parcours ' + p.parcours_code,
     footnote: 'Un parcours proposé ou validé repasse en Brouillon dès que son contenu change.',
     fields: [
@@ -516,7 +518,7 @@ async function editMhc(m) {
     { key: 'validation_comment', label: 'Précision sur la validation', placeholder: 'Ex. TOEIC, 785 points' },
   ];
   ouvrirModification(m ? {
-    key: 'cat-mhc-edit', act: updateMhc, name: m.name, objet: 'MHC ' + m.mhc_code, liste: 'mhc_modules',
+    key: 'cat-mhc-edit', act: updateMhc, name: m.name, modified: m.modified, objet: 'MHC ' + m.mhc_code, liste: 'mhc_modules',
     title: 'Modifier la MHC ' + m.mhc_code,
     footnote: 'Proposée ou validée, elle repasse en Brouillon. Suivie par un étudiant, elle ne change plus de niveau ni de semestre.',
     fields: remplir(champs, { ...m, blocks_semester: !!m.blocks_semester }, 'mhc_code',
@@ -536,7 +538,7 @@ async function submitEdit(saisie) {
   let nom = m.name;
   try {
     await jouer(async () => {
-      const out = await m.act({ name: m.name, values });
+      const out = await m.act({ name: m.name, values, modified: m.modified });
       nom = out?.name || nom;
       editing.value = null;
     }, async () => {
@@ -555,7 +557,7 @@ async function submitEdit(saisie) {
   } catch (e) { formError.value = e.message || 'Refusé.'; }
 }
 
-function open(which) { form.value = which; formError.value = ''; done.value = ''; ecart.value = ''; editing.value = null; }
+function open(which) { ouverture += 1; form.value = which; formError.value = ''; done.value = ''; ecart.value = ''; editing.value = null; }
 function close() { form.value = ''; }
 async function submit(act, payload) {
   formError.value = '';
@@ -572,7 +574,7 @@ async function loadList() {
   await listRes.load({});
   if (!program.value) selectedId.value = programs.value[0]?.name || null;
 }
-watch(selectedId, (id) => { done.value = ''; ecart.value = ''; editing.value = null; if (id) detailRes.load({ program: id }); });
+watch(selectedId, (id) => { ouverture += 1; done.value = ''; ecart.value = ''; editing.value = null; if (id) detailRes.load({ program: id }); });
 watch(showCatalogue, () => { if (!programs.value.some((p) => p.name === selectedId.value)) selectedId.value = programs.value[0]?.name || null; });
 onMounted(loadList);
 </script>

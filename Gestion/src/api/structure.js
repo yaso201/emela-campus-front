@@ -31,11 +31,13 @@ export const updateAcademicTerm = (p) => call(ST + 'update_academic_term', { nam
 /**
  * S1 — MANDAT-40, lot 2 · 🟢 `update_academic_level`, `update_parcours`, `create_mhc`, `update_mhc` [RF dans sa filière, EM,
  * PM, DE] : la fiche se lit par `get_program` (niveaux, parcours avec leurs UE, `mhc_modules`). Un autre code est refusé.
+ * `modified` : la version LUE, comme `updateModule` ; la fiche a changé depuis → 409, rien n'est écrit.
  */
-export const updateAcademicLevel = (p) => call(ST + 'update_academic_level', { academic_level: p.name, values: p.values });
-export const updateParcours = (p) => call(ST + 'update_parcours', { parcours: p.name, values: p.values });
+const version = (p) => (p.modified ? { modified: p.modified } : {});
+export const updateAcademicLevel = (p) => call(ST + 'update_academic_level', { academic_level: p.name, values: p.values, ...version(p) });
+export const updateParcours = (p) => call(ST + 'update_parcours', { parcours: p.name, values: p.values, ...version(p) });
 export const createMhc = (p) => call(ST + 'create_mhc', { values: p.values });
-export const updateMhc = (p) => call(ST + 'update_mhc', { mhc: p.name, values: p.values });
+export const updateMhc = (p) => call(ST + 'update_mhc', { mhc: p.name, values: p.values, ...version(p) });
 export const listPrograms = (p) => call(ST + 'list_programs', p);
 export const getProgram = (program) => call(ST + 'get_program', { program });
 

@@ -11,7 +11,7 @@ const { jouerEcran, calme, racine } = await import('./s1-structure-ecran.mjs');
 async function catalogue({ cles = ['read:structure', 'write:structure'], programs = null, garde = true, refuse = '', calendrier = true } = {}) {
   const fiche = {
     name: 'LIS', program_name: 'Licence IS', counters: {},
-    levels: [{ name: 'LIS-L1', level_code: 'LIS-L1', level_name: 'Licence 1', level_order: 1, max_semesters: 2, max_duration_years: 2 }],
+    levels: [{ name: 'LIS-L1', level_code: 'LIS-L1', level_name: 'Licence 1', level_order: 1, max_semesters: 2, max_duration_years: 2, modified: 'v1' }],
     parcours: [{ name: 'LIS-M1', parcours_code: 'LIS-M1', parcours_name: 'Majeure', parcours_type: 'Majeure', choice_count: 1,
       academic_term: '2025-2026 (S5)', validation_status: 'Validé', notes: null,
       ues: [{ course_ue: 'LIS-S5-01', ue_name: 'Ancienne', is_required: 0, sequence: 4, notes: 'au choix' }] }],
@@ -62,7 +62,7 @@ test('B-6 : un niveau se modifie depuis ses valeurs lues ; son code se lit sans 
   assert.equal(champ('level_name').initial, 'Licence 1');
   const values = { level_name: 'Licence 1re année', level_order: 1, max_semesters: 2, max_duration_years: 3 };
   await e.l.submitEdit(values); await calme();
-  assert.deepEqual(partis, [['niveau', { name: 'LIS-L1', values }]]);
+  assert.deepEqual(partis, [['niveau', { name: 'LIS-L1', values, modified: 'v1' }]], 'la version lue ne part pas');
   assert.match(e.lire('done'), /Niveau LIS-L1.*Licence 1re année.*3/);
 });
 
@@ -116,6 +116,15 @@ test('B-7 : une MHC se modifie ; un refus garde la fenêtre ; une valeur non gar
   await muet.e.l.submitEdit({ mhc_name: 'Perdu' }); await calme();
   assert.equal(muet.e.lire('done'), '');
   assert.match(muet.e.lire('ecart'), /n’a pas gardé intitulé/);
+});
+
+test('une fenêtre lente à préparer ne ferme pas celle qu\'on remplit', async () => {
+  const { e } = await catalogue();
+  const lente = e.l.editParcours(e.lire('parcours')[0]);
+  e.l.open('level');
+  await lente; await calme();
+  assert.equal(e.lire('form'), 'level', 'la saisie en cours a été fermée');
+  assert.equal(e.lire('editing'), null);
 });
 
 test('un calendrier illisible se dit, et n\'ouvre pas un formulaire sans semestre', async () => {
