@@ -2,7 +2,6 @@
 // provenance de l'enseignant lue comme le serveur l'écrit, et les TP à requalifier.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as Vue from 'vue';
 
 const { jouerEcran, calme } = await import('./s1-structure-ecran.mjs');
 const attendre = async () => { await new Promise((r) => setTimeout(r, 15)); await calme(); };
@@ -11,14 +10,14 @@ const SEANCE = { student_group: 'L1-A', instructor: 'INS-1', room: 'R-1', schedu
   course: 'Algo', custom_session_type: 'TD', avant: null };
 async function controles(seance = {}, { conflits = {}, journee = {}, module = {}, exclude = null, panne = false } = {}) {
   const partis = [];
-  const props = Vue.reactive({ seance: { ...SEANCE, ...seance }, exclude, delai: 1, noms: { 'INS-1': 'Awa Bio', 'R-1': 'Salle 1' } });
+  const props = { seance: { ...SEANCE, ...seance }, exclude, delai: 1, noms: { 'INS-1': 'Awa Bio', 'R-1': 'Salle 1' } };
   const e = await jouerEcran('views/planning/SessionChecks.vue', { 'planning.js': {
     checkScheduleConflicts: async (p) => { partis.push(['conflits', p]); if (panne) throw new Error('muet'); return { conflicts: conflits }; },
     getInstructorDayLoad: async (p) => { partis.push(['journee', p]); return { instructor: p.instructor, day: p.day, hours: 0, sessions: [], sessions_out_of_scope: 0, ...journee }; },
     getModulePlanningSummary: async (p) => { partis.push(['module', p]); return { by_type: [{ session_type: 'TD', allocated_hours: 20, planned_hours: 19, remaining_hours: 1 }], ...module }; },
   } }, props);
   await attendre();
-  return { ...e, partis, props };
+  return { ...e, partis };
 }
 
 test('le conflit nomme la séance, le lieu et l’heure', async () => {
@@ -47,9 +46,8 @@ test('un dépassement s’annonce ; un type sans allocation ne dit rien', async 
 test('un créneau incomplet ne demande rien ; une panne se dit', async () => {
   const e = await controles({ to_time: '' });
   assert.deepEqual(e.partis.map(([k]) => k).sort(), ['journee', 'module']);
-  e.props.seance = { ...SEANCE, to_time: '09:00' };   // fin avant le début
-  await attendre();
-  assert.ok(!e.partis.some(([k]) => k === 'conflits'));
+  const envers = await controles({ to_time: '09:00' });   // fin avant le début
+  assert.ok(!envers.partis.some(([k]) => k === 'conflits'));
   const panne = await controles({}, { panne: true });
   assert.match(panne.lire('erreur'), /vérifiera à l’enregistrement/);
 });
