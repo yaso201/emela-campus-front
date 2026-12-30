@@ -37,7 +37,7 @@
     <p v-if="erreur" class="mt-3 rounded-sm-ln bg-ln-error-bg p-3 text-caption text-ln-error" role="alert">{{ erreur }}</p>
     <div class="mt-4 flex flex-wrap items-center justify-end gap-2">
       <span v-if="reste" class="mr-auto text-caption text-ln-gray-500">{{ reste }}</span>
-      <button type="button" class="ln-btn-secondary" @click="emit('fermer')">Annuler</button>
+      <button type="button" class="ln-btn-secondary" :disabled="occupe" @click="emit('fermer')">Annuler</button>
       <button type="submit" class="ln-btn-primary" :disabled="!!reste || occupe">{{ def.label(dossier) }}</button>
     </div>
   </form>

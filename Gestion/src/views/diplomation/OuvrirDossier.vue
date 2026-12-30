@@ -20,7 +20,7 @@
       </div>
       <p v-if="erreur" class="rounded-sm-ln bg-ln-error-bg p-3 text-caption text-ln-error" role="alert">{{ erreur }}</p>
       <div class="flex justify-end gap-2">
-        <button type="button" class="ln-btn-secondary" @click="emit('fermer')">Annuler</button>
+        <button type="button" class="ln-btn-secondary" :disabled="occupe" @click="emit('fermer')">Annuler</button>
         <button type="submit" class="ln-btn-primary" :disabled="!etudiant || occupe">Ouvrir le dossier</button>
       </div>
     </form>
