@@ -68,15 +68,15 @@ const ceJour = aujourdhui();
 
 const lues = computed(() => (liste.state.value === 'ready' && memeContexte(liste.dataParams.value, { academic_year: params.value.academic_year })
   ? liste.data.value : null));
-const sous = (c) => [c.weight_percent ? num(c.weight_percent) + ' % de la note' : '', c.deadline && c.deadline < ceJour ? 'saisie fermée' : ''].filter(Boolean).join(' · ');
+const sous = (c) => [c.weight_percent ? num(c.weight_percent) + ' % de la note' : '', c.deadline && c.deadline < ceJour ? 'date passée' : ''].filter(Boolean).join(' · ');
 
 const cible = ref(null);
 const formError = ref('');
 const fait = ref('');
 const { busy, jouer } = useActe();
 const champs = computed(() => [{ key: 'deadline', label: 'Dernier jour de saisie', type: 'date', initial: cible.value.deadline || '',
-  hint: 'Laissez vide pour revenir à la règle.',
-  live: (f) => { const t = alerteDate(f.deadline, ceJour); return t ? { text: t } : null; } }]);
+  hint: 'Laissez vide pour revenir à la règle. Un brouillon déjà commencé garde l’ancienne date jusqu’à son prochain enregistrement.',
+  live: (f) => { const t = alerteDate(f.deadline, ceJour); return t ? { text: t + ' Un brouillon déjà commencé garde l’ancienne date jusqu’à son prochain enregistrement.' } : null; } }]);
 function ouvrir(m, c) {
   fait.value = ''; formError.value = '';
   cible.value = { course: m.course, titre: (m.module_code || m.course) + ' — ' + m.course_name, component: c.component, deadline: c.deadline };

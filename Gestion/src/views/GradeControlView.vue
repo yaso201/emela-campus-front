@@ -35,7 +35,7 @@
       <header class="mb-4">
         <p class="mb-2 text-caption text-ln-gray-500">Notes · <b class="font-semibold text-ln-gray-900">Échéances de saisie</b></p>
         <h1 class="text-h1 tracking-tight text-ln-gray-900">Échéances de saisie</h1>
-        <p class="mt-1 text-body-sm text-ln-gray-500">Passé l’échéance, l’enseignant ne peut plus soumettre ses notes.</p>
+        <p class="mt-1 text-body-sm text-ln-gray-500">Le dernier jour où un enseignant soumet ses notes, module par module.</p>
       </header>
       <EcheancesPanel />
     </template>

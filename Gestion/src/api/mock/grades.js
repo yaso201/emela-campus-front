@@ -47,11 +47,11 @@ export function validateModuleAverage(p) {
 
 /* ─── Lot 8 : demandes de modification de note, échéances de saisie ─── */
 const dem = (name, reste) => ({ name, status: 'Soumise', academic_status: 'ACT', academic_status_label: 'Actif', course: 'INF-204', course_name: 'Programmation objet', module_code: 'INF-204',
-  evaluation_component: 'CC', case_type: 'Erreur de saisie', instructor_name: 'K. Adjovi', jury_already_passed: 0, is_urgent: 0, decision_reason: null, decision_by: null, decision_at: null, ...reste });
+  evaluation_component: 'CC', case_type: 'Erreur de saisie', instructor_name: 'K. Adjovi', jury_already_passed: 0, is_urgent: 0, locked_reason: null, decision_reason: null, decision_by: null, decision_at: null, ...reste });
 const DEMANDES = [
   dem('GMOD-0001', { student: 'ETU-24-0188', student_name: 'Fabrice Ahodékon', current_grade: 9, requested_grade: 12.5, reason: 'Total mal reporté : la page 3 n’était pas comptée.', submitted_at: '2027-02-04 09:12:00' }),
   dem('GMOD-0002', { student: 'ETU-23-0091', student_name: 'Mariam Issa', evaluation_component: 'DE', current_grade: 11, requested_grade: 13, case_type: 'Réclamation étudiant',
-    reason: 'L’étudiante conteste la question 4.', submitted_at: '2027-02-06 15:40:00', jury_already_passed: 1, is_urgent: 1 }),
+    reason: 'L’étudiante conteste la question 4.', submitted_at: '2027-02-06 15:40:00', jury_already_passed: 1, is_urgent: 1, locked_reason: 'Le jury a clos ce semestre (DELIB-3) : la moyenne ne change plus.' }),
 ];
 const ouverte = (r) => ['Soumise', 'En traitement'].includes(r.status);
 export function listModificationRequests(p) {

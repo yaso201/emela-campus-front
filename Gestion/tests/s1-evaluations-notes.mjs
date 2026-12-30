@@ -26,9 +26,15 @@ test('seuls les actes de la machine du serveur s’offrent ; une décision est d
 });
 
 test('l’écran dit qu’accepter ne change pas la note, et le gel après le jury', () => {
-  assert.match(D.effetAcceptation({ jury_already_passed: 0 }), /ne change pas la note.*Moyennes de module/);
-  assert.match(D.effetAcceptation({ jury_already_passed: 1 }), /gelée/);
+  assert.match(D.effetAcceptation({ locked_reason: null }), /ne change pas la note.*Moyennes de module/);
+  assert.match(D.effetAcceptation({ locked_reason: 'Le rattrapage est saisi.' }), /ne se corrige plus ici\. Le rattrapage est saisi\./);
   assert.match(src('views/notes/DemandesPanel.vue'), /effetAcceptation\(r\)/);
+});
+
+test('un motif abandonné ne part pas avec un autre acte', () => {
+  const vue = src('views/notes/DemandesPanel.vue');
+  assert.match(vue, /decision = ''; motif = ''">Revenir/);
+  assert.match(vue, /d !== 'En traitement' && motif\.value\.trim\(\)/);
 });
 
 test('décider se relit : la demande change de liste, un refus sans motif est rejeté, une seconde décision aussi', () => {
@@ -49,7 +55,7 @@ test('une échéance se fixe, se relit et se retire ; sans date, la règle se di
   assert.equal(lire(), '2027-03-01');
   M.setModuleDeadline({ course: 'MAT-118', evaluation_component: 'DE', deadline_date: null });
   assert.equal(lire(), null);
-  assert.match(D.regle(17), /17 jours après la dernière séance réalisée/);
+  assert.match(D.regle(17), /17 jours après la dernière séance que l’enseignant a réalisée.*annuel/);
   assert.match(D.regle(1), /1 jour après/);
 });
 

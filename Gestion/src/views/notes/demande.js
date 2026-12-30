@@ -15,8 +15,8 @@ export const enFile = (rows) => (rows || []).map((r) => ({
 export const actesDe = (status) => ({ Soumise: ['En traitement', 'Acceptée', 'Rejetée'], 'En traitement': ['Acceptée', 'Rejetée'] })[status] || [];
 
 /** Accepter n'écrit aucune note (`decide_modification`) : l'écran dit où elle se corrige, ou pourquoi elle ne le peut plus. */
-export const effetAcceptation = (r) => (r.jury_already_passed
-  ? 'Accepter ne change pas la note, et le jury a clos ce semestre : la moyenne du module est gelée. L’accord reste écrit au dossier de la demande.'
+export const effetAcceptation = (r) => (r.locked_reason
+  ? 'Accepter ne change pas la note, et elle ne se corrige plus ici. ' + r.locked_reason + ' L’accord reste écrit à la demande.'
   : 'Accepter ne change pas la note d’elle-même : ajustez ensuite la moyenne de l’étudiant à l’onglet « Moyennes de module », avec ce motif.');
 
 export function phraseDecision(out, r) {
@@ -27,10 +27,11 @@ export function phraseDecision(out, r) {
 
 /** La règle qui vaut sans date fixée (DEC-289), telle que la soumission l'applique. */
 export const regle = (jours) => 'Sans date fixée, la saisie ferme ' + jours + ' jour' + (jours > 1 ? 's' : '')
-  + ' après la dernière séance réalisée du module ; sans séance réalisée, à la fin du semestre du groupe.';
+  + ' après la dernière séance que l’enseignant a réalisée dans ce module ; sans séance réalisée, à la fin du semestre du groupe, ou de l’année si le groupe est annuel.';
 
 export const COMPOSANTES = { CC: 'Contrôle continu', TP: 'Travaux pratiques', PJ: 'Projet', DE: 'Examen final' };
 
-/** Une date passée ferme la saisie tout de suite : elle se dit, elle n'est pas interdite. `aujourdhui` : AAAA-MM-JJ. */
-export const alerteDate = (date, aujourdhui) => (date && date < aujourdhui ? 'Cette date est passée : la saisie sera fermée dès l’enregistrement.' : '');
+/** Une date passée se dit, elle n'est pas interdite. Aucun effet immédiat promis : `submit_grades` juge la date que porte le brouillon.
+ * `aujourdhui` : AAAA-MM-JJ. */
+export const alerteDate = (date, aujourdhui) => (date && date < aujourdhui ? 'Cette date est déjà passée.' : '');
 export const aujourdhui = (d = new Date()) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');

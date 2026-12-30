@@ -27,7 +27,7 @@
           <p class="mt-1 text-caption text-ln-gray-600"><span class="font-mono text-[11.5px]">{{ r.student }}</span>{{ r.academic_status && r.academic_status !== 'ACT' ? ' · ' + r.academic_status_label : '' }}</p>
         </header>
         <StateBanner v-if="r.jury_already_passed" class="mx-5 mt-4" variant="warning" :lead="r.is_urgent ? 'Urgente : le jury a clos ce semestre.' : 'Le jury a clos ce semestre.'"
-                     text="La moyenne du module est gelée." />
+                     :text="r.locked_reason || ''" />
         <dl class="px-5 py-3">
           <div v-for="l in details" :key="l.k" class="flex items-baseline gap-3 border-b border-ln-gray-100 py-2 last:border-b-0">
             <dt class="w-[152px] flex-shrink-0 text-caption text-ln-gray-500">{{ l.k }}</dt>
@@ -49,7 +49,7 @@
                       class="mt-2 w-full rounded-sm-ln border border-ln-gray-300 p-3 text-body-sm leading-normal text-ln-gray-900 outline-none focus:border-ln-blue-600" />
             <p class="mt-1 text-caption text-ln-gray-500">L’enseignant reçoit la décision et le motif. La décision est définitive.</p>
             <div class="mt-3 flex justify-end gap-2">
-              <button type="button" class="ln-btn-secondary" :disabled="busy" @click="decision = ''">Revenir</button>
+              <button type="button" class="ln-btn-secondary" :disabled="busy" @click="decision = ''; motif = ''">Revenir</button>
               <button type="button" :class="decision === 'Rejetée' ? 'ln-btn-danger' : 'ln-btn-primary'"
                       :disabled="busy || (decision === 'Rejetée' && !motif.trim())" @click="decider(decision)">{{ decision === 'Acceptée' ? 'Accepter la demande' : 'Refuser la demande' }}</button>
             </div>
@@ -118,13 +118,13 @@ async function decider(d) {
   taire();
   try {
     await jouer(async () => {
-      const out = await decideModification({ name: cible.name, decision: d, reason: motif.value.trim() || null });
+      const out = await decideModification({ name: cible.name, decision: d, reason: (d !== 'En traitement' && motif.value.trim()) || null });
       decision.value = ''; motif.value = '';
       return out;
     }, async (out) => {
       await relire();
       fait.value = phraseDecision(out, cible);
-      accordee.value = out.status === 'Acceptée' && !cible.jury_already_passed;
+      accordee.value = out.status === 'Acceptée' && !cible.locked_reason;
     });
   } catch (e) { actError.value = e.message || 'Décision refusée.'; }
 }
