@@ -740,7 +740,8 @@
   "query"
  ],
  "portal_app.api.academic.s1_evaluations.list_module_averages": [
-  "academic_year"
+  "academic_year",
+  "query"
  ],
  "portal_app.api.academic.service_allocation.carry_over_service_lines": [
   "program",
