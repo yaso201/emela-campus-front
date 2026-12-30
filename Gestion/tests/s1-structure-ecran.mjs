@@ -13,6 +13,7 @@ export const calme = async () => { for (let i = 0; i < 12; i += 1) await tic(); 
 /**
  * Joue le `<script setup>` d'un écran : ses imports sont résolus — `faux` d'abord (par nom de fichier), le vrai module
  * sinon, un composant `.vue` par un objet vide — et le composant est monté sans gabarit. Rend ses liaisons.
+ * Des `props` réactives (`Vue.reactive`) se changent après le montage, comme par un parent.
  */
 export async function jouerEcran(rel, faux, props = {}) {
   const fichier = path.join(racine, rel);
@@ -41,9 +42,8 @@ export async function jouerEcran(rel, faux, props = {}) {
   const composant = new Function('__m', corps.replace(/export default/, 'return'))(modules);
   let liaisons;
   const { setup } = composant;
-  const app = Vue.createRenderer(rendu()).createApp({
-    ...composant, setup: (p, c) => { liaisons = setup(p, c); return () => null; },
-  }, props);
+  const monte = { ...composant, setup: (p, c) => { liaisons = setup(p, c); return () => null; } };
+  const app = Vue.createRenderer(rendu()).createApp({ render: () => Vue.h(monte, { ...props }) });
   app.mount({});
   await calme();
   const lire = (k) => Vue.unref(liaisons[k]);

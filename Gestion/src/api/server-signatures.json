@@ -994,6 +994,9 @@
   "course"
  ],
  "portal_app.api.academic.structure.get_academic_calendar": [],
+ "portal_app.api.academic.structure.get_internship_config": [
+  "program"
+ ],
  "portal_app.api.academic.structure.get_maquette_validation_status": [
   "program",
   "academic_term"
@@ -1051,6 +1054,11 @@
   "academic_term",
   "reason",
   "items"
+ ],
+ "portal_app.api.academic.structure.save_internship_config": [
+  "program",
+  "values",
+  "modified"
  ],
  "portal_app.api.academic.structure.set_current_academic_year": [
   "academic_year",

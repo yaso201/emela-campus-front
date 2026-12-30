@@ -303,3 +303,11 @@ export const listGroupPlans = (p) => call(ST + 'list_group_plans', { program: p.
 export const createGroupPlan = (p) => call(ST + 'create_group_plan', { course: p.course, values: p.values });
 /** 🟢 `update_group_plan(plan, values, modified)` [mêmes] — tout enregistrement recalcule ; plan changé depuis → 409. */
 export const updateGroupPlan = (p) => call(ST + 'update_group_plan', { plan: p.plan, values: p.values, modified: p.modified });
+
+/* ─── S1 — MANDAT-40, lot 21 · la configuration des stages d'une filière (`Internship Program Config`) ─────────────── */
+
+/** 🟢 `get_internship_config(program)` [staff ; filière du RF et du PM] : `{program, configured, can_read, can_write, config,
+ * defaults}`. `config` : les valeurs et leur `modified`, ou `null` (absente, ou que le profil ne lit pas). */
+export const getInternshipConfig = (p) => call(ST + 'get_internship_config', { program: p.program });
+/** 🟢 `save_internship_config(program, values, modified)`. ÉCRITURE [EM ; PM dans sa filière, sans créer]. */
+export const saveInternshipConfig = (p) => call(ST + 'save_internship_config', { program: p.program, values: p.values, ...(p.modified ? { modified: p.modified } : {}) });

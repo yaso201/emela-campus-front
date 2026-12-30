@@ -29,6 +29,7 @@ import * as R from './fixtures-l4e.js';
 // S1 — MANDAT-40 : les modifications de structure, gardées le temps de la page.
 import * as S1 from './structure-s1.js';
 import * as S1I from './structure-inscriptions.js';
+import { lireStages, poserStages } from './stages.js';
 import * as S1R from './referentiel.js';
 import * as S1P from './structure-plans.js';
 import * as SOCLE from './socle.js'; // S1 — MANDAT-39
@@ -577,6 +578,8 @@ const HANDLERS = {
 
   // ─── S1 — MANDAT-40 · lot 1 : les écrans relisent ce qu'ils ont enregistré ──────────────────────────────────────
   // Ces lignes remplacent celles de la grappe 2 (la dernière clé d'un objet gagne) : même forme, avec la mémoire.
+  [ST + 'get_internship_config']: (p) => lireStages(p),
+  [ST + 'save_internship_config']: (p) => poserStages(p),
   [ST + 'get_structure_tree']: (p) => S1.arbreGarde(arbreAuSemestreCourant(F.structureTree(p))),
   [ST + 'get_ue']: (p) => {
     const d = F.ueDetail({ ...p, ue: S1.ueDOrigine(p.ue) });
