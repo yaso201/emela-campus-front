@@ -784,6 +784,27 @@
   "names",
   "derogation_reason"
  ],
+ "portal_app.api.academic.socle.create_department": [
+  "department_name",
+  "parent_department",
+  "is_group"
+ ],
+ "portal_app.api.academic.socle.create_room": [
+  "room_name",
+  "seating_capacity",
+  "room_number",
+  "site"
+ ],
+ "portal_app.api.academic.socle.list_departments": [],
+ "portal_app.api.academic.socle.list_rooms": [],
+ "portal_app.api.academic.socle.update_department": [
+  "name",
+  "values"
+ ],
+ "portal_app.api.academic.socle.update_room": [
+  "name",
+  "values"
+ ],
  "portal_app.api.academic.status_cause.get_my_status_cause": [
   "student_id"
  ],
