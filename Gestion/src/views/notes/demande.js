@@ -31,7 +31,7 @@ export const regle = (jours) => 'Sans date fixée, la saisie ferme ' + jours + '
 
 export const COMPOSANTES = { CC: 'Contrôle continu', TP: 'Travaux pratiques', PJ: 'Projet', DE: 'Examen final' };
 
-/** Une date passée se dit, elle n'est pas interdite. Aucun effet immédiat promis : `submit_grades` juge la date que porte le brouillon.
+/** Une date passée se dit, elle n'est pas interdite. Elle ferme le dépôt tout de suite : `submit_grades` juge la date en vigueur (Q-39-15).
  * `aujourdhui` : AAAA-MM-JJ. */
-export const alerteDate = (date, aujourdhui) => (date && date < aujourdhui ? 'Cette date est déjà passée.' : '');
+export const alerteDate = (date, aujourdhui) => (date && date < aujourdhui ? 'Cette date est passée : l’enseignant ne pourra plus soumettre ses notes.' : '');
 export const aujourdhui = (d = new Date()) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');

@@ -63,6 +63,7 @@ test('une date passée se dit sans s’interdire', () => {
   assert.match(D.alerteDate('2027-01-01', '2027-01-02'), /passée/);
   assert.equal(D.alerteDate('2027-01-02', '2027-01-02'), '');     // le dernier jour est encore ouvert
   assert.equal(D.alerteDate('', '2027-01-02'), '');
+  assert.doesNotMatch(src('views/notes/EcheancesPanel.vue'), /brouillon/);   // Q-39-15 : la date vaut aussi pour un brouillon commencé
   assert.equal(D.aujourdhui(new Date(2027, 0, 5)), '2027-01-05');
 });
 
