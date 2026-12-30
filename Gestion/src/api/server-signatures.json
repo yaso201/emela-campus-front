@@ -796,6 +796,15 @@
   "programs",
   "acknowledged_warnings"
  ],
+ "portal_app.api.academic.socle.attach_teacher": [
+  "instructor_type",
+  "person",
+  "user",
+  "gender",
+  "date_of_birth",
+  "date_of_joining",
+  "department"
+ ],
  "portal_app.api.academic.socle.create_department": [
   "department_name",
   "parent_department",
@@ -840,6 +849,9 @@
  ],
  "portal_app.api.academic.socle.resend_teacher_invitation": [
   "name"
+ ],
+ "portal_app.api.academic.socle.search_attachable_people": [
+  "query"
  ],
  "portal_app.api.academic.socle.set_staff_account_enabled": [
   "user",

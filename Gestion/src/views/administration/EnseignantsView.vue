@@ -7,13 +7,18 @@
         <h1 class="text-h1 tracking-tight text-ln-gray-900">Enseignants</h1>
         <p class="mt-1 text-body-sm text-ln-gray-500">{{ subtitle }}</p>
       </div>
-      <button v-if="can('write:charpente')" type="button" class="ln-btn-primary" :disabled="state !== 'ready' && state !== 'empty'" @click="open('create')">+ Créer un enseignant</button>
+      <div v-if="can('write:charpente')" class="flex flex-wrap gap-3">
+        <button type="button" class="ln-btn-secondary" :disabled="state !== 'ready' && state !== 'empty'" @click="open('rattacher')">Rattacher une personne…</button>
+        <button type="button" class="ln-btn-primary" :disabled="state !== 'ready' && state !== 'empty'" @click="open('create')">+ Créer un enseignant</button>
+      </div>
     </header>
 
     <StateBanner v-if="done" :variant="doneVariant" lead="Enregistré." :text="done" />
     <StateBanner v-if="actError" variant="error" lead="L’acte a échoué." :text="actError" />
 
-    <CharpenteForm v-if="form" :key="form" name="enseignant"
+    <RattacherEnseignant v-if="form === 'rattacher'" :listes="data || {}" :error="formError" :busy="busy"
+                         @cancel="close" @effacer="formError = ''" @submit="rattacher" />
+    <CharpenteForm v-else-if="form" :key="form" name="enseignant"
                    :title="editing ? 'Modifier — ' + editing.instructor_name : 'Créer un enseignant'"
                    :subtitle="editing ? '' : 'Une seule saisie : la personne, son compte, sa fiche d’employé et sa fiche d’enseignant.'"
                    :fields="fields" :confirm-label="editing ? 'Enregistrer' : 'Créer et inviter'"
@@ -22,7 +27,7 @@
                    :footnote="editing ? 'L’adresse est celle du compte : elle ne se modifie pas ici.' : 'La personne choisit elle-même son mot de passe.'"
                    @cancel="close" @submit="submit" />
     <Confirmation v-if="aFermer" :title="'Désactiver ' + aFermer.instructor_name + ' ?'"
-                  text="L’enseignant n’est plus proposé au planning et son compte est fermé. Ses séances déjà posées restent : réaffectez-les au planning. Réactiver lui rend son accès."
+                  :text="texteFermeture(aFermer)"
                   confirm-label="Désactiver l’enseignant" :busy="busy" :error="formError" @cancel="aFermer = null" @confirm="basculer(aFermer)" />
 
     <DenseTable :state="state === 'denied' ? 'loading' : state" :row-height="56" state-title="Aucun enseignant"
@@ -69,13 +74,14 @@ import { computed, onMounted, ref } from 'vue';
 import { DenseTable, StateBanner, StatusPill, headTh, bodyTd } from '../../components/index.js';
 import CharpenteForm from '../structure/CharpenteForm.vue';
 import Confirmation from './Confirmation.vue';
+import RattacherEnseignant from './RattacherEnseignant.vue';
 import SocleTabs from './SocleTabs.vue';
 import { modifications } from './modifications.js';
-import { champsEnseignant, etatDuCompte, phraseEnseignant, phraseFermeture } from './enseignant.js';
+import { champsEnseignant, etatDuCompte, phraseEnseignant, phraseFermeture, texteFermeture } from './enseignant.js';
 import { useSession } from '../../composables/useSession.js';
 import { useResource } from '../../composables/useResource.js';
 import { useActe } from '../../composables/useActe.js';
-import { listTeachers, createTeacher, updateTeacher, setTeacherActive, resendTeacherInvitation } from '../../api/socle.js';
+import { listTeachers, createTeacher, attachTeacher, updateTeacher, setTeacherActive, resendTeacherInvitation } from '../../api/socle.js';
 
 const { can } = useSession();
 const { state, data, load } = useResource(listTeachers);
@@ -113,6 +119,16 @@ async function submit(saisie) {
       const lu = cible ? await updateTeacher({ name: cible.name, values }) : await createTeacher(saisie);
       close();
       dire(phraseEnseignant(lu), lu.invited === false ? 'warning' : 'success');
+    }, relire);
+  } catch (e) { formError.value = e.message || 'Refusé.'; }
+}
+async function rattacher(saisie) {
+  formError.value = '';
+  try {
+    await jouer(async () => {
+      const lu = await attachTeacher(saisie);
+      close();
+      dire('Rattachement fait : ' + phraseEnseignant(lu), lu.invited === false ? 'warning' : 'success');
     }, relire);
   } catch (e) { formError.value = e.message || 'Refusé.'; }
 }

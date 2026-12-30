@@ -78,7 +78,7 @@ export const setStaffAccountEnabled = (p) => ({ ...Object.assign(leCompte(p.user
 const ens = (first_name, last_name, email, instructor_type, department, reste = {}) => ({
   name: first_name + ' ' + last_name, instructor_name: first_name + ' ' + last_name, first_name, last_name, gender: 'Autre', email,
   date_of_birth: '1980-01-15', date_of_joining: '2024-09-01', instructor_type, department, is_active: 1, person: 'PERS-0000' + suite,
-  employee: 'HR-EMP-' + suite++, user: email, account_enabled: 1, ever_connected: true, complete: true, ...reste });
+  employee: 'HR-EMP-' + suite++, user: email, account_enabled: 1, account_kept: false, ever_connected: true, complete: true, ...reste });
 const ENSEIGNANTS = [
   ens('Sena', 'Exemple', 'sena.exemple@example.com', 'Permanent', 'Informatique - ULN'),
   ens('Yao', 'Modèle', 'yao.modele@example.com', 'Vacataire', null, { ever_connected: false }),
@@ -96,12 +96,35 @@ export function createTeacher(p) {
   ENSEIGNANTS.push(e);
   return { ...nomDuDepartement(e), invited: true };
 }
+const CONNUES = [
+  { person: null, user: 'afi.responsable@example.com', email: 'afi.responsable@example.com', full_name: 'Afi Responsable', date_of_birth: null,
+    situation: 'Personnel : Directeur des Études', missing: ['gender', 'date_of_birth', 'date_of_joining'], refusal: null },
+  { person: 'PERS-00077', user: null, email: 'kodjo.diplome@example.com', full_name: 'Kodjo Diplômé', date_of_birth: '1998-04-12',
+    situation: 'Ancien étudiant', missing: ['date_of_joining'], refusal: null },
+  { person: 'PERS-00078', user: 'ama.etudiante@example.com', email: 'ama.etudiante@example.com', full_name: 'Ama Étudiante', date_of_birth: '2005-09-30',
+    situation: 'Étudiant', missing: ['gender', 'date_of_joining'], refusal: 'Étudiant en cours de scolarité : un même compte n’est pas étudiant et enseignant à la fois.' },
+];
+const dejaEnseignant = (c) => (ENSEIGNANTS.some((e) => e.email === c.email) ? { ...c, situation: 'Enseignant', refusal: 'Déjà enseignant : « ' + c.full_name + ' ».' } : { ...c });
+export function searchAttachablePeople(p) {
+  const q = String(p.query || '').trim().toLowerCase();
+  if (q.length < 3) refus('Trois caractères au moins.');
+  return { items: CONNUES.filter((c) => [c.full_name, c.email, c.person].some((x) => String(x || '').toLowerCase().includes(q))).map(dejaEnseignant), truncated: false };
+}
+export function attachTeacher(p) {
+  const c = dejaEnseignant(CONNUES.find((x) => (p.person ? x.person === p.person : x.user === p.user)) || refus('Personne introuvable.'));
+  if (c.refusal) refus(c.refusal);
+  const [prenom, nom] = c.full_name.split(' ');
+  const e = ens(prenom, nom, c.email, p.instructor_type, p.department || null, {
+    gender: p.gender || 'Autre', date_of_birth: p.date_of_birth || c.date_of_birth, date_of_joining: p.date_of_joining, ever_connected: !!c.user, account_kept: !!c.user, ...(c.person ? { person: c.person } : {}) });
+  ENSEIGNANTS.push(e);
+  return { ...nomDuDepartement(e), ...(c.user ? {} : { invited: true }) };
+}
 export function updateTeacher(p) {
   const e = Object.assign(lEnseignant(p.name), p.values);
   e.instructor_name = e.first_name + ' ' + e.last_name;
   return nomDuDepartement(e);
 }
-export const setTeacherActive = (p) => ({ ...nomDuDepartement(Object.assign(lEnseignant(p.name), { is_active: p.active, account_enabled: p.active })), upcoming_sessions: p.active ? 0 : 2 });
+export const setTeacherActive = (p) => ({ ...nomDuDepartement(Object.assign(lEnseignant(p.name), { is_active: p.active }, lEnseignant(p.name).account_kept ? {} : { account_enabled: p.active })), upcoming_sessions: p.active ? 0 : 2 });
 export const resendTeacherInvitation = (p) => ({ ...nomDuDepartement(lEnseignant(p.name)), invited: true });
 
 let ecole = { name: ETABLISSEMENT, company_name: ETABLISSEMENT, abbr: 'ULN', country: 'Benin', default_currency: 'XOF', phone_no: '+229 01 00 00 00 00',
