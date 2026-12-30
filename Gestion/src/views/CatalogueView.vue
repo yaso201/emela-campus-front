@@ -195,6 +195,8 @@
             </tr>
           </template>
         </DenseTable>
+
+        <StagesPanel v-if="!program.custom_catalogue_only" :filiere="program.name" :nom="program.program_name" />
       </section>
     </div>
 
@@ -231,6 +233,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { WorkQueue, DenseTable, StatusPill, StateBanner, ReasonStep, headTh, bodyTd } from '../components/index.js';
 import CharpenteForm from './structure/CharpenteForm.vue';
 import StructureTabs from './structure/StructureTabs.vue';
+import StagesPanel from './structure/StagesPanel.vue';
 import { useSession } from '../composables/useSession.js';
 import { useResource } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
