@@ -1,17 +1,8 @@
 /**
  * Grappe 10 · la diplomation.
  *
- * 🟢 CHEMIN TROUVÉ (stabilisation §4) : portal_app.api.academic.graduation —
- * la liste est appariée ; les actes gardent le nom de la carte, à préfixer
- * au branchement de leur écran. Constat d'origine : Ces onze fonctions sont annoncées existantes
- * par la carte des surfaces (P-06, toutes ✅) ; leur chemin d'exposition ne m'est
- * pas connu. Je porte donc les NOMS EXACTS de la carte, non préfixés — comme les
- * points d'entrée T5 — parce que c'est le nom que la table de correspondance devra
- * apparier, pas un chemin de mon invention.
- *
- * ⚠️ AUCUN MARQUEUR ROUGE ICI, et la distinction compte : un rouge dit « je ne sais pas si la
- * fonction existe », un 🟡 dit « elle existe, je ne sais pas où ». Les confondre
- * ferait chercher au back-end ce qu'il a déjà construit.
+ * S1 — MANDAT-40, lot 19 : les actes ont leur écran (`views/diplomation/`). `get_graduation_dossier` n'est pas appelée : la
+ * liste rend déjà tout ce que l'écran montre.
  *
  * ⚠️ QUATRE RÈGLES DU DOMAINE, toutes trahissables par un écran :
  *
@@ -32,12 +23,6 @@
  */
 import { call } from './client.js';
 
-// RF-G-01 — les neuf actes portaient des clés nues (🟡 carte P-06) : le module
-// serveur `graduation.py` existe avec LES MÊMES NOMS, gardés (EM|GA instruire,
-// Direction décider/émettre) et Selects serveur : decision ∈ {Diplômé, Ajourné,
-// Non-attribué}, doc_type ∈ {attestation_reussite, diplome}, sièges Art. 46.
-// Cliqués C1 : create 200 (GRAD-2026-00001) ; present/decide/issue → 417 rédigés
-// (Art. 45-47) tant que le moteur n'a pas de Semester Results (S-6).
 const GR = 'portal_app.api.academic.graduation.';
 
 /* ─── Lectures ─────────────────────────────────────────────────────────── */
@@ -66,59 +51,36 @@ export function adaptGraduationList(d) {
   };
 }
 
+// La borne du serveur : au-delà de 200 dossiers, l'écran dit combien manquent (`count`).
 export const listGraduationDossiers = async (p) =>
   adaptGraduationList(await call('portal_app.api.academic.graduation.list_graduation_dossiers',
-    { status: p && p.status }));
-
-/** 🟡 `get_graduation_dossier(name)` — les conditions, le constat, les documents. */
-export const getGraduationDossier = (p) => call(GR + 'get_graduation_dossier', p);
+    { status: p && p.status, limit: 200 }));
 
 /* ─── Instruction ──────────────────────────────────────────────────────── */
 
-/** 🟡 `create_graduation_dossier(student)` — EM · GA. */
-export const createGraduationDossier = (p) => call(GR + 'create_graduation_dossier', p);
+/** 🟢 `graduation.create_graduation_dossier(student_id, program)` — EM, GA. ÉCRITURE. Sans filière : celle de l'étudiant. Un second dossier est refusé. */
+export const createGraduationDossier = (p) => call(GR + 'create_graduation_dossier', { student_id: p.student_id, program: p.filiere });
 
-/** 🟡 `attest_national_exam(dossier, ...)` — un INPUT tracé, jamais un calcul. */
-export const attestNationalExam = (p) => call(GR + 'attest_national_exam', p);
+/** 🟢 `graduation.attest_national_exam(name)` — EM, GA. ÉCRITURE. Une donnée saisie et tracée, jamais un calcul. */
+export const attestNationalExam = (p) => call(GR + 'attest_national_exam', { name: p.name });
 
-/** 🟡 `present_eligibility(dossier)` — EM. Présenter n'est pas décider (Art. 45). */
-export const presentEligibility = (p) => call(GR + 'present_eligibility', p);
+/** 🟢 `graduation.present_eligibility(name)` — EM. ÉCRITURE. Présenter n'est pas décider (Art. 45). */
+export const presentEligibility = (p) => call(GR + 'present_eligibility', { name: p.name });
 
 /* ─── Jury et décision ─────────────────────────────────────────────────── */
 
-/**
- * 🟡 `open_graduation_jury(...)` — DIR. Composition Art. 46 : une présidence, un
- * directeur des études, au moins un responsable de formation.
- *
- * ⚠️ Le quorum est vérifié au SERVEUR. Un écran qui le recompterait dupliquerait la
- * règle et divergerait d'elle au premier amendement du règlement.
- */
-export const openGraduationJury = (p) => call(GR + 'open_graduation_jury', p);
+/** 🟢 `graduation.open_graduation_jury(name, jury_members)` — Direction. ÉCRITURE. `[{ seat, member_user }]` ; la composition (Art. 46) se vérifie au serveur. */
+export const openGraduationJury = (p) => call(GR + 'open_graduation_jury', { name: p.name, jury_members: JSON.stringify(p.jury_members) });
 
-/**
- * 🟡 `decide_graduation(dossier, decision, reason?, delay?)` — DIR, souverain.
- *
- * Trois issues : Diplômé (indulgence motivée si non éligible) · Ajourné (motif et
- * délai) · Non attribué (motif). Le constat est RECALCULÉ au moment de l'acte.
- */
-export const decideGraduation = (p) => call(GR + 'decide_graduation', p);
+/** 🟢 `graduation.decide_graduation(name, decision, decision_reason, adjournment_deadline)` — Direction, souverain. ÉCRITURE. Le constat est recalculé à l'acte. */
+export const decideGraduation = (p) => call(GR + 'decide_graduation',
+  { name: p.name, decision: p.decision, decision_reason: p.decision_reason, adjournment_deadline: p.adjournment_deadline });
 
-/** 🟡 `reopen_after_adjournment(dossier)` — la nouvelle présentation. */
-export const reopenAfterAdjournment = (p) => call(GR + 'reopen_after_adjournment', p);
+/** 🟢 `graduation.reopen_after_adjournment(name)` — Direction. ÉCRITURE. Le dossier ajourné revient devant le jury. */
+export const reopenAfterAdjournment = (p) => call(GR + 'reopen_after_adjournment', { name: p.name });
 
-/**
- * 🟡 `award_felicitations(dossier)` — DIR. Un ACTE (49.1), jamais un calcul.
- *
- * ⚠️ Le système affiche la condition calculable — la moyenne — et DIT ce qu'il ne
- * sait pas. Présenter les félicitations comme un seuil atteint ferait du jury un
- * enregistreur.
- */
-export const awardFelicitations = (p) => call(GR + 'award_felicitations', p);
+/** 🟢 `graduation.award_felicitations(name)` — Direction. ÉCRITURE. Un acte du jury (Art. 49.1), jamais un seuil atteint. */
+export const awardFelicitations = (p) => call(GR + 'award_felicitations', { name: p.name });
 
-/**
- * 🟡 `issue_graduation_document(dossier, kind)` — DIR.
- *
- * Attestation sous 15 jours, PUIS diplôme sous 3 mois. Le numéro au registre n'est
- * jamais réattribué.
- */
-export const issueGraduationDocument = (p) => call(GR + 'issue_graduation_document', p);
+/** 🟢 `graduation.issue_graduation_document(name, doc_type)` — Direction. ÉCRITURE. L'attestation, puis le diplôme ; un numéro n'est jamais réattribué. */
+export const issueGraduationDocument = (p) => call(GR + 'issue_graduation_document', { name: p.name, doc_type: p.doc_type });

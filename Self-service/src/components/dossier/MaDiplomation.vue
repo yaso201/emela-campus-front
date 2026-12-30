@@ -1,0 +1,46 @@
+<script setup>
+// MaDiplomation — la décision du jury et les documents du diplôme (S1, MANDAT-40, lot 19, T4-30). Sans décision, la section
+// n'existe pas. Le numéro au registre et le code font foi : le parchemin ne se télécharge pas encore (D-TEMPLATE-DIPLOME-01).
+import { computed, onMounted, ref } from 'vue';
+import { callApi, formatDate } from '@/composables/useDemarche';
+import { lireDiplomation } from './diplomation.js';
+
+const lignes = ref([]);
+const erreur = ref('');
+async function lire() {
+  erreur.value = '';
+  try {
+    lignes.value = (await callApi('portal_app.api.academic.graduation.get_my_graduation'))?.graduation || [];
+  } catch (err) {
+    erreur.value = err.message || 'Lecture impossible.';
+  }
+}
+onMounted(lire);
+const dossiers = computed(() => lignes.value.map(lireDiplomation));
+</script>
+
+<template>
+  <section v-if="dossiers.length || erreur" class="rounded-lg border border-ln-gray-200 bg-white p-4" aria-labelledby="ma-diplomation">
+    <h2 id="ma-diplomation" class="text-base font-semibold text-ln-gray-900">Ma diplomation</h2>
+    <div v-if="erreur" class="mt-2 text-sm text-ln-gray-700" role="alert">
+      <p>{{ erreur }}</p>
+      <button type="button" class="min-h-[44px] font-semibold text-ln-blue-800 hover:underline" @click="lire">Réessayer</button>
+    </div>
+    <article v-for="d in dossiers" :key="d.cle" class="mt-3 border-t border-ln-gray-100 pt-3 first-of-type:border-t-0 first-of-type:pt-0">
+      <p class="text-sm text-ln-gray-600">{{ d.filiere }}</p>
+      <p class="text-sm text-ln-gray-900"><span class="font-semibold">{{ d.decision }}</span> le {{ formatDate(d.le) }}<template v-if="d.mention"> · {{ d.mention }}</template></p>
+      <p v-if="d.delai" class="mt-1 text-sm text-ln-gray-700">Votre complément est attendu au plus tard le <span class="font-semibold">{{ formatDate(d.delai) }}</span>.</p>
+      <p v-if="d.recours" class="mt-1 text-sm text-ln-gray-700">Vous pouvez former un recours (article 53) auprès de la scolarité.</p>
+      <ul v-if="d.documents.length" class="mt-3 grid gap-3 sm:grid-cols-2">
+        <li v-for="doc in d.documents" :key="doc.nom" class="rounded-md bg-ln-gray-50 p-3 text-sm">
+          <p class="font-semibold text-ln-gray-900">{{ doc.nom }}</p>
+          <template v-if="doc.numero">
+            <p class="text-ln-gray-700">Registre <span class="font-mono text-xs">{{ doc.numero }}</span>, le {{ formatDate(doc.le) }}</p>
+            <p v-if="doc.code" class="text-ln-gray-700">Code de vérification <span class="font-mono text-xs">{{ doc.code }}</span></p>
+          </template>
+          <p v-else class="text-ln-gray-600">Pas encore émis. Vous serez prévenu.</p>
+        </li>
+      </ul>
+    </article>
+  </section>
+</template>
