@@ -16,6 +16,10 @@
             Intitulé <span class="font-bold text-ln-error">obligatoire</span>
           </label>
           <input id="mod-name" v-model="form.course_name" type="text" :class="field" placeholder="Ex. Génie logiciel avancé" />
+          <!-- S1 — MANDAT-40 (D-BACK-MODULE-RENOMMAGE-IGNORE-01) : le nom s'écrit, ou le serveur dit pourquoi non. -->
+          <p v-if="initial" class="mt-1 text-caption text-ln-gray-500">
+            L'intitulé se modifie tant que le module ne sert pas : ni séance, ni groupe, ni inscription, ni note.
+          </p>
         </div>
         <!-- MANDAT-14 (D-FRONT-LARGEURS-ETROITES-01) : une colonne en étroit, deux en large. -->
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
