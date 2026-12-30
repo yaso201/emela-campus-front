@@ -49,6 +49,7 @@
           Ce qui fait autorité reste la vérification du serveur à l'enregistrement — la vue des conflits
           est un confort, jamais une garde.
         </p>
+        <TpARequalifier v-if="can('write:planning')" ref="requalification" :busy="busy" @ouvrir="requalifier" />
       </div>
 
       <div class="flex flex-col gap-4">
@@ -87,7 +88,7 @@
 
             <div class="border-t border-ln-gray-100 pt-3">
               <p class="text-caption text-ln-gray-500">Enseignant</p>
-              <p class="mt-0.5 text-body-sm font-semibold text-ln-gray-900">{{ detail.instructor }}</p>
+              <p class="mt-0.5 text-body-sm font-semibold text-ln-gray-900">{{ detail.instructor_name || detail.instructor }}</p>
               <!-- Trois issues, et la troisième n'est pas la deuxième. -->
               <p v-if="detail.instructor_service_source === 'répartition'"
                  class="mt-1 inline-flex h-[18px] items-center rounded-[3px] bg-ln-blue-100 px-[6px] text-[10px] font-bold uppercase tracking-wide text-ln-blue-800">
@@ -98,7 +99,7 @@
                   choisi au planning
                 </p>
                 <p class="mt-1.5 text-caption leading-snug text-ln-gray-600">
-                  La ligne de service nomme <b class="font-semibold text-ln-gray-900">{{ expectedInstructor(detail) }}</b>
+                  La ligne de service nomme <b class="font-semibold text-ln-gray-900">{{ detail.instructor_service_suggested || 'un autre enseignant' }}</b>
                   pour ce module et ce type d'activité. La séance compte au réalisé de l'enseignant tenu —
                   un enseignant choisi gagne toujours. L'écart est enregistré, il n'est pas contesté.
                 </p>
@@ -340,6 +341,7 @@ import {
   getSchedule, createSchedule, updateSchedule, assignScheduleInstructor,
 } from '../api/planning.js';
 import SessionForm from './planning/SessionForm.vue';
+import TpARequalifier from './planning/TpARequalifier.vue';
 import { aujourdhui, decaler, joursDe, lundiDe, lundiParDefaut, titreDe } from './planning/semaine.js';
 
 const { can } = useSession();
@@ -439,7 +441,7 @@ const gridItems = computed(() => sessions.value.map((s) => ({
   start: toDecimal(s.from_time),
   end: toDecimal(s.to_time),
   code: s.course + (s.student_group ? ' · ' + shortGroup(s.student_group) : ''),
-  lines: [s.custom_session_type + ' · ' + s.room, s.instructor],
+  lines: [s.custom_session_type + ' · ' + s.room, s.instructor_name || s.instructor],
   // ⚠️ L'annulation prime sur la publication DANS LE TON, parce que c'est elle
   // qu'on doit voir d'un coup d'œil sur une grille — mais les deux statuts sont
   // écrits en clair au panneau. Le ton résume ; il ne remplace pas.
@@ -479,6 +481,13 @@ function openSession(mode, s = null) {
     slot: s ? null : { schedule_date: decaler(lundi.value, 1), from_time: '14:00', to_time: '16:00' },
   };
 }
+/** S1 — MANDAT-40, lot 17 : un TP qui était une épreuve change de type par l'acte d'édition existant. */
+const requalification = ref(null);
+async function requalifier(name) {
+  actError.value = '';
+  try { await jouer(async () => { openSession('edit', await getSchedule({ name })); }); }
+  catch (e) { actError.value = e.message || 'La séance ne se lit pas.'; }
+}
 async function submitSession(values) {
   sessionError.value = '';
   const { mode, initial } = sessionForm.value;
@@ -489,8 +498,8 @@ async function submitSession(values) {
       else await assignScheduleInstructor({ schedules: [initial.name], instructor: values.instructor });
       sessionForm.value = null;
       // Une séance posée dans une autre semaine se montre là où elle est.
-      if (values.schedule_date) lundi.value = lundiDe(values.schedule_date);
-    }, reload);
+      if (values.schedule_date && (!initial?.program || initial.program === program.value)) lundi.value = lundiDe(values.schedule_date);
+    }, () => Promise.all([reload(), requalification.value?.relire?.()]));
   } catch (e) { sessionError.value = e.message || 'Enregistrement refusé.'; }
 }
 async function publishOneWithDerogation() {
@@ -516,26 +525,6 @@ const legend = [
   { label: 'Annulée', color: 'var(--ln-error)' },
   { label: 'Épreuve', color: '#5B21B6' },
 ];
-
-const SERVICE_EXPECTED = {
-  'INF-204|CM': 'Pr. Léonard Hounkpatin', 'INF-204|TD': 'M. Firmin Dossou',
-  'RES-102|CM': 'M. Firmin Dossou', 'RES-102|TP': 'M. Cyrille Adjovi',
-  'MAT-118|CM': 'Pr. Célestine Ahouandjinou', 'MAT-118|TD': 'Pr. Célestine Ahouandjinou',
-  'MAT-121|TP': 'Pr. Célestine Ahouandjinou', 'TRA-110|TD': 'Mme Estelle Lawson',
-  'INF-207|TD': 'Pr. Bernard Soglo', 'INF-201|PJ': 'Pr. Bernard Soglo',
-};
-/**
- * ⚠️ MANQUE NOMMÉ — l'enseignant que la répartition PROPOSAIT.
- *
- * `instructor_service_source` dit qu'il y a eu contournement, pas QUI a été
- * contourné. Cette table est un pis-aller lisible et elle est marquée comme tel :
- * elle divergera de la répartition dès la première modification de ligne — règle
- * 6, deux listes du même ensemble. Il faut que `get_schedule` rende le nom
- * proposé à côté de la provenance.
- */
-function expectedInstructor(s) {
-  return SERVICE_EXPECTED[s.course + '|' + s.custom_session_type] || 'un autre enseignant';
-}
 
 function toDecimal(hhmm) {
   const [h, m] = String(hhmm || '0:0').split(':').map(Number);
