@@ -166,7 +166,7 @@ import { useRoute } from 'vue-router';
 import { DenseTable, StatusPill, StateBanner, headTh, bodyTd } from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
 import ActivityTag from './repartition/ActivityTag.vue';
-import SeancesTenues from './repartition/SeancesTenues.vue';
+import SeancesTenues from './planning/SeancesTenues.vue';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
 import { getTeacherLoad } from '../api/service.js';

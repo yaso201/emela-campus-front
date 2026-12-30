@@ -11,7 +11,7 @@ const { jouerEcran, calme, racine } = await import('./s1-structure-ecran.mjs');
 async function seances(rendu) {
   const partis = [];
   const params = Vue.ref({ academic_year: '2026-2027' });
-  const e = await jouerEcran('views/repartition/SeancesTenues.vue', { 'service.js': { getServiceRealized: async (p) => { partis.push(p); return rendu; } },
+  const e = await jouerEcran('views/planning/SeancesTenues.vue', { 'service.js': { getServiceRealized: async (p) => { partis.push(p); return rendu; } },
     'useAcademicContext.js': { useAcademicContext: () => ({ params }) } }, { enseignant: 'INS-1' });
   return { ...e, partis, params };
 }
