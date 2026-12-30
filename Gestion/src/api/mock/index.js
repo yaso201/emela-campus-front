@@ -29,6 +29,7 @@ import * as R from './fixtures-l4e.js';
 // S1 — MANDAT-40 : les modifications de structure, gardées le temps de la page.
 import * as S1 from './structure-s1.js';
 import * as S1I from './structure-inscriptions.js';
+import * as SOCLE from './socle.js'; // S1 — MANDAT-39
 
 
 const LATENCY = 260;
@@ -208,7 +209,18 @@ function s17Session(p = {}) {
 }
 const SA = 'portal_app.api.academic.service_allocation.';
 
+// S1 — MANDAT-39
+const SO = 'portal_app.api.academic.socle.';
+
 const HANDLERS = {
+  // ─── S1 — MANDAT-39 · le socle ───
+  [SO + 'list_rooms']: (p) => SOCLE.listRooms(p),
+  [SO + 'create_room']: (p) => SOCLE.createRoom(p),
+  [SO + 'update_room']: (p) => SOCLE.updateRoom(p),
+  [SO + 'list_departments']: (p) => SOCLE.listDepartments(p),
+  [SO + 'create_department']: (p) => SOCLE.createDepartment(p),
+  [SO + 'update_department']: (p) => SOCLE.updateDepartment(p),
+  // ─── fin S1 — MANDAT-39 ───
   // AN-09 (M3) : fermeture de session — cœur Frappe, no-op en simulacre.
   logout: (p) => ({}),
   // ─── MANDAT-14 (L4-C) · lectures neuves ─────────────────────────────────
