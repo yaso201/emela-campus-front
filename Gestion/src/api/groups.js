@@ -465,3 +465,19 @@ export const getEnrollmentLog = (p) =>
 // (417 rédigé sinon — cliqué C1).
 // FORMES (C-3, MANDAT-10) : le paramètre est `integration_log` (un `log_name` partait dans le vide,
 // V-LEARN-F3-14) et le journal serveur est traduit en étapes par `enrollmentLogToView`.
+
+/*
+ * S1 — MANDAT-40, lot 15 · les réinscriptions (`views/inscriptions/ReinscriptionPanel.vue`) [GA, SM]. Les actes sont idempotents.
+ * La lecture : `{academic_year, previous_year, year_closed, terms, levels: {filière: [{name, level_name}]}, items: [{kind: 'leave' |
+ * 'deliberation', key, student, student_name, program, program_label, last_year, current_level, academic_status_label,
+ * suggested_level, level_note, blocked_reason, …}], reoriented: [{key, student, student_name, origin_label, target_label, …}]}`.
+ */
+const REENROLL = 'portal_app.api.academic.reenrollment.';
+/** 🟢 `enrollment_mgmt.list_reenrollments(academic_year)`. */
+export const listReenrollments = (p) => call(ENROLL + 'list_reenrollments', { academic_year: p.academic_year });
+/** 🟢 `reenrollment.reenroll_from_leave(leave_request, academic_year, academic_term, academic_level)`. ÉCRITURE. */
+export const reenrollFromLeave = (p) => call(REENROLL + 'reenroll_from_leave', p);
+/** 🟢 `reenrollment.reenroll_from_deliberation(student, academic_year, academic_term, academic_level, deliberation)`. ÉCRITURE. */
+export const reenrollFromDeliberation = (p) => call(REENROLL + 'reenroll_from_deliberation', p);
+/** 🟢 `reenrollment.activate_reoriented_student(reorientation)`. ÉCRITURE. */
+export const activateReorientedStudent = (p) => call(REENROLL + 'activate_reoriented_student', { reorientation: p.reorientation });

@@ -611,6 +611,11 @@ const HANDLERS = {
   [EN + 'enroll_student_in_mhc']: (p) => S1I.inscrireMhc(p),
   [EN + 'run_pedagogical_enrollment']: (p) => S1I.completer(p),
   [EN + 'list_moodle_orphans']: (p) => S1I.orphelins(p),
+  // Lot 15 : les réinscriptions.
+  [EN + 'list_reenrollments']: (p) => S1I.reinscriptions(p),
+  'portal_app.api.academic.reenrollment.reenroll_from_leave': (p) => S1I.reinscrire(p),
+  'portal_app.api.academic.reenrollment.reenroll_from_deliberation': (p) => S1I.reinscrire(p),
+  'portal_app.api.academic.reenrollment.activate_reoriented_student': (p) => S1I.constaterRentree(p),
   // Lot 4 : sites, partenaires, choix de parcours.
   [ST + 'list_sites']: (p) => S1R.listerSites(p),
   [ST + 'create_site']: (p) => S1R.creerSite(p),
