@@ -29,6 +29,7 @@ import * as R from './fixtures-l4e.js';
 // S1 — MANDAT-40 : les modifications de structure, gardées le temps de la page.
 import * as S1 from './structure-s1.js';
 import * as S1I from './structure-inscriptions.js';
+import { serviceRealized } from './charge.js';
 import * as S1R from './referentiel.js';
 import * as S1P from './structure-plans.js';
 import * as SOCLE from './socle.js'; // S1 — MANDAT-39
@@ -363,6 +364,7 @@ const HANDLERS = {
   [SA + 'list_service_lines']: (p) => F.serviceLines(p).map((r) => ({ ...r, modified: r.modified || MOCK_MODIFIED })),
   [SA + 'get_service_reconciliation']: (p) => F.serviceReconciliation(p),
   [SA + 'get_instructor_service_summary']: (p) => F.teacherLoad(p),
+  [SA + 'get_service_realized']: (p) => serviceRealized(p),
   [SA + 'list_service_signals']: (p) => F.serviceSignals(p),
   // (get_service_progress : l'adaptateur compose list_service_lines + reconciliation)
   // Actes M2 g3 — mock + point d'appel ENSEMBLE. Réponses en FORME SERVEUR
