@@ -41,6 +41,11 @@ export const createTeacher = (p) => call(SO + 'create_teacher', {
   email: p.email, first_name: p.first_name, last_name: p.last_name, gender: p.gender, date_of_birth: p.date_of_birth,
   date_of_joining: p.date_of_joining, instructor_type: p.instructor_type, department: p.department ?? null,
 });
+export const searchAttachablePeople = (query) => call(SO + 'search_attachable_people', { query });
+export const attachTeacher = (p) => call(SO + 'attach_teacher', {
+  instructor_type: p.instructor_type, person: p.person ?? null, user: p.user ?? null, gender: p.gender ?? null,
+  date_of_birth: p.date_of_birth ?? null, date_of_joining: p.date_of_joining ?? null, department: p.department ?? null,
+});
 export const updateTeacher = (p) => call(SO + 'update_teacher', { name: p.name, values: p.values });
 export const setTeacherActive = (p) => call(SO + 'set_teacher_active', { name: p.name, active: p.active });
 export const resendTeacherInvitation = (name) => call(SO + 'resend_teacher_invitation', { name });
