@@ -26,7 +26,7 @@ test('un profil cloisonné sans filière exige l’accusé ; avec une filière, 
 
 test('le succès dit si l’invitation est partie', () => {
   const c = { full_name: 'A B', user: 'a@example.com', profile: 'Scolarité' };
-  assert.match(phraseCompte({ ...c, invited: true }), /invitation est partie/);
+  assert.match(phraseCompte({ ...c, invited: true }), /en cours d’envoi/);
   assert.match(phraseCompte({ ...c, invited: false }), /n’est pas partie/);
   assert.doesNotMatch(phraseCompte(c), /invitation/);
 });

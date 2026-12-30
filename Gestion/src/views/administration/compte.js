@@ -16,6 +16,6 @@ export function phraseCompte(compte) {
   const qui = compte.full_name + ' (' + compte.user + ')' + (compte.profile ? ', profil « ' + compte.profile + ' »' : '');
   if (compte.invited === undefined) return qui + '.';
   return qui + '. ' + (compte.invited
-    ? 'L’invitation est partie : la personne choisit elle-même son mot de passe.'
-    : 'L’invitation n’est pas partie : la messagerie du site ne répond pas. « Renvoyer l’invitation » la relancera.');
+    ? 'L’invitation est en cours d’envoi : la personne choisit elle-même son mot de passe.'
+    : 'L’invitation n’est pas partie : la messagerie du site n’est pas réglée ou ne répond pas. « Renvoyer l’invitation » la relancera.');
 }
