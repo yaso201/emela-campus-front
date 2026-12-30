@@ -32,6 +32,7 @@ import * as S1I from './structure-inscriptions.js';
 import * as S1R from './referentiel.js';
 import * as S1P from './structure-plans.js';
 import * as SOCLE from './socle.js'; // S1 — MANDAT-39
+import { detailDesRoles } from './socle-roles.js'; // S1 — MANDAT-39 (lot 18)
 import * as EPREUVES from './exams.js'; // S1 — MANDAT-39
 import * as MOYENNES from './grades.js'; // S1 — MANDAT-39
 
@@ -558,6 +559,8 @@ const HANDLERS = {
   'portal_app.api.identity.role_administration.remove_role': (p) => raApplied(p),
   'portal_app.api.identity.role_administration.add_scope': (p) => raApplied(p),
   'portal_app.api.identity.role_administration.remove_scope': (p) => raApplied(p),
+  // ─── S1 — MANDAT-39 · lot 18 ───
+  'portal_app.api.identity.role_administration.get_user_roles_detail': (p) => detailDesRoles(p, Z.roleGrants(), raCatalog().roles),
 
   // ─── Étapes 1 et 2 · charpente (MANDAT-10, E3', maquette) ───────────────
   // Proposés (⏳ E3') : la lecture du calendrier, les fériés, l'année courante.
