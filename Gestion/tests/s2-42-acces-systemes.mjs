@@ -108,3 +108,12 @@ test('donner, renouveler et fermer un accès de boîtier ; un refus garde le for
   assert.equal(a().actif, 0);
   assert.equal((await jouer({ getOfflineAccess: async () => { throw new Error('Refusé.'); } })).lire('state'), 'error');
 });
+
+test('la documentation se lit et se télécharge depuis la page', async () => {
+  const liens = { lienDocumentation: '/api/method/portal_app.external.openapi.swagger_ui.serve', lienFichierOpenApi: '/api/method/portal_app.external.openapi.swagger_ui.spec' };
+  for (const lien of Object.values(liens)) assert.ok(src('api/supervision-acces.js').includes(`'${lien}'`));
+  const e = await jouer(liens);
+  const lu = await texteRendu(VUE, e.l);
+  assert.match(lu, /Lire la documentation/);
+  assert.match(lu, /Télécharger le fichier/);
+});
