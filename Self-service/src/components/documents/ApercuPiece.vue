@@ -1,7 +1,7 @@
 <script setup>
 // S2 — MANDAT-41, lot 4 : la pièce telle qu'elle s'imprime, dans un cadre fermé (`sandbox` vide : ni script, ni accès à la page).
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { echelle } from '@/utils/pieceOfficielle';
+import { echelle } from './pieceOfficielle';
 
 const props = defineProps({ html: { type: String, required: true }, pages: { type: Object, required: true } });
 const cadre = ref(null);

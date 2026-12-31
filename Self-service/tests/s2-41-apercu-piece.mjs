@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { echelle, pagesDe } from '../src/utils/pieceOfficielle.js';
+import { echelle, pagesDe } from '../src/components/documents/pieceOfficielle.js';
 
 const source = (f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 

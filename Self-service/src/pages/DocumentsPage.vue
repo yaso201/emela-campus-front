@@ -19,7 +19,7 @@ import MesDemandesDocuments from '@/components/documents/MesDemandesDocuments.vu
 import MaDiplomation from '@/components/dossier/MaDiplomation.vue';
 import SuiviPedagogique from '@/components/dossier/SuiviPedagogique.vue';
 import ApercuPiece from '@/components/documents/ApercuPiece.vue';
-import { pagesDe } from '@/utils/pieceOfficielle';
+import { pagesDe } from '@/components/documents/pieceOfficielle';
 
 const profile = useProfileStore();
 const route = useRoute();
