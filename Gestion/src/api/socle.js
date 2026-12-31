@@ -70,6 +70,10 @@ export const assignReplacementTeacher = (p) => call(REMPLACANT + 'assign_replace
 export const listPlannedSessions = (p) => call(SO + 'list_planned_sessions', { date_from: p.date_from, date_to: p.date_to });
 export const createAttendanceSessions = (schedules) => call(SO + 'create_attendance_sessions', { schedules });
 
+/* ─── Groupes suivis par un responsable de programme [EM] — ce qui CHANGE, jamais la liste entière ─── */
+export const listAttendanceScopes = () => call(SO + 'list_attendance_scopes', {});
+export const updateAttendanceScope = (p) => call(SO + 'update_attendance_scope', { program_manager: p.program_manager, add: p.add, remove: p.remove });
+
 /* ─── Justificatifs d'absence [EM, GA, assistante de scolarité] — `portal_app.api.academic.absence_justification` ─── */
 export const listAbsenceRequests = (p) => call(ABSENCE + 'get_absence_justification_dashboard', { status: p.status, limit: p.limit });
 export const listStudentJustifications = (student) => call(ABSENCE + 'get_my_justifications', { student_id: student });

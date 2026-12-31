@@ -92,6 +92,8 @@ export const PERMISSIONS = [
   'run:reconciliation',
   // Lot 23 : lire l'état des clés des boîtiers de présence (garde INFRA_READ_ROLES).
   'read:attendance_infra',
+  // Lot 24 : déclarer les groupes d'un responsable de programme (garde PERIMETRE_ROLES, le DocPerm d'écriture).
+  'create:attendance_scope',
 
   // S1 — MANDAT-40 (lot 32) : lever un blocage financier, et lire ceux qui sont actifs (garde ROLES_DE_LA_DEROGATION).
   'lift:financial_block',
