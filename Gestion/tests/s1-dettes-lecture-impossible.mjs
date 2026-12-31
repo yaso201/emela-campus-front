@@ -6,9 +6,6 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const VUES = fileURLToPath(new URL('../src/views/', import.meta.url));
-// Écrans d'un autre périmètre (MANDAT-39 et la répartition) : nommés, pas oubliés. La liste ne s'allonge pas.
-const AILLEURS = ['AtelierView.vue', 'AwaitingDeciderView.vue', 'administration/DepartementsView.vue', 'administration/EnseignantsView.vue',
-  'administration/PersonnelView.vue', 'administration/SallesView.vue'];
 
 test('aucune liste ne répond « Aucun… » quand sa lecture a échoué', () => {
   const fautes = [];
@@ -25,6 +22,5 @@ test('aucune liste ne répond « Aucun… » quand sa lecture a échoué', () =>
       if (/^(Aucune?|Personne|Rien|Groupe vide|Unité non)\b/.test(titre)) fautes.push(`${f} : « ${titre} »`);
     }
   }
-  assert.deepEqual(fautes.filter((x) => !AILLEURS.includes(x.split(' : ')[0])), []);
-  assert.deepEqual([...new Set(fautes.map((x) => x.split(' : ')[0]))].sort(), AILLEURS.toSorted(), 'la liste d’exceptions ne vieillit pas');
+  assert.deepEqual(fautes, []);
 });

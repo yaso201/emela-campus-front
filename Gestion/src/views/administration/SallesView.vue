@@ -20,8 +20,8 @@
                    footnote="La salle est proposée au planning et aux examens dès son enregistrement."
                    @cancel="close" @submit="submit" />
 
-    <DenseTable :state="state === 'denied' ? 'loading' : state" :row-height="44" state-title="Aucune salle"
-                state-message="Le planning et les examens ne proposent que les salles créées ici."
+    <DenseTable :state="state === 'denied' ? 'loading' : state" :row-height="44" :state-title="state === 'error' ? 'Lecture impossible' : 'Aucune salle'"
+                :state-message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Le planning et les examens ne proposent que les salles créées ici.'"
                 :skeleton-widths="[220, 120, 160, 90, 90]" @retry="load({})">
       <template #head>
         <tr>

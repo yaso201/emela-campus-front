@@ -32,8 +32,8 @@
     <Confirmation v-if="pinDe" :title="'Réinitialiser le PIN de ' + pinDe.instructor_name + ' ?'" :text="textePin(pinDe)"
                   confirm-label="Réinitialiser le PIN" :busy="busy" :error="formError" @cancel="pinDe = null" @confirm="reinitialiserPin" />
 
-    <DenseTable :state="state === 'denied' ? 'loading' : state" :row-height="56" state-title="Aucun enseignant"
-                state-message="Le planning et la répartition ne proposent que les enseignants créés ici."
+    <DenseTable :state="state === 'denied' ? 'loading' : state" :row-height="56" :state-title="state === 'error' ? 'Lecture impossible' : 'Aucun enseignant'"
+                :state-message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Le planning et la répartition ne proposent que les enseignants créés ici.'"
                 :skeleton-widths="[240, 120, 160, 160, 220]" @retry="load({})">
       <template #head>
         <tr>

@@ -25,8 +25,8 @@
     </StateBanner>
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                title="Aucun dossier sans décideur"
-                message="Chaque dossier en attente de décision a au moins un décideur éligible. C'est l'état normal — et il le reste tant que chaque rôle décideur a deux titulaires."
+                :title="state === 'error' ? 'Lecture impossible' : 'Aucun dossier sans décideur'"
+                :message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Chaque dossier en attente de décision a au moins un décideur éligible. C’est l’état normal — et il le reste tant que chaque rôle décideur a deux titulaires.'"
                 :rows="3" :row-height="52" :skeleton-widths="[150, 186, 196, 186, 104, 'auto']"
                 @retry="reload" />
 
