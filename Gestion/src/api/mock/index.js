@@ -31,6 +31,7 @@ import * as S1 from './structure-s1.js';
 import * as S1I from './structure-inscriptions.js';
 import { lireStages, poserStages } from './stages.js';
 import { serviceRealized } from './charge.js';
+import { arreterEspace, listerEspaces, relierEspace } from './moodle.js';
 import * as DIP from './diplomation.js';
 import { mutualisation } from './mutualisation.js';
 import { rouvrirAcces, suspensionsActives, suspensionsARouvrir } from './suspensions.js';
@@ -676,6 +677,10 @@ const HANDLERS = {
   [ST + 'list_path_choices']: (p) => S1R.listerChoix(p),
   [ST + 'create_path_choice']: (p) => S1R.poserChoix(p),
   [ST + 'update_path_choice']: (p) => S1R.changerChoix(p),
+  // Lot 22 : les espaces Moodle.
+  [ST + 'list_moodle_spaces']: (p) => listerEspaces(p, p.__empty ? {} : S1.arbreGarde(F.structureTree({}))),
+  [ST + 'link_moodle_space']: (p) => relierEspace(p),
+  [ST + 'unlink_moodle_space']: (p) => arreterEspace(p),
   // Lot 11 : les plans de groupes ; écrivent le RF et l'EM (le lecteur par défaut porte l'EM).
   [ST + 'list_group_plans']: (p) => S1P.listerPlans(p, p.__empty ? {} : S1.arbreGarde(F.structureTree({})),
     readerRoles().some((r) => ['Responsable de formation', 'Education Manager'].includes(r))),

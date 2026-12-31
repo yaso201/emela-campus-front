@@ -33,6 +33,7 @@ export const SIDE_NAV_ITEMS = [
   { to: '/hours', label: 'Mes heures', icon: 'calendar', profiles: ['instructor'] },
   // S1 — MANDAT-39, lot 20 (T4-41)
   { to: '/evaluations-recues', label: 'Mes évaluations', icon: 'star', profiles: ['instructor'] },
+  { to: '/stages-suivis', label: 'Stages suivis', icon: 'briefcase', profiles: ['instructor'] },
   { to: '/insights', label: 'Pilotage', icon: 'bar-chart', profiles: ['director'] },
   // P16 (PC1B) : les libellés en français (« Leaves », « PDF attendance » ne s'affichent plus).
   { to: '/attendance-leaves', label: 'Absences justifiées', icon: 'file-text', profiles: PRESENCES, attendancePage: 'leaves' },

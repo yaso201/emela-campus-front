@@ -76,6 +76,13 @@ export const routes = [
     component: () => import('@/pages/InternshipPage.vue'),
     meta: { label: 'Stage', icon: 'briefcase', requiresProfile: ['student'] },
   },
+  // S1, MANDAT-40, lot 25 : le tuteur académique lit les stages qu'il suit, et y signe la convention.
+  {
+    path: '/stages-suivis',
+    name: 'stages-suivis',
+    component: () => import('@/components/stage/StagesSuivis.vue'),
+    meta: { label: 'Stages suivis', icon: 'briefcase', requiresProfile: ['instructor'] },
+  },
   {
     path: '/insights',
     name: 'insights',
