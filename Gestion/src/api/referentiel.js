@@ -37,3 +37,11 @@ export const getMandatoryDocument = (p) => call(ST + 'get_mandatory_document', {
 export const saveMandatoryDocument = (p) => call(ST + 'save_mandatory_document', { name: p.name, values: p.values, modified: p.modified });
 /** 🟢 `structure.move_mandatory_document(name, status, modified, reason)`. ÉCRITURE. Le motif accompagne un renvoi. */
 export const moveMandatoryDocument = (p) => call(ST + 'move_mandatory_document', { name: p.name, status: p.status, modified: p.modified, reason: p.reason });
+
+// S1 — MANDAT-40, lot 48 — les questionnaires d'évaluation des enseignements (`Evaluation Questionnaire`), sous la clé `read:questionnaires`.
+/** 🟢 `structure.list_evaluation_questionnaires()` : `{can_create, types, categories, questionnaires: [{name, questionnaire_name, is_active, campaigns, has_sections, can_edit, modified, questions: [{name, question_text, question_type, category, options, is_mandatory}]}]}`. */
+export const listEvaluationQuestionnaires = () => call(ST + 'list_evaluation_questionnaires', {});
+/** 🟢 `structure.save_evaluation_questionnaire(name, values, modified)`. ÉCRITURE. Crée, ou modifie celui qui est nommé tant qu'aucune campagne ne l'emploie. */
+export const saveEvaluationQuestionnaire = (p) => call(ST + 'save_evaluation_questionnaire', { name: p.name, values: p.values, modified: p.modified });
+/** 🟢 `structure.use_evaluation_questionnaire(name, is_active, modified)`. ÉCRITURE. Met en service, et éteint alors les autres (`stopped`) ; ou éteint. */
+export const useEvaluationQuestionnaire = (p) => call(ST + 'use_evaluation_questionnaire', { name: p.name, is_active: p.is_active, modified: p.modified });
