@@ -53,6 +53,7 @@ import { detailDesRoles } from './socle-roles.js'; // S1 — MANDAT-39 (lot 18)
 import * as EPREUVES from './exams.js'; // S1 — MANDAT-39
 import * as MOYENNES from './grades.js'; // S1 — MANDAT-39
 import * as SUPERVISION from './supervision.js'; // S2 — MANDAT-42, lot 1
+import * as COMPTES from './accounts.js'; // S2 — MANDAT-42, lot 2
 
 
 const LATENCY = 260;
@@ -297,6 +298,11 @@ const HANDLERS = {
   'portal_app.api.integrations.supervision.get_supervision': () => SUPERVISION.getSupervision(),
   'portal_app.api.integrations.supervision.get_supervision_flux': (p) => SUPERVISION.getSupervisionFlux(p),
   'portal_app.api.integrations.supervision.relancer_flux': (p) => SUPERVISION.relancerFlux(p),
+  'portal_app.api.academic.student_accounts.list_student_accounts': (p) => COMPTES.listStudentAccounts(p),
+  'portal_app.api.academic.student_accounts.open_student_account': (p) => COMPTES.openStudentAccount(p),
+  'portal_app.api.academic.student_accounts.invite_student': (p) => COMPTES.inviteStudent(p),
+  'portal_app.api.academic.student_accounts.invite_waiting_students': (p) => COMPTES.inviteWaitingStudents(p),
+  'portal_app.api.academic.student_accounts.link_existing_student_accounts': (p) => COMPTES.linkExistingStudentAccounts(p),
   // ─── fin S2 — MANDAT-42 ───
   // AN-09 (M3) : fermeture de session — cœur Frappe, no-op en simulacre.
   logout: (p) => ({}),

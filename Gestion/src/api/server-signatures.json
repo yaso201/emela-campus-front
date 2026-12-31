@@ -1339,6 +1339,15 @@
   "limit"
  ],
  "portal_app.api.academic.structure_reconciliation.run_reconciliation": [],
+ "portal_app.api.academic.student_accounts.invite_student": [
+  "student"
+ ],
+ "portal_app.api.academic.student_accounts.invite_waiting_students": [],
+ "portal_app.api.academic.student_accounts.link_existing_student_accounts": [],
+ "portal_app.api.academic.student_accounts.list_student_accounts": [],
+ "portal_app.api.academic.student_accounts.open_student_account": [
+  "student"
+ ],
  "portal_app.api.academic.ue_debt.get_debt": [
   "name"
  ],

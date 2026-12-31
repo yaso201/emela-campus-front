@@ -11,6 +11,8 @@ import { useMandatoryDocuments } from '@/composables/useMandatoryDocuments';
 
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import MandatoryDocumentPage from '@/pages/MandatoryDocumentPage.vue';
+// S2 — MANDAT-42, lot 2 (DEC-391, C1) : l'étudiant dont le compte n'est relié à aucun dossier s'y relie d'ici.
+import RattachementEtudiant from '@/components/compte/RattachementEtudiant.vue';
 
 // Blocs cockpit — lazy loading conformément à DEC-134 (C-003)
 const AlertsBlock = defineAsyncComponent(() =>
@@ -276,6 +278,7 @@ const indicatorProgress = computed(() => {
         Votre compte n'a pas encore de profil académique associé. Seules les notifications
         générales sont disponibles.
       </p>
+      <RattachementEtudiant class="mt-4" />
     </div>
     <NotificationsBlock />
   </div>
