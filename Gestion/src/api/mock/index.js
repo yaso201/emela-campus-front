@@ -57,6 +57,7 @@ import * as MOYENNES from './grades.js'; // S1 — MANDAT-39
 import * as SUPERVISION from './supervision.js'; // S2 — MANDAT-42, lot 1
 import * as COMPTES from './accounts.js'; // S2 — MANDAT-42, lot 2
 import * as VERIFICATION from './verification.js'; // S2 — MANDAT-42, lot 3
+import * as SYSTEMES from './supervision-acces.js'; // S2 — MANDAT-42, lot 6
 
 
 const LATENCY = 260;
@@ -301,6 +302,13 @@ const HANDLERS = {
   'portal_app.api.integrations.supervision.get_supervision': () => SUPERVISION.getSupervision(),
   'portal_app.api.integrations.supervision.get_supervision_flux': (p) => SUPERVISION.getSupervisionFlux(p),
   'portal_app.api.integrations.supervision.relancer_flux': (p) => SUPERVISION.relancerFlux(p),
+  'portal_app.api.external.clients.get_external_clients': () => SYSTEMES.getExternalClients(),
+  'portal_app.api.external.clients.create_external_client': (p) => SYSTEMES.createExternalClient(p),
+  'portal_app.api.external.clients.change_external_client_key': (p) => SYSTEMES.changeExternalClientKey(p),
+  'portal_app.api.external.clients.set_external_client_active': (p) => SYSTEMES.setExternalClientActive(p),
+  'portal_app.api.external.clients.get_offline_access': () => SYSTEMES.getOfflineAccess(),
+  'portal_app.api.external.clients.grant_offline_access': (p) => SYSTEMES.grantOfflineAccess(p),
+  'portal_app.api.external.clients.revoke_offline_access': (p) => SYSTEMES.revokeOfflineAccess(p),
   'portal_app.api.academic.student_accounts.list_student_accounts': (p) => COMPTES.listStudentAccounts(p),
   'portal_app.api.academic.student_accounts.open_student_account': (p) => COMPTES.openStudentAccount(p),
   'portal_app.api.academic.student_accounts.invite_student': (p) => COMPTES.inviteStudent(p),

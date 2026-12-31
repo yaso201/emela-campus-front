@@ -10,8 +10,9 @@ export function moment(v) {
 }
 export const jour = (v) => moment(String(v || '').slice(0, 10) + ' 00:00').split(' à ')[0];
 
-/** La pastille d'un flux. « Non relié » passe devant : rien ne peut passer. */
+/** La pastille d'un flux. « Fermé » et « Non relié » passent devant : rien ne peut passer. Un outil fermé n'est pas une panne. */
 export function etat(f) {
+  if (f.ferme) return { ton: 'brouillon', texte: 'Fermé sur ce site' };
   if (f.empechement) return { ton: 'anomalie', texte: 'Non relié' };
   if (f.etat === 'echec') return { ton: 'anomalie', texte: N(f.echecs_ouverts, 'échec', 'échecs') };
   if (f.etat === 'retard') return { ton: 'incomplete', texte: N(f.en_retard, 'geste en retard', 'gestes en retard') };
@@ -21,6 +22,7 @@ export function etat(f) {
 
 /** Le compte des 30 derniers jours, puis ce qui attend son jour. */
 export function compte(f) {
+  if (f.en_place != null) return f.en_place ? `${N(f.en_place, 'fiche en place', 'fiches en place')}.` : 'Rien n’est encore en place.';
   if (!f.dernier_passage) return 'Rien n’est encore passé par ici.';
   const prevus = f.en_attente - f.en_retard;
   return [`Sur ${f.jours} jours : ${N(f.reussites, 'réussite', 'réussites')}, ${N(f.echecs, 'échec', 'échecs')}`,
@@ -49,7 +51,13 @@ export const tonPassage = (p) => TON_PASSAGE[p.statut] || 'brouillon';
 
 /** Le geste de tout le flux, ou rien. */
 export function gesteDuFlux(f) {
-  if (f.empechement) return '';
-  if (f.relance === 'operation') return 'Relancer maintenant';
+  if (f.ferme || f.empechement) return '';
+  if (f.relance === 'operation') return f.geste || 'Relancer maintenant';
   return f.relance === 'lignes' && f.echecs_ouverts + f.en_retard > 1 ? 'Relancer tout' : '';
 }
+
+/** Ce qui circule chaque jour, puis l'outillage : deux listes, parce qu'on ne les regarde pas pour la même raison. */
+export const familles = (flux) => [
+  { cle: 'interfaces', titre: 'Ce qui circule', flux: flux.filter((f) => f.domaine !== 'D29') },
+  { cle: 'outils', titre: 'Outils d’installation et d’essai', flux: flux.filter((f) => f.domaine === 'D29') },
+].filter((g) => g.flux.length);
