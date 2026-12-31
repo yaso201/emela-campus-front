@@ -44,3 +44,9 @@ test('le bouton suit l’état et la clé', () => {
   assert.match(vue, /v-if="can\('control:grades'\) && current\.status === 'Soumise'"[\s\S]{0,140}@click="runReceive"/);
   for (const etat of ['Soumise', 'Reçue', 'En traitement']) assert.ok(vue.includes(`current.status === '${etat}'`), etat);
 });
+
+test('le brouillon d’un enseignant n’est pas dans la file', async () => {
+  const s = serveur('Brouillon');
+  const { lire } = await ouvrir(s);
+  assert.deepEqual([lire('submissions').length, lire('current')], [0, null]);
+});

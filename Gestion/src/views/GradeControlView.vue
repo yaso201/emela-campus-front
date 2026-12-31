@@ -212,7 +212,9 @@ const onglet = ref(ONGLETS.some((o) => o.k === demande) ? demande : 'controle');
 
 const { can } = useSession();
 const { params } = useAcademicContext();
-const res = useResource(listSubmissionsForControl, { isEmpty: (d) => !d?.length });
+// S1, MANDAT-39 lot 22 : le serveur rend aussi les brouillons ; l'enseignant n'a encore rien soumis, ils ne se contrôlent pas.
+const lireDepots = async (p) => (await listSubmissionsForControl(p) || []).filter((d) => d.status !== 'Brouillon');
+const res = useResource(lireDepots, { isEmpty: (d) => !d?.length });
 const queueState = res.state;
 
 const selectedId = ref(null);
@@ -299,7 +301,7 @@ const subtitle = computed(() => {
   const s = current.value;
   if (queueState.value !== 'ready') return 'Chargement des soumissions';
   if (!s) return plural(submissions.value.length, 'soumission') + ' en file';
-  return ['Soumise le ' + s.submitted_at, 'par ' + s.instructor,
+  return ['Soumise le ' + String(s.submitted_at || '').slice(0, 10).split('-').reverse().join('/'), 'par ' + s.instructor,
     plural(s.student_count, 'note'),
     flagCount(s) ? plural(flagCount(s), 'ligne') + ' signalée' + (flagCount(s) > 1 ? 's' : '') : null,
   ].filter(Boolean).join(' · ');
