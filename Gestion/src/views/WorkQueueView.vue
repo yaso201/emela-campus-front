@@ -104,7 +104,7 @@ function reload() { load({}); }
 /** Aucune route en dur : on relit la navigation déclarée — et le droit de l'ouvrir. */
 function cible(item) {
   const n = NAV_ITEMS.find((x) => x.key === FILE_DOMAINES[item.domain]?.ecran);
-  return n && (!n.need || can(n.need)) ? n : null;
+  return n && (!n.need || can(n.need) || (!!n.ouNeed && can(n.ouNeed))) ? n : null;
 }
 function openDomain(item) {
   router.push({ path: cible(item).path, query: adresseDe(item) });

@@ -3,7 +3,7 @@
        l'enseignant, et elle n'écrit aucune note : l'écran le dit avant l'acte. -->
   <div>
     <StateBanner v-if="fait" variant="success" lead="Décision enregistrée.">
-      {{ fait }} <button v-if="accordee" type="button" class="font-semibold text-ln-blue-700 underline" @click="emit('moyennes')">Ajuster la moyenne du module</button>
+      {{ fait }} <button v-if="accordee && can('control:grades')" type="button" class="font-semibold text-ln-blue-700 underline" @click="emit('moyennes')">Ajuster la moyenne du module</button>
     </StateBanner>
     <StateBanner v-if="actError" variant="error" lead="Rien n’a été enregistré." :text="actError" />
 
@@ -26,7 +26,7 @@
           <h2 class="text-h3 text-ln-gray-900">{{ r.student_name }}</h2>
           <p class="mt-1 text-caption text-ln-gray-600"><span class="font-mono text-[11.5px]">{{ r.student }}</span>{{ r.academic_status && r.academic_status !== 'ACT' ? ' · ' + r.academic_status_label : '' }}</p>
         </header>
-        <StateBanner v-if="r.jury_already_passed" class="mx-5 mt-4" variant="warning" :lead="r.is_urgent ? 'Urgente : le jury a clos ce semestre.' : 'Le jury a clos ce semestre.'"
+        <StateBanner v-if="r.jury_already_passed" class="mx-5 mt-4" variant="warning" :lead="r.is_urgent ? 'Urgente.' : 'Semestre clos.'"
                      :text="r.locked_reason || ''" />
         <dl class="px-5 py-3">
           <div v-for="l in details" :key="l.k" class="flex items-baseline gap-3 border-b border-ln-gray-100 py-2 last:border-b-0">
@@ -42,7 +42,7 @@
             <button type="button" class="ln-btn-primary" :disabled="busy" @click="ouvrir('Acceptée')">Accepter…</button>
           </div>
           <div v-else role="group" :aria-label="decision === 'Acceptée' ? 'Accepter la demande' : 'Refuser la demande'">
-            <p v-if="decision === 'Acceptée'" class="mb-3 text-body-sm text-ln-gray-700">{{ effetAcceptation(r) }}</p>
+            <p v-if="decision === 'Acceptée'" class="mb-3 text-body-sm text-ln-gray-700">{{ effetAcceptation(r, can('control:grades')) }}</p>
             <label for="demande-motif" class="text-body-sm font-semibold text-ln-gray-900">{{ decision === 'Acceptée' ? 'Motif (facultatif)' : 'Motif du refus' }}
               <span v-if="decision === 'Rejetée'" class="font-bold text-ln-error">obligatoire</span></label>
             <textarea id="demande-motif" v-model="motif" rows="3" :disabled="busy"
@@ -80,7 +80,7 @@ const props = defineProps({
   demandee: { type: String, default: '' },
 });
 const { can } = useSession();
-const peut = computed(() => can('control:grades'));
+const peut = computed(() => can('decide:grade_changes')); // Q-39-16 : le Program Manager aussi, dans ses filières
 const liste = useResource(listModificationRequests);
 const decidees = ref(false);
 const choisie = ref(props.demandee || null);
