@@ -89,3 +89,18 @@ test('le planning va droit à la semaine d’une date ; une date effacée ou en 
   for (const jour of ['2031-05-22', '', '0002-05-22', '2031-05-23']) { e.l.allerAuJour(jour); await calme(); }
   assert.deepEqual(lus, ['2031-01-06', '2031-05-19']);
 });
+
+test('publier la semaine relit les épreuves : le panneau ne dit plus « Brouillon »', async () => {
+  let etat = 'Brouillon';
+  const e = await jouerEcran('views/PlanningView.vue', {
+    'planning.js': { ...vrai, listExamSchedules: async () => [{ name: 'EX-1', course: 'Algo', exam_type: 'EXM', custom_planning_status: etat }],
+      listSchedules: async () => [SEANCE('S-1', { custom_planning_status: etat, schedule_date: '2031-01-07', day: 'tue' })],
+      publishSchedules: async () => { etat = 'Publié'; return { lines: [] }; } },
+    'useSession.js': { useSession: () => ({ can: () => true }) },
+    'useAcademicContext.js': { useAcademicContext: () => ({ params: Vue.ref({ academic_year: 'A', term: 'T' }), term: Vue.ref({ id: 'T', start: '2031-01-06', end: '2031-06-27' }) }) },
+    'useProgramScope.js': { useProgramScope: () => ({ program: Vue.ref('LIS'), options: Vue.ref([{ name: 'LIS' }]), loaded: Vue.ref(true), label: Vue.ref('LIS'), load: async () => {} }) },
+  });
+  await calme(); assert.equal(e.lire('exams')[0].custom_planning_status, 'Brouillon');
+  await e.l.runPublish(); await calme();
+  assert.equal(e.lire('exams')[0].custom_planning_status, 'Publié');
+});
