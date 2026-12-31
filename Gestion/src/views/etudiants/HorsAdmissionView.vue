@@ -93,7 +93,7 @@ async function creer(valeurs) {
     await jouer(async () => {
       const lu = await createStudentOutsideAdmission(valeurs);
       saisie.value = tape;
-      if (lu.status === 'a_verifier') { proches.value = lu.proches; return; }
+      if (lu.outcome === 'a_verifier') { proches.value = lu.proches; return; }
       fermer();
       message.value = ditCree(lu);
     }, load);
