@@ -70,6 +70,8 @@ export const NAV = [
       { key: 'council-preconisations', label: 'Préconisations', path: '/conseil/preconisations', icon: IconLife, view: 'CouncilRecommendationsView', need: 'read:council', grappe: 8, hidden: true },
       { key: 'council-absences', label: 'Seuils d’absence', path: '/conseil/absences', icon: IconLife, view: 'CouncilAbsenceView', need: 'read:council', grappe: 8, hidden: true, hint: 'Seuils d’absence franchis, signaux et avertissements.' },
       { key: 'documents', label: 'Documents', path: '/documents', icon: IconDoc, view: 'DocumentsView', need: 'emit:documents', grappe: 9, hint: 'Demandes de documents officiels : émission, refus motivé.' },
+      // S1 — MANDAT-40, lot 35 : la scolarité rédige, le Director approuve, la qualité relit.
+      { key: 'obligatoires', label: 'Documents obligatoires', path: '/documents/obligatoires', icon: IconDoc, view: 'ObligatoiresView', need: 'read:mandatory_documents', grappe: 9, hint: 'Règlement et chartes que chacun valide avant d’entrer au portail.' },
       // S1 — MANDAT-40, lot 26 : l'instruction de la scolarité (EM). Le serveur nomme les actes du lecteur, stage par stage.
       { key: 'stages', label: 'Stages', path: '/stages', icon: IconDoc, view: 'StagesView', need: 'instruct:dossiers', grappe: 9, hint: 'Stages : entreprise, soutenance, évaluation, note.' },
       // S1 — MANDAT-40, lot 32 : la comptabilité et le Director, seuls.
