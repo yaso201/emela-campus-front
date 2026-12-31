@@ -581,7 +581,7 @@ async function runPublish() {
     .filter((s) => s.custom_planning_status === 'Brouillon')
     .map((s) => s.name);
   try {
-    await jouer(async () => { report.value = await publishSchedules({ schedules: names }); }, relirePublication);
+    await jouer(async () => { report.value = await publishSchedules({ schedules: names }); }, reload);
   } catch (e) { actError.value = e.message || 'Publication refusée.'; }
 }
 
@@ -596,7 +596,7 @@ async function runPublishDerogation() {
       report.value = await publishSchedules({ schedules: names, override_reason: motif });
       derogationOpen.value = false;
       overrideReason.value = '';
-    }, relirePublication);
+    }, reload);
   } catch (e) { actError.value = e.message || 'Dérogation refusée.'; }
 }
 
@@ -638,6 +638,7 @@ function loadExams() {
 }
 /** S1 — MANDAT-40, lot 68 : l'état d'une épreuve est celui de sa séance ; publiée, elle se disait encore « Brouillon ». */
 function relirePublication() { return Promise.all([reload(), loadExams()]); }
+watch(report, (r) => { if (r) loadExams(); });   // le rapport d'une publication de semaine, avec ou sans dérogation
 
 onMounted(async () => {
   await loadProgram();
