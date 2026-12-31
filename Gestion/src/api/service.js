@@ -73,6 +73,7 @@ function adaptPlan(plan) {
     mod.lines.push({
       id: l.name,                                 // FORMES : name serveur → id écran
       teacher: l.instructor,                      // FORMES : instructor serveur → teacher écran
+      teacher_name: l.instructor_name || l.instructor,   // lot 64 : le nom se lit, l'identifiant se transmet
       group: l.student_group,                     // FORMES : student_group (null = promotion) → group
       hours: l.hours,
       activity: act(l.activity_type),
@@ -106,8 +107,10 @@ function adaptPlan(plan) {
     // F3-PROV : les heures posées SANS titulaire — nommées, à part.
     unassigned_draft_hours: plan.unassigned_draft_hours || 0,
     // FORMES : teachers[{instructor, engaged}] serveur → [{id, name, engaged}] écran
-    // (le sujet EST l'identifiant — aucun libellé serveur distinct).
-    teachers: (plan.teachers || []).map((t) => ({ id: t.instructor, name: t.instructor, engaged: t.engaged })),
+    teachers: (plan.teachers || []).map((t) => ({ id: t.instructor, name: t.instructor_name || t.instructor, engaged: t.engaged })),
+    // Lot 64 (E-43) : ce que le formulaire d'une ligne peut choisir — tout enseignant actif, tout groupe de la filière.
+    teacher_choices: (plan.instructor_choices || []).map((t) => ({ id: t.instructor, name: t.instructor_name || t.instructor })),
+    group_choices: (plan.group_choices || []).map((g) => g.name),
     // Présentation : tout-Brouillon = « rien n'est encore proposé ».
     state: statuses.size && [...statuses].every((s) => s === 'Brouillon') ? 'brouillon' : undefined,
   };
@@ -190,7 +193,7 @@ export const getServiceProposal = async (p) => {
       id: l.name,                                  // FORMES : name serveur → id écran
       module_id: l.course, module_code: l.course,  // FORMES : course serveur → module_* écran (pas de libellé serveur)
       activity: act(l.activity_type),
-      teacher: l.instructor,                       // FORMES : instructor → teacher
+      teacher: l.instructor_name || l.instructor,  // FORMES : le nom de l'enseignant (lot 64)
       hours: l.hours,
       engaged: engagedBy[l.instructor],            // FORMES : engaged_hours du bilan serveur, joint par ligne
       over_norm: over,
@@ -262,7 +265,7 @@ export const getTeacherLoad = async (p) => {
 
   return {
     teacher_id: instructor,
-    teacher_name: instructor,                      // FORMES : pas de libellé serveur — le sujet EST l'identifiant
+    teacher_name: s.instructor_name || instructor, // lot 64 : le nom, l'identifiant en repli
     year_label: s.academic_year,                   // FORMES : academic_year serveur → year_label écran
     norm_hours: s.norm_hours,
     validated_hours: s.validated_hours,
@@ -339,7 +342,7 @@ function adaptSignals(d) {
   }));
   const overNorm = (d.over_norm || []).map((o) => ({
     id: 'norm-' + o.instructor,
-    subject: o.instructor,
+    subject: o.instructor_name || o.instructor,
     teacher_id: o.instructor,                      // FORMES : instructor serveur → teacher_id (le sujet voyage avec le lien)
     detail: o.engaged_hours + ' h engagées · norme ' + o.norm_hours + ' h'
       + (o.proposed_hours ? ' · ' + o.proposed_hours + ' h encore en proposition' : ''),
@@ -349,7 +352,7 @@ function adaptSignals(d) {
   const mismatch = (d.planning_mismatch || []).map((m, i) => ({
     id: 'pm-' + i,
     subject: m.course,
-    detail: m.instructor + ' — ' + m.state,        // FORMES : state serveur = la phrase du signal
+    detail: (m.instructor_name || m.instructor) + ' — ' + m.state,        // FORMES : state serveur = la phrase du signal
     status: 'propose', status_label: 'Choisi au planning',
     ...SIGNAL_NAV.planning_mismatch,
   }));
@@ -385,7 +388,7 @@ export const getServiceProgress = async (p) => {
   const garder = (l) => !(p && p.program) || !l.program || l.program === p.program;
   const lines = recs.flatMap((r) => (r.lines || []).filter(garder).map((l) => ({
     id: l.name,                                    // FORMES : name serveur → id écran
-    teacher: r.instructor,                         // FORMES : le rapprochement est PAR enseignant — le sujet vient du rapport
+    teacher: r.instructor_name || r.instructor,    // FORMES : le rapprochement est PAR enseignant — le sujet vient du rapport
     activity: act(l.activity_type),
     group: l.student_group,
     module_code: l.course,                         // FORMES : course serveur → module_code (pas de libellé serveur)

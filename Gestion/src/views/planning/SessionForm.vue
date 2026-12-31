@@ -43,6 +43,7 @@
             </div>
           </div>
           <p class="-mt-2 text-caption text-ln-gray-500">Durée en multiples de trente minutes, alignée sur la demi-heure — validation serveur.</p>
+          <p v-if="horsSemestre" class="text-body-sm text-ln-gray-900" role="status">Cette date est hors du semestre choisi, « {{ term.label || term.id }} ». Vérifiez-la avant d’enregistrer.</p>
 
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
@@ -111,12 +112,15 @@ import { StateBanner } from '../../components/index.js';
 import { listScheduleOptions } from '../../api/planning.js';
 import { listGroups } from '../../api/groups.js';
 import SessionChecks from './SessionChecks.vue';
+import { heure } from '../notes/epreuve.js';
+import { horsDuSemestre } from './semaine.js';
 
 const props = defineProps({
   mode: { type: String, default: 'create' },       // create | edit | instructor
   program: { type: String, default: '' },
   programLabel: { type: String, default: '' },
   context: { type: Object, default: () => ({}) },  // { academic_year, term } — le contexte, jamais deviné
+  term: { type: Object, default: null },           // { id, label, start, end } — le semestre du contexte
   initial: { type: Object, default: null },
   slot: { type: Object, default: null },           // { schedule_date, from_time, to_time }
   error: { type: String, default: '' },
@@ -136,8 +140,9 @@ const field = 'mt-2 h-11 w-full rounded-sm-ln border border-ln-gray-300 bg-white
 const form = reactive({
   student_group: props.initial?.student_group || '',
   schedule_date: props.initial?.schedule_date || props.slot?.schedule_date || '',
-  from_time: props.initial?.from_time || props.slot?.from_time || '',
-  to_time: props.initial?.to_time || props.slot?.to_time || '',
+  // S1 — MANDAT-40, lot 67 : le serveur rend « 8:00:00 » ; un champ d'heure le refuse et s'affichait vide.
+  from_time: heure(props.initial?.from_time || props.slot?.from_time),
+  to_time: heure(props.initial?.to_time || props.slot?.to_time),
   course: props.initial?.course || '',
   custom_session_type: props.initial?.custom_session_type || '',
   room: props.initial?.room || '',
@@ -153,6 +158,7 @@ const suggested = computed(() => {
 // Les libellés des identifiants que rendent les contrôles et la répartition.
 const noms = computed(() => Object.fromEntries([...(options.value?.instructors || []).map((i) => [i.instructor, i.instructor_name]),
   ...(options.value?.rooms || []).map((r) => [r.name, r.room_name])]));
+const horsSemestre = computed(() => horsDuSemestre(form.schedule_date, props.term));
 const complete = computed(() => {
   if (props.mode === 'instructor') return !!form.instructor && form.instructor !== props.initial?.instructor;
   return !!(form.student_group && form.schedule_date && form.from_time && form.to_time && form.course

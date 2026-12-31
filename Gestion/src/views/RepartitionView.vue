@@ -71,7 +71,7 @@
              (large, défilante), sa phrase était coupée par le cadre. -->
         <div v-if="deleteLine" class="mb-3 rounded-md-ln border border-ln-gray-300 bg-ln-warning-bg p-4" role="alertdialog">
           <p class="text-body-sm font-semibold text-[var(--ln-warning-ink)]">
-            Supprimer la ligne {{ String(deleteLine.activity || '').toUpperCase() }} · {{ deleteLine.code }} — {{ deleteLine.teacher || 'à attribuer' }}
+            Supprimer la ligne {{ String(deleteLine.activity || '').toUpperCase() }} · {{ deleteLine.code }} — {{ deleteLine.teacher_name || 'à attribuer' }}
             · {{ deleteLine.group || 'Promotion' }} · {{ deleteLine.hours }} h ?
           </p>
           <p class="mt-1 text-caption leading-relaxed text-[var(--ln-warning-ink)]">
@@ -129,7 +129,7 @@
                     <span class="ml-1">{{ mod.label }}</span>
                   </td>
                   <td :class="bodyTd" class="!text-left">
-                    <span v-if="line.teacher">{{ line.teacher }}</span>
+                    <span v-if="line.teacher">{{ line.teacher_name }}</span>
                     <!-- F3-PROV : la ligne sans enseignant EST un brouillon réel
                          (enregistrée — l'enseignant est exigé à la PROPOSITION,
                          plus à la création). L'état inventé du front a disparu. -->
@@ -404,11 +404,14 @@ function oublierLecture() { lectureSeq += 1; lectureLigne.value = null; }
 const formOptions = computed(() => {
   const courseSet = new Set();
   for (const ue of groups.value) for (const m of (ue.modules || [])) courseSet.add(m.code);
-  const groupSet = new Set();
+  // Lot 64 (E-43) : tout enseignant actif et tout groupe de la filière — avant, seuls ceux qu'une ligne portait déjà : la
+  // répartition d'une filière neuve ne pouvait pas commencer. Ceux des lignes restent offerts (un enseignant parti, un groupe clos).
+  const groupSet = new Set(plan.value.group_choices || []);
   for (const l of allLines.value) if (l.group) groupSet.add(l.group);
+  const parId = new Map([...(plan.value.teacher_choices || []), ...teachers.value].map((t) => [t.id, t.name]));
   return {
     courses: [...courseSet],
-    teachers: teachers.value.map((t) => ({ id: t.id, name: t.name })),
+    teachers: [...parId].map(([id, name]) => ({ id, name })),
     groups: [...groupSet],
   };
 });

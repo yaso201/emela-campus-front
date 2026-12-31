@@ -457,7 +457,8 @@ async function onAct({ act, outcome, reason, values }) {
 
 // MANDAT-14 (G-M6, C8) : ouverts ou clos ; l'ouverture par numéro lit le dossier par son nom (clos compris).
 const closedMode = ref(new URLSearchParams(location.search).get('clos') === '1');
-const numero = ref(new URLSearchParams(location.search).get('numero') || '');
+// Lot 63 : « À traiter » ouvre le dossier par son nom — le routeur porte la requête dans le fragment.
+const numero = ref(new URLSearchParams(location.search).get('numero') || new URLSearchParams(location.hash.split('?')[1] || '').get('numero') || '');
 const numeroError = ref('');
 function setClosed(v) { closedMode.value = v; kind.value = 'all'; selectedId.value = null; reload(); }
 async function openByNumber() {

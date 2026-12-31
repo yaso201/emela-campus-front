@@ -132,19 +132,20 @@ export const academicContext = {
   note: 'Nous sommes le 10 septembre — la répartition validée alimente le planning.',
 };
 
+// Lot 63 : LA FORME DU SERVEUR (`work_queue._item`), reconstruite par l'adaptateur (`queues.js`).
+const acteAttendu = (domain, doctype, name, act, role, plus = {}) => ({ domain, doctype, name, act, waiting_for_roles: [role], student: null,
+  student_name: null, status: null, instructed_by: null, deadline: null, created: '2026-09-04 09:00:00', ...plus });
 const QUEUE = [
-  { id: 'GRD-118', domain: 'grades', title: 'MAT-118 · contrôle continu', subtitle: 'Pr. Ahouandjinou · 42 notes · 3 signalements',
-    status: 'incomplete', statusLabel: '3 signalements', due: 'depuis 2 jours', overdue: true, to: 'grades' },
-  { id: 'GRD-204', domain: 'grades', title: 'INF-204 · projet', subtitle: 'Pr. Hounkpatin · 38 notes',
-    status: 'propose', statusLabel: 'À contrôler', due: 'depuis 1 jour', to: 'grades' },
-  { id: 'DRQ-2026-00091', domain: 'documents', title: 'Marie Kponou · relevé officiel 2025-2026 (S2)', subtitle: 'Demandée le 4 septembre · le semestre est publié',
-    status: 'propose', statusLabel: 'À traiter', due: 'depuis 6 jours', to: 'documents' },
-  { id: 'DRQ-2026-00092', domain: 'documents', title: 'Ange Sossou · relevé annuel 2025-2026', subtitle: 'Les deux semestres sont publiés',
-    status: 'propose', statusLabel: 'À traiter', due: 'depuis 3 jours', to: 'documents' },
-  { id: 'PLN-W38', domain: 'planning', title: 'Semaine du 14 septembre · 3 brouillons', subtitle: 'L2 Génie logiciel — groupe A',
-    status: 'brouillon', statusLabel: 'À publier', due: 'avant le 12 septembre', overdue: true, to: 'planning' },
-  { id: 'CNS-0012', domain: 'council', title: 'Seuils d’absence · 4 au second seuil', subtitle: 'Convocation à envisager — rien ne se déclenche seul',
-    status: 'incomplete', statusLabel: 'À examiner', to: 'council' },
+  acteAttendu('abandon', 'Abandonment Finding', 'ABF-2026-003', 'prononcer le constat ou classer sans suite', 'Directeur des Études',
+    { student: 'E2024-0312', student_name: 'Rachad Alao', status: 'Mise en demeure', deadline: { due_on: '2026-09-08', state: 'échue' } }),
+  acteAttendu('coa', 'Academic Leave Request', 'CNG-2026-007', 'instruire la demande de congé', 'Education Manager',
+    { student: 'E2024-0118', student_name: 'Marie Kponou', status: 'Soumise' }),
+  acteAttendu('releves', 'Document Request', 'DRQ-2026-00091', 'émettre ou refuser le relevé demandé', 'Education Manager',
+    { student: 'E2024-0118', student_name: 'Marie Kponou', status: 'Demandée' }),
+  acteAttendu('releves', 'Document Request', 'DRQ-2026-00092', 'émettre ou refuser le relevé demandé', 'Education Manager',
+    { student: 'E2024-0207', student_name: 'Ange Sossou', status: 'Demandée' }),
+  acteAttendu('notes', 'Grade Submission', 'GRD-204', 'contrôler la soumission de notes', 'Education Manager', { course: 'INF-204', status: 'Soumise' }),
+  acteAttendu('maquettes', 'Course UE', 'UE-INF-12', "valider l'unité d'enseignement proposé(e) (DC-1)", 'Directeur des Études', { program: 'L2-GL', status: 'Proposé' }),
 ];
 
 export function workQueue(params = {}) {
@@ -153,11 +154,7 @@ export function workQueue(params = {}) {
   return { total: items.length, count: items.length, items };
 }
 
-export const workQueueCounts = {
-  total: 6,
-  by_domain: { grades: 2, documents: 2, planning: 1, council: 1, dossiers: 0, structure: 0 },
-  overdue: 2,
-};
+export const workQueueCounts = { total: 6, overdue: 1, counts: { abandon: 1, coa: 1, releves: 2, notes: 1, maquettes: 1 } };
 
 const DAYS = [
   { key: 'mon', label: 'Lundi', dayNumber: 14 },
@@ -637,7 +634,10 @@ export function servicePlan(params = {}) {
   // F3-PROV : la forme serveur — les heures posées SANS enseignant, à part.
   const unassigned_draft_hours = SERVICE_LINES
     .filter((l) => !l.t).reduce((n, l) => n + l.hours, 0);
-  return { ...base, lines, missing, teachers, over_norm_notes, unassigned_draft_hours };
+  // Lot 64 : ce que le formulaire peut choisir — tout enseignant actif, tout groupe de la filière.
+  const instructor_choices = Object.values(TEACHERS).map((t) => ({ instructor: t.name, instructor_name: t.name }));
+  const group_choices = [...new Set(SERVICE_LINES.map((l) => l.group).filter(Boolean))].map((name) => ({ name, student_group_name: name }));
+  return { ...base, lines, missing, teachers, over_norm_notes, unassigned_draft_hours, instructor_choices, group_choices };
 }
 
 /**

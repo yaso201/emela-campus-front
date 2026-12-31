@@ -213,7 +213,7 @@
   "limit",
   "only_mine"
  ],
- "portal_app.api.academic.chassis.get_work_queue_counts": [],
+ "portal_app.api.academic.chassis.get_work_queue_counts": ["only_mine"],
  "portal_app.api.academic.chassis.list_stalled_dossiers": [],
  "portal_app.api.academic.deliberation_mgmt.add_decision": [
   "deliberation",

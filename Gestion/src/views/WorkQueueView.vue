@@ -17,11 +17,11 @@
     </header>
 
     <div class="grid items-start gap-5 lg:grid-cols-[368px_1fr]">
-      <WorkQueue title="À traiter" :items="items" :selected-id="selectedId" :total="items.length"
+      <WorkQueue title="À traiter" :items="affiches" :selected-id="selectedId" :total="affiches.length"
                  :state="state === 'denied' ? 'loading' : state"
                  :expected-count="expected"
                  :state-title="state === 'error' ? 'Lecture impossible' : 'Rien ne vous attend'"
-                 :state-message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucun objet de vos domaines n’attend de geste. Ce n’est pas un écran vide : c’est une file vide.'"
+                 :state-message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucun acte ne vous attend. Ce n’est pas un écran vide : c’est une file vide.'"
                  @select="select" @retry="reload" />
 
       <section v-if="selected" class="overflow-hidden rounded-md-ln border border-ln-gray-200">
@@ -34,14 +34,14 @@
         </header>
         <div class="px-5 py-4">
           <p class="text-body-sm leading-relaxed text-ln-gray-700">
-            Cet objet appartient au domaine <b>{{ domainLabel(selected.domain) }}</b>. L'écran qui le
-            traite est livré avec sa grappe ; « À traiter » n'agit sur rien — il oriente.
+            <b>{{ domainLabel(selected.domain) }}</b> — « À traiter » n’agit sur rien : l’acte se joue dans son écran.
           </p>
           <p v-if="selected.due" class="mt-2 text-caption" :class="selected.overdue ? 'font-semibold text-ln-error' : 'text-ln-gray-500'">
-            En attente {{ selected.due }}.
+            En attente, {{ selected.due }}.
           </p>
           <div class="mt-4 flex gap-2">
-            <button type="button" class="ln-btn-primary" @click="openDomain(selected)">Ouvrir dans {{ domainLabel(selected.domain) }}</button>
+            <button v-if="cible(selected)" type="button" class="ln-btn-primary" @click="openDomain(selected)">Ouvrir dans « {{ cible(selected).label }} »</button>
+            <p v-else class="text-caption text-ln-gray-500">L’écran qui traite cet acte n’est pas ouvert à votre rôle.</p>
           </div>
         </div>
       </section>
@@ -68,10 +68,12 @@ import { useRouter } from 'vue-router';
 import { WorkQueue, StatusPill } from '../components/index.js';
 import { useResource } from '../composables/useResource.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
-import { listWorkQueue } from '../api/queues.js';
+import { FILE_DOMAINES, listWorkQueue } from '../api/queues.js';
+import { useSession } from '../composables/useSession.js';
 import { NAV_ITEMS } from '../nav.js';
 
 const router = useRouter();
+const { can } = useSession();
 const { params } = useAcademicContext();
 const { state, data, expected, load } = useResource(listWorkQueue);
 
@@ -79,29 +81,34 @@ const domain = ref('all');
 const selectedId = ref(null);
 
 const items = computed(() => data.value?.items || []);
+// La file est lue entière ; le filtre trie à l'écran : les autres domaines gardent leur compte.
+const affiches = computed(() => items.value.filter((i) => domain.value === 'all' || i.domain === domain.value));
 const selected = computed(() => items.value.find((i) => i.id === selectedId.value) || null);
 const subtitle = computed(() =>
   state.value === 'ready'
     ? items.value.length + ' objet' + (items.value.length > 1 ? 's' : '') + ' · toutes vos files réunies'
     : { empty: 'Aucun objet · toutes vos files réunies', error: 'Lecture impossible' }[state.value] || 'Chargement de vos files');
 
-const DOMAINS = { grades: 'Notes', documents: 'Documents', planning: 'Planning', council: 'Conseil pédagogique', dossiers: 'Dossiers', structure: 'Structure' };
-function domainLabel(key) { return DOMAINS[key] || key; }
+function domainLabel(key) { return FILE_DOMAINES[key]?.label || key; }
 
 const filters = computed(() => {
   const counts = items.value.reduce((acc, i) => ({ ...acc, [i.domain]: (acc[i.domain] || 0) + 1 }), {});
   return [{ key: 'all', label: 'Tous', count: items.value.length },
-    ...Object.keys(DOMAINS).filter((k) => counts[k]).map((k) => ({ key: k, label: DOMAINS[k], count: counts[k] }))];
+    ...Object.keys(FILE_DOMAINES).filter((k) => counts[k]).map((k) => ({ key: k, label: domainLabel(k), count: counts[k] }))];
 });
 
-function setDomain(key) { domain.value = key; reload(); }
+function setDomain(key) { domain.value = key; selectedId.value = null; }
 function select(id) { selectedId.value = id; }
-function reload() { load({ ...params.value, domain: domain.value === 'all' ? null : domain.value }); }
+function reload() { load({}); }
 
-/** Aucune route en dur : on relit la navigation déclarée. */
+/** Aucune route en dur : on relit la navigation déclarée — et le droit de l'ouvrir. */
+function cible(item) {
+  const n = NAV_ITEMS.find((x) => x.key === FILE_DOMAINES[item.domain]?.ecran);
+  return n && (!n.need || can(n.need)) ? n : null;
+}
 function openDomain(item) {
-  const target = NAV_ITEMS.find((n) => n.key === item.domain);
-  if (target) router.push(target.path);
+  const { query } = FILE_DOMAINES[item.domain];
+  router.push({ path: cible(item).path, query: query ? { [query]: item.name } : {} });
 }
 
 onMounted(reload);

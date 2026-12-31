@@ -25,6 +25,16 @@ export function lundiParDefaut(term, jour = aujourdhui()) {
   return lundiDe(jour);
 }
 
+/** Hors du semestre du contexte ? Sans dates de semestre, on ne sait pas : non. */
+export const horsDuSemestre = (date, term) => !!date && ((!!term?.start && date < term.start) || (!!term?.end && date > term.end));
+
+/** La date proposée pour une séance neuve : le mardi de la semaine montrée, ramené dans le semestre s'il en sort. */
+export function dateProposee(lundi, term) {
+  const mardi = decaler(lundi, 1);
+  if (!horsDuSemestre(mardi, term)) return mardi;
+  return term.start && mardi < term.start ? term.start : term.end;
+}
+
 /** Les colonnes : du lundi au vendredi ; samedi et dimanche seulement s'ils portent une séance. */
 export function joursDe(lundi, seances = [], jour = aujourdhui()) {
   const occupes = new Set(seances.map((s) => s.day));
