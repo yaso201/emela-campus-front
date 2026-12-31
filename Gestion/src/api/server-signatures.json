@@ -738,14 +738,18 @@
   "exclude"
  ],
  "portal_app.api.academic.planning_mgmt.create_schedule": [
-  "values"
+  "values",
+  "confirm_extra_group"
  ],
  "portal_app.api.academic.planning_mgmt.get_instructor_day_load": [
   "instructor",
   "day"
  ],
  "portal_app.api.academic.planning_mgmt.get_module_planning_summary": [
-  "course"
+  "course",
+  "student_group",
+  "academic_year",
+  "exclude"
  ],
  "portal_app.api.academic.planning_mgmt.get_schedule": [
   "name"
@@ -788,7 +792,8 @@
  ],
  "portal_app.api.academic.planning_mgmt.update_schedule": [
   "name",
-  "values"
+  "values",
+  "confirm_extra_group"
  ],
  "portal_app.api.academic.reenrollment.activate_reoriented_student": [
   "reorientation"

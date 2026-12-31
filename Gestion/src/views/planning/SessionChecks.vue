@@ -15,6 +15,10 @@
  * Les trois lectures d'une séance en cours de saisie : le conflit NOMMÉ (`check_schedule_conflicts`), la journée de
  * l'enseignant (`get_instructor_day_load`), les heures du module (`get_module_planning_summary`). La séance qu'on modifie
  * ne compte pas contre elle-même.
+ *
+ * S2 — MANDAT-41, lot 2 (DEC-389) : les heures se comptent par GROUPE. Ce composant dit au formulaire ce que le serveur
+ * refuserait (`bloque`, une phrase) et le groupe au-delà du plan (`supplement`, une phrase), qui se confirme. Une séance
+ * modifiée sans rien ajouter à son groupe ne bloque jamais : le serveur ne la recontrôle pas non plus.
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { StateBanner } from '../../components/index.js';
@@ -26,6 +30,7 @@ const props = defineProps({
   noms: { type: Object, default: () => ({}) },     // identifiant → nom (enseignants, salles)
   delai: { type: Number, default: 350 },
 });
+const emit = defineEmits(['verdict']);
 
 const hm = (t) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? Number(m[1]) + ' h' + (m[2] === '00' ? '' : ' ' + m[2]) : '—'; };
 const minutes = (t) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
@@ -49,6 +54,32 @@ const conflits = computed(() => {
       + '. Le serveur refusera le chevauchement.' }));
 });
 
+// La part du groupe, pour ce type de séance : rendue par le serveur, qui compte comme à l'enregistrement.
+const ligne = computed(() => (lus.value.module?.by_type || []).find((x) => x.session_type === props.seance.custom_session_type) || null);
+const part = computed(() => ligne.value?.group || null);
+const nomDuGroupe = computed(() => part.value?.student_group_name || props.seance.student_group);
+const enumerer = (mots) => (mots.length > 1 ? mots.slice(0, -1).join(', ') + ' ou ' : '') + mots[mots.length - 1];
+const verdict = computed(() => {
+  const s = props.seance;
+  const g = part.value;
+  const rien = { bloque: '', supplement: '' };
+  if (!g) return rien;
+  const memes = ['student_group', 'course', 'custom_session_type'].every((k) => s.avant?.[k] === s[k]);
+  if (memes && duree(s) <= duree(s.avant)) return rien;
+  if (g.type_accepted === false) {
+    return { ...rien, bloque: '« ' + nomDuGroupe.value + ' » est un groupe de type ' + g.group_type + ' : une séance de ' + s.custom_session_type + ' se pose sur un groupe de type ' + enumerer(g.accepted_types) + '.' };
+  }
+  if (!g.allocated_hours) return { ...rien, bloque: 'Le module ne prévoit aucune heure de ' + s.custom_session_type + '.' };
+  if (duree(s) > g.remaining_hours + 0.001) return { ...rien, bloque: 'Cette séance demande ' + h(duree(s)) + ' : c’est plus que ce qui reste au groupe.' };
+  if (g.extra && !memes) {
+    const n = ligne.value.expected_groups;
+    return { ...rien, supplement: 'Le plan prévoit ' + n + ' groupe' + (n > 1 ? 's' : '') + ' de ' + s.custom_session_type + ', déjà servi' + (n > 1 ? 's' : '') + '. « ' + nomDuGroupe.value + ' » serait un groupe supplémentaire.' };
+  }
+  return rien;
+});
+// Sur ses mots, pas sur l'objet : le formulaire rend un objet `seance` neuf à chaque rendu, et l'un relançait l'autre sans fin.
+watch(() => verdict.value.bloque + '|' + verdict.value.supplement, () => emit('verdict', verdict.value), { immediate: true });
+
 const faits = computed(() => {
   const s = props.seance;
   const out = [];
@@ -60,16 +91,12 @@ const faits = computed(() => {
     out.push({ cle: 'journee', text: nom(j.instructor) + ' le ' + jour(j.day) + ' : ' + (nombre ? h(autres) + ' en ' + nombre + ' séance' + (nombre > 1 ? 's' : '') : 'aucune autre séance')
       + (duree(s) ? ' ; ' + h(autres + duree(s)) + ' avec celle-ci.' : '.') });
   }
-  const m = lus.value.module;
-  const t = m && (m.by_type || []).find((x) => x.session_type === s.custom_session_type);
-  if (t) {
-    // Une séance déjà posée compte dans « planifiées » : on la retire si elle est de ce module et de ce type.
-    const deja = props.exclude && s.avant && s.avant.course === s.course && s.avant.custom_session_type === s.custom_session_type ? duree(s.avant) : 0;
-    const planifiees = Math.max(0, t.planned_hours - deja);
-    const reste = t.allocated_hours - planifiees;
-    out.push({ cle: 'module', alerte: duree(s) > reste + 0.001,
-      text: s.custom_session_type + ' du module, tous groupes confondus : ' + h(planifiees) + ' planifiées sur ' + h(t.allocated_hours) + ' ; '
-        + (reste > 0 ? 'reste ' + h(reste) : 'il n’en reste pas') + '.' + (duree(s) > reste + 0.001 ? ' Le serveur refusera cette séance.' : '') });
+  const g = part.value;
+  if (g) {
+    out.push({ cle: 'module', alerte: !!verdict.value.bloque,
+      text: s.custom_session_type + ' de « ' + nomDuGroupe.value + ' » : placé ' + h(g.placed_hours) + ', prévu ' + h(g.allocated_hours) + ', reste ' + h(g.remaining_hours) + '.' });
+    if (verdict.value.bloque) out.push({ cle: 'refus', alerte: true, text: verdict.value.bloque });
+    if (g.type_accepted === null) out.push({ cle: 'type', alerte: true, text: 'Le groupe « ' + nomDuGroupe.value + ' » n’a pas de type : donnez-le-lui à l’écran Groupes, une séance de ' + s.custom_session_type + ' attend un groupe ' + enumerer(g.accepted_types) + '.' });
   }
   return out;
 });
@@ -101,6 +128,7 @@ suivre('conflits', () => [s().schedule_date, s().from_time, s().to_time, s().stu
     student_group: s().student_group || null, instructor: s().instructor || null, room: s().room || null }) : null));
 suivre('journee', () => [s().instructor, s().schedule_date], () => (s().instructor && s().schedule_date
   ? () => getInstructorDayLoad({ instructor: s().instructor, day: s().schedule_date }) : null));
-suivre('module', () => [s().course], () => (s().course ? () => getModulePlanningSummary({ course: s().course }) : null));
+suivre('module', () => [s().course, s().student_group], () => (s().course && s().student_group
+  ? () => getModulePlanningSummary({ course: s().course, student_group: s().student_group, exclude: props.exclude }) : null));
 onBeforeUnmount(() => { Object.values(minuteurs).forEach(clearTimeout); Object.keys(suites).forEach((k) => { suites[k] += 1; }); });
 </script>
