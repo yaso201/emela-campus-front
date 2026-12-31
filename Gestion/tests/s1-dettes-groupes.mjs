@@ -82,6 +82,8 @@ test('après un ajout ou un retrait, l’effectif de la liste suit les membres (
   assert.deepEqual(compte(), [2, 2]);
   await e.l.deactivateMember({ student: 'E1' }); await calme();
   assert.deepEqual(compte(), [1, 1]);
+  assert.deepEqual(e.lire('addable').map((s) => s.student), ['E1', 'E3'], 'un membre retiré redevient candidat sans recharger la page');
+  assert.match(e.lire('queueItems')[0].subtitle, /^1 membre ·/);
 });
 
 test('un membre désactivé se réintègre, par sa ligne ou parmi les candidats (lot 66)', async () => {

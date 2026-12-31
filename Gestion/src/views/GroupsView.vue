@@ -391,8 +391,8 @@ const queueItems = computed(() => groups.value.map((g) => ({
   id: g.name,
   title: g.student_group_name || g.name,
   subtitle: g.max_strength
-    ? g.active_count + ' membres sur ' + g.max_strength + ' · ' + nature(g)
-    : g.active_count + ' membres · ' + nature(g),
+    ? membresDe(g) + ' sur ' + g.max_strength + ' · ' + nature(g)
+    : membresDe(g) + ' · ' + nature(g),
   // ⚠️ Vocabulaire de StatusPill, pas celui de la file de travail : un statut
   // hors vocabulaire retombe en gris et affiche sa propre clé — trois lignes
   // affichaient littéralement « ok ».
@@ -401,6 +401,7 @@ const queueItems = computed(() => groups.value.map((g) => ({
 })));
 
 const BASIS = { Batch: 'par promotion', Course: 'par module', Activity: 'par activité' };
+const membresDe = (g) => g.active_count + ' membre' + (g.active_count > 1 ? 's' : '');
 /** « TD · Algèbre » quand le groupe tient à un module ; son découpage sinon. */
 const nature = (g) => [g.custom_group_type, (g.group_based_on === 'Course' || ['TD', 'TP'].includes(g.custom_group_type)) && g.course
   ? g.course : BASIS[g.group_based_on] || g.group_based_on].filter(Boolean).join(' · ');
@@ -488,7 +489,7 @@ function openTransfer(s) { transferFor.value = s; transferTo.value = ''; }
 function transfer() {
   const envoi = { from_group: selectedId.value, to_group: transferTo.value, student: transferFor.value.student };
   act(() => transferStudent(envoi),
-    () => { transferFor.value = null; return Promise.all([loadDetail(), loadGroups()]); });
+    () => { transferFor.value = null; return relireMembres(); });
 }
 function loadAssignable() { return selectedId.value ? assignableRes.load({ group: selectedId.value }) : undefined; }
 function openAssign() { assignOpen.value = !assignOpen.value; if (assignOpen.value) loadAssignable(); }
@@ -570,7 +571,7 @@ function populate() {
 const reintegrer = (s) => ajouter([s.student]);
 // S1, lot 66 : après un ajout ou un retrait, les effectifs de la liste se relisent aussi — l'écran disait « 0 membre » sous
 // deux membres, jusqu'au rechargement de la page.
-const relireMembres = () => Promise.all([loadDetail(), loadGroups()]);
+const relireMembres = () => Promise.all([loadDetail(), loadGroups(), loadEligible()]);
 async function ajouter(students) {
   actError.value = ''; pending.value = ''; sansEffet.value = '';
   const group = selectedId.value;
@@ -578,7 +579,7 @@ async function ajouter(students) {
     await jouer(async () => {
       report.value = await addStudentsToGroup({ group, students });
       picked.clear();
-    }, () => Promise.all([relireMembres(), loadEligible()]));
+    }, relireMembres);
   } catch (e) { actError.value = e.message || 'Peuplement refusé.'; }
 }
 
