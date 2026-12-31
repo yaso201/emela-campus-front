@@ -748,7 +748,8 @@
  "portal_app.api.academic.module_grade.list_adjusted_module_averages": [
   "course",
   "student",
-  "limit"
+  "limit",
+  "academic_year"
  ],
  "portal_app.api.academic.module_grade.list_mhc_enrollments": [
   "academic_term",
@@ -761,10 +762,6 @@
   "academic_term",
   "student_group",
   "limit"
- ],
- "portal_app.api.academic.module_grade.propose_module_average": [
-  "course",
-  "student_group"
  ],
  "portal_app.api.academic.module_grade.record_retake_grade": [
   "ue_result",
@@ -1404,6 +1401,22 @@
  "portal_app.api.academic.student_accounts.open_student_account": [
   "student"
  ],
+ "portal_app.api.academic.student_creation.create_student_outside_admission": [
+  "first_name",
+  "last_name",
+  "gender",
+  "date_of_birth",
+  "email",
+  "program",
+  "academic_level",
+  "academic_year",
+  "reason",
+  "academic_term",
+  "phone",
+  "person",
+  "distinct"
+ ],
+ "portal_app.api.academic.student_creation.list_students_outside_admission": [],
  "portal_app.api.academic.ue_debt.get_debt": [
   "name"
  ],
@@ -1465,6 +1478,17 @@
   "academic_year",
   "reason"
  ],
+ "portal_app.api.bff.portal_services.list_portal_services": [],
+ "portal_app.api.bff.portal_services.save_portal_service": [
+  "service_name",
+  "target_url",
+  "icon",
+  "audience",
+  "name",
+  "description",
+  "display_order",
+  "is_active"
+ ],
  "portal_app.api.documents.signatories.get_issuance_options": [
   "document_type"
  ],
@@ -1517,7 +1541,8 @@
  "portal_app.api.finance.financial_blocking.manual_unblock": [
   "student_id",
   "reason",
-  "actor"
+  "actor",
+  "until"
  ],
  "portal_app.api.helpdesk.annuaire_support.get_support_directory": [],
  "portal_app.api.helpdesk.annuaire_support.save_support_service": [
@@ -1587,6 +1612,12 @@
   "kind",
   "value"
  ],
+ "portal_app.api.identity.same_person.link_same_person": [
+  "email",
+  "reason",
+  "seen"
+ ],
+ "portal_app.api.identity.same_person.list_records_to_link": [],
  "portal_app.api.identity.session_context.get_session_context": [],
  "portal_app.api.integrations.supervision.get_supervision": [],
  "portal_app.api.integrations.supervision.get_supervision_flux": [
@@ -1601,5 +1632,8 @@
  ],
  "portal_app.api.messaging.notifications_admin.replay_notification": [
   "log_name"
+ ],
+ "portal_app.api.messaging.rappels.list_sent_reminders": [
+  "query"
  ]
 }

@@ -14,6 +14,7 @@
     </header>
 
     <StateBanner v-if="done" variant="success" lead="Acte enregistré." :text="done" />
+    <StateBanner v-if="introuvable" variant="warning" lead="Ce reliquat ne s’ouvre pas." :text="introuvable" />
     <!-- Audit de conception (lot 7) : l'erreur d'un acte se dit À CÔTÉ de son formulaire (role="alert") ; le bandeau
          du haut ne sert plus que lorsqu'aucun formulaire n'est ouvert. -->
     <StateBanner v-if="actError && !mode && !prescribing" variant="warning" lead="Acte refusé." :text="actError" />
@@ -299,8 +300,9 @@ import BlockState from '../components/internal/BlockState.vue';
 import { useResource } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
 import { useSession } from '../composables/useSession.js';
+import { useFiche } from '../composables/useFiche.js';
 import {
-  listDebtCandidates, listDebtDeliberations, listDebts, prescribeDebt, withdrawDebt, recordDebtResult,
+  getDebt, listDebtCandidates, listDebtDeliberations, listDebts, prescribeDebt, withdrawDebt, recordDebtResult,
   validateDebtResult, returnDebtResult, pronounceDebtConsequence, uploadEvidence,
 } from '../api/reliquats.js';
 
@@ -308,7 +310,8 @@ const { can } = useSession();
 const res = useResource(listDebts, { isEmpty: (d) => !d?.items?.length });
 const state = res.state;
 const data = computed(() => res.data.value || {});
-const selectedId = ref(null);
+// S2 — MANDAT-41, lot 8 : « À traiter » mène au reliquat ; il se relit seul à l'ouverture.
+const { choisie: selectedId, fiche: r, introuvable, suivre } = useFiche(computed(() => data.value.items || []), getDebt);
 const mode = ref('');
 const done = ref('');
 const actError = ref('');
@@ -334,7 +337,6 @@ const queueItems = computed(() => (data.value.items || []).map((x) => ({
   due: (x.deadline_passed ? 'échéance passée le ' : 'échéance ') + fr(x.deadline, true),
   overdue: x.deadline_passed, done: ['Soldé', 'Non soldé', 'Retiré'].includes(x.status),
 })));
-const r = computed(() => (data.value.items || []).find((x) => x.name === selectedId.value) || null);
 
 const subtitle = computed(() => {
   // Audit de conception (lot 7) : un sous-titre par état — l'écran ne dit plus « Chargement » à côté d'« Aucun ».
@@ -579,10 +581,7 @@ function prononcer() {
     'Conséquence prononcée ; l’étudiant en est notifié dans son espace.');
 }
 
-function reload() { return res.load({}); }
+async function reload() { await res.load({}); await suivre(); }
 
-onMounted(async () => {
-  await reload();
-  selectedId.value = (data.value.items || [])[0]?.name || null;
-});
+onMounted(reload);
 </script>

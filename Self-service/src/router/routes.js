@@ -113,6 +113,13 @@ export const routes = [
     component: () => import('@/components/attendance/AppelSeance.vue'),
     meta: { label: 'Faire l’appel', icon: 'check-square', requiresProfile: ['instructor'] },
   },
+  // S2 — MANDAT-42, lot 7 : la carte a la même adresse qu'avant (`/app-emela/student-card`), dans l'espace.
+  {
+    path: '/student-card',
+    name: 'student-card',
+    component: () => import('@/components/compte/CarteEtudiante.vue'),
+    meta: { label: 'Ma carte étudiante', icon: 'id-card', requiresProfile: ['student'] },
+  },
   {
     path: '/attendance-paper',
     name: 'attendance-paper',
