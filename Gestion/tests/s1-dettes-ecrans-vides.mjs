@@ -46,3 +46,19 @@ test('un jury clos se dit clos, donne son procès-verbal, et ne propose plus d�
   assert.match(ouvert.vu, /Suivre/);
   assert.doesNotMatch(ouvert.vu, /Procès-verbal|Exporter/);
 });
+
+test('qui clôt le jury trouve l’écran du jury dans la barre ; un autre lecteur, non', async (t) => {
+  const avant = globalThis.window;
+  globalThis.window = { innerWidth: 1440, addEventListener() {}, removeEventListener() {} };
+  t.after(() => { globalThis.window = avant; });
+  // Les droits sont ceux de la matrice du serveur : les profils du simulacre portent tous `deliberate`.
+  const barre = async (...droits) => {
+    const { lire } = await jouerEcran('App.vue', { 'useSession.js': { useSession: () => ({ can: (k) => droits.includes(k), user: Vue.ref({}), person: Vue.ref({}), roles: Vue.ref([]), spaces: Vue.ref([]), open: async () => {}, ready: Vue.ref(true), failure: Vue.ref(null) }) },
+      'queues.js': { workQueueCounts: async () => ({ by_domain: {} }) },
+      'vue-router': { useRoute: () => ({ path: '/a-traiter', name: 'queue', query: {} }), useRouter: () => ({ push() {}, replace() {} }) } });
+    return lire('navGroups').flatMap((g) => g.items.map((i) => i.key));
+  };
+  assert.ok((await barre('deliberate')).includes('deliberation'));
+  assert.ok((await barre('close:deliberation')).includes('deliberation'));
+  assert.ok(!(await barre('read:structure', 'read:debts')).includes('deliberation'));
+});
