@@ -194,6 +194,13 @@ export const routes = [
     component: () => import('@/pages/HeuresPage.vue'),
     meta: { label: 'Mes heures', requiresProfile: ['instructor'] },
   },
+  // S1 — MANDAT-39, lot 20 (T4-41) : les résultats publiés de ses évaluations
+  {
+    path: '/evaluations-recues',
+    name: 'instructor-evaluations',
+    component: () => import('@/pages/EvaluationsRecuesPage.vue'),
+    meta: { label: 'Mes évaluations', icon: 'star', requiresProfile: ['instructor'] },
+  },
   {
     path: '/modules/:course/submit',
     name: 'grade-submission',

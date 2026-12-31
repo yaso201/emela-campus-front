@@ -31,6 +31,8 @@ export const SIDE_NAV_ITEMS = [
   // MANDAT-14 (E-M9, P7) : l'espace de l'enseignant a ses entrées — ses modules (notes, statistiques), ses heures.
   { to: '/modules', label: 'Mes modules', icon: 'file-text', profiles: ['instructor'] },
   { to: '/hours', label: 'Mes heures', icon: 'calendar', profiles: ['instructor'] },
+  // S1 — MANDAT-39, lot 20 (T4-41)
+  { to: '/evaluations-recues', label: 'Mes évaluations', icon: 'star', profiles: ['instructor'] },
   { to: '/stages-suivis', label: 'Stages suivis', icon: 'briefcase', profiles: ['instructor'] },
   { to: '/insights', label: 'Pilotage', icon: 'bar-chart', profiles: ['director'] },
   // P16 (PC1B) : les libellés en français (« Leaves », « PDF attendance » ne s'affichent plus).
