@@ -1,6 +1,6 @@
 <template>
   <AppShell :nav-groups="navGroups" :bottom-items="bottomItems" :current="current"
-            :user="person" :roles="roles" :has-personal-space="spaces.personal"
+            :user="person" :roles="roles.map(nomDuRole)" :has-personal-space="spaces.personal"
             :unread="counts.overdue > 0" :rail="rail" :compact="compact"
             @navigate="go" @switch-space="switchSpace" @search="search" @logout="logout" @toggle-nav="compactNavOpen = !compactNavOpen">
     <template #context>
@@ -102,6 +102,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { AppShell, ContextBar, AccessDenied, StateBanner } from './components/index.js';
 import PeopleSearch from './components/PeopleSearch.vue';
 import { NAV, BOTTOM_KEYS } from './nav.js';
+import { nomDuRole } from './views/dossiers/roles.js';
 import { useSession } from './composables/useSession.js';
 import { closeSession } from './api/session.js';
 import {

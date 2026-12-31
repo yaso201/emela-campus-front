@@ -15,6 +15,8 @@
           <div v-if="DECIDES.has(a.act) && a.outcomes?.length" class="mt-2">
             <label :for="'act-out-' + a.act" class="text-caption font-semibold text-ln-gray-700">Issue</label>
             <select :id="'act-out-' + a.act" v-model="outcome" class="mt-1 h-10 w-full rounded-sm-ln border border-ln-gray-300 bg-white px-2 text-body-sm">
+              <!-- S1, lot 61 : l'issue se choisit. La première, « Approuvée », était prise d'avance : deux clics la prononçaient. -->
+              <option v-if="a.outcomes.length > 1" value="" disabled>Choisir…</option>
               <option v-for="o in a.outcomes" :key="o" :value="o">{{ o }}</option>
             </select>
           </div>
@@ -79,7 +81,7 @@
           </div>
           <div class="mt-3 flex justify-end gap-2">
             <button type="button" class="ln-btn-secondary" @click="openAct = null">Annuler</button>
-            <button type="button" class="ln-btn-primary" :disabled="(a.requires_reason && !reason.trim()) || missing(a.act) || busy"
+            <button type="button" class="ln-btn-primary" :disabled="(a.requires_reason && !reason.trim()) || sansIssue(a) || missing(a.act) || busy"
                     @click="emit('act', { act: a, outcome: DECIDES.has(a.act) ? outcome : '', reason: reason.trim(),
                                           values: Object.fromEntries((FIELDS[a.act] || []).filter(shown).map((f) => [f.key, values[f.key]])) })">
               {{ LABEL[a.act] || a.act }}
@@ -110,6 +112,7 @@
 import { computed, reactive, ref, watch } from 'vue';
 import PeopleSearch from '../../components/PeopleSearch.vue';
 import { listTargetTerms } from '../../api/dossiers.js';
+import { nomDuRole } from './roles.js';
 
 const props = defineProps({
   available: { type: Array, default: () => [] },   // [{ act, method, outcomes[], requires_reason }]
@@ -270,13 +273,15 @@ function missing(act) {
   return (FIELDS[act] || []).some((f) => f.required && shown(f)
     && (f.type === 'seat' ? !(values[f.key]?.member_user || '').trim() : (values[f.key] === undefined || values[f.key] === '')));
 }
+/** Une décision à plusieurs issues attend que l'une soit choisie. */
+const sansIssue = (a) => DECIDES.has(a.act) && a.outcomes?.length > 1 && !outcome.value;
 const intro = computed(() => (props.available.length
   ? 'Ce que la procédure permet à votre rôle, à ce statut. Le serveur fait foi à l’acte.'
   : 'Rien ne vous revient à ce statut.'));
 const waiting = computed(() => (props.waitingRoles.length
-  ? 'Le dossier attend : ' + props.waitingRoles.join(', ') + '.' : 'Le dossier n’attend plus aucun acte.'));
+  ? 'Le dossier attend : ' + props.waitingRoles.map(nomDuRole).join(', ') + '.' : 'Le dossier n’attend plus aucun acte.'));
 function start(a) {
-  openAct.value = a.act; outcome.value = (a.outcomes || [])[0] || ''; reason.value = '';
+  openAct.value = a.act; outcome.value = a.outcomes?.length === 1 || !DECIDES.has(a.act) ? a.outcomes?.[0] || '' : ''; reason.value = '';
   for (const k of Object.keys(values)) delete values[k];
   for (const k of Object.keys(picked)) delete picked[k];
   for (const f of FIELDS[a.act] || []) {
