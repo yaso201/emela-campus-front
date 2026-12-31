@@ -37,6 +37,39 @@
  "attendance_app.lanem_attendance.api.teacher_pin.reset_pin": [
   "teacher"
  ],
+ "internship_app.api.evaluation.finalize_internship_grade": [
+  "internship_name",
+  "grade_report",
+  "grade_oral"
+ ],
+ "internship_app.api.evaluation.preview_internship_grade": [
+  "internship_name",
+  "grade_report",
+  "grade_oral"
+ ],
+ "internship_app.api.evaluation.request_company_evaluation": [
+  "internship_name"
+ ],
+ "internship_app.api.lifecycle.cancel_internship": [
+  "internship_name",
+  "reason"
+ ],
+ "internship_app.api.lifecycle.schedule_defense": [
+  "internship_name",
+  "defense_date",
+  "defense_location"
+ ],
+ "internship_app.api.lifecycle.submit_final_report": [
+  "internship_name",
+  "attachment"
+ ],
+ "internship_app.api.suivi.list_internships": [
+  "closed"
+ ],
+ "internship_app.api.suivi.list_my_tutored_internships": [],
+ "internship_app.api.suivi.resend_company_link": [
+  "internship_name"
+ ],
  "portal_app.api.academic.abandonment.create_abandonment_finding": [
   "student_id",
   "academic_term",
