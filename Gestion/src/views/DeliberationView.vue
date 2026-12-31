@@ -92,6 +92,10 @@
       séance y figure aussi. Et elle ne décide rien : elle éclaire la décision du jury.
     </StateBanner>
 
+    <StateBanner v-if="bloquees.length && can('deliberate')" variant="warning"
+                 :lead="bloquees.length > 1 ? bloquees.length + ' décisions empêchent la clôture.' : 'Une décision empêche la clôture.'">
+      {{ bloquees.map((r) => r.decision_blocked).join(' ') }} Retirez-{{ bloquees.length > 1 ? 'les' : 'la' }}, dans la colonne « Décision ».
+    </StateBanner>
     <BlockState v-if="tableState !== 'ready'" :state="tableState === 'denied' ? 'loading' : tableState"
                 :title="tableState === 'error' ? 'Lecture impossible' : 'Aucun étudiant à délibérer'"
                 :message="tableState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Ce jury n’a pas encore d’étudiant instruit. La liste se construit à l’instruction, par le responsable de la scolarité.'"
@@ -227,7 +231,7 @@
 
               <td :class="[stickyProp, bodyCell, bodyPin(r)]" class="!text-left">
                 <span v-if="r.decision" class="whitespace-normal leading-tight text-ln-gray-900">{{ enMots(DECISIONS, r.decision) }}</span>
-                <span v-else class="text-ln-gray-400">{{ clos ? 'sans décision' : 'à instruire' }}</span>
+                <span v-else class="text-ln-gray-400">{{ clos || r.departed ? 'sans décision' : 'à instruire' }}</span>
               </td>
 
               <td :class="[stickyDec, bodyCell, bodyPin(r)]" class="!text-left">
@@ -235,7 +239,12 @@
                   <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 13 4.5 4.5L19 7" /></svg>
                   {{ enMots(STATUTS, r.new_academic_status) }}
                 </span>
-                <span v-else-if="can('deliberate') && enCours" class="flex gap-1.5">
+                <!-- S2 — MANDAT-41, lot 13 : un étudiant parti n'attend plus rien, mais son relevé dépend du jury ; une décision instruite se retire
+                     avant la clôture. -->
+                <span v-else-if="!r.decision && r.departed" class="text-caption text-ln-gray-500">{{ r.academic_status_label }}
+                  <button v-if="can('deliberate') && enCours" type="button" :disabled="busy" @click="openDecision(r, false)"
+                          class="mt-0.5 block font-semibold text-ln-blue-600 underline disabled:text-ln-gray-400">Se prononcer…</button></span>
+                <span v-else-if="!r.decision && can('deliberate') && enCours" class="flex gap-1.5">
                   <!-- « Suivre » pré-remplit depuis la PROPOSITION serveur si elle existe ;
                        sans proposition, les deux boutons ouvrent le même formulaire vide
                        (jamais un défaut inventé). -->
@@ -244,6 +253,8 @@
                   <button type="button" class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                           :disabled="busy" @click="openDecision(r, false)">Autre…</button>
                 </span>
+                <button v-if="r.decision && can('deliberate') && enCours" type="button" :disabled="busy" @click="ouvrirRetrait(r)"
+                        class="mt-0.5 block text-caption font-semibold underline disabled:text-ln-gray-400" :class="r.decision_blocked ? 'text-ln-error' : 'text-ln-blue-600'">Retirer</button>
               </td>
             </tr>
           </tbody>
@@ -259,9 +270,9 @@
       <!-- S2 — MANDAT-41, lot 5 : ce bandeau disait encore que la lecture des étudiants sans décision « n'existe pas côté serveur » : elle existe. -->
       <p v-if="missingRoster" class="mt-4 flex items-start gap-3 rounded-md-ln border border-dashed border-ln-warning bg-ln-warning-bg p-4 text-caption leading-relaxed text-[var(--ln-warning-ink)]">
         <svg class="mt-0.5 h-4 w-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.5 20h19z" /><path d="M12 10v4.5M12 17.4v.2" /></svg>
-        <span><b class="font-semibold">{{ total - instructed }} {{ total - instructed >= 2 ? 'étudiants' : 'étudiant' }} sur {{ total }}
-          {{ clos ? (total - instructed >= 2 ? 'n’ont pas eu' : 'n’a pas eu') + ' de décision.' : (total - instructed >= 2 ? 'attendent' : 'attend') + ' encore une décision.' }}</b>
-          {{ clos ? (dash.minutes ? 'Le procès-verbal ' + (total - instructed >= 2 ? 'les' : 'le') + ' nomme.' : '') : 'La clôture reste possible : le procès-verbal nomme alors chaque étudiant sans décision.' }}</span>
+        <span><b class="font-semibold">{{ sansDecision }} {{ sansDecision >= 2 ? 'étudiants' : 'étudiant' }} sur {{ total }}
+          {{ clos ? (sansDecision >= 2 ? 'n’ont pas eu' : 'n’a pas eu') + ' de décision.' : (sansDecision >= 2 ? 'attendent' : 'attend') + ' encore une décision.' }}</b>
+          {{ clos ? (dash.minutes ? 'Le procès-verbal ' + (sansDecision >= 2 ? 'les' : 'le') + ' nomme.' : '') : 'La clôture reste possible : le procès-verbal nomme alors chaque étudiant sans décision.' }}</span>
       </p>
     </template>
 
@@ -361,6 +372,7 @@
     <DecisionForm v-if="decisionRow" :row="decisionRow" :initial="decisionInitial"
                   :error="decisionError" :busy="busy"
                   @cancel="decisionRow = null" @submit="submitDecision" />
+    <RetirerDecision v-if="retrait" :row="retrait" :error="retraitError" :busy="busy" @cancel="retrait = null" @submit="retirer" />
     </template>
 
     <DeliberationOpenPanel v-if="openPanelShown" :options="openOptions"
@@ -409,11 +421,12 @@ import { useActe } from '../composables/useActe.js';
 import { enClair } from './structure/dates.js';
 import {
   getDeliberationDashboard, createDeliberation, startDeliberation,
-  addDecision, applyJuryUeDecision,
+  addDecision, applyJuryUeDecision, withdrawDecision,
 } from '../api/grades.js';
 import { listDeliberationRoster, listDeliberations } from '../api/deliberation.js';
 import { listStructureOptions, getStructureTree } from '../api/structure.js';
 import DecisionForm from './notes/DecisionForm.vue';
+import RetirerDecision from './notes/RetirerDecision.vue';
 import DeliberationOpenPanel from './notes/DeliberationOpenPanel.vue';
 import CohortResultsPanel from './notes/CohortResultsPanel.vue';
 import JuryDeLaDeliberation from './notes/JuryDeLaDeliberation.vue';
@@ -475,7 +488,10 @@ const enCours = computed(() => !!dash.value.name && !clos.value);
 const rows = computed(() => rosterDuJury.value.items || []);
 const total = computed(() => rosterDuJury.value.count || 0);
 const instructed = computed(() => rows.value.filter((r) => r.decision).length);
-const missingRoster = computed(() => instructed.value < total.value);
+// S2 — MANDAT-41, lot 13 : un étudiant parti n'attend plus de décision ; le jury clos, lui, dit tous ceux qui n'en ont pas eu.
+const sansDecision = computed(() => (clos.value ? total.value - instructed.value : rows.value.filter((r) => !r.decision && !r.departed).length));
+const missingRoster = computed(() => sansDecision.value > 0);
+const bloquees = computed(() => rows.value.filter((r) => r.decision_blocked));
 
 const subtitle = computed(() => {
   if (tableState.value === 'empty') return 'Aucun étudiant à ce jury.';
@@ -688,6 +704,18 @@ async function submitDecision(payload) {
   } catch (e) { decisionError.value = e.message || 'Instruction refusée.'; }
 }
 
+// Retrait d'une décision instruite (RetirerDecision)
+const retrait = ref(null);
+const retraitError = ref('');
+function ouvrirRetrait(r) { actError.value = ''; retraitError.value = ''; retrait.value = r; }
+async function retirer(reason) {
+  retraitError.value = '';
+  const envoi = { deliberation: subject.value, student: retrait.value.student, reason };
+  try {
+    await jouer(async () => { await withdrawDecision(envoi); retrait.value = null; }, reloadAll);
+  } catch (e) { retraitError.value = e.message || 'Retrait refusé.'; }
+}
+
 // Décision de jury sur l'unité (panneau UE)
 const UE_KINDS = [
   { value: 'jury_validated', label: 'Validée par le jury' },
@@ -769,5 +797,5 @@ function reload() {
 onMounted(reload);
 watch(params, reload);
 // Une fenêtre ouverte appartient à son jury : elle ne passe pas au suivant avec sa saisie.
-watch(subject, () => { closeOpen.value = false; decisionRow.value = null; panel.value = null; actError.value = ''; reload(); });
+watch(subject, () => { closeOpen.value = false; decisionRow.value = null; retrait.value = null; panel.value = null; actError.value = ''; reload(); });
 </script>

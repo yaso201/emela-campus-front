@@ -32,8 +32,9 @@
             <select id="df-status" v-model="form.new_academic_status"
                     class="mt-2 h-11 w-full rounded-sm-ln border border-ln-gray-300 bg-white px-3 font-mono text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600">
               <option value="" disabled>—</option>
-              <option v-for="(libelle, code) in STATUTS" :key="code" :value="code">{{ libelle }}</option>
+              <option v-for="code in statuts" :key="code" :value="code">{{ enMots(STATUTS, code) }}</option>
             </select>
+            <p v-if="statutTenu" class="mt-1.5 text-caption leading-snug text-ln-gray-500">{{ statutTenu }}</p>
           </div>
         </div>
         <div>
@@ -68,7 +69,7 @@
 <script setup>
 import { computed, reactive } from 'vue';
 import { StateBanner } from '../../components/index.js';
-import { DECISIONS, STATUTS } from './decisions.js';
+import { DECISIONS, STATUTS, enMots } from './decisions.js';
 
 
 const props = defineProps({
@@ -85,6 +86,10 @@ const form = reactive({
   decision_reason: '',
   attendance_derogation_reason: '',
 });
+// S2 — MANDAT-41, lot 13 : le serveur dit les statuts que CE dossier admet ; la clôture refuserait les autres.
+const statuts = computed(() => Object.keys(STATUTS).filter((code) => !props.row.open_statuses || props.row.open_statuses.includes(code)));
+const statutTenu = computed(() => (props.row.departed ? 'Son statut ne change plus. Le jury se prononce sur son semestre : son relevé en dépend.'
+  : props.row.academic_status === 'COA' ? 'En congé : son statut change à sa réactivation, pas au jury.' : ''));
 const complete = computed(() =>
   !!form.decision && !!form.new_academic_status && form.decision_reason.trim().length > 0
   && (!props.row.attendance_exceeded || form.attendance_derogation_reason.trim().length > 0));

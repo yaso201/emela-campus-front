@@ -556,6 +556,7 @@ const HANDLERS = {
   [DL + 'create_deliberation']: (p) => ({ name: 'DELIB-MOCK-0001', status: 'Brouillon' }),
   [DL + 'start_deliberation']: (p) => ({ name: p && p.name, status: 'En cours' }),
   [DL + 'add_decision']: (p) => ({ name: 'DEC-MOCK-0001', decision: p && p.decision }),
+  [DL + 'withdraw_decision']: (p) => ({ name: p.deliberation, student: p.student, student_name: p.student }),   // S2 — MANDAT-41, lot 13
   [DL + 'apply_jury_ue_decision']: (p) => ({ ue_result: p && p.ue_result, kind: p && p.kind }),
   [DL + 'close_deliberation']: (p) => JURY.clore(p),
   [EX + 'remove_exam_students']: (p) => ({ total: 1, succeeded_count: 1, failed_count: 0, succeeded: [{ student: 'ETU-MOCK' , status: 'removed' }], failed: [], retry_ids: [] }),
