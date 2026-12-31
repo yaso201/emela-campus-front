@@ -227,7 +227,7 @@
 
               <td :class="[stickyProp, bodyCell, bodyPin(r)]" class="!text-left">
                 <span v-if="r.decision" class="whitespace-normal leading-tight text-ln-gray-900">{{ enMots(DECISIONS, r.decision) }}</span>
-                <span v-else class="text-ln-gray-400">à instruire</span>
+                <span v-else class="text-ln-gray-400">{{ clos ? 'sans décision' : 'à instruire' }}</span>
               </td>
 
               <td :class="[stickyDec, bodyCell, bodyPin(r)]" class="!text-left">
