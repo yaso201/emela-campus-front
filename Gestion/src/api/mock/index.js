@@ -53,6 +53,7 @@ import * as EPREUVES from './exams.js'; // S1 — MANDAT-39
 import * as MOYENNES from './grades.js'; // S1 — MANDAT-39
 import * as SUPERVISION from './supervision.js'; // S2 — MANDAT-42, lot 1
 import * as COMPTES from './accounts.js'; // S2 — MANDAT-42, lot 2
+import * as VERIFICATION from './verification.js'; // S2 — MANDAT-42, lot 3
 
 
 const LATENCY = 260;
@@ -302,6 +303,9 @@ const HANDLERS = {
   'portal_app.api.academic.student_accounts.invite_student': (p) => COMPTES.inviteStudent(p),
   'portal_app.api.academic.student_accounts.invite_waiting_students': (p) => COMPTES.inviteWaitingStudents(p),
   'portal_app.api.academic.student_accounts.link_existing_student_accounts': (p) => COMPTES.linkExistingStudentAccounts(p),
+  'portal_app.api.external.verification_reviews.list_reviews': (p) => VERIFICATION.listReviews(p),
+  'portal_app.api.external.verification_reviews.get_review': (p) => VERIFICATION.getReview(p),
+  'portal_app.api.external.verification_reviews.answer_review': (p) => VERIFICATION.answerReview(p),
   // ─── fin S2 — MANDAT-42 ───
   // AN-09 (M3) : fermeture de session — cœur Frappe, no-op en simulacre.
   logout: (p) => ({}),

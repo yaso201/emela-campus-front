@@ -27,6 +27,8 @@ export const SIDE_NAV_ITEMS = [
   { to: '/mes-presences', label: 'Mes présences', icon: 'calendar', profiles: ['student'] },
   { to: '/evals', label: 'Évaluations', icon: 'star', profiles: ['student'] },
   { to: '/documents', label: 'Documents', icon: 'file-text', profiles: ['student', 'dossier'] },
+  // S2 — MANDAT-42, lot 3 (DEC-390, E-42-4)
+  { to: '/partage', label: 'Partage de mes pièces', icon: 'shield-check', profiles: ['student', 'dossier'] },
   // MANDAT-14 (E-M1, Q20) : « Mes démarches » remplace « Congé académique » ; le congé y a sa carte.
   { to: '/demarches', label: 'Mes démarches', icon: 'file-text', profiles: ['student', 'dossier'] },
   { to: '/internship', label: 'Stage', icon: 'briefcase', profiles: ['student'] },

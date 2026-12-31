@@ -1402,6 +1402,17 @@
   "academic_year",
   "reason"
  ],
+ "portal_app.api.external.verification_reviews.answer_review": [
+  "name",
+  "conforme",
+  "motif"
+ ],
+ "portal_app.api.external.verification_reviews.get_review": [
+  "name"
+ ],
+ "portal_app.api.external.verification_reviews.list_reviews": [
+  "closed"
+ ],
  "portal_app.api.finance.financial_blocking.list_financial_blocks": [],
  "portal_app.api.finance.financial_blocking.manual_unblock": [
   "student_id",
