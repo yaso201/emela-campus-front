@@ -35,15 +35,15 @@
             <p v-if="f.relance_note" class="mt-1 text-body-sm text-ln-gray-600">{{ f.relance_note }}</p>
             <div class="mt-3 flex flex-wrap gap-2">
               <button v-if="gesteDuFlux(f)" type="button" class="ln-btn-primary" :disabled="busy" @click="relancer(f.cle)">{{ gesteDuFlux(f) }}</button>
-              <button type="button" class="ln-btn-secondary" :disabled="busy" @click="relire">Relire</button>
+              <button type="button" class="ln-btn-secondary" :disabled="busy" @click="rafraichir">Relire</button>
             </div>
 
             <BlockState v-if="detail.state.value !== 'ready'" class="mt-4" :state="detail.state.value === 'denied' ? 'error' : detail.state.value" :rows="3" :row-height="48" title="Le détail ne se lit pas"
                         :message="detail.error.value?.message || 'La lecture a échoué.'" @retry="detail.load({ cle: f.cle })" />
             <template v-else>
-              <h3 class="mt-5 text-[15px] font-semibold text-ln-gray-900">Échecs ouverts</h3>
-              <p v-if="!lignes.length" class="mt-1 text-body-sm text-ln-gray-600">Aucun.</p>
-              <ul v-else class="mt-2 divide-y divide-ln-gray-200 rounded-md-ln border border-ln-gray-200 bg-white">
+              <h3 v-if="lignes.length || f.relance !== 'operation'" class="mt-5 text-[15px] font-semibold text-ln-gray-900">Échecs ouverts</h3>
+              <p v-if="!lignes.length && f.relance !== 'operation'" class="mt-1 text-body-sm text-ln-gray-600">Aucun.</p>
+              <ul v-if="lignes.length" class="mt-2 divide-y divide-ln-gray-200 rounded-md-ln border border-ln-gray-200 bg-white">
                 <li v-for="l in lignes" :key="l.reference" class="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
                   <div class="min-w-0 flex-1 basis-[260px]">
                     <p class="text-body-sm text-ln-gray-900"><b class="font-semibold">{{ l.objet }}</b> · {{ l.sujet }}</p>
@@ -91,13 +91,14 @@ const message = ref(null);
 const refus = ref('');
 const dit = computed(() => bilan(data.value.flux));
 const lignes = computed(() => detail.data.value?.erreurs || []);
-const reste = computed(() => { const f = detail.data.value; return f ? f.echecs_ouverts + f.en_retard - f.erreurs.length : 0; });
+const reste = computed(() => { const f = detail.data.value; return f && f.relance !== 'operation' ? f.echecs_ouverts + f.en_retard - f.erreurs.length : 0; });
 
 function ouvrir(cle) {
   message.value = null; refus.value = '';
   ouvert.value = ouvert.value === cle ? '' : cle;
   if (ouvert.value) detail.load({ cle });
 }
+function rafraichir() { message.value = null; refus.value = ''; relire(); }
 const relire = () => Promise.all([load(), detail.load({ cle: ouvert.value })]);
 
 async function relancer(cle, reference) {
