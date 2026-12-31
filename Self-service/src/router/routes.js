@@ -40,6 +40,13 @@ export const routes = [
     component: () => import('@/pages/ResultsPage.vue'),
     meta: { label: 'Résultats', icon: 'chart', requiresProfile: ['student'] },
   },
+  // S1 — MANDAT-39, lot 21 (E-39-20) : ses présences, séance par séance
+  {
+    path: '/mes-presences',
+    name: 'student-attendance',
+    component: () => import('@/pages/MesPresencesPage.vue'),
+    meta: { label: 'Mes présences', icon: 'calendar', requiresProfile: ['student'] },
+  },
   {
     path: '/evals',
     name: 'evals',
