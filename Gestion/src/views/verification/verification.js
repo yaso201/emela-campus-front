@@ -17,6 +17,7 @@ export function bilan(revues) {
 export function etatPiece(d) {
   if (!d.etat.active) return { variant: 'error', lead: d.etat.remplacee ? 'Pièce remplacée.' : 'Pièce révoquée.', text: d.etat.revoquee_le ? `Le ${jour(d.etat.revoquee_le)}.` : 'Elle n’est plus valable.' };
   if (!d.piece.integre) return { variant: 'error', lead: 'Registre incohérent.', text: 'La pièce a changé depuis son émission : prévenez l’administration avant de répondre.' };
+  if (d.etat.specimen) return { variant: 'warning', lead: 'SPÉCIMEN sans valeur.', text: 'Cette pièce est un essai. Votre réponse le dira aussi au vérificateur.' };
   return { variant: 'success', lead: 'Pièce valable.', text: 'Son contenu est celui de l’émission.' };
 }
 
