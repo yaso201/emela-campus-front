@@ -137,7 +137,7 @@ async function submitEvaluation() {
     <header>
       <h1 class="text-2xl font-bold text-ln-gray-900 mb-1">Évaluations pédagogiques</h1>
       <p class="text-sm text-ln-gray-600">
-        Répondez aux campagnes teaching_eval ouvertes avant la clôture.
+        Répondez aux évaluations ouvertes avant leur clôture.
       </p>
     </header>
 
