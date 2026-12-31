@@ -59,6 +59,7 @@ test('un compte borné choisit parmi ses groupes', () => {
 });
 
 test('ni boîte du navigateur, ni mot anglais à l’écran', () => {
+  assert.match(lire(PAGES[3]), /'Cachet officiel' : 'Cachet provisoire'/);
   for (const p of PAGES) {
     const source = lire(p);
     assert.doesNotMatch(source, /window\.(prompt|confirm|alert)/, p);

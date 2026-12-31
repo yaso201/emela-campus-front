@@ -301,7 +301,7 @@ function formatDate(value) {
               </td>
               <td class="px-4 py-3">
                 <StatusBadge :status="pdfStatus(row)" :label="row.status === 'Current' ? 'Courant' : 'Remplacé'" size="sm" />
-                <div class="mt-1 text-xs text-ln-gray-500">{{ row.institutional_stamp_mode }}</div>
+                <div class="mt-1 text-xs text-ln-gray-500">{{ row.institutional_stamp_mode === 'Official Image' ? 'Cachet officiel' : 'Cachet provisoire' }}</div>
               </td>
               <td class="px-4 py-3">
                 <div class="flex justify-end gap-2">
