@@ -211,7 +211,7 @@
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" class="mt-4" />
 
     <SessionForm v-if="sessionForm" :mode="sessionForm.mode" :initial="sessionForm.initial"
-                 :program="program" :program-label="programLabel" :context="params" :slot="sessionForm.slot"
+                 :program="program" :program-label="programLabel" :context="params" :term="term" :slot="sessionForm.slot"
                  :error="sessionError" :busy="busy" @cancel="sessionForm = null" @submit="submitSession" />
 
     <!-- Annuler une séance — motif EXIGÉ À L'ÉCRAN (règle d'interface, pas serveur :
@@ -342,7 +342,7 @@ import {
 } from '../api/planning.js';
 import SessionForm from './planning/SessionForm.vue';
 import TpARequalifier from './planning/TpARequalifier.vue';
-import { aujourdhui, decaler, joursDe, lundiDe, lundiParDefaut, titreDe } from './planning/semaine.js';
+import { aujourdhui, dateProposee, decaler, joursDe, lundiDe, lundiParDefaut, titreDe } from './planning/semaine.js';
 
 const { can } = useSession();
 const { params, term } = useAcademicContext();
@@ -478,7 +478,7 @@ function openSession(mode, s = null) {
     mode,
     initial: s ? { ...s } : null,
     // K-b (PC1B) : pas de clic sur une case vide — le bouton d'en-tête ouvre un créneau prérempli.
-    slot: s ? null : { schedule_date: decaler(lundi.value, 1), from_time: '14:00', to_time: '16:00' },
+    slot: s ? null : { schedule_date: dateProposee(lundi.value, term.value), from_time: '14:00', to_time: '16:00' },
   };
 }
 /** S1 — MANDAT-40, lot 17 : un TP qui était une épreuve change de type par l'acte d'édition existant. */

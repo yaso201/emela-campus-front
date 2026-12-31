@@ -200,3 +200,17 @@ test('la grille du planning dit la salle par son nom, pas par son code (lot 65)'
   const { e } = await planning({ id: 'T', start: '2031-01-06', end: '2031-06-27' }, [seance]);
   assert.deepEqual(e.lire('gridItems').map((i) => i.lines), [['CM · Amphi A', 'Ama K.']]);
 });
+
+test('une séance neuve se propose dans le semestre, et une date hors du semestre se dit (lot 65)', async () => {
+  const { dateProposee, horsDuSemestre } = await import('../src/views/planning/semaine.js');
+  const T = { id: 'T', label: 'Semestre 1', start: '2027-09-01', end: '2028-01-31' };
+  // Le 1er septembre 2027 est un mercredi : le mardi proposé tombait la veille du semestre.
+  assert.deepEqual([dateProposee('2027-08-30', T), dateProposee('2027-09-06', T), dateProposee('2028-01-31', T), dateProposee('2027-08-30', null)],
+    ['2027-09-01', '2027-09-07', '2028-01-31', '2027-08-31']);
+  assert.deepEqual(['2027-08-31', '2027-09-01', '2028-01-31', '2028-02-01', ''].map((d) => horsDuSemestre(d, T)), [true, false, false, true, false]);
+  const form = async (slot, term = T) => (await jouerEcran('views/planning/SessionForm.vue', {
+    'planning.js': { ...await import('../src/api/planning.js'), listScheduleOptions: async () => ({}) },
+    'groups.js': { ...await import('../src/api/groups.js'), listGroups: async () => [] } },
+  { term, slot: { schedule_date: slot, from_time: '14:00', to_time: '16:00' } })).lire('horsSemestre');
+  assert.deepEqual([await form('2027-08-31'), await form('2027-09-01'), await form('2027-08-31', null)], [true, false, false]);
+});
