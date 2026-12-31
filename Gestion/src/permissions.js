@@ -112,6 +112,9 @@ export const PERMISSIONS = [
   // Lot 6, droits : décider des demandes de modification de note, dans ses filières pour le Program Manager (Q-39-16) ; lire les réorientations
   // de ses filières, au Responsable de formation (Q-40-14).
   'decide:grade_changes', 'read:reorientations',
+  // S2 — MANDAT-41 (lot 10) : lire les indicateurs (EM, RF, Quality Manager, Director) ; suivre les campagnes d'évaluation (les mêmes, et GA).
+  'read:indicators',
+  'read:campaigns',
 ];
 
 /** Pour une recherche en temps constant, dans l'audit comme à l'exécution. */

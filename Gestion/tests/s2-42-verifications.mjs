@@ -37,6 +37,8 @@ test('le retard et l’état de la pièce se disent', () => {
   assert.match(V.etatPiece(d({ active: false, revoquee_le: '2026-12-31' })).text, /31\/12\/2026/);
   assert.match(V.etatPiece(d({}, { integre: false })).lead, /incohérent/);
   assert.equal(V.etatPiece(d({}, { integre: true })).variant, 'success');
+  assert.match(V.etatPiece(d({ specimen: true }, { integre: true })).lead, /SPÉCIMEN sans valeur/);
+  assert.match(V.etatPiece(d({ specimen: true, active: false }, { integre: true })).lead, /révoquée/, 'la révocation se dit d’abord');
 });
 
 test('la liste, la fiche, puis la réponse : un motif est exigé, et l’écran relit', async () => {
