@@ -11,3 +11,7 @@ export const setExternalClientActive = (p) => call(ACCES + 'set_external_client_
 export const getOfflineAccess = () => call(ACCES + 'get_offline_access', {});
 export const grantOfflineAccess = (p) => call(ACCES + 'grant_offline_access', { genre: p.genre, sujet: p.sujet, boitier: p.boitier, renouveler: p.renouveler ?? 0 });
 export const revokeOfflineAccess = (p) => call(ACCES + 'revoke_offline_access', { genre: p.genre, name: p.name });
+
+/** S2 — MANDAT-42, lot 7 (D29). Des fichiers, sous la même garde : le navigateur les ouvre, `call` ne les lit pas. */
+export const lienDocumentation = '/api/method/portal_app.external.openapi.swagger_ui.serve';
+export const lienFichierOpenApi = '/api/method/portal_app.external.openapi.swagger_ui.spec';

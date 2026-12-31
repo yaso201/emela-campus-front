@@ -105,3 +105,16 @@ test('lot 6 : un outil fermé n’est pas une panne ; il a son nom de geste, et 
   await e.l.relancer('outil-reprise'); await calme();
   assert.equal(e.lire('message').lead, 'Reprise lancée.');
 });
+
+test('lot 7 : une garde se vérifie, elle ne passe pas ; tombée, elle se compte à part', async () => {
+  const garde = { cle: 'gardes-du-cadre', famille: 'gardes', domaine: 'D01', gardes: 31, echecs_ouverts: 0, etat: 'ok', dernier_passage: '2027-01-01 08:05:00' };
+  assert.equal(S.compte(garde), '31 méthodes sont bien gardées.');
+  assert.equal(S.compte({ ...garde, gardes: 30, echecs_ouverts: 1, etat: 'echec' }), '30 méthodes sont bien gardées, 1 ne l’est plus.');
+  assert.match(S.quand(garde), /^Vérifié : 1 janvier 2027 à 8 h 05$/);
+  assert.match(S.quand({ dernier_passage: '2027-01-01 08:05:00' }), /^Dernier passage/);
+  assert.equal(S.quand({}), 'Jamais passé');
+  const e = await jouer();
+  e.l.ouvrir('gardes-du-cadre'); await calme();
+  const lu = await texteRendu(VUE, e.l);
+  for (const dit of [/Ce que le campus protège · 1/, /Connexion à Moodle/, /Inscriptions venues de l’admission/, /31 méthodes sont bien gardées/]) assert.match(lu, dit);
+});

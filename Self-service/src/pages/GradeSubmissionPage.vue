@@ -11,6 +11,7 @@ import EmptyState from '@/components/ui/EmptyState.vue';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import BlockError from '@/components/ui/BlockError.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
+import { composante, etatDe, seCorrigeParDemande } from '@/components/results/suiviNotes.js'; // S2 — MANDAT-41, lot 8 : les statuts du serveur
 import GradeModificationModal from '@/components/ui/GradeModificationModal.vue';
 // MANDAT-24 (E5, X1) : chaque échec se dit en une phrase française par le décodage commun — un refus 417 de la
 // soumission garde la phrase du serveur (jamais « HTTP 417 »), le réseau coupé n'affiche pas « Failed to fetch ».
@@ -595,24 +596,25 @@ async function importCsv(event) {
           class="flex items-center justify-between py-3 px-4 border border-ln-gray-200 rounded-md-ln"
         >
           <div class="flex items-center gap-3">
-            <CheckCircle v-if="sub.status === 'Soumise'" class="w-5 h-5 text-ln-success" />
+            <CheckCircle v-if="seCorrigeParDemande(sub.status)" class="w-5 h-5 text-ln-success" />
             <Save v-else class="w-5 h-5 text-ln-gray-500" />
             <div>
               <div class="font-medium text-ln-gray-900">
-                {{ sub.evaluation_component }} — {{ sub.status }}
+                {{ composante(sub.evaluation_component) }}
               </div>
               <div class="text-xs text-ln-gray-500">
                 {{ sub.student_group }} · {{ sub.student_count }} étudiants
               </div>
+              <p v-if="sub.status === 'Rejetée'" class="mt-1 text-sm text-ln-gray-900">{{ sub.rejected_reason || 'La scolarité vous renvoie ces notes.' }}</p>
             </div>
           </div>
           <div class="flex items-center gap-2">
             <StatusBadge
-              :status="sub.status === 'Soumise' ? 'validated' : 'pending'"
-              :label="sub.status"
+              :status="etatDe('submission', sub.status)[0]"
+              :label="etatDe('submission', sub.status)[1]"
             />
             <button
-              v-if="sub.status === 'Soumise' || sub.status === 'Approuvée'"
+              v-if="seCorrigeParDemande(sub.status)"
               type="button"
               class="inline-flex items-center gap-1 px-2.5 py-1 text-xs border border-ln-gray-200 rounded-md text-ln-gray-600 hover:bg-ln-gray-50"
               @click="openModModal(sub)"
@@ -640,8 +642,8 @@ async function importCsv(event) {
             </span>
           </div>
           <StatusBadge
-            :status="req.status === 'Approuvée' ? 'success' : req.status === 'Refusée' ? 'error' : 'pending'"
-            :label="req.status"
+            :status="etatDe('modification_request', req.status)[0]"
+            :label="etatDe('modification_request', req.status)[1]"
           />
         </div>
       </div>

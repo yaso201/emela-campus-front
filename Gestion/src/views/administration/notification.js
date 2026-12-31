@@ -17,3 +17,17 @@ export function issue(out) {
   return { ok: true, text: 'La notification est remise en file d’envoi.' };
 }
 export { momentLu } from './portee.js';
+
+/** S2 — MANDAT-41 (Q-41-14) — un rappel de nuit, mis en mots : son objet, son échéance, et s'il est parti. */
+const RAPPELS = {
+  acces: ['Fin de l’accès au dossier', (e) => e + ' jours avant la fermeture'],
+  'preavis-demission': ['Démission bientôt définitive', () => 'trois jours avant'],
+  'fin-conge': ['Fin de congé', (e) => (e === 'J' ? 'le jour du terme' : String(e).slice(2) + ' jours ' + (String(e)[1] === '-' ? 'avant' : 'après') + ' le terme')],
+  'suspension-echue-moodle': ['Suspension : cours à rouvrir', (e) => (e === 'appel-filet' ? 'appel en cours' : 'suspension échue') + ', à la direction des études'],
+};
+const ISSUES = { notifié: 'Envoyé', envoyé: 'Envoyé', 'rattrapé sans envoi': 'Remplacé par un rappel plus récent', 'sans destinataire': 'Pas de compte où écrire',
+  'sans courriel': 'Pas d’adresse où écrire', 'échec journalisé': 'Échec, à reprendre à l’onglet « En échec »' };
+export const rappel = (r) => {
+  const [objet, quand] = RAPPELS[r.kind] || [r.kind, (e) => e];
+  return { objet, quand: quand(r.stage), issue: ISSUES[r.outcome] || r.outcome, parti: ISSUES[r.outcome] === 'Envoyé' };
+};

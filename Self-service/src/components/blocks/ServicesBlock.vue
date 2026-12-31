@@ -18,7 +18,8 @@ import {
   GraduationCap,
   Mail,
   Phone,
-  ExternalLink
+  ExternalLink,
+  CalendarPlus, QrCode, IdCard, FolderOpen, TriangleAlert, SquareCheckBig, Bell, // S2 — MANDAT-42
 } from 'lucide-vue-next';
 
 const servicesResource = useFrappeCall('portal_app.api.cockpit.get_my_portal_services');
@@ -37,6 +38,16 @@ const iconComponents = {
   graduation_cap: GraduationCap,
   mail: Mail,
   phone: Phone,
+  // S2 — MANDAT-42 : les noms que le serveur donne à ses propres tuiles ; elles montraient un point d'interrogation.
+  calendar_plus_o: CalendarPlus,
+  qrcode: QrCode,
+  id_card_o: IdCard,
+  id_badge: IdCard,
+  folder_open_o: FolderOpen,
+  exclamation_triangle: TriangleAlert,
+  check_square_o: SquareCheckBig,
+  bell_o: Bell,
+  line_chart: BarChart3,
 };
 
 // Normalise les services de l'API

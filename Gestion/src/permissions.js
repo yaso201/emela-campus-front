@@ -47,6 +47,8 @@ export const PERMISSIONS = [
 
   // Notes et délibération
   'control:grades', 'deliberate', 'close:deliberation',
+  // S2 — MANDAT-41, lot 5 (DEC-392) : la page se lit par ceux qui instruisent et ceux qui siègent ; clore revient à la présidence du jury.
+  'read:deliberation',
   // MANDAT-14 (C15) : les inscriptions aux MHC (étape 5) — l'EM, le GA et le DE
   // les lisent (garde MHC_READ_ROLES ; Q5 et P12 du verdict PC1), l'EM seul
   // décide (MHC_DECISION_ROLES). Lire n'est pas décider : deux clés.
@@ -107,6 +109,9 @@ export const PERMISSIONS = [
   // Lot 6 (DEC-394) : lire les stages (EM, Director ; garde LECTEURS de `internship_app.api.suivi`) ; répondre aux demandes de support
   // (les rôles que l'annuaire des services charge d'un service ; garde REPONDANTS).
   'read:internships', 'answer:support',
+  // Lot 6, droits : décider des demandes de modification de note, dans ses filières pour le Program Manager (Q-39-16) ; lire les réorientations
+  // de ses filières, au Responsable de formation (Q-40-14).
+  'decide:grade_changes', 'read:reorientations',
 ];
 
 /** Pour une recherche en temps constant, dans l'audit comme à l'exécution. */

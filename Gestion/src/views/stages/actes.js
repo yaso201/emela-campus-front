@@ -8,6 +8,15 @@ export const jour = (iso) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:
   .toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ') : '—');
 export const note = (v) => (v == null || v === '' ? '—' : String(Math.round(Number(v) * 100) / 100).replace('.', ','));
 
+/** S2 — MANDAT-41 (Q-41-14) : un relevé de présence du mois, que le serveur crée et que l'entreprise confirme. */
+export function releve(r) {
+  const nom = new Date(r.period_year + '-' + r.period_month + '-01T12:00:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  if (r.status !== 'Validé') return { mois: nom, texte: r.status === 'Non validé' ? 'L’entreprise n’a pas répondu à temps.' : 'L’entreprise doit le confirmer, par le lien reçu par courriel.' };
+  const absences = [[r.days_absent_justified, 'justifiée'], [r.days_absent_unjustified, 'non justifiée']].filter(([n]) => n)
+    .map(([n, mot]) => n + ' absence' + (n > 1 ? 's ' : ' ') + mot + (n > 1 ? 's' : ''));
+  return { mois: nom, texte: [r.days_present + (r.days_present > 1 ? ' jours présents sur ' : ' jour présent sur ') + r.working_days_in_period, ...absences].join(', ') + '. Confirmé le ' + jour(r.validated_at) + '.' };
+}
+
 /** « 14,5 » ou « 14.5 » → 14.5 ; tout le reste, vide compris → null. Un champ `number` rend un nombre, pas une chaîne. */
 export function lireNote(saisie) {
   const s = String(saisie ?? '').trim().replace(',', '.');

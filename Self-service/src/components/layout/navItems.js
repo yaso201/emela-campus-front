@@ -33,6 +33,8 @@ export const SIDE_NAV_ITEMS = [
   { to: '/demarches', label: 'Mes démarches', icon: 'file-text', profiles: ['student', 'dossier'] },
   { to: '/internship', label: 'Stage', icon: 'briefcase', profiles: ['student'] },
   // MANDAT-14 (E-M9, P7) : l'espace de l'enseignant a ses entrées — ses modules (notes, statistiques), ses heures.
+  // S2 — MANDAT-42, lot 7 (E-42-7)
+  { to: '/appel', label: 'Faire l’appel', icon: 'user', profiles: ['instructor'] },
   { to: '/modules', label: 'Mes modules', icon: 'file-text', profiles: ['instructor'] },
   { to: '/hours', label: 'Mes heures', icon: 'calendar', profiles: ['instructor'] },
   // S1 — MANDAT-39, lot 20 (T4-41)

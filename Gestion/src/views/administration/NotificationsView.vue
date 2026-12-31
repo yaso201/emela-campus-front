@@ -3,9 +3,17 @@
     <SocleTabs />
     <header class="mb-4">
       <p class="mb-2 text-caption text-ln-gray-500">Établissement · <b class="font-semibold text-ln-gray-900">Notifications</b></p>
-      <h1 class="text-h1 tracking-tight text-ln-gray-900">Notifications en échec</h1>
-      <p class="mt-1 text-body-sm text-ln-gray-500" role="status">{{ sousTitre(state === 'ready' || state === 'empty' ? lignes.length : null) }}</p>
+      <h1 class="text-h1 tracking-tight text-ln-gray-900">Notifications</h1>
+      <p class="mt-1 text-body-sm text-ln-gray-500" role="status">{{ rappels ? 'Ce que le système envoie de lui-même, la nuit.' : sousTitre(state === 'ready' || state === 'empty' ? lignes.length : null) }}</p>
     </header>
+
+    <!-- S2 — MANDAT-41 (Q-41-14) : deux tâches de nuit écrivent à des étudiants sans qu'aucun écran le montre. -->
+    <div class="mb-4 inline-flex rounded-sm-ln border border-ln-gray-300" role="group" aria-label="Notifications à afficher">
+      <button v-for="o in ONGLETS" :key="o.label" type="button" class="h-10 px-4 text-body-sm font-semibold"
+              :class="rappels === o.rappels ? 'bg-ln-blue-900 text-white' : 'text-ln-gray-700'" :aria-pressed="rappels === o.rappels" @click="rappels = o.rappels">{{ o.label }}</button>
+    </div>
+    <RappelsEnvoyes v-if="rappels" />
+    <template v-else>
 
     <div ref="message" role="status" aria-live="polite" class="scroll-mt-28">
       <StateBanner v-if="dit" :variant="dit.ok ? 'success' : 'warning'" :lead="dit.ok ? 'Fait.' : 'À reprendre.'" :text="dit.text" />
@@ -38,6 +46,7 @@
         </tr>
       </template>
     </DenseTable>
+    </template>
   </div>
 </template>
 
@@ -46,6 +55,7 @@
  *  `notifications_admin`, le System Manager soustrait comme partout. */
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { DenseTable, StateBanner, headTh, bodyTd } from '../../components/index.js';
+import RappelsEnvoyes from './RappelsEnvoyes.vue';
 import SocleTabs from './SocleTabs.vue';
 import { PLAFOND, genre, issue, momentLu, renvoyable, sousTitre } from './notification.js';
 import { useResource } from '../../composables/useResource.js';
@@ -54,6 +64,8 @@ import { listFailedNotifications, replayNotification } from '../../api/socle.js'
 
 const { state, data, error, load } = useResource(listFailedNotifications, { isEmpty: (d) => !d?.length });
 const { busy, jouer } = useActe();
+const ONGLETS = [{ rappels: false, label: 'En échec' }, { rappels: true, label: 'Rappels envoyés' }];
+const rappels = ref(false);
 const dit = ref(null);
 const refus = ref('');
 const message = ref(null);
