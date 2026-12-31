@@ -4,6 +4,8 @@
  * à la coquille se fera ici, en un endroit, pas dans trente vues.
  */
 
+import { sansReferences } from './references.js';
+
 const BASE = '/api/method/';
 
 /**
@@ -87,7 +89,7 @@ export async function call(method, params = {}, { signal } = {}) {
     // {message}) ou, à défaut, dans `exception` après le nom de la classe.
     // Sans cette extraction, l'écran de refus titrait juste « Erreur serveur »
     // (constaté au navigateur, rejeu A1 ×7 rôles, AN-02 requalifiée).
-    throw Object.assign(new Error(serverText(payload) || 'Erreur serveur'), {
+    throw Object.assign(new Error(sansReferences(serverText(payload)) || 'Erreur serveur'), {
       code: res.status === 403 ? 'PERMISSION_DENIED' : payload.code || 'SERVER_ERROR',
       details: payload.details || null,
       type: payload.exc_type || null,   // S2, MANDAT-41 : le nom de l'erreur, pour un refus qui se confirme
@@ -119,7 +121,7 @@ export async function uploadFile(file, { isPrivate = true } = {}) {
   });
   const payload = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw Object.assign(new Error(serverText(payload) || 'Erreur serveur'), {
+    throw Object.assign(new Error(sansReferences(serverText(payload)) || 'Erreur serveur'), {
       code: res.status === 403 ? 'PERMISSION_DENIED' : payload.code || 'SERVER_ERROR',
       details: payload.details || null,
       type: payload.exc_type || null,   // S2, MANDAT-41 : le nom de l'erreur, pour un refus qui se confirme

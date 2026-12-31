@@ -32,7 +32,7 @@
                    :subtitle="'Un férié retire un jour ouvré : il décale les délais de droit qui se comptent en jours ouvrés. Dates de l’année : du ' + shortDate(selected?.year_start_date) + ' au ' + shortDate(selected?.year_end_date) + '.'"
                    :fields="HOLIDAY_FIELDS" confirm-label="Ajouter le férié" :error="formError" :busy="busy"
                    footnote="Les fêtes mobiles (Pâques, Tabaski…) se saisissent chaque année."
-                   @cancel="close" @submit="submit(addHoliday, { ...$event, year: selected.name })" />
+                   @cancel="close" @submit="submit(addHoliday, { ...$event, year: selected.name }, seancesDuFerie)" />
 
     <!-- S1 — MANDAT-40 (B-5) : les dates d'une année, d'un semestre. Le nom désigne l'objet partout : il se lit. -->
     <CharpenteForm v-if="editing" :key="editing.key" :name="editing.key" :title="editing.title" :subtitle="editing.subtitle"
@@ -381,13 +381,20 @@ async function submitEdit(values) {
 // MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture ; les fenêtres de
 // motif le reçoivent (`:busy`) — avant, un double clic sur « Retirer le férié » ou « Désigner » rejouait l'acte.
 const { jouer } = useActe(busy);
-async function submit(act, payload) {
+/** S2 — MANDAT-41, lot 16 : le férié ne déplace rien ; les séances déjà posées ce jour-là se disent. */
+function seancesDuFerie(rendu, { holiday_date: jour }) {
+  const n = rendu?.sessions_that_day || 0;
+  if (n) ecart.value = (n > 1 ? n + ' séances restent posées' : 'Une séance reste posée') + ' le ' + longDate(jour) + '. Déplacez-' + (n > 1 ? 'les ou annulez-les' : 'la ou annulez-la') + ' au planning si le cours n’a pas lieu.';
+}
+async function submit(act, payload, suite) {
   formError.value = '';
+  ecart.value = '';
   try {
     await jouer(async () => {
-      await act(payload);
+      const rendu = await act(payload);
       form.value = '';
       done.value = 'La modification est enregistrée.';
+      suite?.(rendu, payload);
     }, load);
   } catch (e) { formError.value = e.message || 'Refusé.'; }
 }

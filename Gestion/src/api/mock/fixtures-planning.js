@@ -359,6 +359,7 @@ export function scheduleConflicts(params = {}) {
     schedule_date: date, from_time: from, to_time: to,
     conflicts,
     has_conflicts: Object.values(conflicts).some((v) => v && v.length),
+    holiday: date === '2026-11-01' ? 'Toussaint' : null,
   };
 }
 

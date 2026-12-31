@@ -187,7 +187,7 @@ export const echo = {
     }
     return { name: `${v.academic_year} (${v.term_name})`, term_name: v.term_name };
   },
-  holiday: (p) => ({ academic_year: p && p.academic_year, holiday_date: p && p.holiday_date, description: p && p.description }),
+  holiday: (p) => ({ academic_year: p && p.academic_year, holiday_date: p && p.holiday_date, description: p && p.description, sessions_that_day: 2 }),
   removed: (p) => ({ academic_year: p && p.academic_year, holiday_date: p && p.holiday_date, removed: true }),
   current: (p) => ({ current_academic_year: p && p.academic_year, previous: '2026-2027' }),
   program: (p) => ({ name: (p && (p.program_name || p.name)) || '' }),
