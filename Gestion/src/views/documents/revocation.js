@@ -30,7 +30,7 @@ export const lireDocuments = (rows, student_name) => (rows || []).map((r) => {
     revoquee, pill, etat,
     pdf: r.document_uuid && r.printable ? lienPdf(r.document_uuid) : null,
     revocable: !!r.revocable && !!r.document_uuid,
-    demande: { name: r.name, student_name, issued_document: r.name, document_uuid: r.document_uuid, issued_status: r.status },
+    demande: { name: r.name, student_name, issued_document: r.name, document_number: r.document_number, document_uuid: r.document_uuid, issued_status: r.status },
   };
 });
 

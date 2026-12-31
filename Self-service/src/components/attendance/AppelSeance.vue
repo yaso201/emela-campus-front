@@ -103,6 +103,7 @@ const premier = 'inline-flex items-center justify-center rounded-md bg-ln-blue-8
           <div v-if="appel.carre" class="flex flex-col items-center gap-3 sm:flex-row sm:items-center sm:gap-8">
             <img v-if="appel.carre.qr_svg" :src="imageDuCarre(appel.carre.qr_svg)" alt="Carré à lire pour se dire présent" class="h-64 w-64 rounded-md border border-ln-gray-200 bg-white p-2 sm:h-80 sm:w-80" />
             <div class="text-center sm:text-left">
+              <p class="mb-3 max-w-xs text-sm text-ln-gray-700">L’étudiant le vise avec l’appareil photo de son téléphone : la page s’ouvre et note sa présence.</p>
               <p class="text-sm text-ln-gray-600">Ou le code, dans « Scanner pour émarger »</p>
               <p class="font-mono text-3xl font-bold tracking-wider text-ln-gray-900">{{ appel.carre.token }}</p>
               <p class="mt-1 text-sm text-ln-gray-600">Il change toutes les trente secondes.</p>
