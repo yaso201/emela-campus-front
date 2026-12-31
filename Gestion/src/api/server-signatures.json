@@ -1473,6 +1473,35 @@
   "values",
   "name"
  ],
+ "portal_app.api.external.clients.change_external_client_key": [
+  "code",
+  "motif"
+ ],
+ "portal_app.api.external.clients.create_external_client": [
+  "nom",
+  "code",
+  "droits",
+  "source",
+  "filiere",
+  "limite"
+ ],
+ "portal_app.api.external.clients.get_external_clients": [],
+ "portal_app.api.external.clients.get_offline_access": [],
+ "portal_app.api.external.clients.grant_offline_access": [
+  "genre",
+  "sujet",
+  "boitier",
+  "renouveler"
+ ],
+ "portal_app.api.external.clients.revoke_offline_access": [
+  "genre",
+  "name"
+ ],
+ "portal_app.api.external.clients.set_external_client_active": [
+  "code",
+  "actif",
+  "motif"
+ ],
  "portal_app.api.external.verification_reviews.answer_review": [
   "name",
   "conforme",
@@ -1489,6 +1518,12 @@
   "student_id",
   "reason",
   "actor"
+ ],
+ "portal_app.api.helpdesk.annuaire_support.get_support_directory": [],
+ "portal_app.api.helpdesk.annuaire_support.save_support_service": [
+  "values",
+  "name",
+  "seen_modified"
  ],
  "portal_app.api.helpdesk.file_support.answer_support_request": [
   "name",
@@ -1566,34 +1601,5 @@
  ],
  "portal_app.api.messaging.notifications_admin.replay_notification": [
   "log_name"
- ],
- "portal_app.api.external.clients.get_external_clients": [],
- "portal_app.api.external.clients.create_external_client": [
-  "nom",
-  "code",
-  "droits",
-  "source",
-  "filiere",
-  "limite"
- ],
- "portal_app.api.external.clients.change_external_client_key": [
-  "code",
-  "motif"
- ],
- "portal_app.api.external.clients.set_external_client_active": [
-  "code",
-  "actif",
-  "motif"
- ],
- "portal_app.api.external.clients.get_offline_access": [],
- "portal_app.api.external.clients.grant_offline_access": [
-  "genre",
-  "sujet",
-  "boitier",
-  "renouveler"
- ],
- "portal_app.api.external.clients.revoke_offline_access": [
-  "genre",
-  "name"
  ]
 }

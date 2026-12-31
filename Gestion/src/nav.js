@@ -110,6 +110,8 @@ export const NAV = [
       { key: 'admin', label: 'Administration', path: '/administration', icon: IconCog, view: 'RolesView', need: 'grant_role', grappe: 11 },
       // S1 — MANDAT-39 : les comptes du personnel, à l'administration des accès seule.
       { key: 'socle-personnel', label: 'Personnel', path: '/administration/personnel', icon: IconCog, view: 'PersonnelView', need: 'grant_role', grappe: 11, hint: 'Comptes du personnel : création, profil, désactivation.' },
+      // S2 — MANDAT-41, lot 7 (D27) : qui répond au support, et sous quel délai ; à l'administration technique (garde TENEURS).
+      { key: 'annuaire-support', label: 'Annuaire du support', path: '/administration/support', icon: IconInbox, view: 'AnnuaireView', need: 'grant_role', grappe: 11, hint: 'Les services qu’on peut contacter, qui y répond, sous quel délai.' },
       // S2 — MANDAT-42, lot 1 (DEC-397) : la supervision des intégrations, à l'administration technique (garde System Manager).
       { key: 'integrations', label: 'Intégrations', path: '/administration/integrations', icon: IconShare, view: 'SupervisionView', need: 'grant_role', grappe: 11, hint: 'Ce qui circule avec Moodle, les boîtiers et la gestion : état, échecs, relance.' },
       // Lot 6 (D28) : les systèmes autorisés, leur clé, les accès aux boîtiers sans réseau.

@@ -55,3 +55,28 @@ export function retirerParti(p) {
   const [x] = partis.splice(i, 1);
   return { student: x.student, student_name: x.student_name, removed: x.groups.map((g) => g.label) };
 }
+
+/** Lot 7 — l'annuaire (`helpdesk.annuaire_support`), à la forme du serveur, avec sa mémoire. */
+const ROLES = [['Accounts User', 'Comptabilité', 1], ['Admissions Agent', 'Agent des admissions', 2], ['Director', 'Directeur', 1], ['Education Manager', 'Responsable de la scolarité', 1],
+  ['Gestionnaire académique', 'Gestionnaire académique', 2], ['HR User', 'Ressources humaines', 0], ['System Manager', 'Administration technique', 1]].map(([value, label, people]) => ({ value, label, people }));
+const service = (code, label, description, response_sla_hours, roles, audience, open_requests = 0) => ({ code, label, description, response_sla_hours, is_active: true, roles, audience, open_requests, modified: heure(-200) });
+const services = [
+  service('SCOLARITE', 'Service Scolarité', 'Inscription, groupes, emplois du temps, attestations.', 48, ['Gestionnaire académique'], ['Étudiant'], 1),
+  service('FINANCE', 'Service Finance', 'Frais, reçus, échéances.', 48, ['Accounts User'], ['Étudiant', 'Salarié']),
+  service('RH', 'Ressources humaines', 'Congés, bulletins, contrats.', 48, ['HR User'], ['Enseignant', 'Salarié']),
+  service('SUPPORT_TECH', 'Support technique', 'Connexion, mot de passe, matériel.', 24, ['System Manager'], ['Tous']),
+];
+const administre = (roles) => { if (!roles.includes('System Manager')) throw denied('L’annuaire du support se règle par l’administration technique.'); };
+export function annuaire(p, roles) {
+  administre(roles);
+  return { services: p.__empty ? [] : services.map((s) => ({ ...s })), roles: ROLES, audiences: ['Étudiant', 'Enseignant', 'Salarié', 'Candidat', 'Tous'] };
+}
+export function regler(p, roles) {
+  administre(roles);
+  const v = p.values;
+  if (services.some((s) => s.label === v.label && s.code !== p.name)) refus('Un service s’appelle déjà « ' + v.label + ' ».');
+  const sien = { label: v.label, description: v.description, response_sla_hours: v.response_sla_hours, is_active: !!v.is_active, roles: v.roles, audience: v.audience, modified: heure(0) };
+  const s = p.name ? services.find((x) => x.code === p.name) || refus('Service introuvable.') : null;
+  if (s) Object.assign(s, sien); else services.push({ code: 'SERVICE_' + services.length, open_requests: 0, ...sien });
+  return { code: (s || services.at(-1)).code, label: v.label };
+}

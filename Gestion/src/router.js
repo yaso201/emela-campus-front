@@ -42,6 +42,7 @@ import QuestionnairesView from './views/referentiel/QuestionnairesView.vue'; // 
 import BlocagesView from './views/BlocagesView.vue'; // S1 — MANDAT-40, lot 32
 import SignatairesView from './views/documents/SignatairesView.vue'; // S2 — MANDAT-41, lot 4
 import SupportView from './views/support/SupportView.vue'; // S2 — MANDAT-41, lot 6
+import AnnuaireView from './views/support/AnnuaireView.vue'; // S2 — MANDAT-41, lot 7
 // S1 — MANDAT-39 : le socle de l'école.
 import SallesView from './views/administration/SallesView.vue';
 import DepartementsView from './views/administration/DepartementsView.vue';
@@ -79,7 +80,7 @@ const VIEWS = {
   SallesView, DepartementsView, PersonnelView, EnseignantsView, EtablissementView, SeancesPresenceView, JustificatifsView, SeuilsView, NotificationsView, CodesFilieresView, BoitiersView, PerimetresView,
   SupervisionView, AccesSystemesView, ComptesEtudiantsView, VerificationsView, // S2 — MANDAT-42
   // S2 — MANDAT-41 (la virgule sépare ce commentaire des noms, pour le lecteur de la carte),
-  SignatairesView, SupportView,
+  SignatairesView, SupportView, AnnuaireView,
 };
 
 const routes = NAV_ITEMS.map((item) => {
