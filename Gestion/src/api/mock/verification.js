@@ -3,7 +3,7 @@ const jour = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const revue = (name, student_name, organisme, echeance, doute, fichier) => ({
   name, statut: 'À traiter', echeance: jour(echeance), doute, fichier, motif: null, traite_par: null, traite_le: null, student: 'E251100007', student_name, recue: jour(-1) + ' 09:12:00',
   demandeur: { organisme, personne: 'Madame Essai', adresse: 'verifs@exemple.invalid', motif: 'Étude d’un dossier' },
-  etat: { type_label: 'Relevé officiel de notes semestriel', date: '2026-07-20', active: true, revoquee_le: null, remplacee: false },
+  etat: { type_label: 'Relevé officiel de notes semestriel', date: '2026-07-20', active: true, revoquee_le: null, remplacee: false, specimen: false },
   piece: { nom: student_name, matricule: 'E251100007', filiere: 'Licence d’essai', niveau: 'L1', periode: 'Semestre 1', pdf: true, integre: true,
     html: `<h2>Relevé de notes</h2><p>${student_name}</p><table><tr><td>UE d’essai</td><td>14,37</td></tr></table>` },
   journal: [{ evenement: 'Opérateur demandé', acteur: `Madame Essai, ${organisme}`, detail: doute, creation: jour(-1) + ' 09:12:00' },
