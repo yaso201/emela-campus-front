@@ -91,23 +91,23 @@ const AS = {
   // S2 — MANDAT-41, lot 6 : `read:internships` = {EM, Director} ; `answer:support` = les rôles que l'annuaire charge d'un service.
   rf: { roles: ['Responsable de formation'], drop: ['read:dossiers', 'read:internships', 'answer:support', 'decide:grade_changes', 'write:calendar', 'write:charpente', 'write:groups', 'publish:planning',
     'instruct:dossiers', 'read:mhc', 'decide:mhc', 'read:debts', 'prescribe:debts', 'read:mandatory_documents', 'read:questionnaires'] },
-  de: { roles: ['Directeur des Études'], drop: ['read:internships', 'answer:support', 'decide:grade_changes', 'write:calendar', 'write:charpente', 'write:structure', 'write:groups',
+  de: { roles: ['Directeur des Études'], drop: ['read:indicators', 'read:campaigns', 'read:internships', 'answer:support', 'decide:grade_changes', 'write:calendar', 'write:charpente', 'write:structure', 'write:groups',
     'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'decide:mhc', 'prescribe:debts', 'read:mandatory_documents', 'read:questionnaires'] },
   // MANDAT-16 (L4-E) : le responsable de la scolarité — il saisit le résultat d'un reliquat, il ne le prescrit pas.
   em: { roles: ['Education Manager'], drop: ['prescribe:debts'] },
   // MANDAT-12 (maquettes) : le gestionnaire seul — il publie, il ne déroge pas (Q15 de MANDAT-10,
   // VERDICT-MANDAT-10-PC2.md §4).
-  ga: { roles: ['Gestionnaire académique'], drop: ['read:internships', 'derogate:planning', 'write:structure', 'instruct:dossiers', 'decide:mhc', 'read:mandatory_documents', 'read:questionnaires'] },
+  ga: { roles: ['Gestionnaire académique'], drop: ['read:indicators', 'read:internships', 'derogate:planning', 'write:structure', 'instruct:dossiers', 'decide:mhc', 'read:mandatory_documents', 'read:questionnaires'] },
   director: { roles: ['Director'], add: ['close:year', 'lift:financial_block', 'write:signatories'], drop: ['decide:grade_changes', 'write:calendar', 'write:charpente', 'write:structure', 'write:groups',
     'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'read:mhc', 'decide:mhc', 'prescribe:debts', 'read:questionnaires'] },
   // S1 — MANDAT-40, lot 48 : le responsable qualité relit les documents obligatoires, et rédige les questionnaires.
-  qualite: { roles: ['Quality Manager'], drop: PERMISSIONS.filter((k) => !['read:mandatory_documents', 'read:questionnaires'].includes(k)) },
+  qualite: { roles: ['Quality Manager'], drop: PERMISSIONS.filter((k) => !['read:mandatory_documents', 'read:questionnaires', 'read:indicators', 'read:campaigns'].includes(k)) },
   // S1 — MANDAT-40, lot 32 : la comptabilité n'est pas du personnel de gestion ; sa seule clé est la levée d'un blocage.
   compta: { roles: ['Accounts User'], add: ['lift:financial_block'], drop: PERMISSIONS.filter((k) => !['lift:financial_block', 'answer:support'].includes(k)) },
   // S2 — MANDAT-41, lot 6 (Q-39-16) : le Program Manager décide des demandes de modification de ses filières.
   pm: { roles: ['Program Manager'], drop: PERMISSIONS.filter((k) => k !== 'decide:grade_changes') },
   // Q19 : la Direction statue sur l'appel disciplinaire (Art. 18.6).
-  direction: { roles: ['Direction'], drop: ['read:internships', 'answer:support', 'decide:grade_changes', 'write:calendar', 'write:charpente', 'write:structure', 'write:groups',
+  direction: { roles: ['Direction'], drop: ['read:indicators', 'read:campaigns', 'read:internships', 'answer:support', 'decide:grade_changes', 'write:calendar', 'write:charpente', 'write:structure', 'write:groups',
     'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'read:mhc', 'decide:mhc', 'prescribe:debts', 'read:mandatory_documents', 'read:questionnaires'] },
 };
 export function sessionAs(as) {
