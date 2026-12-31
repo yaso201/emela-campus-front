@@ -360,7 +360,7 @@ function thresholdLabel(row) {
     </section>
 
     <GesteNote v-if="avertir" titre="Avertir les étudiants au seuil" verbe="Avertir" :note="false" :occupe="avertissant"
-      :phrase="`${pluriel(aAvertir, 'étudiant approche du seuil ou le dépasse', 'étudiants approchent du seuil ou le dépassent')}. Chacun reçoit un message ; un dépassement ouvre une revue dans « Seuils d’absence ».`"
+      :phrase="`${pluriel(aAvertir, 'étudiant approche du seuil ou le dépasse', 'étudiants approchent du seuil ou le dépassent')}. Chacun reçoit un message ; un dépassement ouvre une revue dans « Seuils d’absence ».`"
       @valider="envoyerAlertes" @fermer="avertir = false" />
   </div>
 </template>

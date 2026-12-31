@@ -290,16 +290,16 @@ function formatCount(value) {
               </td>
               <td class="px-4 py-3 align-top">
                 <div v-if="row.status === 'Open' && dashboard.can_reconcile" class="flex justify-end gap-1.5">
-                  <button type="button" class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-success hover:border-ln-success focus:outline-none focus:ring-2 focus:ring-ln-success/25" :disabled="!!acting" aria-label="Résoudre" @click="geste = { row, action: 'Resolve' }">
+                  <button type="button" class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-success hover:border-ln-success focus:outline-none focus:ring-2 focus:ring-ln-success/25" :disabled="!!acting" aria-label="Résoudre" title="Résoudre" @click="geste = { row, action: 'Resolve' }">
                     <CheckCircle2 class="h-4 w-4" />
                   </button>
-                  <button type="button" class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-gray-700 hover:border-ln-gray-500 focus:outline-none focus:ring-2 focus:ring-ln-gray-300" :disabled="!!acting" aria-label="Ignorer" @click="geste = { row, action: 'Ignore' }">
+                  <button type="button" class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-gray-700 hover:border-ln-gray-500 focus:outline-none focus:ring-2 focus:ring-ln-gray-300" :disabled="!!acting" aria-label="Ignorer" title="Ignorer" @click="geste = { row, action: 'Ignore' }">
                     <XCircle class="h-4 w-4" />
                   </button>
-                  <button v-if="row.can_replay" type="button" class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-blue-800 hover:border-ln-blue-700 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25" :disabled="!!acting" aria-label="Rejouer" @click="geste = { row, action: 'Replay' }">
+                  <button v-if="row.can_replay" type="button" class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-blue-800 hover:border-ln-blue-700 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25" :disabled="!!acting" aria-label="Rejouer" title="Rejouer" @click="geste = { row, action: 'Replay' }">
                     <Play class="h-4 w-4" />
                   </button>
-                  <button v-if="row.can_request_local_replay" type="button" class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-warning hover:border-ln-warning focus:outline-none focus:ring-2 focus:ring-ln-warning/25" :disabled="!!acting" aria-label="Demander rejeu local" @click="geste = { row, action: 'Request Local Replay' }">
+                  <button v-if="row.can_request_local_replay" type="button" class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-warning hover:border-ln-warning focus:outline-none focus:ring-2 focus:ring-ln-warning/25" :disabled="!!acting" aria-label="Demander un rejeu local" title="Demander un rejeu local" @click="geste = { row, action: 'Request Local Replay' }">
                     <RotateCcw class="h-4 w-4" />
                   </button>
                 </div>
@@ -337,16 +337,16 @@ function formatCount(value) {
             </div>
           </div>
           <div v-if="row.status === 'Open' && dashboard.can_reconcile" class="grid grid-cols-4 gap-2">
-            <button type="button" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-success" :disabled="!!acting" aria-label="Résoudre" @click="geste = { row, action: 'Resolve' }">
+            <button type="button" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-success" :disabled="!!acting" aria-label="Résoudre" title="Résoudre" @click="geste = { row, action: 'Resolve' }">
               <CheckCircle2 class="h-4 w-4" />
             </button>
-            <button type="button" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-gray-700" :disabled="!!acting" aria-label="Ignorer" @click="geste = { row, action: 'Ignore' }">
+            <button type="button" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-gray-700" :disabled="!!acting" aria-label="Ignorer" title="Ignorer" @click="geste = { row, action: 'Ignore' }">
               <XCircle class="h-4 w-4" />
             </button>
-            <button type="button" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-blue-800 disabled:opacity-30" :disabled="!!acting || !row.can_replay" aria-label="Rejouer" @click="geste = { row, action: 'Replay' }">
+            <button type="button" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-blue-800 disabled:opacity-30" :disabled="!!acting || !row.can_replay" aria-label="Rejouer" title="Rejouer" @click="geste = { row, action: 'Replay' }">
               <Play class="h-4 w-4" />
             </button>
-            <button type="button" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-warning disabled:opacity-30" :disabled="!!acting || !row.can_request_local_replay" aria-label="Demander rejeu local" @click="geste = { row, action: 'Request Local Replay' }">
+            <button type="button" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-warning disabled:opacity-30" :disabled="!!acting || !row.can_request_local_replay" aria-label="Demander un rejeu local" title="Demander un rejeu local" @click="geste = { row, action: 'Request Local Replay' }">
               <RotateCcw class="h-4 w-4" />
             </button>
           </div>

@@ -85,7 +85,7 @@ onMounted(lire);
           </template>
         </p>
       </div>
-      <div v-if="regle?.can_purge" class="flex flex-wrap gap-2">
+      <div v-if="regle?.can_purge" class="flex shrink-0 flex-wrap gap-2">
         <button type="button" :disabled="!!occupe" @click="passer(true)"
           class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white px-4 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-500 hover:text-ln-blue-900 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25">
           {{ occupe === 'compter' ? 'Comptage…' : 'Compter ce qui dépasse' }}

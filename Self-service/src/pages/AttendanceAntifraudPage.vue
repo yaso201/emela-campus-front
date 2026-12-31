@@ -566,7 +566,7 @@ function rowsOrEmpty(value) {
                     type="button"
                     class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-success hover:border-ln-success focus:outline-none focus:ring-2 focus:ring-ln-success/25"
                     :disabled="!!deciding"
-                    aria-label="Faux positif"
+                    aria-label="Faux positif" title="Faux positif"
                     @click="geste = { row, action: 'False Positive' }"
                   >
                     <XCircle class="h-4 w-4" />
@@ -575,7 +575,7 @@ function rowsOrEmpty(value) {
                     type="button"
                     class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-warning hover:border-ln-warning focus:outline-none focus:ring-2 focus:ring-ln-warning/25"
                     :disabled="!!deciding"
-                    aria-label="Donner un avertissement"
+                    aria-label="Donner un avertissement" title="Donner un avertissement"
                     @click="geste = { row, action: 'Warning' }"
                   >
                     <AlertTriangle class="h-4 w-4" />
@@ -584,7 +584,7 @@ function rowsOrEmpty(value) {
                     type="button"
                     class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-blue-800 hover:border-ln-blue-700 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
                     :disabled="!!deciding"
-                    aria-label="Escalader"
+                    aria-label="Escalader" title="Escalader"
                     v-if="row.actions.includes('Escalate')"
                     @click="geste = { row, action: 'Escalate' }"
                   >
@@ -594,7 +594,7 @@ function rowsOrEmpty(value) {
                     type="button"
                     class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-gray-700 hover:border-ln-gray-500 focus:outline-none focus:ring-2 focus:ring-ln-gray-300"
                     :disabled="!!deciding"
-                    aria-label="Clôturer"
+                    aria-label="Clôturer" title="Clôturer"
                     @click="geste = { row, action: 'Close' }"
                   >
                     <CheckCircle2 class="h-4 w-4" />
@@ -638,7 +638,7 @@ function rowsOrEmpty(value) {
               type="button"
               class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-success"
               :disabled="!!deciding"
-              aria-label="Faux positif"
+              aria-label="Faux positif" title="Faux positif"
               @click="geste = { row, action: 'False Positive' }"
             >
               <XCircle class="h-4 w-4" />
@@ -647,7 +647,7 @@ function rowsOrEmpty(value) {
               type="button"
               class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-warning"
               :disabled="!!deciding"
-              aria-label="Donner un avertissement"
+              aria-label="Donner un avertissement" title="Donner un avertissement"
               @click="geste = { row, action: 'Warning' }"
             >
               <AlertTriangle class="h-4 w-4" />
@@ -656,7 +656,7 @@ function rowsOrEmpty(value) {
               type="button"
               class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-blue-800"
               :disabled="!!deciding"
-              aria-label="Escalader"
+              aria-label="Escalader" title="Escalader"
                     v-if="row.actions.includes('Escalate')"
               @click="geste = { row, action: 'Escalate' }"
             >
@@ -666,7 +666,7 @@ function rowsOrEmpty(value) {
               type="button"
               class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-gray-700"
               :disabled="!!deciding"
-              aria-label="Clôturer"
+              aria-label="Clôturer" title="Clôturer"
               @click="geste = { row, action: 'Close' }"
             >
               <CheckCircle2 class="h-4 w-4" />
