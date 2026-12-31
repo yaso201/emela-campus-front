@@ -31,7 +31,7 @@ async function jury(status, pv_attachment = null) {
   const rang = api.deliberationRowToView({ student: 'E1', student_name: 'Ama K.', decision: null, ue_results: [], cps_history: null, semester_result: { name: 'SR', academic_term: '2026-2027 (S1)', semester_average: 12, unacquired: [] } });
   const { l, lire } = await jouerEcran('views/DeliberationView.vue', { 'useSession.js': session, 'useAcademicContext.js': contexte, 'vue-router': route,
     'deliberation.js': { ...api, listDeliberationRoster: async () => ({ count: 1, items: [rang] }), listDeliberations: async () => ({ items: [] }) },
-    'grades.js': { ...await import('../src/api/grades.js'), getDeliberationDashboard: async () => ({ name: 'D', status, pv_attachment, jury_members: [] }) },
+    'grades.js': { ...await import('../src/api/grades.js'), getDeliberationDashboard: async () => ({ name: 'D', status, pv_attachment, can_close: status === 'En cours', jury: { members: [], missing: [], article: 'Art. 31.3' } }) },
     'structure.js': { listStructureOptions: async () => ({}), getStructureTree: async () => ({ nodes: [] }) } });
   await calme();
   return { sous: lire('subtitle'), vu: await texteRendu('views/DeliberationView.vue', l) };
@@ -47,7 +47,8 @@ test('un jury clos se dit clos, donne son procès-verbal, et ne propose plus d�
   assert.doesNotMatch(ouvert.vu, /Procès-verbal|Exporter/);
 });
 
-test('qui clôt le jury trouve l’écran du jury dans la barre ; un autre lecteur, non', async (t) => {
+// S2 — MANDAT-41, lot 5 (DEC-392) : la page a sa clé de lecture ; clore appartient à la présidence de chaque jury.
+test('qui lit le jury trouve l’écran du jury dans la barre ; un autre lecteur, non', async (t) => {
   const avant = globalThis.window;
   globalThis.window = { innerWidth: 1440, addEventListener() {}, removeEventListener() {} };
   t.after(() => { globalThis.window = avant; });
@@ -58,7 +59,6 @@ test('qui clôt le jury trouve l’écran du jury dans la barre ; un autre lecte
       'vue-router': { useRoute: () => ({ path: '/a-traiter', name: 'queue', query: {} }), useRouter: () => ({ push() {}, replace() {} }) } });
     return lire('navGroups').flatMap((g) => g.items.map((i) => i.key));
   };
-  assert.ok((await barre('deliberate')).includes('deliberation'));
-  assert.ok((await barre('close:deliberation')).includes('deliberation'));
+  assert.ok((await barre('read:deliberation')).includes('deliberation'));
   assert.ok(!(await barre('read:structure', 'read:debts')).includes('deliberation'));
 });

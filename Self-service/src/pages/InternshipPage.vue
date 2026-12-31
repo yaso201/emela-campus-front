@@ -10,7 +10,7 @@ import { ArrowLeft, Briefcase, Calendar, MapPin, User } from 'lucide-vue-next';
 import { useFrappeCall } from '@/composables/useFrappeCall';
 import { useInternship } from '@/composables/useInternship';
 import GesteEtudiant from '@/components/stage/GesteEtudiant.vue';
-import { lireClos, numeroAdmis } from '@/components/stage/stage.js';
+import { A_L_ETRANGER, lireClos, numeroAdmis, numeroAttendu } from '@/components/stage/stage.js';
 import { useProfileStore } from '@/stores/profile';
 import { fetchWithRefusal, isRefusalPayload, readPayload, refusFromPayload } from '@/utils/refus.js';
 
@@ -113,8 +113,8 @@ function validate() {
   if (!form.company_supervisor_email.trim()) errors.company_supervisor_email = 'Obligatoire';
   if (!form.company_supervisor_phone.trim()) {
     errors.company_supervisor_phone = 'Obligatoire';
-  } else if (!numeroAdmis(form.company_supervisor_phone)) {
-    errors.company_supervisor_phone = 'Un numéro du Bénin, sans espace : +22901 puis 8 chiffres';
+  } else if (!numeroAdmis(form.company_supervisor_phone, form.mission_location)) {
+    errors.company_supervisor_phone = numeroAttendu(form.mission_location);
   }
   if (!form.academic_tutor) errors.academic_tutor = 'Obligatoire';
   if (!form.start_date) errors.start_date = 'Obligatoire';
@@ -438,7 +438,7 @@ function goBack() {
 
           <label class="md:col-span-2 flex flex-col gap-1">
             <span class="text-sm font-medium text-ln-gray-900">Mobile du tuteur *</span>
-            <input v-model="form.company_supervisor_phone" type="tel" placeholder="+2290197000000" class="rounded border border-ln-gray-300 px-3 py-2 min-h-[44px]" />
+            <input v-model="form.company_supervisor_phone" :placeholder="form.mission_location === A_L_ETRANGER ? '+33612345678' : '+2290197000000'" type="tel" class="rounded border border-ln-gray-300 px-3 py-2 min-h-[44px]" />
             <span v-if="errors.company_supervisor_phone" class="text-xs text-red-600">{{ errors.company_supervisor_phone }}</span>
           </label>
         </section>

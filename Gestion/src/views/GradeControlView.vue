@@ -2,8 +2,8 @@
   <div>
     <!-- MANDAT-14 (G-M3, C6) : le contrôle des soumissions, et la note de rattrapage (étape 11).
          S1 — MANDAT-39, lots 7 et 8 : la moyenne de module, les demandes de modification, les échéances de saisie. -->
-    <div class="mb-4 inline-flex max-w-full flex-wrap overflow-hidden rounded-sm-ln border border-ln-gray-300" role="tablist" aria-label="Notes">
-      <button v-for="o in ONGLETS" :key="o.k"
+    <div v-if="onglets.length > 1" class="mb-4 inline-flex max-w-full flex-wrap overflow-hidden rounded-sm-ln border border-ln-gray-300" role="tablist" aria-label="Notes">
+      <button v-for="o in onglets" :key="o.k"
               type="button" role="tab" :aria-selected="onglet === o.k" class="h-[32px] px-3 text-caption font-semibold"
               :class="onglet === o.k ? 'bg-ln-blue-900 text-white' : 'bg-white text-ln-gray-700'" @click="onglet = o.k">{{ o.l }}</button>
     </div>
@@ -206,12 +206,13 @@ import MoyennesPanel from './notes/MoyennesPanel.vue';
 import DemandesPanel from './notes/DemandesPanel.vue';
 import EcheancesPanel from './notes/EcheancesPanel.vue';
 // MANDAT-14 (G-M3) : `?onglet=rattrapage` (ou un autre, S1 — MANDAT-39) ouvre l'onglet directement.
+// S2 — MANDAT-41, lot 6 (Q-39-16) : chaque onglet a son droit ; le Program Manager n'a que les demandes de modification.
 const ONGLETS = [{ k: 'controle', l: 'Contrôle des soumissions' }, { k: 'moyennes', l: 'Moyennes de module' }, { k: 'demandes', l: 'Demandes de modification' },
   { k: 'rattrapage', l: 'Rattrapage' }, { k: 'echeances', l: 'Échéances de saisie' }];
 const demande = new URLSearchParams(location.search).get('onglet');
-const onglet = ref(ONGLETS.some((o) => o.k === demande) ? demande : 'controle');
-
 const { can } = useSession();
+const onglets = computed(() => ONGLETS.filter((o) => can(o.k === 'demandes' ? 'decide:grade_changes' : 'control:grades')));
+const onglet = ref((onglets.value.find((o) => o.k === demande) || onglets.value[0])?.k || 'controle');
 const { params } = useAcademicContext();
 // S1, MANDAT-39 lot 22 : le serveur rend aussi les brouillons ; l'enseignant n'a encore rien soumis, ils ne se contrôlent pas.
 const lireDepots = async (p) => (await listSubmissionsForControl(p) || []).filter((d) => d.status !== 'Brouillon');
@@ -358,6 +359,7 @@ function notBuilt(what) {
 }
 
 function reload() {
+  if (!can('control:grades')) return undefined; // Q-39-16 : qui ne décide que des demandes ne lit pas les dépôts.
   // include_attendance=1 : le croisement est l'objet même de cet écran.
   return res.load({ ...params.value, include_attendance: 1 });
 }

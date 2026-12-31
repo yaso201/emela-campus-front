@@ -12,6 +12,7 @@
     </header>
     <StateBanner v-if="introuvable" variant="warning" lead="Ce dossier ne s’ouvre pas." :text="introuvable" class="mb-4" />
     <StateBanner v-if="message" variant="success" lead="Enregistré." :text="message" class="mb-4" />
+    <StateBanner v-if="attendre" variant="info" lead="L’acte s’enregistre." text="Attendez sa réponse avant de changer de dossier." class="mb-4" />
     <OuvrirDossier v-if="ouverture" @fermer="ouverture = false" @cree="cree" />
 
     <!-- ⚠️ LA THÈSE DU DOMAINE : la machine présente, le jury tranche. Un écran qui
@@ -64,8 +65,15 @@
             </li>
           </ul>
           <p v-else-if="dossier" class="px-4 py-3 text-caption leading-relaxed text-ln-gray-500">
-            La Direction compose le jury en l'ouvrant, après la présentation de l'éligibilité.
+            Le directeur compose le jury en l'ouvrant, après la présentation de l'éligibilité.
           </p>
+          <!-- S2 — MANDAT-41, lot 5 (DEC-392) : le représentant du président, et le procès-verbal de la séance. -->
+          <p v-if="dossier?.representative" class="px-4 pb-3 text-caption leading-relaxed text-ln-gray-700">
+            <b class="font-semibold">{{ dossier.representative.person }}</b>, {{ dossier.representative.quality }}, représente le président pour ce jury.</p>
+          <p v-if="dossier?.minutes" class="px-4 pb-3 text-caption leading-relaxed text-ln-gray-700">
+            Procès-verbal <b class="font-mono font-semibold">{{ dossier.minutes.document_number }}</b>{{ dossier.minutes.specimen ? ' (spécimen sans valeur)' : '' }}.
+            <a :href="lienProcesVerbal(dossier.minutes.name)" target="_blank" rel="noopener" class="font-semibold text-ln-blue-600 underline">Ouvrir le PDF</a></p>
+          <p v-else-if="dossier?.minutes_blocked" class="px-4 pb-3 text-caption leading-relaxed text-ln-gray-700">Procès-verbal à établir. {{ dossier.minutes_blocked }}</p>
           <p class="border-t border-ln-gray-200 bg-ln-gray-50 px-4 py-3 text-caption leading-relaxed text-ln-gray-600">
             Article 46 — le jury comprend au minimum {{ data.jury_rule }} La conformité est vérifiée
             au serveur : cet écran la lit, il ne la recompte pas.
@@ -172,6 +180,8 @@
                   Registre <b class="font-mono text-[11.5px] font-semibold text-ln-gray-900">{{ d.registry }}</b>
                   · code <b class="font-mono text-[11.5px] font-semibold text-ln-gray-900">{{ d.code }}</b>
                   <span class="block text-ln-gray-500">Émis le {{ fr(d.issued_on, true) }}</span>
+                  <!-- S2 — MANDAT-41, lot 6 (Q-40-22) -->
+                  <span v-if="d.revoked_on" class="block max-w-[420px] break-words font-semibold text-ln-error">Révoqué le {{ fr(d.revoked_on, true) }} : {{ d.revocation_reason }}</span>
                 </span>
                 <span v-else class="text-caption text-ln-gray-500">Non émis</span>
               </li>
@@ -187,12 +197,14 @@
             </p>
           </div>
 
-          <ActeDiplomation v-if="acte" :key="dossier.name + acte" :acte="acte" :dossier="dossier" :issues="data.outcomes"
-                           @fermer="acte = null" @fait="fait" />
+          <RepresentantDuJury v-if="acte === 'designate_representative'" :key="dossier.name" class="mt-5" kind="graduation" :name="dossier.name" :program="dossier.program"
+                              :president="president" :actuel="dossier.representative" @fermer="acte = null" @fait="fait" />
+          <ActeDiplomation v-else-if="acte" :key="dossier.name + acte" :acte="acte" :dossier="dossier" :issues="data.outcomes"
+                           @fermer="acte = null" @fait="fait" @occupe="enCours = $event" />
 
           <template #actions>
             <ActionBar :actions="actions"
-                       attribution="Décision <b>souveraine</b> de la Direction. L'instruction appartient au responsable de la scolarité."
+                       attribution="Décision <b>souveraine</b> du jury, enregistrée par son président ou son représentant. L'instruction appartient au responsable de la scolarité."
                        :hint="hint" @act="ouvrirActe" />
             <p v-if="!actions.length && !acte" class="border-t border-ln-gray-200 px-4 py-3 text-caption text-ln-gray-500">{{ attente }}</p>
           </template>
@@ -241,6 +253,8 @@ import { useFiche } from '../composables/useFiche.js';
 import { getGraduationDossier, listGraduationDossiers } from '../api/graduation.js';
 import OuvrirDossier from './diplomation/OuvrirDossier.vue';
 import ActeDiplomation from './diplomation/ActeDiplomation.vue';
+import RepresentantDuJury from '../components/jury/RepresentantDuJury.vue';
+import { lienProcesVerbal } from '../api/jury.js';
 import { ACTES } from './diplomation/actes.js';
 
 const { params } = useAcademicContext();
@@ -264,6 +278,7 @@ const queueItems = computed(() => (data.value.items || []).map((r) => ({
 })));
 
 const jury = computed(() => (dossier.value && dossier.value.jury) || { opened: false, members: [] });
+const president = computed(() => jury.value.members.find((m) => m.seat.startsWith('Présidence'))?.user || '');
 
 const fr = (iso, an = false) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00')
   .toLocaleDateString('fr-FR', an ? { day: 'numeric', month: 'long', year: 'numeric' } : { day: 'numeric', month: 'long' })
@@ -289,23 +304,25 @@ const panelSubtitle = computed(() => {
 function decimal(v) { return v == null ? '—' : Number(v).toFixed(2).replace('.', ','); }
 
 // Les actes que le serveur ouvre à CE lecteur sur ce dossier ; un acte ouvert remplace la barre.
-const actions = computed(() => (!dossier.value || acte.value ? [] : (dossier.value.available_acts || []).filter((k) => ACTES[k])
-  .map((k, i) => ({ key: k, label: ACTES[k].label(dossier.value) + '…', kind: i === 0 ? 'primary' : 'secondary' }))));
+const actions = computed(() => (!dossier.value || acte.value ? [] : (dossier.value.available_acts || []).filter((k) => ACTES[k] || k === 'designate_representative')
+  .map((k, i) => ({ key: k, label: (ACTES[k] ? ACTES[k].label(dossier.value) : dossier.value.representative ? 'Changer de représentant' : 'Désigner un représentant') + '…',
+    // Révoquer n'est jamais l'acte attendu (S2 — MANDAT-41, lot 6).
+    kind: k === 'revoke_graduation_document' ? 'secondary' : i === 0 ? 'primary' : 'secondary' }))));
 
 /** Sans acte pour ce lecteur : qui le dossier attend. */
 const ATTENTE = {
-  Brouillon: 'Le responsable de la scolarité présente l’éligibilité.', 'Présenté': 'La Direction ouvre le jury.',
-  'En jury': 'Le jury décide ; la Direction enregistre.', 'Ajourné': 'L’étudiant apporte son complément, puis la Direction rouvre le dossier.',
+  Brouillon: 'Le responsable de la scolarité présente l’éligibilité.', 'Présenté': 'Le directeur ouvre le jury, qu’il préside.',
+  'En jury': 'Le jury décide ; son président, ou son représentant, enregistre.', 'Ajourné': 'L’étudiant apporte son complément, puis le directeur rouvre le dossier.',
   'Diplômé': 'La Direction émet les documents.', 'Non-attribué': 'La décision est définitive ; le recours de l’article 53 reste ouvert.',
   'Émis': 'Les deux documents sont émis.',
 };
-const attente = computed(() => ATTENTE[dossier.value?.status] || '');
+const attente = computed(() => ((dossier.value?.documents || []).some((p) => p.revoked_on) ? 'Un document est révoqué : la Direction l’émet de nouveau.' : ATTENTE[dossier.value?.status] || ''));
 
 const hint = computed(() => {
   const d = dossier.value;
   if (!d) return '';
   if (d.status === 'Brouillon' || d.status === 'Présenté') {
-    return 'Le dossier n’est pas encore au jury : l’instruction présente l’éligibilité, puis la Direction '
+    return 'Le dossier n’est pas encore au jury : l’instruction présente l’éligibilité, puis le directeur '
       + 'ouvre le jury en le composant.';
   }
   if (d.decision === 'Non-attribué') {
@@ -324,9 +341,22 @@ const hint = computed(() => {
 });
 
 // Audit de conception (lot 7) : le bandeau d'un dossier ne survit pas au choix d'un autre dossier.
-function select(id) { selectedId.value = id; message.value = ''; acte.value = null; }
+// S2 — MANDAT-41, lot 5 : un acte parti garde son dossier jusqu'à sa réponse ; sinon elle se perdait, ou s'annonçait sur le dossier suivant.
+const enCours = ref(false);
+const attendre = ref(false);
+function select(id) {
+  attendre.value = enCours.value && id !== selectedId.value;
+  if (enCours.value) return;
+  selectedId.value = id; message.value = ''; acte.value = null;
+}
 function ouvrirActe(k) { acte.value = k; message.value = ''; }
-async function fait(phrase) { acte.value = null; await reload(); message.value = phrase; }
+async function fait(phrase) {
+  enCours.value = true;
+  acte.value = null;
+  await reload();
+  message.value = phrase + (state.value === 'ready' ? '' : ' L’écran, lui, n’a pas pu être relu.');
+  enCours.value = attendre.value = false;
+}
 async function cree({ name, nom }) {
   ouverture.value = false;
   await reload();

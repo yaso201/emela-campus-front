@@ -2,26 +2,33 @@
 // change la ligne, et la relecture le montre. Les règles copiées ici sont celles que l'écran doit savoir afficher en refus.
 import { denied } from '../client.js';
 import { graduationDossiers, mentionOf } from './fixtures-fin-de-cycle.js';
+import { PERSONNES } from './jury.js';
 
 let lignes = null;
 const base = () => { lignes = lignes || structuredClone(graduationDossiers({}).dossiers); return lignes; };
 const AUJOURDHUI = '2027-07-29';
 const refus = (m) => { throw Object.assign(new Error(m), { status: 417 }); };
-const trouver = (name) => base().find((d) => d.name === name) || refus('Dossier de diplomation introuvable : ' + name + '.');
+export const trouver = (name) => base().find((d) => d.name === name) || refus('Dossier de diplomation introuvable : ' + name + '.');
 const exiger = (roles, permis, m) => { if (!roles.some((r) => permis.includes(r))) throw denied(m); };
 const INSTRUCTION = ['Education Manager', 'Gestionnaire académique'];
 
 function actes(d, roles) {
-  const preside = roles.includes('Direction');
+  // S2 — MANDAT-41, lot 5 (DEC-392) : le directeur préside ; son représentant n'agit qu'une fois le jury ouvert.
+  const directeur = roles.includes('Director');
+  const preside = directeur || (!!d.representative && roles.includes('Directeur des Études'));
+  const emet = roles.some((r) => ['Direction', 'Director'].includes(r));
   const examen = d.status === 'Brouillon' ? d.program.startsWith('L') && !d.atteste
     : (d.conditions || []).some((c) => c.label.startsWith('Examens nationaux') && !c.met);
   return [
     d.status === 'Brouillon' && roles.includes('Education Manager') && 'present_eligibility',
-    d.status === 'Présenté' && preside && 'open_graduation_jury',
+    d.status === 'Présenté' && directeur && 'open_graduation_jury',
     d.status === 'En jury' && preside && 'decide_graduation',
-    d.status === 'Ajourné' && preside && 'reopen_after_adjournment',
-    d.status === 'Diplômé' && preside && 'issue_graduation_document',
-    ['Diplômé', 'Émis'].includes(d.status) && preside && !d.felicitations && 'award_felicitations',
+    d.status === 'En jury' && directeur && 'designate_representative',
+    d.decision && preside && !d.minutes && 'issue_graduation_minutes',
+    d.status === 'Ajourné' && directeur && d.minutes && 'reopen_after_adjournment',
+    (d.status === 'Diplômé' || (d.status === 'Émis' && d.documents.some((x) => x.revoked_on))) && emet && 'issue_graduation_document',
+    ['Diplômé', 'Émis'].includes(d.status) && emet && d.documents.some((x) => x.registry && !x.revoked_on) && 'revoke_graduation_document',
+    ['Diplômé', 'Émis'].includes(d.status) && preside && !d.felicitations && !d.minutes && 'award_felicitations',
     examen && !['Diplômé', 'Émis', 'Non-attribué'].includes(d.status) && roles.some((r) => INSTRUCTION.includes(r)) && 'attest_national_exam',
   ].filter(Boolean);
 }
@@ -65,9 +72,10 @@ export const ecrire = {
     const membres = JSON.parse(p.jury_members);
     if (membres.length < 3) refus('Art. 46 — le jury n’est pas complet.');
     statut(d, 'En jury', 'Au jury · ' + (d.eligible ? 'éligible' : 'non éligible'),
-      { jury: { opened: true, members: membres.map((m) => ({ seat: m.seat, user: m.member_user, person: m.member_user })) } });
+      { jury: { opened: true, members: membres.map((m) => ({ seat: m.seat, user: m.member_user, person: PERSONNES[m.member_user] || m.member_user })) } });
     return { name: d.name, status: d.status };
   },
+  representer(p, r) { trouver(p.name).representative = r.representative ? { user: r.representative, person: r.representative_name, quality: r.quality } : null; return r; },
   decide_graduation(p) {
     const d = trouver(p.name);
     if (p.adjournment_deadline && p.adjournment_deadline < AUJOURDHUI) refus('Le délai du complément est déjà passé : choisissez une date à venir.');
@@ -75,13 +83,16 @@ export const ecrire = {
     statut(d, p.decision, { 'Diplômé': 'Diplômé · émission à suivre', 'Ajourné': 'Ajourné · nouvelle présentation' }[p.decision] || 'Non attribué', {
       decision: p.decision, decided_on: AUJOURDHUI, decided_by_name: 'R. Dossou-Yovo', decision_reason: p.decision_reason || null,
       adjournment_deadline: p.adjournment_deadline || null, mention: diplome ? mentionOf(d.annual_average) : null,
-      documents: diplome ? [{ kind: 'Attestation de réussite', due: '15 jours après la décision', registry: null },
-        { kind: 'Diplôme', due: '3 mois, après l’attestation', registry: null }] : [] });
+      documents: diplome ? [{ kind: 'Attestation de réussite', type: 'attestation_reussite', due: '15 jours après la décision', registry: null },
+        { kind: 'Diplôme', type: 'diplome', due: '3 mois, après l’attestation', registry: null }] : [] });
     return { name: d.name, status: d.status, mention: d.mention };
   },
   reopen_after_adjournment(p) {
     const d = trouver(p.name);
-    statut(d, 'En jury', 'Au jury · ' + (d.eligible ? 'éligible' : 'non éligible'), { decision: null });
+    if (!d.minutes) refus('Établissez d’abord le procès-verbal de la première séance.');
+    const membres = JSON.parse(p.jury_members || '[]').map((m) => ({ seat: m.seat, user: m.member_user, person: PERSONNES[m.member_user] || m.member_user }));
+    statut(d, 'En jury', 'Au jury · ' + (d.eligible ? 'éligible' : 'non éligible'), { decision: null, minutes: null, representative: null,
+      ...(membres.length ? { jury: { opened: true, members: membres } } : {}) });
     return { name: d.name, status: d.status };
   },
   award_felicitations(p) {
@@ -90,8 +101,15 @@ export const ecrire = {
   issue_graduation_document(p) {
     const d = trouver(p.name);
     const i = p.doc_type === 'diplome' ? 1 : 0;
-    d.documents[i] = { ...d.documents[i], registry: 'ADOC-2027-000' + (60 + i), code: 'K7R2M9XA', issued_on: AUJOURDHUI };
+    d.documents[i] = { ...d.documents[i], registry: 'ADOC-2027-000' + (60 + i + (d.documents[i].registry ? 10 : 0)), code: 'K7R2M9XA', issued_on: AUJOURDHUI, revoked_on: null, revocation_reason: null };
     if (i) statut(d, 'Émis', 'Diplômé · diplôme émis');
     return { name: d.name, issued: d.documents[i].registry, type: p.doc_type, status: d.status };
+  },  // S2 — MANDAT-41, lot 6 (Q-40-22).
+  revoke_graduation_document(p, roles) {
+    exiger(roles, ['Direction', 'Director'], 'Art. 47 — un diplôme se révoque par qui l’émet : la Direction ou le directeur.');
+    if (!String(p.reason || '').trim()) refus('Une révocation se motive : dites pourquoi ce document ne vaut plus.');
+    const piece = trouver(p.name).documents.find((x) => x.type === p.doc_type && x.registry && !x.revoked_on) || refus('Aucun document de ce type n’est en vigueur sur ce dossier.');
+    Object.assign(piece, { revoked_on: AUJOURDHUI, revocation_reason: p.reason.trim() });
+    return { name: p.name, revoked: piece.registry, type: p.doc_type };
   },
 };

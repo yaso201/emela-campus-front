@@ -351,10 +351,10 @@ function row(r) {
         + ' ; le parcours sans redoublement est vérifié par le jury, le système ne le connaît pas.'
       : null,
     documents: ['Diplômé', 'Émis'].includes(r.status) ? [
-      { kind: 'Attestation de réussite', due: '15 jours après la décision',
+      { kind: 'Attestation de réussite', type: 'attestation_reussite', due: '15 jours après la décision',
         registry: r.attestation || null, code: r.attestation ? r.attestation_code : null,
         issued_on: r.attestation ? r.attestation_on : null },
-      { kind: 'Diplôme', due: '3 mois, après l\'attestation', registry: null, code: null, issued_on: null },
+      { kind: 'Diplôme', type: 'diplome', due: '3 mois, après l\'attestation', registry: null, code: null, issued_on: null },
     ] : [],
     jury: { opened, members: opened ? JURY : [] },
   };

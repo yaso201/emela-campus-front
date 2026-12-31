@@ -41,6 +41,8 @@ import { mutualisation } from './mutualisation.js';
 import { rouvrirAcces, suspensionsActives, suspensionsARouvrir } from './suspensions.js';
 import { avecPieces, delivrer, documentsDe, revoquerPiece, traiterDemande } from './documents.js';
 import * as SIGNATAIRES from './signataires.js'; // S2 — MANDAT-41, lot 4
+import * as JURY from './jury.js'; // S2 — MANDAT-41, lot 5
+import * as SUPPORT from './support.js'; // S2 — MANDAT-41, lot 6
 import * as S1R from './referentiel.js';
 import * as S1P from './structure-plans.js';
 import * as SOCLE from './socle.js'; // S1 — MANDAT-39
@@ -551,15 +553,21 @@ const HANDLERS = {
   [GC + 'integrate_submission']: (p) => ({ name: p && p.name, status: 'Intégrée' }),
   [GC + 'reject_submission']: (p) => ({ name: p && p.name, status: 'Renvoyée' }),
   [DL + 'create_deliberation']: (p) => ({ name: 'DELIB-MOCK-0001', status: 'Brouillon' }),
-  [DL + 'add_jury_member']: (p) => ({ name: p && p.deliberation, jury_members: 3 }),
   [DL + 'start_deliberation']: (p) => ({ name: p && p.name, status: 'En cours' }),
   [DL + 'add_decision']: (p) => ({ name: 'DEC-MOCK-0001', decision: p && p.decision }),
   [DL + 'apply_jury_ue_decision']: (p) => ({ ue_result: p && p.ue_result, kind: p && p.kind }),
-  [DL + 'close_deliberation']: (p) => ({ name: p && p.name, status: 'Clôturée', pv_attachment: '/mock/pv.md' }),
+  [DL + 'close_deliberation']: (p) => JURY.clore(p),
   [EX + 'remove_exam_students']: (p) => ({ total: 1, succeeded_count: 1, failed_count: 0, succeeded: [{ student: 'ETU-MOCK' , status: 'removed' }], failed: [], retry_ids: [] }),
 
   [MG + 'list_adjusted_module_averages']: (p) => N.adjustedModuleAverages(p),
-  [DL + 'get_deliberation_dashboard']: (p) => N.deliberationDashboard(p),
+  // S2 — MANDAT-41, lot 5 (DEC-392) : le jury, sa présidence, sa séance. `?as=director` montre la clôture.
+  [DL + 'get_deliberation_dashboard']: (p) => ({ ...N.deliberationDashboard(p), ...JURY.duTableau(readerRoles()) }),
+  'portal_app.api.academic.jury.get_jury_options': (p) => JURY.options(p),
+  'portal_app.api.academic.jury.set_jury': (p) => JURY.composer(p),
+  'portal_app.api.academic.jury.designate_representative': (p) => (p.kind === 'graduation' ? DIP.ecrire.representer(p, JURY.designer(p, readerRoles())) : JURY.designer(p, readerRoles())),
+  'portal_app.api.academic.jury.issue_deliberation_minutes': () => JURY.etablir(),
+  'portal_app.api.academic.jury.get_graduation_session': (p) => JURY.seance(p, DIP.trouver(p.name)),
+  'portal_app.api.academic.jury.issue_graduation_minutes': (p) => JURY.etablirDiplome(p, DIP.trouver(p.name)),
   [DL + 'list_deliberations']: (p) => N.listDeliberations(p),
   // 🟢 Le manque du roster est COMBLÉ (stabilisation §3.2) : le module d'appel
   // consomme le drapeau du dashboard — la clé nue a disparu avec lui.
@@ -620,6 +628,16 @@ const HANDLERS = {
   'portal_app.api.academic.academic_documents.issue_document': (p) => delivrer(p),
   // S2 — MANDAT-41, lot 4 : les signataires, et l'émission d'une demande.
   'portal_app.api.academic.document_requests.fulfill_document_request': (p) => traiterDemande(p, Z.documentRequest(p)),
+  // S2 — MANDAT-41, lot 6 (DEC-394).
+  'portal_app.api.helpdesk.file_support.list_support_queue': (p) => SUPPORT.lister(p, readerRoles()),
+  'portal_app.api.helpdesk.file_support.get_support_item': (p) => SUPPORT.lire(p, readerRoles()),
+  'portal_app.api.helpdesk.file_support.take_support_request': (p) => SUPPORT.prendre(p, readerRoles()),
+  'portal_app.api.helpdesk.file_support.answer_support_request': (p) => SUPPORT.repondre(p, readerRoles()),
+  'portal_app.api.helpdesk.file_support.transfer_support_request': (p) => SUPPORT.transmettre(p, readerRoles()),
+  [GR + 'list_departed_members']: (p) => SUPPORT.listerPartis(p),
+  [GR + 'remove_departed_student']: (p) => SUPPORT.retirerParti(p),
+  'portal_app.api.academic.structure.save_mandatory_document_quiz': (p) => OBL.ecrireLeQuiz(p, readerRoles()),
+  'portal_app.api.academic.graduation.revoke_graduation_document': (p) => DIP.ecrire.revoke_graduation_document(p, readerRoles()),
   'portal_app.api.documents.signatories.list_signatories': () => SIGNATAIRES.lister(readerRoles()),
   'portal_app.api.documents.signatories.save_signatory': (p) => SIGNATAIRES.enregistrer(p, readerRoles()),
   'portal_app.api.documents.signatories.get_issuance_options': (p) => SIGNATAIRES.choix(p),

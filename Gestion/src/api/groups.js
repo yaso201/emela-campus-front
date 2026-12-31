@@ -148,6 +148,10 @@ export function phraseRetraitEnseignant(out, nom = '') {
     ? `${nom || 'Cet enseignant'} n’était déjà plus affecté au groupe : rien n’a changé.` : '';
 }
 
+/** S2 — MANDAT-41, lot 6 (DEC-394) — les étudiants partis encore membres d'un groupe [GA, EM], et leur retrait confirmé, un à un. */
+export const listDepartedMembers = () => call(GROUPS + 'list_departed_members', {});
+export const removeDepartedStudent = (p) => call(GROUPS + 'remove_departed_student', { student: p.student });
+
 /** 🟢 `groups.py:87` — `transfer_student(from_group, to_group, student)`. */
 export const transferStudent = (p) => call(GROUPS + 'transfer_student', p);
 

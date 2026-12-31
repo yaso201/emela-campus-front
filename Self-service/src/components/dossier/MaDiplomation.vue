@@ -36,7 +36,8 @@ const dossiers = computed(() => lignes.value.map(lireDiplomation));
           <p class="font-semibold text-ln-gray-900">{{ doc.nom }}</p>
           <template v-if="doc.numero">
             <p class="text-ln-gray-700">Registre <span class="font-mono text-xs">{{ doc.numero }}</span>, le {{ formatDate(doc.le) }}</p>
-            <p v-if="doc.code" class="text-ln-gray-700">Code de vérification <span class="font-mono text-xs">{{ doc.code }}</span></p>
+            <p v-if="doc.revoqueeLe" class="mt-1 break-words text-ln-error"><span class="font-semibold">Révoqué le {{ formatDate(doc.revoqueeLe) }}.</span> {{ doc.motif }}</p>
+            <p v-else-if="doc.code" class="text-ln-gray-700">Code de vérification <span class="font-mono text-xs">{{ doc.code }}</span></p>
           </template>
           <p v-else class="text-ln-gray-600">Pas encore émis. Vous serez prévenu.</p>
         </li>

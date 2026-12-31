@@ -43,6 +43,7 @@ import ObligatoiresView from './views/referentiel/ObligatoiresView.vue'; // S1 �
 import QuestionnairesView from './views/referentiel/QuestionnairesView.vue'; // S1 — MANDAT-40, lot 48
 import BlocagesView from './views/BlocagesView.vue'; // S1 — MANDAT-40, lot 32
 import SignatairesView from './views/documents/SignatairesView.vue'; // S2 — MANDAT-41, lot 4
+import SupportView from './views/support/SupportView.vue'; // S2 — MANDAT-41, lot 6
 import MemePersonneView from './views/comptes/MemePersonneView.vue'; // S2 — MANDAT-42, lot 7
 // S1 — MANDAT-39 : le socle de l'école.
 import SallesView from './views/administration/SallesView.vue';
@@ -81,7 +82,7 @@ const VIEWS = {
   SallesView, DepartementsView, PersonnelView, EnseignantsView, EtablissementView, SeancesPresenceView, JustificatifsView, SeuilsView, NotificationsView, CodesFilieresView, BoitiersView, PerimetresView,
   SupervisionView, AccesSystemesView, ComptesEtudiantsView, VerificationsView, HorsAdmissionView, ServicesPortailView, // S2 — MANDAT-42
   // S2 — MANDAT-41 (la virgule sépare ce commentaire des noms, pour le lecteur de la carte),
-  SignatairesView,
+  SignatairesView, SupportView,
   MemePersonneView, // S2 — MANDAT-42, lot 7
 };
 

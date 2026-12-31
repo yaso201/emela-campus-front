@@ -27,8 +27,9 @@ test('seuls les actes de la machine du serveur s’offrent ; une décision est d
 
 test('l’écran dit qu’accepter ne change pas la note, et le gel après le jury', () => {
   assert.match(D.effetAcceptation({ locked_reason: null }), /ne change pas la note.*Moyennes de module/);
-  assert.match(D.effetAcceptation({ locked_reason: 'Le rattrapage est saisi.' }), /ne se corrige plus ici\. Le rattrapage est saisi\./);
-  assert.match(src('views/notes/DemandesPanel.vue'), /effetAcceptation\(r\)/);
+  assert.match(D.effetAcceptation({ locked_reason: 'Le rattrapage est saisi.' }), /ne se corrige plus ici\. L’accord reste écrit/);   // S2, lot 6 : le bandeau dit la raison, l'effet ne la répète plus
+  assert.match(src('views/notes/DemandesPanel.vue'), /:text="r\.locked_reason/);
+  assert.match(src('views/notes/DemandesPanel.vue'), /effetAcceptation\(r, can\('control:grades'\)\)/);
 });
 
 test('un motif abandonné ne part pas avec un autre acte', () => {
@@ -70,5 +71,5 @@ test('une date passée se dit sans s’interdire', () => {
 test('les cinq onglets des notes s’ouvrent par l’adresse', () => {
   const vue = src('views/GradeControlView.vue');
   for (const k of ['controle', 'moyennes', 'demandes', 'rattrapage', 'echeances']) assert.match(vue, new RegExp("k: '" + k + "'"));
-  assert.match(vue, /ONGLETS\.some\(\(o\) => o\.k === demande\)/);
+  assert.match(vue, /onglets\.value\.find\(\(o\) => o\.k === demande\)/);
 });

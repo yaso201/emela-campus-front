@@ -22,10 +22,10 @@
     </template>
 
     <template v-else>
-      <button ref="annee" type="button" class="ln-ctx-pick" @click="emit('pick', 'year')">
+      <button ref="annee" type="button" class="ln-ctx-pick shrink-0 whitespace-nowrap" @click="emit('pick', 'year')">
         {{ yearLabel }} <span class="text-[10px] text-ln-gray-400">▾</span>
       </button>
-      <button v-if="term" type="button" class="ln-ctx-pick" @click="emit('pick', 'term')">
+      <button v-if="term" type="button" class="ln-ctx-pick shrink-0 whitespace-nowrap" @click="emit('pick', 'term')">
         {{ term.label }} <span class="text-[10px] text-ln-gray-400">▾</span>
       </button>
       <!-- MANDAT-12 (M8, Q8 b) : plusieurs semestres en cours — le serveur n'en choisit aucun ; le
