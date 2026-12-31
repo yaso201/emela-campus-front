@@ -277,6 +277,8 @@ const HANDLERS = {
   // ─── S1 — MANDAT-39 · lot 17 ───
   'portal_app.api.messaging.notifications_admin.list_failed_notifications': () => ENVOIS.listFailedNotifications(),
   'portal_app.api.messaging.notifications_admin.replay_notification': (p) => ENVOIS.replayNotification(p),
+  // ─── S1 — MANDAT-39 · lot 22 ───
+  [GC + 'receive_submission']: (p) => ({ name: p && p.name, status: 'Reçue' }),
   // ─── S1 — MANDAT-39 · lot 19 ───
   'portal_app.api.academic.structure_reconciliation.get_reconciliation_reports': (p) => CODES.getReconciliationReports(p),
   'portal_app.api.academic.structure_reconciliation.run_reconciliation': () => CODES.runReconciliation(),
