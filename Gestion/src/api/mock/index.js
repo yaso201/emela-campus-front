@@ -277,11 +277,11 @@ const HANDLERS = {
   // ─── S1 — MANDAT-39 · lot 17 ───
   'portal_app.api.messaging.notifications_admin.list_failed_notifications': () => ENVOIS.listFailedNotifications(),
   'portal_app.api.messaging.notifications_admin.replay_notification': (p) => ENVOIS.replayNotification(p),
-  // ─── S1 — MANDAT-39 · lot 23 ───
-  'attendance_app.lanem_attendance.api.attendance_infra.get_attendance_infra_readiness': () => BOITIERS.getAttendanceInfraReadiness(),
   // ─── S1 — MANDAT-39 · lot 19 ───
   'portal_app.api.academic.structure_reconciliation.get_reconciliation_reports': (p) => CODES.getReconciliationReports(p),
   'portal_app.api.academic.structure_reconciliation.run_reconciliation': () => CODES.runReconciliation(),
+  // ─── S1 — MANDAT-39 · lot 23 ───
+  'attendance_app.lanem_attendance.api.attendance_infra.get_attendance_infra_readiness': () => BOITIERS.getAttendanceInfraReadiness(),
   // AN-09 (M3) : fermeture de session — cœur Frappe, no-op en simulacre.
   logout: (p) => ({}),
   // ─── MANDAT-14 (L4-C) · lectures neuves ─────────────────────────────────
