@@ -10,7 +10,7 @@ import { calme, jouerEcran, racine, texteRendu } from './s1-structure-ecran.mjs'
 const src = (rel) => readFileSync(path.join(racine, rel), 'utf8');
 const VUE = 'views/verification/VerificationsView.vue';
 const faux = { listReviews: async (p) => M.listReviews({ closed: p?.closed ? 1 : 0 }), getReview: async (p) => M.getReview(p), answerReview: async (p) => M.answerReview({ ...p, conforme: p.conforme ? 1 : 0 }) };
-const jouer = (api = {}) => jouerEcran(VUE, { 'verification.js': { ...V, ...faux, ...api } });
+const jouer = (api = {}, query = {}) => jouerEcran(VUE, { 'verification.js': { ...V, ...faux, ...api }, 'vue-router': { useRoute: () => ({ query }) } });
 
 test('la page est sous la clé de la garde, et ses chemins sont ceux du serveur', () => {
   assert.match(src('nav.js'), /path: '\/verifications'.*view: 'VerificationsView', need: 'emit:documents'/);
@@ -63,4 +63,9 @@ test('un refus du serveur se lit dans la fiche ; une liste illisible propose de 
   await e.l.repondre(true); await calme();
   assert.match(e.lire('refus'), /déjà sa réponse/); assert.equal(e.lire('fait'), ''); assert.equal(e.lire('busy'), false);
   assert.equal((await jouer({ listReviews: async () => { throw new Error('Refusé.'); } })).lire('etatListe'), 'error');
+});
+
+test('« À traiter » mène droit à la question', async () => {
+  const e = await jouer({}, { numero: 'VRP-2026-00002' });
+  assert.equal(e.lire('d').name, 'VRP-2026-00002');
 });

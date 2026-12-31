@@ -86,6 +86,7 @@
 <script setup>
 /** S2 — MANDAT-42, lot 3 (DEC-390, V5 et V6). La clé `emit:documents` est la garde des trois points d'entrée. */
 import { computed, onMounted, ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { StateBanner } from '../../components/index.js';
 import BlockState from '../../components/internal/BlockState.vue';
 import { MOTIF_MIN, bilan, delai, etatPiece, heure, lignes } from './verification.js';
@@ -120,5 +121,7 @@ async function repondre(conforme) {
     }, () => fiche.load({ name: choisie.value }));
   } catch (e) { refus.value = e.message || 'La réponse n’est pas partie.'; }
 }
-onMounted(relire);
+// « À traiter » mène droit à la question : `?numero=VRP-…`.
+const demandee = useRoute().query.numero;
+onMounted(() => (demandee ? ouvrir(String(demandee)) : relire()));
 </script>
