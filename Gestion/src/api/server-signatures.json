@@ -1535,6 +1535,12 @@
   "actor",
   "until"
  ],
+ "portal_app.api.helpdesk.annuaire_support.get_support_directory": [],
+ "portal_app.api.helpdesk.annuaire_support.save_support_service": [
+  "values",
+  "name",
+  "seen_modified"
+ ],
  "portal_app.api.helpdesk.file_support.answer_support_request": [
   "name",
   "response"
