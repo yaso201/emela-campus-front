@@ -147,6 +147,23 @@
  "portal_app.api.academic.absence_justification.submit_justification": [
   "name"
  ],
+ "portal_app.api.academic.academic_documents.get_document_content": [
+  "document_uuid"
+ ],
+ "portal_app.api.academic.academic_documents.get_my_documents": [
+  "student_id",
+  "document_type"
+ ],
+ "portal_app.api.academic.academic_documents.issue_document": [
+  "student_id",
+  "document_type",
+  "academic_year",
+  "academic_term"
+ ],
+ "portal_app.api.academic.academic_documents.revoke_document": [
+  "document_uuid",
+  "reason"
+ ],
  "portal_app.api.academic.academic_leave_request.arbitrate_coa_request": [
   "name",
   "decision",
