@@ -109,7 +109,7 @@ const pending = ref('');
 const families = computed(() => res.data.value?.families || []);
 const total = computed(() => families.value.reduce((n, f) => n + (f.items?.length || 0), 0));
 const subtitle = computed(() =>
-  state.value === 'empty' ? 'Aucun signal' : state.value !== 'ready' ? 'Calcul des signaux'
+  state.value === 'empty' ? 'Aucun signal' : state.value === 'error' ? 'Lecture impossible' : state.value !== 'ready' ? 'Calcul des signaux'
     // Le serveur ne borne à la filière que la couverture ; le dépassement concerne un enseignant, toutes filières.
     : total.value + (total.value > 1 ? ' signaux' : ' signal') + ' · couverture ' + (programLabel.value ? 'de ' + programLabel.value : 'de votre périmètre')
       + ', dépassements et planning de toutes les filières · aucun ne suspend une action');

@@ -56,7 +56,7 @@ const aConfirmer = ref('');
 const busy = ref(false);
 const actives = computed(() => lues.value.actives.map(ligneActive));
 const fermes = computed(() => lues.value.fermes.map(ligneFermee));
-const resume = computed(() => (fermes.value.length
+const resume = computed(() => (erreur.value ? 'Lecture impossible' : fermes.value.length
   ? fermes.value.length + ' accès Moodle à rouvrir : la période est finie, ou un appel la suspend.'
   : 'Aucun accès Moodle à rouvrir.'));
 

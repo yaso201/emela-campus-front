@@ -16,6 +16,9 @@ test('aucune liste ne répond « Aucun… » quand sa lecture a échoué', () =>
     const code = readFileSync(VUES + f, 'utf8');
     for (const [bloc, nom] of code.matchAll(/<(BlockState|WorkQueue|DenseTable|TreeEditor|TimeGrid|ObjectPanel)\b(?:"[^"]*"|[^>"])*>/g)) {
       const etat = bloc.match(/\s:state="([^"]+)"/)?.[1];
+      // Un titre calculé doit prévoir l'erreur, ou réserver « Aucun… » à l'état vide.
+      const calcule = bloc.match(nom === 'BlockState' ? /\s:title="([^"]*'[^"]*)"/ : /\s:state-title="([^"]*'[^"]*)"/)?.[1];
+      if (calcule && /'(Aucune?|Personne|Rien) /.test(calcule) && !/'error'|EnErreur|=== 'empty' \?/.test(calcule)) fautes.push(`${f} : ${calcule}`);
       const titre = bloc.match(nom === 'BlockState' ? /\stitle="([^"]*)"/ : /\sstate-title="([^"]*)"/)?.[1];
       // `x ? 'ready' : 'empty'` : ce bloc ne passe jamais en erreur.
       if (!etat || !titre || /^[^?]*\? 'ready' : 'empty'$/.test(etat)) continue;

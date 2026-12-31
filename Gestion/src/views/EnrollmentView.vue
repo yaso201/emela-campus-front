@@ -42,11 +42,11 @@
       <BlockState v-if="reportShownState !== 'ready'"
                   :state="reportShownState === 'denied' ? 'loading' : reportShownState"
                   :title="reportShownState === 'error' ? 'Lecture impossible' : 'Aucune inscription à afficher'"
-                  :message="shownLog
-                    ? 'Ce journal d’inscription n’a pas pu être lu.'
+                  :message="reportShownState === 'error'
+                    ? shownLog ? 'Ce journal d’inscription n’a pas pu être lu.' : 'La file des reprises n’a pas pu être lue. Réessayez.'
                     : 'Aucune inscription en échec : la file des reprises est vide. Cet onglet s’ouvre sur le dernier journal qu’elle désigne.'"
                   :rows="5" :skeleton-widths="[24, 240, 200]" :row-height="40"
-                  @retry="loadReport">
+                  @retry="shownLog ? loadReport() : loadReplays()">
         <template #action>
           <button type="button" class="ln-btn-secondary" @click="tab = 'replay'">Voir les reprises</button>
         </template>
@@ -414,7 +414,7 @@ const refusedLog = computed(() => {
  */
 const reportShownState = computed(() => {
   if (shownLog.value) return reportState.value;
-  return replayState.value === 'loading' ? 'loading' : 'empty';
+  return ['loading', 'error'].includes(replayState.value) ? replayState.value : 'empty';
 });
 const orphanFamilies = computed(() => orphansRes.data.value?.families || []);
 

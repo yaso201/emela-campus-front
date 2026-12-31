@@ -25,8 +25,8 @@
     </StateBanner>
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                :title="sansSemestre ? 'Aucun semestre choisi' : 'Aucun seuil franchi'"
-                :message="sansSemestre ? 'Choisissez le semestre dans le bandeau du contexte : les seuils d’absence se comptent par semestre.' : 'Aucun étudiant n’atteint le premier seuil sur ce semestre. C’est l’état normal d’un semestre sans décrochage.'"
+                :title="state === 'error' ? 'Lecture impossible' : sansSemestre ? 'Aucun semestre choisi' : 'Aucun seuil franchi'"
+                :message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : sansSemestre ? 'Choisissez le semestre dans le bandeau du contexte : les seuils d’absence se comptent par semestre.' : 'Aucun étudiant n’atteint le premier seuil sur ce semestre. C’est l’état normal d’un semestre sans décrochage.'"
                 :rows="5" :row-height="56" :skeleton-widths="[180, 'auto', 220]"
                 @retry="reload" />
 
@@ -199,7 +199,7 @@ const blocks = computed(() => data.value.blocks || []);
 
 const subtitle = computed(() => {
   if (sansSemestre.value) return 'Aucun semestre choisi';
-  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement des signaux' : '';
+  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement des signaux' : state.value === 'error' ? 'Lecture impossible' : '';
   const first = blocks.value.find((b) => b.level === 1);
   const second = blocks.value.find((b) => b.level === 2);
   const due = (second?.items || []).filter((r) => !r.first_pronounced).length;

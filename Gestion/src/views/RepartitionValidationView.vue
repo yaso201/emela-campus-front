@@ -44,7 +44,7 @@
         <DenseTable :state="etatDetail" :row-height="36"
                     :expected-count="current.line_count" expected-label="lignes"
                     :skeleton-widths="[32, 196, 150, 66, 96, 132]" max-height="412px"
-                    :state-title="sansProposition || fileEnErreur ? 'Aucune proposition ouverte' : 'Aucune ligne dans cette proposition'"
+                    :state-title="fileEnErreur ? 'Lecture impossible' : sansProposition ? 'Aucune proposition ouverte' : 'Aucune ligne dans cette proposition'"
                     :state-message="fileEnErreur ? 'La file des répartitions n’a pas pu être lue (à gauche) : rien n’est ouvert ici.'
                       : sansProposition ? 'Les lignes d’une répartition proposée s’affichent ici, une fois la proposition choisie dans la file.' : undefined"
                     @retry="loadDetail">
