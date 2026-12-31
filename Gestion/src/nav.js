@@ -78,6 +78,9 @@ export const NAV = [
       { key: 'obligatoires', label: 'Documents obligatoires', path: '/documents/obligatoires', icon: IconDoc, view: 'ObligatoiresView', need: 'read:mandatory_documents', grappe: 9, hint: 'Règlement et chartes que chacun valide avant d’entrer au portail.' },
       // S1 — MANDAT-40, lot 48 : la qualité rédige, la scolarité choisit lequel sert. Sans lui, aucune évaluation ne s'ouvre.
       { key: 'questionnaires', label: 'Questionnaires d’évaluation', path: '/evaluations/questionnaires', icon: IconDoc, view: 'QuestionnairesView', need: 'read:questionnaires', grappe: 9, hint: 'Les questions posées aux étudiants sur chaque enseignement.' },
+      // S2 — MANDAT-41, lot 10 : ce que le Desk seul montrait. Le serveur dit ce que chacun lit d'une campagne, et quelles familles d'indicateurs.
+      { key: 'campagnes', label: 'Campagnes d’évaluation', path: '/evaluations/campagnes', icon: IconDoc, view: 'CampagnesView', need: 'read:campaigns', ouNeed: 'grant_role', grappe: 9, hint: 'Qui a répondu, qui est bloqué, et ce que les étudiants disent des enseignements.' },
+      { key: 'indicateurs', label: 'Indicateurs', path: '/pilotage/indicateurs', icon: IconGrade, view: 'IndicateursView', need: 'read:indicators', ouNeed: 'grant_role', grappe: 9, hint: 'Les chiffres de l’école : effectifs, réussite, présences, planning.' },
       // S1 — MANDAT-40, lot 26 : l'instruction de la scolarité (EM). Le serveur nomme les actes du lecteur, stage par stage.
       { key: 'stages', label: 'Stages', path: '/stages', icon: IconDoc, view: 'StagesView', need: 'instruct:dossiers', grappe: 9, hint: 'Stages : entreprise, soutenance, évaluation, note.' },
       // S1 — MANDAT-40, lot 32 : la comptabilité et le Director, seuls.

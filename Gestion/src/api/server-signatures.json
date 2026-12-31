@@ -42,6 +42,18 @@
  "attendance_app.lanem_attendance.api.teacher_pin.reset_pin": [
   "teacher"
  ],
+ "insights_app.lanem_insights.api.kpi_trends.get_kpi_trend": [
+  "indicator_id",
+  "periods"
+ ],
+ "insights_app.lanem_insights.api.kpi_trends.list_kpis_paginated": [
+  "category",
+  "page",
+  "page_size"
+ ],
+ "insights_app.lanem_insights.api.kpi_trends.refresh_kpis": [
+  "category"
+ ],
  "internship_app.api.evaluation.finalize_internship_grade": [
   "internship_name",
   "grade_report",
@@ -722,9 +734,6 @@
   "mhc_module",
   "decision",
   "comment"
- ],
- "portal_app.api.messaging.rappels.list_sent_reminders": [
-  "query"
  ],
  "portal_app.api.academic.module_grade.validate_module_average": [
   "course",
@@ -1436,6 +1445,43 @@
   "display_order",
   "is_active"
  ],
+ "portal_app.api.documents.signatories.get_issuance_options": [
+  "document_type"
+ ],
+ "portal_app.api.documents.signatories.list_signatories": [],
+ "portal_app.api.documents.signatories.save_signatory": [
+  "values",
+  "name"
+ ],
+ "portal_app.api.external.clients.change_external_client_key": [
+  "code",
+  "motif"
+ ],
+ "portal_app.api.external.clients.create_external_client": [
+  "nom",
+  "code",
+  "droits",
+  "source",
+  "filiere",
+  "limite"
+ ],
+ "portal_app.api.external.clients.get_external_clients": [],
+ "portal_app.api.external.clients.get_offline_access": [],
+ "portal_app.api.external.clients.grant_offline_access": [
+  "genre",
+  "sujet",
+  "boitier",
+  "renouveler"
+ ],
+ "portal_app.api.external.clients.revoke_offline_access": [
+  "genre",
+  "name"
+ ],
+ "portal_app.api.external.clients.set_external_client_active": [
+  "code",
+  "actif",
+  "motif"
+ ],
  "portal_app.api.external.verification_reviews.answer_review": [
   "name",
   "conforme",
@@ -1446,14 +1492,6 @@
  ],
  "portal_app.api.external.verification_reviews.list_reviews": [
   "closed"
- ],
- "portal_app.api.documents.signatories.get_issuance_options": [
-  "document_type"
- ],
- "portal_app.api.documents.signatories.list_signatories": [],
- "portal_app.api.documents.signatories.save_signatory": [
-  "values",
-  "name"
  ],
  "portal_app.api.finance.financial_blocking.list_financial_blocks": [],
  "portal_app.api.finance.financial_blocking.manual_unblock": [
@@ -1521,33 +1559,53 @@
  "portal_app.api.messaging.notifications_admin.replay_notification": [
   "log_name"
  ],
- "portal_app.api.external.clients.get_external_clients": [],
- "portal_app.api.external.clients.create_external_client": [
-  "nom",
-  "code",
-  "droits",
-  "source",
-  "filiere",
-  "limite"
+ "portal_app.api.messaging.rappels.list_sent_reminders": [
+  "query"
  ],
- "portal_app.api.external.clients.change_external_client_key": [
-  "code",
-  "motif"
- ],
- "portal_app.api.external.clients.set_external_client_active": [
-  "code",
-  "actif",
-  "motif"
- ],
- "portal_app.api.external.clients.get_offline_access": [],
- "portal_app.api.external.clients.grant_offline_access": [
-  "genre",
-  "sujet",
-  "boitier",
-  "renouveler"
- ],
- "portal_app.api.external.clients.revoke_offline_access": [
-  "genre",
+ "teaching_eval.eval_core.api.campagnes.get_campaign": [
   "name"
+ ],
+ "teaching_eval.eval_core.api.campagnes.list_campaigns": [
+  "status",
+  "academic_term"
+ ],
+ "teaching_eval.eval_core.api.campagnes.publish_comments": [
+  "name",
+  "excluded"
+ ],
+ "teaching_eval.eval_core.api.campagnes.remove_exemption": [
+  "name",
+  "student",
+  "modified"
+ ],
+ "teaching_eval.eval_core.api.campagnes.set_campaign_status": [
+  "name",
+  "status",
+  "end_date",
+  "modified"
+ ],
+ "teaching_eval.eval_core.api.campagnes.set_comment_review": [
+  "name",
+  "review",
+  "modified"
+ ],
+ "teaching_eval.eval_core.api.campagnes.set_exemption": [
+  "name",
+  "student",
+  "reason",
+  "modified"
+ ],
+ "teaching_eval.eval_core.api.insights_export.get_te_kpis": [
+  "academic_year",
+  "academic_term",
+  "program",
+  "kpi_codes"
+ ],
+ "teaching_eval.eval_core.api.integration_sync.run_full_sync": [
+  "academic_term"
+ ],
+ "teaching_eval.eval_core.api.integration_sync.sync_student_to_eval": [
+  "student_name",
+  "change_token"
  ]
 }

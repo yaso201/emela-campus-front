@@ -41,6 +41,7 @@ import { mutualisation } from './mutualisation.js';
 import { rouvrirAcces, suspensionsActives, suspensionsARouvrir } from './suspensions.js';
 import { avecPieces, delivrer, documentsDe, revoquerPiece, traiterDemande } from './documents.js';
 import * as SIGNATAIRES from './signataires.js'; // S2 — MANDAT-41, lot 4
+import * as PILOTAGE from './pilotage.js'; // S2 — MANDAT-41, lot 10
 import * as S1R from './referentiel.js';
 import * as S1P from './structure-plans.js';
 import * as SOCLE from './socle.js'; // S1 — MANDAT-39
@@ -618,6 +619,20 @@ const HANDLERS = {
   'portal_app.api.academic.academic_documents.issue_document': (p) => delivrer(p),
   // S2 — MANDAT-41, lot 4 : les signataires, et l'émission d'une demande.
   'portal_app.api.academic.document_requests.fulfill_document_request': (p) => traiterDemande(p, Z.documentRequest(p)),
+  // S2 — MANDAT-41, lot 10 : les indicateurs, et les campagnes d'évaluation.
+  'insights_app.lanem_insights.api.kpi_trends.list_kpis_paginated': (p) => PILOTAGE.listKpis(p, readerRoles()),
+  'insights_app.lanem_insights.api.kpi_trends.get_kpi_trend': (p) => PILOTAGE.kpiTrend(p, readerRoles()),
+  'insights_app.lanem_insights.api.kpi_trends.refresh_kpis': (p) => PILOTAGE.refreshKpis(p, readerRoles()),
+  'teaching_eval.eval_core.api.campagnes.list_campaigns': (p) => PILOTAGE.listCampaigns(p, readerRoles()),
+  'teaching_eval.eval_core.api.campagnes.get_campaign': (p) => PILOTAGE.getCampaign(p, readerRoles()),
+  'teaching_eval.eval_core.api.campagnes.set_campaign_status': (p) => PILOTAGE.setCampaignStatus(p, readerRoles()),
+  'teaching_eval.eval_core.api.campagnes.set_exemption': (p) => PILOTAGE.setExemption(p, readerRoles()),
+  'teaching_eval.eval_core.api.campagnes.remove_exemption': (p) => PILOTAGE.removeExemption(p, readerRoles()),
+  'teaching_eval.eval_core.api.campagnes.set_comment_review': (p) => PILOTAGE.setCommentReview(p, readerRoles()),
+  'teaching_eval.eval_core.api.campagnes.publish_comments': (p) => PILOTAGE.publishComments(p, readerRoles()),
+  'teaching_eval.eval_core.api.insights_export.get_te_kpis': (p) => PILOTAGE.getSummary(p, readerRoles()),
+  'teaching_eval.eval_core.api.integration_sync.run_full_sync': () => PILOTAGE.runFullSync(readerRoles()),
+  'teaching_eval.eval_core.api.integration_sync.sync_student_to_eval': (p) => PILOTAGE.syncStudent(p, readerRoles()),
   'portal_app.api.documents.signatories.list_signatories': () => SIGNATAIRES.lister(readerRoles()),
   'portal_app.api.documents.signatories.save_signatory': (p) => SIGNATAIRES.enregistrer(p, readerRoles()),
   'portal_app.api.documents.signatories.get_issuance_options': (p) => SIGNATAIRES.choix(p),

@@ -104,6 +104,9 @@ export const PERMISSIONS = [
 
   // S2 — MANDAT-41 (lot 4, DEC-395) : tenir la liste des signataires des pièces, au Directeur (garde TENEURS).
   'write:signatories',
+  // S2 — MANDAT-41 (lot 10) : lire les indicateurs (EM, RF, Quality Manager, Director) ; suivre les campagnes d'évaluation (les mêmes, et GA).
+  'read:indicators',
+  'read:campaigns',
 ];
 
 /** Pour une recherche en temps constant, dans l'audit comme à l'exécution. */
