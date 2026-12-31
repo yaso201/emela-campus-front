@@ -83,7 +83,7 @@ test('une portée sans aucune filière se lit quand même : l\'écran dit « auc
   assert.equal('program' in lus[0], false);
 });
 
-async function planning(term, seances = []) {
+async function planning(term, seances = [], acte = {}) {
   const lus = [];
   const crees = [];
   const c = contexte(term);
@@ -91,7 +91,7 @@ async function planning(term, seances = []) {
   const e = await jouerEcran('views/PlanningView.vue', {
     'planning.js': { ...await import('../src/api/planning.js'), listExamSchedules: async () => [], getSchedule: async ({ name }) => ({ name }),
       listSchedules: async (q) => { lus.push([q.date_from, q.date_to]); return seances.filter((s) => s.schedule_date >= q.date_from && s.schedule_date <= q.date_to); },
-      createSchedule: async ({ values }) => { crees.push(values); return {}; } },
+      createSchedule: async ({ values }) => { crees.push(values); return {}; }, ...acte },
     'useSession.js': session, 'useAcademicContext.js': c.module, 'useProgramScope.js': p.module });
   return { e, lus, crees, c, p };
 }
@@ -213,4 +213,16 @@ test('une séance neuve se propose dans le semestre, et une date hors du semestr
     'groups.js': { ...await import('../src/api/groups.js'), listGroups: async () => [] } },
   { term, slot: { schedule_date: slot, from_time: '14:00', to_time: '16:00' } })).lire('horsSemestre');
   assert.deepEqual([await form('2027-08-31'), await form('2027-09-01'), await form('2027-08-31', null)], [true, false, false]);
+});
+
+test('la publication nomme chaque séance par son module, son jour et son groupe (lot 65)', async () => {
+  const { publishRowToLine } = await import('../src/api/planning.js');
+  const seance = (name, jour) => ({ name, schedule_date: jour, from_time: '14:00:00', to_time: '16:00:00', course: 'M', course_name: 'Algèbre', student_group: 'L1',
+    custom_session_type: 'EXM', custom_status: 'Planifié', custom_planning_status: 'Brouillon' });
+  const { e } = await planning({ id: 'T', start: '2031-01-06', end: '2031-06-27' }, [seance('EDU-1', '2031-01-07'), seance('EDU-2', '2031-01-08')], {
+    publishSchedules: async ({ schedules }) => ({ ok: 1, ko: 1, total: 2, retry_ids: ['EDU-2'],
+      lines: [...schedules.map((n, i) => publishRowToLine({ schedule: n, status: i ? 'j7_derogation_required' : 'published' })), publishRowToLine({ schedule: 'EDU-9', status: 'not_found' })] }) });
+  await e.l.runPublish(); await calme();
+  assert.deepEqual(e.lire('report').lines.map((l) => [l.id, l.label]), [['EDU-1', 'Algèbre · 7 janvier 2031 à 14 h 00 · L1'],
+    ['EDU-2', 'Algèbre · 8 janvier 2031 à 14 h 00 · L1'], ['EDU-9', 'EDU-9']]);
 });

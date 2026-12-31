@@ -568,6 +568,12 @@ function notBuilt(what) {
  * La publication est un ACTE : elle ne part que d'un geste, jamais d'un cycle de
  * vie. Le rapport qu'elle rend est celui du serveur — l'écran ne le fabrique pas.
  */
+/** Le serveur nomme une ligne par son identifiant : l'écran la dit par le module, le jour, l'heure et le groupe. */
+function rapportLisible(rapport) {
+  const par = Object.fromEntries(sessions.value.map((s) => [s.name, [s.course_name || s.course,
+    jour(s.schedule_date) + ' à ' + hm(s.from_time), s.student_group].filter(Boolean).join(' · ')]));
+  return rapport && { ...rapport, lines: (rapport.lines || []).map((l) => ({ ...l, label: par[l.id] || l.label })) };
+}
 async function runPublish() {
   actError.value = '';
   // MANDAT-33 : seulement les brouillons de la semaine du CONTEXTE (jamais ceux d'une semaine montrée avant).
@@ -576,7 +582,7 @@ async function runPublish() {
     .filter((s) => s.custom_planning_status === 'Brouillon')
     .map((s) => s.name);
   try {
-    await jouer(async () => { report.value = await publishSchedules({ schedules: names }); }, reload);
+    await jouer(async () => { report.value = rapportLisible(await publishSchedules({ schedules: names })); }, reload);
   } catch (e) { actError.value = e.message || 'Publication refusée.'; }
 }
 
@@ -588,7 +594,7 @@ async function runPublishDerogation() {
   const motif = overrideReason.value.trim();
   try {
     await jouer(async () => {
-      report.value = await publishSchedules({ schedules: names, override_reason: motif });
+      report.value = rapportLisible(await publishSchedules({ schedules: names, override_reason: motif }));
       derogationOpen.value = false;
       overrideReason.value = '';
     }, reload);
