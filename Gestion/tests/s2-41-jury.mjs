@@ -5,7 +5,6 @@ import * as Vue from 'vue';
 import { calme, jouerEcran, texteRendu } from './s1-structure-ecran.mjs';
 import { enSeance, manqueALaSeance, manqueAuJury, prisAilleurs, rangsDeDepart, retirable, seanceVierge } from '../src/components/jury/sieges.js';
 import { ACTES, manque } from '../src/views/diplomation/actes.js';
-import { PERMISSION_SET } from '../src/permissions.js';
 
 const p = (user, person = user) => ({ user, person });
 const SIEGES = [{ seat: 'Président', required: true, single: true, people: [p('dir', 'R. Dossou')] },
@@ -171,7 +170,6 @@ test('la diplomation : la réouverture recompose, le procès-verbal attend la s�
   assert.equal(manque('issue_graduation_minutes', d, { seance: seanceVierge(), bloque: 'La forme attend.' }, []), 'La forme attend.');
   assert.match(manque('issue_graduation_minutes', d, { seance: seanceVierge(), bloque: '' }, []), /R\. Dossou/);
   assert.match(ACTES.issue_graduation_minutes.fait(d, { document_number: 'PV-JD-1', dossiers: 2 }), /PV-JD-1 établi pour 2 dossiers/);
-  assert.ok(PERMISSION_SET.has('read:deliberation'));
 });
 
 test('désigner : la qualité suit la personne, le président ne se désigne pas, reprendre la main envoie une désignation vide', async () => {

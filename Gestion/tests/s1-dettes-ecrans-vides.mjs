@@ -47,8 +47,7 @@ test('un jury clos se dit clos, donne son procès-verbal, et ne propose plus d�
   assert.doesNotMatch(ouvert.vu, /Procès-verbal|Exporter/);
 });
 
-// S2 — MANDAT-41, lot 5 (DEC-392) : la page a sa clé de lecture ; clore appartient à la présidence de chaque jury.
-test('qui lit le jury trouve l’écran du jury dans la barre ; un autre lecteur, non', async (t) => {
+test('qui clôt le jury trouve l’écran du jury dans la barre ; un autre lecteur, non', async (t) => {
   const avant = globalThis.window;
   globalThis.window = { innerWidth: 1440, addEventListener() {}, removeEventListener() {} };
   t.after(() => { globalThis.window = avant; });
@@ -59,6 +58,7 @@ test('qui lit le jury trouve l’écran du jury dans la barre ; un autre lecteur
       'vue-router': { useRoute: () => ({ path: '/a-traiter', name: 'queue', query: {} }), useRouter: () => ({ push() {}, replace() {} }) } });
     return lire('navGroups').flatMap((g) => g.items.map((i) => i.key));
   };
-  assert.ok((await barre('read:deliberation')).includes('deliberation'));
+  assert.ok((await barre('deliberate')).includes('deliberation'));
+  assert.ok((await barre('close:deliberation')).includes('deliberation'));
   assert.ok(!(await barre('read:structure', 'read:debts')).includes('deliberation'));
 });
