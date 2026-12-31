@@ -78,8 +78,7 @@ const VIEWS = {
   ReferentielView, MoodleView, StagesView, BlocagesView, ObligatoiresView, QuestionnairesView, PlansView, // S1 — MANDAT-40
   // S1 — MANDAT-39 (la virgule sépare ce commentaire des noms, pour le lecteur de la carte),
   SallesView, DepartementsView, PersonnelView, EnseignantsView, EtablissementView, SeancesPresenceView, JustificatifsView, SeuilsView, NotificationsView, CodesFilieresView, BoitiersView, PerimetresView,
-  SupervisionView, AccesSystemesView, ComptesEtudiantsView, VerificationsView, HorsAdmissionView, // S2 — MANDAT-42
-  ServicesPortailView, // S2 — MANDAT-42, lot 7
+  SupervisionView, AccesSystemesView, ComptesEtudiantsView, VerificationsView, HorsAdmissionView, ServicesPortailView, // S2 — MANDAT-42
   // S2 — MANDAT-41 (la virgule sépare ce commentaire des noms, pour le lecteur de la carte),
   SignatairesView,
 };
