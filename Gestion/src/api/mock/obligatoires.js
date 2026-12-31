@@ -14,6 +14,9 @@ const documents = [
   doc('LIVRET-ENS', 'Livret de l’enseignant', { status: 'Approuvé', target_population: 'Enseignants', validation_type: 'Lecture+Quiz+Signature', active_questions: 1 }),
   doc('REGLEMENT-2026', 'Règlement des études 2025-2026', { status: 'Publié', academic_year: 'AY-2025', version: 'V2.2', validations: 412, validation_type: 'Lecture+Quiz+Signature', active_questions: 5 }),
 ];
+const question = (n, question_text, choices, correct, section) => ({ name: 'QUIZ-' + n, question_text, choices, correct, section });
+const quiz = { 'REGLEMENT-2027': [question(1, 'Combien de crédits compte un semestre ?', ['20', '30', '45', '60'], 'B', 'Art. 12'),
+  question(2, 'Que risque un candidat surpris à communiquer pendant une épreuve ?', ['Rien', 'Un rappel oral', 'Un procès-verbal de fraude', 'Une amende'], 'C', 'Art. 28')] };
 const garder = (roles, permis) => { if (!roles.some((r) => permis.includes(r))) throw denied('Accès non autorisé.'); };
 const trouver = (p) => documents.find((d) => d.name === p.name) || refuser('Document obligatoire introuvable.');
 const actes = (d, roles) => Object.entries(CIRCUIT[d.status]).filter(([, qui]) => qui.some((r) => roles.includes(r))).map(([v]) => v).sort();
@@ -24,7 +27,7 @@ export function lister(p, roles) {
 }
 export function lire(p) {
   const { name, modified, content, content_url, returned, status } = trouver(p);
-  return { name, modified, content, content_url, returned: status === 'Brouillon' ? returned : null };
+  return { name, modified, content, content_url, questions: quiz[name] || [], questions_min: 2, questions_max: 30, returned: status === 'Brouillon' ? returned : null };
 }
 const neuf = (code) => { documents.unshift(doc(code, '', { content: '' })); return documents[0]; };
 export function enregistrer(p, roles) {
@@ -36,6 +39,14 @@ export function enregistrer(p, roles) {
   const d = p.name ? trouver(p) : neuf(code);
   Object.assign(d, values, { modified: new Date().toISOString() });
   return { name: d.name, modified: d.modified };
+}
+export function ecrireLeQuiz(p, roles) {
+  garder(roles, [EM]);
+  const d = trouver(p);
+  if (d.status !== 'Brouillon') refuser('Le quiz se change tant que le document est en brouillon.');
+  quiz[d.name] = p.questions.map((q, i) => ({ ...q, name: q.name || 'QUIZ-' + d.name + '-' + i }));
+  Object.assign(d, { active_questions: quiz[d.name].length, modified: new Date().toISOString() });
+  return { name: d.name, modified: d.modified, questions: quiz[d.name] };
 }
 export function mener(p, roles) {
   const d = trouver(p);

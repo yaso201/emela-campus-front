@@ -31,9 +31,20 @@ export function refusDuRapport(fichier) {
   return '';
 }
 
-/** Un numéro du Bénin : +229 01 et 8 chiffres, ou l'ancienne forme à 8. La règle du serveur. */
-export function numeroAdmis(valeur) {
-  return /^\+229(01)?\d{8}$/.test(valeur || '');
+export const A_L_ETRANGER = 'Étranger';
+/**
+ * Un numéro du Bénin : +229 01 et 8 chiffres, ou l'ancienne forme à 8. Une mission hors du Bénin admet un numéro
+ * international (S2 — MANDAT-41, lot 6, Q-40-19). La règle du serveur.
+ */
+export function numeroAdmis(valeur, lieu) {
+  const n = valeur || '';
+  if (/^\+229(01)?\d{8}$/.test(n)) return true;
+  return lieu === A_L_ETRANGER && !n.startsWith('+229') && /^\+[1-9]\d{7,14}$/.test(n);
+}
+/** Ce qu'il faut écrire quand le numéro ne va pas. */
+export function numeroAttendu(lieu) {
+  return lieu === A_L_ETRANGER ? 'Avec l’indicatif du pays, sans espace : +33612345678'
+    : 'Un numéro du Bénin, sans espace : +22901 puis 8 chiffres. Pour un tuteur à l’étranger, choisissez le lieu « Étranger ».';
 }
 
 /** Le dernier stage clos, en deux phrases ; `null` s'il n'y en a pas. */

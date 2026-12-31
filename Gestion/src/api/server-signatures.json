@@ -214,6 +214,10 @@
  "portal_app.api.academic.academic_leave_request.instruct_coa_request": [
   "name"
  ],
+ "portal_app.api.academic.academic_leave_request.lift_future_leave": [
+  "name",
+  "reason"
+ ],
  "portal_app.api.academic.academic_leave_request.reactivate_from_coa": [
   "name",
   "decision_reason"
@@ -243,11 +247,6 @@
   "decision_reason",
   "attendance_derogation_reason"
  ],
- "portal_app.api.academic.deliberation_mgmt.add_jury_member": [
-  "deliberation",
-  "member_role",
-  "user"
- ],
  "portal_app.api.academic.deliberation_mgmt.apply_jury_ue_decision": [
   "deliberation",
   "ue_result",
@@ -255,7 +254,14 @@
   "basis"
  ],
  "portal_app.api.academic.deliberation_mgmt.close_deliberation": [
-  "name"
+  "name",
+  "attendance",
+  "session_start",
+  "session_end",
+  "session_location",
+  "observations",
+  "derogations",
+  "session_date"
  ],
  "portal_app.api.academic.deliberation_mgmt.compute_semester_results": [
   "academic_level",
@@ -574,7 +580,9 @@
  ],
  "portal_app.api.academic.graduation.issue_graduation_document": [
   "name",
-  "doc_type"
+  "doc_type",
+  "signatory",
+  "on_behalf_of"
  ],
  "portal_app.api.academic.graduation.list_graduation_dossiers": [
   "status",
@@ -582,13 +590,23 @@
  ],
  "portal_app.api.academic.graduation.open_graduation_jury": [
   "name",
-  "jury_members"
+  "jury_members",
+  "representative",
+  "representative_quality"
  ],
  "portal_app.api.academic.graduation.present_eligibility": [
   "name"
  ],
  "portal_app.api.academic.graduation.reopen_after_adjournment": [
-  "name"
+  "name",
+  "jury_members",
+  "representative",
+  "representative_quality"
+ ],
+ "portal_app.api.academic.graduation.revoke_graduation_document": [
+  "name",
+  "doc_type",
+  "reason"
  ],
  "portal_app.api.academic.groups.add_students_to_group": [
   "group",
@@ -620,6 +638,7 @@
  "portal_app.api.academic.groups.list_assignable_instructors": [
   "group"
  ],
+ "portal_app.api.academic.groups.list_departed_members": [],
  "portal_app.api.academic.groups.list_group_candidates": [
   "group"
  ],
@@ -629,6 +648,9 @@
   "academic_term",
   "group_type",
   "include_disabled"
+ ],
+ "portal_app.api.academic.groups.remove_departed_student": [
+  "student"
  ],
  "portal_app.api.academic.groups.remove_instructor": [
   "group",
@@ -677,6 +699,37 @@
  ],
  "portal_app.api.academic.instructor_api.search_instructors": [
   "query"
+ ],
+ "portal_app.api.academic.jury.designate_representative": [
+  "kind",
+  "name",
+  "representative",
+  "quality"
+ ],
+ "portal_app.api.academic.jury.get_graduation_session": [
+  "name"
+ ],
+ "portal_app.api.academic.jury.get_jury_minutes_pdf": [
+  "name"
+ ],
+ "portal_app.api.academic.jury.get_jury_options": [
+  "kind",
+  "program"
+ ],
+ "portal_app.api.academic.jury.issue_deliberation_minutes": [
+  "deliberation"
+ ],
+ "portal_app.api.academic.jury.issue_graduation_minutes": [
+  "name",
+  "attendance",
+  "session_start",
+  "session_end",
+  "session_location",
+  "observations"
+ ],
+ "portal_app.api.academic.jury.set_jury": [
+  "deliberation",
+  "jury_members"
  ],
  "portal_app.api.academic.leave_return.cancel_leave_return_request": [
   "name"
@@ -1254,6 +1307,11 @@
   "values",
   "modified"
  ],
+ "portal_app.api.academic.structure.save_mandatory_document_quiz": [
+  "name",
+  "questions",
+  "modified"
+ ],
  "portal_app.api.academic.structure.set_current_academic_year": [
   "academic_year",
   "reason"
@@ -1490,6 +1548,30 @@
   "reason",
   "actor",
   "until"
+ ],
+ "portal_app.api.helpdesk.annuaire_support.get_support_directory": [],
+ "portal_app.api.helpdesk.annuaire_support.save_support_service": [
+  "values",
+  "name",
+  "seen_modified"
+ ],
+ "portal_app.api.helpdesk.file_support.answer_support_request": [
+  "name",
+  "response"
+ ],
+ "portal_app.api.helpdesk.file_support.get_support_item": [
+  "name"
+ ],
+ "portal_app.api.helpdesk.file_support.list_support_queue": [
+  "view"
+ ],
+ "portal_app.api.helpdesk.file_support.take_support_request": [
+  "name"
+ ],
+ "portal_app.api.helpdesk.file_support.transfer_support_request": [
+  "name",
+  "service",
+  "note"
  ],
  "portal_app.api.identity.role_administration.add_role": [
   "target_user",

@@ -36,8 +36,10 @@ export async function jouerEcran(rel, faux, props = {}) {
     const propre = noms.replace(/\s+/g, ' ').trim();
     const defaut = /^(\w+)/.exec(propre)?.[1];
     const accolades = /\{([^}]*)\}/.exec(propre)?.[1];
+    const espace = /\* as (\w+)/.exec(propre)?.[1];
     corps = corps.replace(tout, [
       defaut ? `const ${defaut} = ${acces}.default;` : '',
+      espace ? `const ${espace} = ${acces};` : '',
       accolades ? `const { ${accolades.replace(/ as /g, ': ')} } = ${acces};` : '',
     ].join(' '));
   }

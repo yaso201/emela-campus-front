@@ -79,7 +79,7 @@
             <textarea :id="'act-r-' + a.act" v-model="reason" rows="3"
                       class="mt-1 w-full rounded-sm-ln border border-ln-gray-300 p-2 text-body-sm" />
           </div>
-          <div class="mt-3 flex justify-end gap-2">
+          <div class="mt-3 flex flex-wrap justify-end gap-2">
             <button type="button" class="ln-btn-secondary" @click="openAct = null">Annuler</button>
             <button type="button" class="ln-btn-primary" :disabled="(a.requires_reason && !reason.trim()) || sansIssue(a) || missing(a.act) || busy"
                     @click="emit('act', { act: a, outcome: DECIDES.has(a.act) ? outcome : '', reason: reason.trim(),
@@ -171,7 +171,7 @@ watch(() => values.covers_academic_term, (v) => { if (v) semestreRetire.value = 
 // Le libellé d'un acte (vocabulaire d'écran) ; ses issues et l'exigence du motif viennent du SERVEUR.
 const LABEL = {
   instructCoaRequest: 'Instruire la demande', decideCoaRequest: 'Décider', arbitrateCoaRequest: 'Arbitrer',
-  reactivateFromCoa: 'Réactiver l’étudiant', instructLeaveReturnRequest: 'Instruire le retour',
+  reactivateFromCoa: 'Réactiver l’étudiant', liftFutureLeave: 'Lever le congé avant son premier jour', instructLeaveReturnRequest: 'Instruire le retour',
   decideLeaveReturnRequest: 'Décider le retour', startReorientationCommission: 'Ouvrir la commission',
   addCommissionMember: 'Ajouter un membre de la commission', addCreditRecognition: 'Saisir une reconnaissance d’acquis',
   decideReorientation: 'Décider la réorientation', recordReorientationNotification: 'Tracer la notification',
