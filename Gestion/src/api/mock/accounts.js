@@ -3,7 +3,7 @@ const sans = [
   { student: 'E261100021', student_name: 'Afi Essai', email: 'afi.essai@exemple.invalid', attente: 'relier', motif: null },
   { student: 'E261100034', student_name: 'Codjo Essai', email: 'codjo.essai@exemple.invalid', attente: 'creer', motif: null },
   { student: 'E251100007', student_name: 'Dossou Essai', email: null, attente: 'sans_adresse', motif: 'La fiche ne porte aucune adresse étudiante.' },
-  { student: 'E261100040', student_name: 'Sènan Essai', email: 'senan.essai@exemple.invalid', attente: 'adresse_prise', motif: 'Son adresse étudiante est déjà celle de un compte du personnel.' },
+  { student: 'E261100040', student_name: 'Sènan Essai', email: 'senan.essai@exemple.invalid', attente: 'adresse_prise', motif: 'Son adresse étudiante est déjà prise par un compte du personnel.' },
 ];
 const jamais = [
   { student: 'E261100011', student_name: 'Bio Essai', email: 'bio.essai@exemple.invalid', invite: true },
