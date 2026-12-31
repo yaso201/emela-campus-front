@@ -26,6 +26,7 @@ export const FILE_DOMAINES = {
   modifications_note: { ecran: 'grades', label: 'Modifications de note' }, justificatifs: { ecran: 'justificatifs', label: 'Justificatifs d’absence' },
   maquettes: { ecran: 'structure', label: 'Maquettes à valider' }, service: { ecran: 'service-validate', label: 'Répartitions de service' },
   diplomation: { ecran: 'graduation', label: 'Dossiers de diplomation' }, deliberations: { ecran: 'deliberation', label: 'Délibérations' },
+  verifications: { ecran: 'verifications', label: 'Vérifications de pièces' }, // S2 — MANDAT-42 (DEC-390, E-42-5)
 };
 const jour = (iso) => String(iso || '').slice(0, 10).split('-').reverse().join('/');
 

@@ -1447,6 +1447,17 @@
   "academic_year",
   "reason"
  ],
+ "portal_app.api.external.verification_reviews.answer_review": [
+  "name",
+  "conforme",
+  "motif"
+ ],
+ "portal_app.api.external.verification_reviews.get_review": [
+  "name"
+ ],
+ "portal_app.api.external.verification_reviews.list_reviews": [
+  "closed"
+ ],
  "portal_app.api.documents.signatories.get_issuance_options": [
   "document_type"
  ],

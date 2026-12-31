@@ -54,7 +54,7 @@ test('un filtre garde le compte des autres domaines', async () => {
 
 test('chaque domaine du serveur a son écran dans la navigation', () => {
   const serveur = ['coa', 'retour_conge', 'releves', 'notes', 'reorientation', 'demission', 'abandon', 'justificatifs', 'modifications_note', 'discipline',
-    'maquettes', 'service', 'diplomation', 'deliberations'];
+    'maquettes', 'service', 'diplomation', 'deliberations', 'verifications']; // S2 — MANDAT-42 (E-42-5) : verifications
   assert.deepEqual(Object.keys(FILE_DOMAINES).sort(), serveur.sort());
   for (const d of serveur) assert.ok(NAV_ITEMS.some((n) => n.key === FILE_DOMAINES[d].ecran), d);
 });

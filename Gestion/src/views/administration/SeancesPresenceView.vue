@@ -28,7 +28,7 @@
     <DepuisLePlanning v-if="planning" :rendu="planning" :error="formError" :busy="busy" @cancel="planning = null" @submit="creer" />
 
     <DenseTable :state="state === 'denied' ? 'loading' : state" :row-height="64" :state-title="state === 'error' ? 'Les séances ne se lisent pas' : 'Aucune séance de présence à ces dates'"
-                :state-message="state === 'error' ? (error?.message || 'La lecture a échoué.') : can('create:attendance') ? 'Le planning n’en crée pas : créez-les à partir de ses séances.' : 'Le planning n’en crée pas : elles se créent ici, par les études (Education Manager).'"
+                :state-message="state === 'error' ? (error?.message || 'La lecture a échoué.') : 'Publier une séance au planning crée la sienne.' + (can('create:attendance') ? ' S’il en manque une, créez-la depuis le planning.' : '')"
                 :skeleton-widths="[170, 260, 220, 90, 130]" @retry="relire">
       <template #head>
         <tr>

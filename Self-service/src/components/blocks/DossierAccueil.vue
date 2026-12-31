@@ -59,6 +59,7 @@ const texteDesDemarches = computed(() => {
 const OUVERT = computed(() => [
   { to: '/demarches', titre: 'Mes démarches', texte: texteDesDemarches.value, icone: FolderOpen },
   { to: '/documents', titre: 'Documents', texte: 'Vos relevés, attestations et pièces financières.', icone: FileText },
+  { to: '/partage', titre: 'Partage de mes pièces', texte: 'Montrer une pièce à un consulat, une école, un employeur.', icone: FileText }, // S2 — MANDAT-42
 ]);
 </script>
 

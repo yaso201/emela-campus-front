@@ -46,6 +46,14 @@ export function lienDePiece(url) {
   return typeof url === 'string' && url.startsWith('/private/files/') ? url : null;
 }
 
+/**
+ * S2 — MANDAT-42, lot 4 : l'adresse qui TÉLÉCHARGE un fichier privé. `/private/files/…` renvoie l'enseignant et l'étudiant
+ * à l'accueil (`portal_confinement`) ; `download_file` passe, et vérifie le même droit sur le fichier.
+ */
+export function telechargement(url) {
+  return lienDePiece(url) ? `/api/method/download_file?file_url=${encodeURIComponent(url)}` : null;
+}
+
 /** Le statut d'une demande, en visuel de `StatusBadge` ; le LIBELLÉ vient du serveur (`status_label`). */
 export function requestVisual(status) {
   if (status === 'Approuvée') return 'validated';
