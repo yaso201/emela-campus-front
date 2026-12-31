@@ -57,7 +57,7 @@
                   <!-- C9 (PC1C) : rien n'est prérempli — une liste lue s'ouvre sur un choix vide. P22 : une liste qui
                        dépend d'un autre champ (`after`) attend ce champ, et le dit. -->
                   <option v-if="f.choices" value="" disabled>{{ f.after && !values[f.after] ? f.afterHint
-                    : optionsOf(f).length ? 'Choisir…' : 'Aucune valeur lue' }}</option>
+                    : optionsOf(f).length ? 'Choisir…' : f.empty || 'Aucune valeur lue' }}</option>
                   <option v-for="o in optionsOf(f)" :key="o.value" :value="o.value">{{ o.label }}</option>
                 </select>
                 <input v-else :id="'act-f-' + f.key" v-model="values[f.key]" :type="f.type || 'text'" :min="f.min"
@@ -238,11 +238,14 @@ const FIELDS = {
   // MANDAT-14 (P22) : l'année, puis le NIVEAU, puis le semestre — la liste des semestres dépend du niveau (C9 : seuls
   // ceux où la filière visée offre au moins une UE à ce niveau ; un autre serait refusé par le serveur).
   decideReorientation: [
-    { key: 'target_academic_year', label: 'Année d’accueil', choices: 'years', when: 'Acceptée', required: true },
+    { key: 'target_academic_year', label: 'Année d’accueil', choices: 'years', when: 'Acceptée', required: true,
+      empty: 'Aucune année ouverte' },
     { key: 'target_level', label: 'Niveau d’accueil (filière visée)', choices: 'levels', when: 'Acceptée', required: true,
+      empty: 'La filière visée n’a aucun niveau',
       hint: 'L’acceptation inscrit l’étudiant dans la filière visée : la décision et l’inscription sont un seul acte.' },
     { key: 'target_academic_term', label: 'Semestre d’accueil', choices: 'level_terms', when: 'Acceptée', required: true,
       after: 'target_level', afterHint: 'Choisir d’abord le niveau d’accueil',
+      empty: 'La filière visée n’offre aucun semestre à ce niveau, cette année',
       hint: 'Les semestres où la filière visée offre au moins une UE à ce niveau. Un autre serait refusé par le serveur, qui nomme les possibles.' },
   ],
 };
