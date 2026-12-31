@@ -56,8 +56,10 @@ async function runChecks() {
     const result = await callApi('attendance_app.lanem_attendance.api.attendance_observability.run_attendance_observability_checks', filters);
     const n16 = result.notifications?.heartbeat_prolonged?.created || 0;
     const n17 = result.notifications?.sync_failed_prolonged?.created || 0;
-    success.value = `${n16} ${n16 >= 2 ? 'alertes' : 'alerte'} N-16 et ${n17} ${n17 >= 2 ? 'alertes' : 'alerte'} N-17 créées.`;
     await loadDashboard();
+    success.value = n16 + n17
+      ? `${n16} ${n16 >= 2 ? 'alertes' : 'alerte'} pour un serveur muet, ${n17} ${n17 >= 2 ? 'alertes' : 'alerte'} pour un envoi bloqué.`
+      : 'Tout va bien : aucune alerte à envoyer.';
   } catch (err) {
     error.value = err.message;
   } finally {
@@ -89,8 +91,8 @@ function freshnessStatus(row) {
 }
 
 function freshnessLabel(row) {
-  if (row.status === 'Failed') return 'Failed';
-  return row.freshness_status === 'Fresh' ? 'Frais' : 'Stale';
+  if (row.status === 'Failed') return 'En échec';
+  return row.freshness_status === 'Fresh' ? 'À jour' : 'En retard';
 }
 </script>
 
@@ -120,7 +122,7 @@ function freshnessLabel(row) {
           @click="runChecks"
         >
           <ShieldAlert class="h-4 w-4" />
-          Vérifier alertes
+          Envoyer les alertes
         </button>
       </div>
     </header>
@@ -132,7 +134,7 @@ function freshnessLabel(row) {
       title="Incidents prolongés"
       :description="`${formatCount(prolongedHeartbeats.length)} ${prolongedHeartbeats.length >= 2 ? 'signaux de vie absents depuis longtemps' : 'signal de vie absent depuis longtemps'}, ${formatCount(prolongedSyncFailures.length)} ${prolongedSyncFailures.length >= 2 ? 'synchronisations bloquées' : 'synchronisation bloquée'}.`"
     />
-    <BlockError v-if="error" title="Observabilité indisponible" :message="error" :retry="loadDashboard" />
+    <BlockError v-if="error" title="Santé des présences indisponible" :message="error" :retry="loadDashboard" />
 
     <section class="rounded-md-ln border border-ln-gray-200 bg-white p-4">
       <form class="grid gap-3 md:grid-cols-2 xl:grid-cols-[180px_220px_160px_minmax(0,1fr)_120px_auto]" @submit.prevent="loadDashboard">
@@ -214,12 +216,12 @@ function freshnessLabel(row) {
       <article class="rounded-md-ln border border-ln-gray-200 bg-white p-4">
         <div class="text-xs font-semibold uppercase text-ln-gray-500">Serveurs</div>
         <div class="mt-2 text-2xl font-bold text-ln-gray-900">{{ formatCount(summary.servers_total) }}</div>
-        <div class="mt-1 text-xs text-ln-gray-500">{{ formatCount(summary.servers_fresh) }} frais · {{ formatCount(summary.servers_stale) }} stale</div>
+        <div class="mt-1 text-xs text-ln-gray-500">{{ formatCount(summary.servers_fresh) }} à jour · {{ formatCount(summary.servers_stale) }} en retard</div>
       </article>
       <article class="rounded-md-ln border border-ln-gray-200 bg-white p-4">
-        <div class="text-xs font-semibold uppercase text-ln-gray-500">Queue sync</div>
+        <div class="text-xs font-semibold uppercase text-ln-gray-500">En attente d’envoi</div>
         <div class="mt-2 text-2xl font-bold text-ln-blue-800">{{ formatCount(summary.queue_depth_total) }}</div>
-        <div class="mt-1 text-xs text-ln-gray-500">Max {{ formatCount(summary.queue_depth_max) }}</div>
+        <div class="mt-1 text-xs text-ln-gray-500">Au plus {{ formatCount(summary.queue_depth_max) }}</div>
       </article>
       <article class="rounded-md-ln border border-ln-gray-200 bg-white p-4">
         <div class="text-xs font-semibold uppercase text-ln-gray-500">Anomalies ouvertes</div>
@@ -240,8 +242,8 @@ function freshnessLabel(row) {
       <EmptyState
         v-if="!loading && servers.length === 0"
         icon="Activity"
-        label="Aucun heartbeat"
-        description="Aucun serveur local attendance n'a encore envoyé de heartbeat."
+        label="Aucun serveur local"
+        description="L’appel se fait en ligne. Un serveur local apparaît ici dès son premier signal."
       />
 
       <div v-else class="hidden overflow-x-auto md:block">
@@ -251,7 +253,7 @@ function freshnessLabel(row) {
               <th class="px-4 py-3 text-left text-xs font-semibold uppercase text-ln-gray-500">Serveur</th>
               <th class="px-4 py-3 text-left text-xs font-semibold uppercase text-ln-gray-500">Signal de vie</th>
               <th class="px-4 py-3 text-left text-xs font-semibold uppercase text-ln-gray-500">Synchronisation</th>
-              <th class="px-4 py-3 text-right text-xs font-semibold uppercase text-ln-gray-500">Queue</th>
+              <th class="px-4 py-3 text-right text-xs font-semibold uppercase text-ln-gray-500">En attente</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-ln-gray-100 bg-white">
@@ -265,8 +267,8 @@ function freshnessLabel(row) {
                 <div class="mt-1 text-xs text-ln-gray-500">{{ formatMetric(row.heartbeat_age_minutes, ' min') }}</div>
               </td>
               <td class="px-4 py-3 text-sm text-ln-gray-700">
-                <div>{{ row.last_sync_at || 'Aucune sync' }}</div>
-                <div class="text-xs text-ln-gray-500">{{ row.last_sync_age_hours === null ? 'N/A' : formatMetric(row.last_sync_age_hours, ' h') }}</div>
+                <div>{{ row.last_sync_at || 'Jamais' }}</div>
+                <div class="text-xs text-ln-gray-500">{{ row.last_sync_age_hours === null ? '—' : formatMetric(row.last_sync_age_hours, ' h') }}</div>
               </td>
               <td class="px-4 py-3 text-right text-sm font-semibold text-ln-gray-900">{{ formatCount(row.queue_depth) }}</td>
             </tr>
@@ -289,7 +291,7 @@ function freshnessLabel(row) {
               <div class="font-semibold text-ln-gray-900">{{ formatMetric(row.heartbeat_age_minutes, ' min') }}</div>
             </div>
             <div>
-              <div class="text-xs text-ln-gray-500">Queue</div>
+              <div class="text-xs text-ln-gray-500">En attente</div>
               <div class="font-semibold text-ln-gray-900">{{ formatCount(row.queue_depth) }}</div>
             </div>
           </div>

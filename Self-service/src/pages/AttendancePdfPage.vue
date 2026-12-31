@@ -120,7 +120,7 @@ function integrityStatus(status) {
 
 function integrityLabel(status) {
   if (status === 'Valid') return 'Intègre';
-  if (status === 'Mismatch') return 'Hash différent';
+  if (status === 'Mismatch') return 'Empreinte différente';
   if (status === 'Missing File') return 'Fichier absent';
   return 'Non vérifié';
 }
@@ -278,7 +278,7 @@ function formatDate(value) {
             <tr>
               <th class="px-4 py-3 text-left text-xs font-semibold uppercase text-ln-gray-500">Document</th>
               <th class="px-4 py-3 text-left text-xs font-semibold uppercase text-ln-gray-500">Séance</th>
-              <th class="px-4 py-3 text-left text-xs font-semibold uppercase text-ln-gray-500">Hash</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold uppercase text-ln-gray-500">Empreinte</th>
               <th class="px-4 py-3 text-left text-xs font-semibold uppercase text-ln-gray-500">Statut</th>
               <th class="px-4 py-3 text-right text-xs font-semibold uppercase text-ln-gray-500">Actions</th>
             </tr>
@@ -301,7 +301,7 @@ function formatDate(value) {
               </td>
               <td class="px-4 py-3">
                 <StatusBadge :status="pdfStatus(row)" :label="row.status === 'Current' ? 'Courant' : 'Remplacé'" size="sm" />
-                <div class="mt-1 text-xs text-ln-gray-500">{{ row.institutional_stamp_mode }}</div>
+                <div class="mt-1 text-xs text-ln-gray-500">{{ row.institutional_stamp_mode === 'Official Image' ? 'Cachet officiel' : 'Cachet provisoire' }}</div>
               </td>
               <td class="px-4 py-3">
                 <div class="flex justify-end gap-2">
@@ -318,7 +318,7 @@ function formatDate(value) {
                     type="button"
                     class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-success hover:border-ln-success focus:outline-none focus:ring-2 focus:ring-ln-success/25"
                     :disabled="!!verifying"
-                    aria-label="Vérifier le hash"
+                    aria-label="Vérifier que le fichier n’a pas changé"
                     @click="verifyPdf(row)"
                   >
                     <ShieldCheck class="h-4 w-4" :class="{ 'motion-safe:animate-pulse': verifying === row.pdf_document_id }" />
@@ -351,7 +351,7 @@ function formatDate(value) {
           </div>
           <div class="grid grid-cols-2 gap-3 text-sm">
             <div>
-              <div class="text-xs text-ln-gray-500">Hash</div>
+              <div class="text-xs text-ln-gray-500">Empreinte</div>
               <div class="font-mono text-xs font-semibold text-ln-gray-900">{{ row.short_hash }}...</div>
             </div>
             <div>
@@ -363,7 +363,7 @@ function formatDate(value) {
             <button type="button" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-blue-800" :disabled="chainLoading" aria-label="Afficher la chaîne" @click="loadChain(row)">
               <GitBranch class="h-4 w-4" />
             </button>
-            <button type="button" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-success" :disabled="!!verifying" aria-label="Vérifier le hash" @click="verifyPdf(row)">
+            <button type="button" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-success" :disabled="!!verifying" aria-label="Vérifier que le fichier n’a pas changé" @click="verifyPdf(row)">
               <ShieldCheck class="h-4 w-4" />
             </button>
             <a v-if="row.file_url" :href="telechargement(row.file_url)" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-gray-700" aria-label="Télécharger le PDF">
