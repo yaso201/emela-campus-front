@@ -43,6 +43,7 @@ import { PERMISSIONS, PERMISSION_SET } from '../../permissions.js';
  */
 export const DENIED = new Set([
   'arbitrate:leave', 'decide:appeal', 'decide:graduation', 'close:year', 'grant_role',
+  'lift:financial_block', // S1 — MANDAT-40, lot 32 : à la comptabilité et au Director
 ]);
 
 const DEAD_KEYS = [...DENIED].filter((k) => !PERMISSION_SET.has(k));
@@ -94,8 +95,10 @@ const AS = {
   // MANDAT-12 (maquettes) : le gestionnaire seul — il publie, il ne déroge pas (Q15 de MANDAT-10,
   // VERDICT-MANDAT-10-PC2.md §4).
   ga: { roles: ['Gestionnaire académique'], drop: ['derogate:planning', 'write:structure', 'instruct:dossiers', 'decide:mhc'] },
-  director: { roles: ['Director'], add: ['close:year'], drop: ['write:calendar', 'write:charpente', 'write:structure', 'write:groups',
+  director: { roles: ['Director'], add: ['close:year', 'lift:financial_block'], drop: ['write:calendar', 'write:charpente', 'write:structure', 'write:groups',
     'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'read:mhc', 'decide:mhc', 'prescribe:debts'] },
+  // S1 — MANDAT-40, lot 32 : la comptabilité n'est pas du personnel de gestion ; sa seule clé est la levée d'un blocage.
+  compta: { roles: ['Accounts User'], add: ['lift:financial_block'], drop: PERMISSIONS.filter((k) => k !== 'lift:financial_block') },
   // Q19 : la Direction statue sur l'appel disciplinaire (Art. 18.6).
   direction: { roles: ['Direction'], drop: ['write:calendar', 'write:charpente', 'write:structure', 'write:groups',
     'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'read:mhc', 'decide:mhc', 'prescribe:debts'] },

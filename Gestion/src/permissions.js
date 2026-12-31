@@ -90,6 +90,9 @@ export const PERMISSIONS = [
   'decide:absences',
   // Lot 19 : comparer les codes des filières (garde RUN_ROLES de structure_reconciliation).
   'run:reconciliation',
+
+  // S1 — MANDAT-40 (lot 32) : lever un blocage financier, et lire ceux qui sont actifs (garde ROLES_DE_LA_DEROGATION).
+  'lift:financial_block',
 ];
 
 /** Pour une recherche en temps constant, dans l'audit comme à l'exécution. */
