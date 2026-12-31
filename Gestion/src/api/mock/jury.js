@@ -7,6 +7,7 @@ export const PERSONNES = { 'direction@lanem.bj': 'R. Dossou-Yovo', 'e.gbaguidi@l
 const gens = (...u) => u.map((user) => ({ user, person: PERSONNES[user] }));
 const refus = (m) => { throw Object.assign(new Error(m), { status: 417 }); };
 const PRESIDENT = 'direction@lanem.bj';
+
 const etat = { status: 'En cours', membres: [['Président', PRESIDENT], ['Directeur des Études', 'e.gbaguidi@lanem.bj'], ['Responsable de formation', 'm.lawson@lanem.bj'],
   ['Secrétariat pédagogique', 'k.dossou@lanem.bj']], representant: null, pv: null };
 
@@ -22,19 +23,23 @@ export function options(p) {
       { user: PRESIDENT, person: PERSONNES[PRESIDENT], quality: 'le Directeur' }] };
 }
 
+const president = () => etat.membres.find(([siege]) => siege === 'Président')?.[1] || PRESIDENT;
+
 /** Ce que le tableau de la délibération dit du jury, à ce lecteur. */
 export function duTableau(roles) {
   const preside = roles.includes('Director') || (!!etat.representant && roles.includes('Directeur des Études'));
   const ouvert = etat.status !== 'Clôturée';
   return { status: etat.status,
     jury: { members: etat.membres.map(([seat, user]) => ({ seat, user, person: PERSONNES[user] || user })), missing: [], article: 'Art. 31.3',
-      president: { user: PRESIDENT, person: PERSONNES[PRESIDENT] }, representative: etat.representant, presides: preside, can_designate: ouvert && roles.includes('Director') },
-    can_close: ouvert && preside, can_compose: ouvert && roles.some((r) => ['Education Manager', 'Gestionnaire académique'].includes(r)),
+      president: { user: president(), person: PERSONNES[president()] || president() }, representative: etat.representant, presides: preside, can_designate: ouvert && roles.includes('Director') },
+    can_close: ouvert && preside, close_blocked: null, can_compose: ouvert && roles.some((r) => ['Education Manager', 'Gestionnaire académique'].includes(r)),
     session: { date: '2027-07-28', location: 'Cotonou', observations: null }, minutes: etat.pv, minutes_blocked: null, can_issue_minutes: false };
 }
 
 export function composer(p) {
+  const avant = president();
   etat.membres = JSON.parse(p.jury_members).map((m) => [m.member_role, m.user]);
+  if (president() !== avant) etat.representant = null;      // la délégation part avec le président
   return { name: p.deliberation, jury_members: etat.membres.length, representative: etat.representant?.user || null };
 }
 
@@ -48,8 +53,11 @@ export function designer(p, roles) {
   return { name: p.name, representative: r?.user || null, representative_name: r?.person || null, quality: r?.quality || null };
 }
 
-export function clore(p) {
+export function clore(p, qui = president()) {
   const presences = JSON.parse(p.attendance || '{}');
+  if (p.session_date && p.session_date > '2027-07-29') refus('Cette délibération est datée d’un jour à venir : elle ne se clôt pas avant sa séance.');
+  if (p.session_start && p.session_end && p.session_end <= p.session_start) refus('La séance se lève après son ouverture : corrigez les heures.');
+  if (presences[qui] && presences[qui] !== 'Présent(e)') refus('Vous ne pouvez pas clore une séance où vous vous dites absent(e).');
   const sans = etat.membres.find(([, u]) => !presences[u]);
   if (sans) refus('Dites qui siégeait : la présence de ' + PERSONNES[sans[1]] + ' manque. Le procès-verbal l’imprime.');
   etat.status = 'Clôturée';

@@ -11,6 +11,7 @@
       <button v-if="data.can_create && !ouverture" type="button" class="ln-btn-primary" @click="ouverture = true; message = ''">Ouvrir un dossier…</button>
     </header>
     <StateBanner v-if="message" variant="success" lead="Enregistré." :text="message" class="mb-4" />
+    <StateBanner v-if="attendre" variant="info" lead="L’acte s’enregistre." text="Attendez sa réponse avant de changer de dossier." class="mb-4" />
     <OuvrirDossier v-if="ouverture" @fermer="ouverture = false" @cree="cree" />
 
     <!-- ⚠️ LA THÈSE DU DOMAINE : la machine présente, le jury tranche. Un écran qui
@@ -70,6 +71,7 @@
           <p v-if="dossier?.minutes" class="px-4 pb-3 text-caption leading-relaxed text-ln-gray-700">
             Procès-verbal <b class="font-mono font-semibold">{{ dossier.minutes.document_number }}</b>{{ dossier.minutes.specimen ? ' (spécimen sans valeur)' : '' }}.
             <a :href="lienProcesVerbal(dossier.minutes.name)" target="_blank" rel="noopener" class="font-semibold text-ln-blue-600 underline">Ouvrir le PDF</a></p>
+          <p v-else-if="dossier?.minutes_blocked" class="px-4 pb-3 text-caption leading-relaxed text-ln-gray-700">Procès-verbal à établir. {{ dossier.minutes_blocked }}</p>
           <p class="border-t border-ln-gray-200 bg-ln-gray-50 px-4 py-3 text-caption leading-relaxed text-ln-gray-600">
             Article 46 — le jury comprend au minimum {{ data.jury_rule }} La conformité est vérifiée
             au serveur : cet écran la lit, il ne la recompte pas.
@@ -194,7 +196,7 @@
           <RepresentantDuJury v-if="acte === 'designate_representative'" :key="dossier.name" class="mt-5" kind="graduation" :name="dossier.name" :program="dossier.program"
                               :president="president" :actuel="dossier.representative" @fermer="acte = null" @fait="fait" />
           <ActeDiplomation v-else-if="acte" :key="dossier.name + acte" :acte="acte" :dossier="dossier" :issues="data.outcomes"
-                           @fermer="acte = null" @fait="fait" />
+                           @fermer="acte = null" @fait="fait" @occupe="enCours = $event" />
 
           <template #actions>
             <ActionBar :actions="actions"
@@ -340,9 +342,22 @@ const hint = computed(() => {
 });
 
 // Audit de conception (lot 7) : le bandeau d'un dossier ne survit pas au choix d'un autre dossier.
-function select(id) { selectedId.value = id; message.value = ''; acte.value = null; }
+// S2 — MANDAT-41, lot 5 : un acte parti garde son dossier jusqu'à sa réponse ; sinon elle se perdait, ou s'annonçait sur le dossier suivant.
+const enCours = ref(false);
+const attendre = ref(false);
+function select(id) {
+  attendre.value = enCours.value && id !== selectedId.value;
+  if (enCours.value) return;
+  selectedId.value = id; message.value = ''; acte.value = null;
+}
 function ouvrirActe(k) { acte.value = k; message.value = ''; }
-async function fait(phrase) { acte.value = null; await reload(); message.value = phrase; }
+async function fait(phrase) {
+  enCours.value = true;
+  acte.value = null;
+  await reload();
+  message.value = phrase + (state.value === 'ready' ? '' : ' L’écran, lui, n’a pas pu être relu.');
+  enCours.value = attendre.value = false;
+}
 async function cree({ name, nom }) {
   ouverture.value = false;
   await reload();

@@ -56,12 +56,13 @@ const personnes = (r) => {
   const tenu = props.membres.find((m) => m.user === r.user && m.seat === r.seat);
   return tenu && !gens.some((p) => p.user === tenu.user) ? [{ user: tenu.user, person: tenu.person || tenu.user }, ...gens] : gens;
 };
-const personne = (nom) => (nom === 'Responsable de formation' ? 'Aucun responsable de formation ne suit cette filière. Ses filières se règlent dans « Administration ».'
-  : 'Aucun compte actif ne porte ce rôle. Il se donne dans « Administration ».');
+const personne = (nom) => (nom === 'Responsable de formation' ? 'Aucun responsable de formation ne suit cette filière. L’administrateur du système règle ses filières.'
+  : 'Aucun compte actif ne porte ce rôle. L’administrateur du système le donne.');
 function poser(rangs) { emit('update:rangs', rangs); emit('manque', manqueAuJury(sieges.value, rangs)); }
 const choisir = (i, user) => poser(props.rangs.map((r, j) => (j === i ? { ...r, user } : r)));
 async function lire() {
-  if (!props.program) return poser([]);
+  emit('manque', props.program ? 'Les sièges se lisent encore.' : 'Choisissez d’abord la filière.');   // la composition d'avant ne part pas pendant la lecture
+  if (!props.program) return emit('update:rangs', []);
   await res.load({ kind: props.kind, program: props.program });
   emit('options', res.data.value || null);
   return poser(rangsDeDepart(sieges.value, props.membres));

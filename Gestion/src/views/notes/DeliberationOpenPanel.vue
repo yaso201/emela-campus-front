@@ -17,7 +17,7 @@
             <label for="dop-program" class="flex items-center gap-1.5 text-body-sm font-semibold text-ln-gray-900">
               Filière <span class="font-bold text-ln-error">obligatoire</span>
             </label>
-            <select id="dop-program" v-model="form.program" @change="emit('program', form.program)"
+            <select id="dop-program" v-model="form.program" @change="changerDeFiliere"
                     class="mt-2 h-11 w-full rounded-sm-ln border border-ln-gray-300 bg-white px-3 text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600">
               <option value="" disabled>—</option>
               <option v-for="p in options.programs" :key="p" :value="p">{{ p }}</option>
@@ -76,6 +76,9 @@ const emit = defineEmits(['cancel', 'submit', 'program']);
 const form = reactive({ program: '', academic_level: '', deliberation_date: '', rangs: [] });
 const manque = ref('');
 const complete = computed(() => !!form.program && !!form.academic_level && !!form.deliberation_date && form.rangs.length > 0 && !manque.value);
+
+/** Le niveau appartient à sa filière : il se rechoisit avec elle. */
+function changerDeFiliere() { form.academic_level = ''; emit('program', form.program); }
 
 function submit() {
   emit('submit', {

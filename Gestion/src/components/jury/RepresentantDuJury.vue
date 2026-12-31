@@ -1,9 +1,10 @@
 <template>
   <!-- S2 — MANDAT-41, lot 5 (DEC-392) : le président confie CE jury à un représentant, ou reprend la main. -->
-  <form class="rounded-md-ln border border-ln-blue-900 p-4" data-jury="representant" @submit.prevent="enregistrer(personne, qualite)">
+  <form ref="cadre" tabindex="-1" class="rounded-md-ln border border-ln-blue-900 p-4 outline-none" data-jury="representant" @submit.prevent="enregistrer(personne, qualite)">
     <h4 class="text-[14px] font-semibold text-ln-gray-900">Désigner un représentant</h4>
     <p class="mt-1 text-caption leading-relaxed text-ln-gray-600">
-      Il pourra clore ce jury et signer son procès-verbal à votre place, par délégation. Il n'a aucun droit sur les autres jurys.</p>
+      {{ kind === 'graduation' ? 'Il pourra prononcer les décisions de ce jury, attribuer ses félicitations et signer son procès-verbal' : 'Il pourra clore ce jury et signer son procès-verbal' }}
+      à votre place, par délégation. Il n'a aucun droit sur les autres jurys.</p>
     <BlockState v-if="etat !== 'ready'" class="mt-3" :state="etat === 'denied' ? 'error' : etat" title="Personne à désigner"
                 :message="etat === 'empty' ? 'Aucun directeur des études ni membre de la direction n’a de compte actif.' : 'La liste n’a pas pu être lue. Réessayez.'" :rows="2" :row-height="40" @retry="lire" />
     <template v-else>
@@ -65,5 +66,6 @@ async function enregistrer(representative, quality) {
   }
 }
 const lire = () => res.load({ kind: props.kind, program: props.program });
-onMounted(lire);
+const cadre = ref(null);
+onMounted(() => { lire(); cadre.value?.focus?.(); });
 </script>

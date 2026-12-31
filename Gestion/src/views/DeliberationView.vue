@@ -29,7 +29,7 @@
         <a v-if="dash.minutes" :href="lienProcesVerbal(dash.minutes.name)" target="_blank" rel="noopener" class="ln-btn-secondary">Procès-verbal</a>
         <a v-else-if="dash.pv_attachment" :href="dash.pv_attachment" target="_blank" rel="noopener" class="ln-btn-secondary">Procès-verbal</a>
         <!-- S2 — MANDAT-41, lot 5 (DEC-392) : la clôture revient à la présidence de CE jury. Le serveur le dit (`can_close`). -->
-        <button v-if="dash.can_close" type="button" class="ln-btn-primary" :disabled="busy" @click="closeOpen = true">
+        <button v-if="dash.can_close && toutLu" ref="boutonClore" type="button" class="ln-btn-primary" :disabled="busy" @click="closeOpen = true">
           Clore la délibération…
         </button>
       </div>
@@ -82,7 +82,9 @@
     </template>
 
     <template v-else>
-    <JuryDeLaDeliberation v-if="dash.jury" :key="dash.name" :dash="dash" :relire="reloadAll" />
+    <BlockState v-if="juryState !== 'ready'" class="mb-4" :state="juryState === 'error' ? 'error' : 'loading'" title="Jury illisible"
+                message="Qui siège et qui préside n’a pas pu être lu : aucun acte n’est proposé. Réessayez." :rows="3" :row-height="36" @retry="reloadAll" />
+    <JuryDeLaDeliberation v-if="dash.jury" :key="dash.name" :dash="dash" :relire="reloadAll" :perime="juryState !== 'ready'" />
     <StateBanner variant="info" lead="Colonne « Conseil pédagogique ».">
       Elle porte ce que janvier a produit pour chaque étudiant : les préconisations rendues, le constat
       du contrat de remédiation, et l'absence non justifiée à la convocation. Elle est
@@ -224,14 +226,14 @@
               </td>
 
               <td :class="[stickyProp, bodyCell, bodyPin(r)]" class="!text-left">
-                <span v-if="r.decision" class="text-ln-gray-900">{{ r.decision }}</span>
+                <span v-if="r.decision" class="whitespace-normal leading-tight text-ln-gray-900">{{ enMots(DECISIONS, r.decision) }}</span>
                 <span v-else class="text-ln-gray-400">à instruire</span>
               </td>
 
               <td :class="[stickyDec, bodyCell, bodyPin(r)]" class="!text-left">
                 <span v-if="r.new_academic_status" class="inline-flex items-center gap-1.5 text-caption font-semibold text-ln-success">
                   <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 13 4.5 4.5L19 7" /></svg>
-                  {{ r.new_academic_status }}
+                  {{ enMots(STATUTS, r.new_academic_status) }}
                 </span>
                 <span v-else-if="can('deliberate') && enCours" class="flex gap-1.5">
                   <!-- « Suivre » pré-remplit depuis la PROPOSITION serveur si elle existe ;
@@ -259,7 +261,7 @@
         <svg class="mt-0.5 h-4 w-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.5 20h19z" /><path d="M12 10v4.5M12 17.4v.2" /></svg>
         <span><b class="font-semibold">{{ total - instructed }} {{ total - instructed >= 2 ? 'étudiants' : 'étudiant' }} sur {{ total }}
           {{ clos ? (total - instructed >= 2 ? 'n’ont pas eu' : 'n’a pas eu') + ' de décision.' : (total - instructed >= 2 ? 'attendent' : 'attend') + ' encore une décision.' }}</b>
-          {{ clos ? 'Le procès-verbal les nomme.' : 'La clôture reste possible sans elle : le procès-verbal nomme alors chaque étudiant sans décision.' }}</span>
+          {{ clos ? (dash.minutes ? 'Le procès-verbal ' + (total - instructed >= 2 ? 'les' : 'le') + ' nomme.' : '') : 'La clôture reste possible : le procès-verbal nomme alors chaque étudiant sans décision.' }}</span>
       </p>
     </template>
 
@@ -352,7 +354,7 @@
       </div>
     </aside>
 
-    <ClotureDeliberation v-if="closeOpen" :dash="dash" :rows="rows" @fermer="closeOpen = false" @clos="apresCloture" />
+    <ClotureDeliberation v-if="closeOpen && dash.name === subject" :key="dash.name" :dash="dash" :rows="rows" @fermer="fermerLaCloture" @clos="apresCloture" />
 
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" class="mt-4" />
 
@@ -396,13 +398,13 @@
  * dit en clair plutôt que de le masquer : sans la lecture qui manque, il liste ce
  * qui est fait au lieu de ce qui reste à décider.
  */
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { StatusPill, StateBanner } from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
-import { useResource } from '../composables/useResource.js';
+import { memeContexte, useResource } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
 import { enClair } from './structure/dates.js';
 import {
@@ -417,6 +419,7 @@ import CohortResultsPanel from './notes/CohortResultsPanel.vue';
 import JuryDeLaDeliberation from './notes/JuryDeLaDeliberation.vue';
 import ClotureDeliberation from './notes/ClotureDeliberation.vue';
 import { lienProcesVerbal } from '../api/jury.js';
+import { DECISIONS, STATUTS, enMots } from './notes/decisions.js';
 // P16 : « 28 juin 2027 », « 1er juillet 2027 » ; jamais « 2027-06-28 ».
 const jourFr = (iso) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00')
   .toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ') : '—');
@@ -459,12 +462,18 @@ const semestres = computed(() => [...new Set(['previous_semester_result', 'semes
 const TABS = computed(() => [{ key: 'synth', label: 'Synthèse annuelle' },
   ...semestres.value.map((t) => ({ key: t, label: termLabel(t).replace(/^Semestre /, 'S') }))]);
 
-const dash = computed(() => dashRes.data.value || {});
+// S2 — MANDAT-41, lot 5 : une donnée gardée d'un autre jury n'est jamais celle de l'adresse. Sans cela, le titre, le jury et « Clore… »
+// restaient ceux du jury précédent pendant la lecture, ou après un échec.
+const dash = computed(() => (memeContexte(dashRes.dataParams.value, { name: subject.value }) && dashRes.data.value) || {});
+const rosterDuJury = computed(() => (memeContexte(rosterRes.dataParams.value, { deliberation: subject.value }) && rosterRes.data.value) || {});
+const juryState = computed(() => (['error', 'denied'].includes(dashRes.state.value) ? 'error' : dash.value.name ? 'ready' : 'loading'));
+/** Un acte sans retour demande les deux lectures : le jury, et ses étudiants. */
+const toutLu = computed(() => juryState.value === 'ready' && ['ready', 'empty'].includes(tableState.value));
 // Lot 50 : le serveur refuse tout acte sur un jury clos ; l'écran le dit, et ne les propose plus.
 const clos = computed(() => dash.value.status === 'Clôturée');
 const enCours = computed(() => !!dash.value.name && !clos.value);
-const rows = computed(() => rosterRes.data.value?.items || []);
-const total = computed(() => rosterRes.data.value?.count || 0);
+const rows = computed(() => rosterDuJury.value.items || []);
+const total = computed(() => rosterDuJury.value.count || 0);
 const instructed = computed(() => rows.value.filter((r) => r.decision).length);
 const missingRoster = computed(() => instructed.value < total.value);
 
@@ -472,7 +481,7 @@ const subtitle = computed(() => {
   if (tableState.value === 'empty') return 'Aucun étudiant à ce jury.';
   if (tableState.value === 'error') return 'Lecture impossible : le tableau du jury ne se lit pas.';
   if (tableState.value !== 'ready') return 'Chargement du jury';
-  const jury = (dash.value.jury_members || []).length;
+  const jury = (dash.value.jury?.members || []).length;
   return [clos.value ? 'Délibération close' : null, plural(total.value, 'étudiant'),
     plural(instructed.value, 'décision') + ' instruite' + (instructed.value > 1 ? 's' : ''),
     jury ? 'jury de ' + plural(jury, 'membre') : null,
@@ -703,7 +712,9 @@ async function submitUeDecision() {
 }
 
 // Clôture (`ClotureDeliberation`) : l'écran se relit avant de fermer la fenêtre, le jury clos se voit.
-async function apresCloture() { await reloadAll(); closeOpen.value = false; }
+async function apresCloture() { await reloadAll(); fermerLaCloture(); }
+const boutonClore = ref(null);
+async function fermerLaCloture() { closeOpen.value = false; await nextTick(); boutonClore.value?.focus?.(); }
 
 // Ouverture (create → start). S2 — MANDAT-41, lot 5 : le jury part entier ; une création reprise après un refus n'en laisse pas un second.
 let cree = null;
@@ -738,12 +749,14 @@ async function submitOpen({ program, academic_level, deliberation_date, presiden
   } catch (e) { openError.value = e.message || 'Ouverture refusée.'; }
 }
 
-function reloadAll() {
+/** Rend vrai si le jury a bien été relu : un succès ne se dit pas sur l'écran d'avant. */
+async function reloadAll() {
   if (!subject.value) return undefined;
-  return Promise.all([
+  await Promise.all([
     dashRes.load({ name: subject.value }),
     rosterRes.load({ ...params.value, deliberation: subject.value }),
   ]);
+  return juryState.value === 'ready';
 }
 
 function reload() {
@@ -755,5 +768,6 @@ function reload() {
 
 onMounted(reload);
 watch(params, reload);
-watch(subject, reload);
+// Une fenêtre ouverte appartient à son jury : elle ne passe pas au suivant avec sa saisie.
+watch(subject, () => { closeOpen.value = false; decisionRow.value = null; panel.value = null; actError.value = ''; reload(); });
 </script>

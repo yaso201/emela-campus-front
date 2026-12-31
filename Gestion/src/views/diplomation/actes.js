@@ -37,11 +37,14 @@ export const ACTES = {
     fait: (d, r) => 'Décision enregistrée : ' + r.status + (r.mention ? ', mention ' + r.mention : '') + '.' },
   reopen_after_adjournment: {
     label: () => 'Rouvrir devant le jury',
-    texte: () => 'Le constat est refait et le dossier revient au jury. C’est une séance neuve : vérifiez qui siège. Son procès-verbal sera distinct du premier.',
+    texte: (d) => 'Le constat est refait et le dossier revient au jury. C’est une séance neuve : vérifiez qui siège. '
+      + (d.minutes ? 'Son procès-verbal sera distinct du premier.'
+        : 'La première séance n’a pas de procès-verbal, sa forme attend sa validation : sa décision et son motif restent au journal du dossier.'),
     jouer: (d, v) => reopenAfterAdjournment({ name: d.name, jury_members: membres(v) }), fait: () => 'Dossier de nouveau au jury.' },
   issue_graduation_minutes: {
     label: () => 'Établir le procès-verbal',
-    texte: () => 'Il réunit les dossiers décidés le même jour par le même jury. Ensuite, les félicitations ne s’ajoutent plus.',
+    texte: (d) => 'Il réunit les dossiers décidés le même jour par le même jury. Ensuite, les félicitations ne s’ajoutent plus.'
+      + (d.status === 'Ajourné' ? ' Le dossier pourra ensuite revenir devant le jury.' : ''),
     jouer: (d, v) => issueGraduationMinutes({ name: d.name, ...enSeance(v.seance) }),
     fait: (d, r) => 'Procès-verbal ' + r.document_number + ' établi pour ' + r.dossiers + (r.dossiers > 1 ? ' dossiers.' : ' dossier.') },
   issue_graduation_document: {

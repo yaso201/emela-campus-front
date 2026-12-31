@@ -22,7 +22,7 @@
             <select id="df-decision" v-model="form.decision"
                     class="mt-2 h-11 w-full rounded-sm-ln border border-ln-gray-300 bg-white px-3 font-mono text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600">
               <option value="" disabled>—</option>
-              <option v-for="d in DECISIONS" :key="d" :value="d">{{ d }}</option>
+              <option v-for="(libelle, code) in DECISIONS" :key="code" :value="code">{{ libelle }}</option>
             </select>
           </div>
           <div>
@@ -32,7 +32,7 @@
             <select id="df-status" v-model="form.new_academic_status"
                     class="mt-2 h-11 w-full rounded-sm-ln border border-ln-gray-300 bg-white px-3 font-mono text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600">
               <option value="" disabled>—</option>
-              <option v-for="s in STATUSES" :key="s" :value="s">{{ s }}</option>
+              <option v-for="(libelle, code) in STATUTS" :key="code" :value="code">{{ libelle }}</option>
             </select>
           </div>
         </div>
@@ -68,10 +68,8 @@
 <script setup>
 import { computed, reactive } from 'vue';
 import { StateBanner } from '../../components/index.js';
+import { DECISIONS, STATUTS } from './decisions.js';
 
-/** Vocabulaires SERVEUR (deliberation_decision.json — Selects, prouvés carte 6). */
-const DECISIONS = ['APD', 'PIN', 'PRE', 'PCO', 'RED', 'EXC', 'REO', 'COA'];
-const STATUSES = ['ACT', 'RED', 'PCO', 'REO', 'COA', 'EXC', 'DIP', 'DEM'];
 
 const props = defineProps({
   row: { type: Object, required: true },     // la ligne du tableau (student, semester_result, attendance_exceeded…)

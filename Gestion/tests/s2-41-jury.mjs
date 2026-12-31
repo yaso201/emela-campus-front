@@ -191,3 +191,93 @@ test('désigner : la qualité suit la personne, le président ne se désigne pas
   assert.deepEqual(envois.map((e) => [e.kind, e.name, e.representative, e.quality]), [['deliberation', 'D', 'de', 'le Directeur des études'], ['deliberation', 'D', '', '']]);
   assert.deepEqual(faits, ['É. Gbaguidi représente le président pour ce jury.', 'Le président reprend ce jury.']);
 });
+
+// ─── Relecture du lot : ce qui passait d'un jury à l'autre ───────────────────────────────────────────────────────────────────
+
+const tableau = async (lectures) => {
+  const query = Vue.reactive({ deliberation: 'A' });
+  const api = await import('../src/api/grades.js');
+  const e = await jouerEcran('views/DeliberationView.vue', {
+    'useSession.js': { useSession: () => ({ can: () => true, person: Vue.ref({ email: 'dir' }) }) },
+    'useAcademicContext.js': { useAcademicContext: () => ({ params: Vue.ref({ academic_year: 'A', term: 'T' }), terms: Vue.ref([]), term: Vue.ref(null) }) },
+    'vue-router': { useRoute: () => ({ path: '/deliberation', query }), useRouter: () => ({ push() {}, replace() {} }) },
+    'grades.js': { ...api, getDeliberationDashboard: ({ name }) => lectures.jury(name) },
+    'deliberation.js': { ...await import('../src/api/deliberation.js'), listDeliberationRoster: async ({ deliberation }) => lectures.etudiants(deliberation) } });
+  await calme();
+  return { ...e, aller: async (n) => { query.deliberation = n; await calme(); } };
+};
+
+test('changer de jury ferme la clôture, et rien du jury précédent ne reste pendant la lecture ni après un échec', async () => {
+  let panne = false;
+  const { l, lire, aller } = await tableau({ jury: async (name) => { if (panne) throw new Error('panne'); return dash({ name, program_label: 'Filière ' + name }); },
+    etudiants: (n) => ({ count: 1, items: [etudiant({ student: n })] }) });
+  assert.deepEqual([lire('dash').name, lire('toutLu')], ['A', true]);
+  Object.assign(l.closeOpen, { value: true });
+  Object.assign(l.panel, { value: { kind: 'ue' } });
+  panne = true;
+  await aller('B');
+  assert.deepEqual([lire('closeOpen'), lire('panel'), lire('dash'), lire('juryState'), lire('toutLu')], [false, null, {}, 'error', false]);
+  assert.deepEqual(lire('rows').map((r) => r.student), ['B']);
+  panne = false;
+  assert.equal(await l.reloadAll(), true);
+  assert.equal(lire('dash').name, 'B');
+  panne = true;
+  assert.equal(await l.reloadAll(), false, 'une relecture en échec se dit : le succès ne s’annonce pas sur l’écran d’avant');
+});
+
+test('clore : le jury est nommé, une forme en attente ne promet pas de procès-verbal, quitter ne jette pas la saisie', async () => {
+  const d = dash({ program_label: 'Licence Informatique et Systèmes', level_label: 'Licence 2', academic_term: 'Semestre 4', minutes_blocked: 'Sa forme attend la direction.' });
+  const { l, lire, vu, clos } = await cloture([etudiant()], {}, d);
+  const texte = await vu();
+  assert.match(texte, /Licence Informatique et Systèmes · Licence 2 · Semestre 4/);
+  assert.match(texte, /Sa forme attend la direction/);
+  assert.doesNotMatch(texte, /établit le procès-verbal|Clore et établir/);
+  assert.match(await (await cloture([etudiant()])).vu(), /Clore et établir le procès-verbal/);
+  l.quitter();
+  assert.equal(lire('sortie'), false, 'sans saisie, la fenêtre se ferme');
+  Object.assign(l.v.presences, { dir: 'Présent(e)', de: 'Présent(e)' });
+  l.quitter();
+  assert.equal(lire('sortie'), true);
+  l.sortie.value = false;
+  await l.clore();
+  assert.deepEqual([clos.length, lire('occupe')], [1, true], 'close, elle ne se rejoue pas pendant la relecture');
+});
+
+test('ouvrir : le niveau se rechoisit avec la filière ; les sièges d’avant ne partent pas pendant la lecture', async () => {
+  const { l } = await jouerEcran('views/notes/DeliberationOpenPanel.vue', {}, { options: { programs: ['L1', 'L2'], levels: [] } });
+  Object.assign(l.form, { program: 'L1', academic_level: 'L2-N1' });
+  l.changerDeFiliere();
+  assert.equal(l.form.academic_level, '');
+  const manques = [];
+  let rendre;
+  await jouerEcran('components/jury/SiegesDuJury.vue', { 'jury.js': { getJuryOptions: () => new Promise((r) => { rendre = r; }) } },
+    { kind: 'deliberation', program: 'LIS', membres: [], rangs: [{ seat: 'Président', user: 'abandonné' }], onManque: (m) => manques.push(m) });
+  assert.match(manques.at(-1), /se lisent encore/);
+  rendre({ seats: SIEGES, article: 'Art. 31.3' });
+  await calme();
+  assert.match(manques.at(-1), /Siège à pourvoir/);
+});
+
+test('un président qui ne peut pas clore lit pourquoi ; sur une lecture en échec, le jury d’avant n’offre plus d’acte', async () => {
+  const vu = async (props) => { const e = await jouerEcran('views/notes/JuryDeLaDeliberation.vue', {}, props); return texteRendu('views/notes/JuryDeLaDeliberation.vue', { ...e.l, ...props }); };
+  const relire = async () => {};
+  assert.match(await vu({ dash: dash({ can_close: false, close_blocked: 'Vous avez créé cette délibération : désignez un représentant.' }), relire }), /désignez un représentant/);
+  assert.doesNotMatch(await vu({ dash: dash({ can_compose: true }), relire, perime: true }), /Modifier le jury|Désigner un représentant…/);
+});
+
+test('diplomation : un acte parti garde son dossier jusqu’à sa réponse ; la réouverture dit ce que devient la première séance', async () => {
+  const { l, lire } = await jouerEcran('views/GraduationView.vue', {
+    'useSession.js': { useSession: () => ({ can: () => true, person: Vue.ref({}) }) },
+    'useAcademicContext.js': { useAcademicContext: () => ({ params: Vue.ref({ academic_year: 'A' }), terms: Vue.ref([]), term: Vue.ref(null) }) },
+    'graduation.js': { ...await import('../src/api/graduation.js'), listGraduationDossiers: async () => ({ count: 2, items: [{ name: 'G1', documents: [] }, { name: 'G2', documents: [] }] }) } });
+  await calme();
+  l.enCours.value = true;
+  l.select('G2');
+  assert.deepEqual([lire('selectedId'), lire('attendre')], ['G1', true]);
+  await l.fait('Procès-verbal établi.');
+  assert.deepEqual([lire('message'), lire('enCours'), lire('attendre')], ['Procès-verbal établi.', false, false]);
+  l.select('G2');
+  assert.equal(lire('selectedId'), 'G2');
+  assert.match(ACTES.reopen_after_adjournment.texte({ minutes: null }), /n’a pas de procès-verbal/);
+  assert.match(ACTES.reopen_after_adjournment.texte({ minutes: { name: 'P' } }), /distinct du premier/);
+});

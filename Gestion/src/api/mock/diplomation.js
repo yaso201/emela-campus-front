@@ -23,8 +23,8 @@ function actes(d, roles) {
     d.status === 'Présenté' && directeur && 'open_graduation_jury',
     d.status === 'En jury' && preside && 'decide_graduation',
     d.status === 'En jury' && directeur && 'designate_representative',
-    d.status === 'Ajourné' && directeur && 'reopen_after_adjournment',
     d.decision && preside && !d.minutes && 'issue_graduation_minutes',
+    d.status === 'Ajourné' && directeur && d.minutes && 'reopen_after_adjournment',
     d.status === 'Diplômé' && roles.some((r) => ['Direction', 'Director'].includes(r)) && 'issue_graduation_document',
     ['Diplômé', 'Émis'].includes(d.status) && preside && !d.felicitations && !d.minutes && 'award_felicitations',
     examen && !['Diplômé', 'Émis', 'Non-attribué'].includes(d.status) && roles.some((r) => INSTRUCTION.includes(r)) && 'attest_national_exam',
@@ -87,7 +87,10 @@ export const ecrire = {
   },
   reopen_after_adjournment(p) {
     const d = trouver(p.name);
-    statut(d, 'En jury', 'Au jury · ' + (d.eligible ? 'éligible' : 'non éligible'), { decision: null, minutes: null, representative: null });
+    if (!d.minutes) refus('Établissez d’abord le procès-verbal de la première séance.');
+    const membres = JSON.parse(p.jury_members || '[]').map((m) => ({ seat: m.seat, user: m.member_user, person: PERSONNES[m.member_user] || m.member_user }));
+    statut(d, 'En jury', 'Au jury · ' + (d.eligible ? 'éligible' : 'non éligible'), { decision: null, minutes: null, representative: null,
+      ...(membres.length ? { jury: { opened: true, members: membres } } : {}) });
     return { name: d.name, status: d.status };
   },
   award_felicitations(p) {

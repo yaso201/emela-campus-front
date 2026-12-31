@@ -292,6 +292,8 @@ export function deliberationDashboard(params = {}) {
     name: requireName(params),
     status: 'En cours',
     program: 'L2 Génie logiciel',
+    program_label: 'Licence 2 Génie logiciel',
+    level_label: 'Licence 2',
     academic_year: YEAR,
     academic_term: 'T-2',
     rows: instructed.map((s) => ({ ...juryRow(s), undecided: !s.decision })),
