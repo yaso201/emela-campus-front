@@ -21,6 +21,7 @@ const TABS = [
   { name: 'catalogue', label: 'Catalogue des filières' },
   { name: 'structure', label: 'Maquette' },
   { name: 'group-plans', label: 'Plans de groupes' }, // S1 — MANDAT-40, lot 11
+  { name: 'moodle-spaces', label: 'Espaces Moodle' }, // S1 — MANDAT-40, lot 22
   { name: 'referentiel', label: 'Sites et partenaires' }, // S1 — MANDAT-40, lot 4
 ];
 const route = useRoute();

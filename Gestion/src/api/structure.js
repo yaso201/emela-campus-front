@@ -331,3 +331,16 @@ export const updateGroupPlan = (p) => call(ST + 'update_group_plan', { plan: p.p
 export const getInternshipConfig = (p) => call(ST + 'get_internship_config', { program: p.program });
 /** 🟢 `save_internship_config(program, values, modified)`. ÉCRITURE [EM ; PM dans sa filière, sans créer]. */
 export const saveInternshipConfig = (p) => call(ST + 'save_internship_config', { program: p.program, values: p.values, ...(p.modified ? { modified: p.modified } : {}) });
+
+/* ─── S1 — MANDAT-40, lot 22 · l'espace Moodle d'un module (`Moodle Course Mapping`) ───────────────────────────────── */
+
+/** 🟢 `list_moodle_spaces(program)` [staff ; filière du RF et du PM] : `{program, can_write, modules: [{course, course_name,
+ * module_code, ue_name, academic_term, students, instructors, space}]}` ; `space` : `{moodle_course_id, shortname, fullname,
+ * is_active, verified, modified}` ou `null`. */
+export const listMoodleSpaces = (p) => call(ST + 'list_moodle_spaces', { program: p.program });
+/** 🟢 `link_moodle_space(course, moodle_course_id, shortname, modified)`. ÉCRITURE [EM]. Rend `{verified, students,
+ * instructors}` : ceux qui entrent. Numéro inconnu de Moodle, ou déjà pris → refus ; fiche changée depuis → 409. */
+export const linkMoodleSpace = (p) => call(ST + 'link_moodle_space', { course: p.course, moodle_course_id: p.moodle_course_id,
+  ...(p.shortname ? { shortname: p.shortname } : {}), ...(p.modified ? { modified: p.modified } : {}) });
+/** 🟢 `unlink_moodle_space(course, modified)`. ÉCRITURE [EM]. Les inscrits gardent leur accès. */
+export const unlinkMoodleSpace = (p) => call(ST + 'unlink_moodle_space', { course: p.course, ...(p.modified ? { modified: p.modified } : {}) });
