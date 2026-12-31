@@ -36,8 +36,25 @@ export function updateExamSchedule(p) {
   const v = typeof p.values === 'string' ? JSON.parse(p.values) : p.values;
   const e = { ...examSchedule({ name: p.name }), ...changes[p.name], ...v };
   if (e.to_time <= e.from_time) refus('L’heure de fin doit suivre l’heure de début.');
+  const vu = checkExamMove(p);
+  if (vu.conflicts.length) refus('Créneau déjà pris le ' + v.schedule_date.split('-').reverse().join('/') + ' : ' + vu.conflicts.join(' ; ') + '.');
+  if (vu.short_notice && !Number(p.confirm_short_notice)) refus('L’épreuve est à moins d’une semaine (Art. 14.1) : confirmez le déplacement.');
   changes[p.name] = { ...changes[p.name], ...v };
-  return { name: p.name, program: 'LINFO' };
+  return { name: p.name, program: 'LINFO', schedule: vu.linked ? { name: vu.schedule, moved: vu.moved, published: vu.published, notified: vu.recipients } : null };
+}
+/** S2 — MANDAT-41, lot 3 (DEC-393) : la forme de `exam_mgmt.check_exam_move`. Un samedi est « pris », pour montrer le refus. */
+export function checkExamMove(p) {
+  const v = typeof p.values === 'string' ? JSON.parse(p.values) : p.values || {};
+  const avant = { ...examSchedule({ name: p.name }), ...changes[p.name] };
+  const apres = { ...avant, ...v };
+  const lieu = (e) => 'le ' + String(e.schedule_date).split('-').reverse().join('/') + ', de ' + String(e.from_time).slice(0, 5).replace(':', ' h ') + ' à ' + String(e.to_time).slice(0, 5).replace(':', ' h ') + (e.room ? ', ' + e.room : '');
+  if (!avant.source_course_schedule) return { linked: false, moved: false, published: false, conflicts: [], short_notice: false, recipients: 0 };
+  const moved = lieu(avant) !== lieu(apres);
+  const published = avant.custom_planning_status === 'Publié';
+  const jours = Math.round((Math.min(new Date(avant.schedule_date), new Date(apres.schedule_date)) - Date.now()) / 864e5);
+  return { linked: true, schedule: avant.source_course_schedule, moved, published, days_ahead: jours, min_days: 7, short_notice: moved && published && jours < 7,
+    conflicts: new Date(apres.schedule_date).getDay() === 6 ? ['la salle « ' + (apres.room || 'Amphi A') + ' » est prise par « Algèbre » de 08 h 00 à 12 h 00'] : [],
+    from: lieu(avant), to: lieu(apres), recipients: moved && published ? (avant.student_count || 0) + 1 : 0 };
 }
 /** Une épreuve lue, telle que les actes du simulacre l'ont laissée. */
 export function relire(e) {

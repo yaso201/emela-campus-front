@@ -27,19 +27,25 @@
         <StateBanner v-if="optionsError" variant="error" compact lead="Options indisponibles." :text="optionsError" />
 
         <template v-if="mode !== 'instructor'">
+          <!-- S2 — MANDAT-41, lot 3 (DEC-393) : la séance d'une épreuve se déplace par l'épreuve. -->
+          <p v-if="epreuve" class="rounded-sm-ln border border-ln-blue-200 bg-ln-blue-50 px-3 py-2.5 text-body-sm text-ln-gray-900" data-seance="epreuve">
+            Séance de l’épreuve <b class="font-semibold">{{ epreuve }}</b> : sa date, ses heures et sa salle se changent sur l’épreuve, et la séance suit.
+            <a v-if="lienEpreuve" :href="lienEpreuve" class="font-semibold text-ln-blue-600">Ouvrir l’épreuve</a>
+            <template v-else>Le responsable de formation, l’Education Manager ou le Program Manager peut le faire.</template>
+          </p>
           <!-- MANDAT-14 (D-FRONT-LARGEURS-ETROITES-01) : une colonne en étroit, trois en large. -->
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label for="ses-date" class="text-body-sm font-semibold text-ln-gray-900">Date</label>
-              <input id="ses-date" v-model="form.schedule_date" type="date" :class="field" @change="reload" />
+              <input id="ses-date" v-model="form.schedule_date" type="date" :class="field" :disabled="!!epreuve" @change="reload" />
             </div>
             <div>
               <label for="ses-from" class="text-body-sm font-semibold text-ln-gray-900">Début</label>
-              <input id="ses-from" v-model="form.from_time" type="time" step="1800" :class="field" @change="reload" />
+              <input id="ses-from" v-model="form.from_time" type="time" step="1800" :class="field" :disabled="!!epreuve" @change="reload" />
             </div>
             <div>
               <label for="ses-to" class="text-body-sm font-semibold text-ln-gray-900">Fin</label>
-              <input id="ses-to" v-model="form.to_time" type="time" step="1800" :class="field" @change="reload" />
+              <input id="ses-to" v-model="form.to_time" type="time" step="1800" :class="field" :disabled="!!epreuve" @change="reload" />
             </div>
           </div>
           <p class="-mt-2 text-caption text-ln-gray-500">Durée en multiples de trente minutes, alignée sur la demi-heure — validation serveur.</p>
@@ -64,7 +70,7 @@
 
           <div>
             <label for="ses-room" class="text-body-sm font-semibold text-ln-gray-900">Salle</label>
-            <select id="ses-room" v-model="form.room" :class="field">
+            <select id="ses-room" v-model="form.room" :class="field" :disabled="!!epreuve">
               <option value="" disabled>—</option>
               <option v-for="r in options?.rooms || []" :key="r.name" :value="r.name">
                 {{ r.room_name }}{{ r.seating_capacity ? ' · ' + r.seating_capacity + ' places' : '' }}{{ r.busy ? ' — occupée sur ce créneau' : '' }}
@@ -131,8 +137,10 @@ const props = defineProps({
   error: { type: String, default: '' },
   errorType: { type: String, default: '' },        // le nom de l'erreur du serveur
   busy: { type: Boolean, default: false },
+  lienEpreuve: { type: String, default: '' },      // l'écran Épreuves, pour qui peut y écrire
 });
 const emit = defineEmits(['cancel', 'submit']);
+const epreuve = computed(() => (props.mode === 'edit' && props.initial?.exam_schedule) || '');
 
 const TITLE = { create: 'Nouvelle séance', edit: 'Modifier la séance', instructor: 'Remplacer l’enseignant' };
 const CONFIRM = { create: 'Créer la séance', edit: 'Enregistrer', instructor: 'Remplacer' };

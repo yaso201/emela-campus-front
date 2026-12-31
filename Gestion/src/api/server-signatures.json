@@ -213,7 +213,9 @@
   "limit",
   "only_mine"
  ],
- "portal_app.api.academic.chassis.get_work_queue_counts": ["only_mine"],
+ "portal_app.api.academic.chassis.get_work_queue_counts": [
+  "only_mine"
+ ],
  "portal_app.api.academic.chassis.list_stalled_dossiers": [],
  "portal_app.api.academic.deliberation_mgmt.add_decision": [
   "deliberation",
@@ -464,6 +466,10 @@
   "exam_schedule",
   "students"
  ],
+ "portal_app.api.academic.exam_mgmt.check_exam_move": [
+  "name",
+  "values"
+ ],
  "portal_app.api.academic.exam_mgmt.create_exam_schedule": [
   "values"
  ],
@@ -489,7 +495,8 @@
  ],
  "portal_app.api.academic.exam_mgmt.update_exam_schedule": [
   "name",
-  "values"
+  "values",
+  "confirm_short_notice"
  ],
  "portal_app.api.academic.grade_control.decide_modification": [
   "name",
@@ -1325,6 +1332,15 @@
   "limit"
  ],
  "portal_app.api.academic.structure_reconciliation.run_reconciliation": [],
+ "portal_app.api.academic.student_accounts.invite_student": [
+  "student"
+ ],
+ "portal_app.api.academic.student_accounts.invite_waiting_students": [],
+ "portal_app.api.academic.student_accounts.link_existing_student_accounts": [],
+ "portal_app.api.academic.student_accounts.list_student_accounts": [],
+ "portal_app.api.academic.student_accounts.open_student_account": [
+  "student"
+ ],
  "portal_app.api.academic.ue_debt.get_debt": [
   "name"
  ],

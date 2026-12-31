@@ -28,6 +28,7 @@ async function ecran(seances, { publication = { status: 'published' }, refus = n
         return { lines: [vrai.publishRowToLine({ schedule: schedules[0], ...publication })] }; } },
     'groups.js': { listGroups: async () => [{ name: 'L1' }], getGroup: async () => ({ students: [{ student: 'E-7', student_name: 'Awa Dossou' }] }) },
     'useSession.js': { useSession: () => ({ can: () => true }) },
+    'vue-router': { useRoute: () => ({ query: {} }) },
     'useAcademicContext.js': { useAcademicContext: () => ({ params: Vue.ref({ academic_year: 'A', term: 'T' }), term: Vue.ref({ id: 'T', start: '2027-09-01', end: '2028-01-31' }) }) },
     'useProgramScope.js': { useProgramScope: () => ({ program: Vue.ref('LIS'), options: Vue.ref([{ name: 'LIS' }]), loaded: Vue.ref(true), label: Vue.ref('LIS'), load: async () => {} }) },
   });
@@ -42,17 +43,17 @@ test('l’épreuve se lie à une séance d’épreuve libre de son module, puis 
   assert.deepEqual(champ.options, [{ value: 'S-1', label: '20/01/2028 · 08:00 – 10:00 · Amphi A · L1 · Brouillon' }]);
   await e.l.lier({ source_course_schedule: 'S-1' }); await calme();
   assert.deepEqual([e.lire('lien'), e.lire('exam').source_course_schedule, e.lire('exam').has_linked_schedule], [null, 'S-1', true]);
-  assert.doesNotMatch(e.lire('fait').text, /accordez/);
+  assert.doesNotMatch(e.lire('fait').text, /en prend la date/);
   await e.l.publier(); await calme();
   assert.deepEqual(envois, [['lire', 'LIS', 'Algo', '2027-09-01', '2028-01-31'], ['lier', 'EX-1', { source_course_schedule: 'S-1' }], ['publier', ['S-1']]]);
   assert.deepEqual([e.lire('published'), e.lire('fait').lead], [true, 'Séance publiée.']);
 });
 
-test('une séance à une autre date se lie, et l’écart se dit', async () => {
+test('une séance à une autre date se lie, et l’épreuve en prend la date (DEC-393)', async () => {
   const { e } = await ecran([SEANCE('S-1', { schedule_date: '2028-01-21' })]);
   await e.l.ouvrirLien(); await calme();
   await e.l.lier({ source_course_schedule: 'S-1' }); await calme();
-  assert.match(e.lire('fait').text, /^21\/01\/2028.*inscrite au 20\/01\/2028 · 08:00 – 10:00 : accordez les deux dates/);
+  assert.match(e.lire('fait').text, /^21\/01\/2028.*L’épreuve en prend la date.*inscrite au 20\/01\/2028 · 08:00 – 10:00/);
 });
 
 test('sans séance libre, l’écran dit où elle se crée ; un refus du serveur garde le formulaire ; une publication retenue se dit', async () => {
@@ -82,6 +83,7 @@ test('le planning va droit à la semaine d’une date ; une date effacée ou en 
   const e = await jouerEcran('views/PlanningView.vue', {
     'planning.js': { ...vrai, listExamSchedules: async () => [], listSchedules: async (q) => { lus.push(q.date_from); return []; } },
     'useSession.js': { useSession: () => ({ can: () => true }) },
+    'vue-router': { useRoute: () => ({ query: {} }) },
     'useAcademicContext.js': { useAcademicContext: () => ({ params: Vue.ref({ academic_year: 'A', term: 'T' }), term: Vue.ref({ id: 'T', start: '2031-01-06', end: '2031-06-27' }) }) },
     'useProgramScope.js': { useProgramScope: () => ({ program: Vue.ref('LIS'), options: Vue.ref([{ name: 'LIS' }]), loaded: Vue.ref(true), label: Vue.ref('LIS'), load: async () => {} }) },
   });
@@ -97,6 +99,7 @@ test('publier la semaine relit les épreuves : le panneau ne dit plus « Brouill
       listSchedules: async () => [SEANCE('S-1', { custom_planning_status: etat, schedule_date: '2031-01-07', day: 'tue' })],
       publishSchedules: async () => { etat = 'Publié'; return { lines: [] }; } },
     'useSession.js': { useSession: () => ({ can: () => true }) },
+    'vue-router': { useRoute: () => ({ query: {} }) },
     'useAcademicContext.js': { useAcademicContext: () => ({ params: Vue.ref({ academic_year: 'A', term: 'T' }), term: Vue.ref({ id: 'T', start: '2031-01-06', end: '2031-06-27' }) }) },
     'useProgramScope.js': { useProgramScope: () => ({ program: Vue.ref('LIS'), options: Vue.ref([{ name: 'LIS' }]), loaded: Vue.ref(true), label: Vue.ref('LIS'), load: async () => {} }) },
   });

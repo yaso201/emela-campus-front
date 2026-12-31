@@ -52,6 +52,7 @@ import { detailDesRoles } from './socle-roles.js'; // S1 — MANDAT-39 (lot 18)
 import * as EPREUVES from './exams.js'; // S1 — MANDAT-39
 import * as MOYENNES from './grades.js'; // S1 — MANDAT-39
 import * as SUPERVISION from './supervision.js'; // S2 — MANDAT-42, lot 1
+import * as COMPTES from './accounts.js'; // S2 — MANDAT-42, lot 2
 
 
 const LATENCY = 260;
@@ -296,6 +297,11 @@ const HANDLERS = {
   'portal_app.api.integrations.supervision.get_supervision': () => SUPERVISION.getSupervision(),
   'portal_app.api.integrations.supervision.get_supervision_flux': (p) => SUPERVISION.getSupervisionFlux(p),
   'portal_app.api.integrations.supervision.relancer_flux': (p) => SUPERVISION.relancerFlux(p),
+  'portal_app.api.academic.student_accounts.list_student_accounts': (p) => COMPTES.listStudentAccounts(p),
+  'portal_app.api.academic.student_accounts.open_student_account': (p) => COMPTES.openStudentAccount(p),
+  'portal_app.api.academic.student_accounts.invite_student': (p) => COMPTES.inviteStudent(p),
+  'portal_app.api.academic.student_accounts.invite_waiting_students': (p) => COMPTES.inviteWaitingStudents(p),
+  'portal_app.api.academic.student_accounts.link_existing_student_accounts': (p) => COMPTES.linkExistingStudentAccounts(p),
   // ─── fin S2 — MANDAT-42 ───
   // AN-09 (M3) : fermeture de session — cœur Frappe, no-op en simulacre.
   logout: (p) => ({}),
@@ -743,6 +749,7 @@ const HANDLERS = {
   'portal_app.api.academic.s1_evaluations.list_exam_candidates': (p) => EPREUVES.listExamCandidates(p),
   [EX + 'add_exam_students']: (p) => EPREUVES.addExamStudents(p),
   [EX + 'update_exam_schedule']: (p) => EPREUVES.updateExamSchedule(p),
+  [EX + 'check_exam_move']: (p) => EPREUVES.checkExamMove(p),   // S2 — MANDAT-41 (DEC-393)
   'portal_app.api.academic.s1_evaluations.list_module_averages': (p) => MOYENNES.listModuleAverages(p),
   'portal_app.api.academic.s1_evaluations.get_module_averages': (p) => MOYENNES.getModuleAverages(p),
   [MG + 'validate_module_average']: (p) => MOYENNES.validateModuleAverage(p),

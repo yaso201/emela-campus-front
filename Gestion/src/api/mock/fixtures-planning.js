@@ -383,7 +383,7 @@ export function publishReport(params = {}) {
     if (s.is_exam && !params.override_reason) {
       return {
         schedule: name, status: 'j7_derogation_required', min_days: 7,
-        message: 'Une épreuve se publie au moins sept jours ouvrables avant sa tenue. '
+        message: 'Une épreuve se publie au moins sept jours avant sa tenue. '
           + 'La dérogation exige un motif et le rôle Directeur des Études.',
       };
     }
