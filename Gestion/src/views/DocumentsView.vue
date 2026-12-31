@@ -109,7 +109,7 @@
             <h4 class="text-[14px] font-semibold text-ln-gray-900">Code de vérification publique</h4>
             <p v-if="request.verification_code" class="mt-1 text-body-sm text-ln-gray-700">
               <b class="font-mono text-[13px] font-semibold text-ln-gray-900">{{ request.verification_code }}</b>
-              — pièce {{ request.document_number || request.issued_document }}, émise le {{ fr(request.issued_on) }}<template v-if="request.signatory_name">, signée par {{ request.signatory_name }}</template>.<template v-if="request.issued_status !== 'Révoqué'">
+              — pièce {{ request.document_number || request.issued_document }}, émise le {{ fr(request.issued_on) }}<template v-if="request.signatory_name">, signée par {{ request.signatory_name }}</template>.<template v-if="(request.issued_status || 'Active') === 'Active'">
               Celui qui reçoit le document en contrôle l'authenticité en ligne.</template>
               <template v-if="request.specimen"> C’est un spécimen, sans valeur.</template>
               <a v-if="request.document_uuid" :href="lienPdf(request.document_uuid)" target="_blank" rel="noopener" class="ln-btn-secondary mt-3 flex w-fit items-center">Ouvrir le PDF</a>
@@ -214,6 +214,7 @@ import BlockState from '../components/internal/BlockState.vue';
 import ChoixSignataire from './documents/ChoixSignataire.vue';
 import DocumentsEtudiant from './documents/DocumentsEtudiant.vue';
 import RevocationPiece from './documents/RevocationPiece.vue';
+import { etatDe, resultatDEmission } from './documents/revocation.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
 import { useSession } from '../composables/useSession.js';
@@ -242,7 +243,7 @@ const fr = (iso) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00')
   .toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }).replace(/^1 /, '1er ') : '—');
 const nb = (n, un, plusieurs) => `${n} ${n >= 2 ? plusieurs : un}`;
 const periode = (r) => (r.academic_term ? r.academic_term : 'année ' + r.academic_year);
-const pastille = (r) => (r.issued_status === 'Révoqué' ? 'renvoyee' : r.status === 'Émise' ? 'valide' : r.status === 'Refusée' ? 'renvoyee'
+const pastille = (r) => (r.status === 'Émise' ? etatDe(r.issued_status || 'Active')[0] : r.status === 'Refusée' ? 'renvoyee'
   : r.issuable ? 'propose' : 'incomplete');
 const queueItems = computed(() => (data.value.items || []).map((r) => ({
   id: r.name,
@@ -334,7 +335,7 @@ async function emitConfirmed() {
   busy.value = true;
   try {
     const out = await emitDocument({ name: r.name, signatory: signature.value.signatory, on_behalf_of: signature.value.on_behalf_of });
-    done.value = `${r.doc_label} de ${r.student_name} émis${out?.issued_document ? ' — pièce ' + (out.document_number || out.issued_document) : ''}.`;
+    done.value = resultatDEmission(out, r);
     confirmingEmit.value = false;
     await reload();
   } catch (e) { confirmingEmit.value = false; actError.value = e.message; } finally { busy.value = false; }

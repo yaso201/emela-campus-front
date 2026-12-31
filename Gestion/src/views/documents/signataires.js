@@ -22,11 +22,13 @@ export const valeursDe = (f) => ({ person_name: f.person_name.trim(), quality: f
   can_sign_by_delegation: f.can_sign_by_delegation ? 1 : 0, document_types: f.pieces.filter((p) => p.signe).map((p) => ({ document_type: p.value, is_default: p.defaut ? 1 : 0 })) });
 
 /** Le choix à l'émission : une valeur « t:SIG-1 » signe en son nom, « d:SIG-3 » par délégation, au nom de `pour`. */
+/** Personne à proposer : ni signataire de la pièce, ni délégué pouvant signer au nom de quelqu'un. */
+export const sansPersonne = (o) => !o.signatories.length && !(o.on_behalf_of.length && o.delegates.length);
 export const choixParDefaut = (o) => (o.default ? 't:' + o.default : o.signatories.length === 1 ? 't:' + o.signatories[0].name : '');
 export const auNomDe = (o, valeur) => o.on_behalf_of.filter((s) => s.name !== valeur.slice(2));
 export function lireChoix(o, valeur, pour) {
-  const personne = [...o.signatories, ...o.delegates].find((s) => s.name === valeur.slice(2));
-  if (!personne) return { pret: !!o.specimen && !o.signatories.length && !o.delegates.length, signatory: null, on_behalf_of: null, dit: '' };
+  const personne = o.issuable && [...o.signatories, ...o.delegates].find((s) => s.name === valeur.slice(2));
+  if (!personne) return { pret: !!o.specimen && sansPersonne(o), signatory: null, on_behalf_of: null, dit: '' };
   if (valeur[0] === 't') return { pret: true, signatory: personne.name, on_behalf_of: null, dit: `${personne.quality}, ${personne.person_name}` };
   const titulaire = auNomDe(o, valeur).find((s) => s.name === pour);
   return { pret: !!titulaire, signatory: personne.name, on_behalf_of: titulaire?.name || null,

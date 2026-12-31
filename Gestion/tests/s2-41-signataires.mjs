@@ -7,12 +7,12 @@ import * as Vue from 'vue';
 const { jouerEcran, texteRendu, calme } = await import('./s1-structure-ecran.mjs');
 const vrai = await import('../src/api/documents.js');
 const { lireChoix, choixParDefaut, saisieDe, valeursDe } = await import('../src/views/documents/signataires.js');
-const { lireDocuments, resultatDeDelivrance } = await import('../src/views/documents/revocation.js');
+const { lireDocuments, resultatDEmission, resultatDeDelivrance } = await import('../src/views/documents/revocation.js');
 const maquette = await import('../src/api/mock/signataires.js');
 
 const DOSSA = { name: 'SIG-1', person_name: 'Dossa', quality: 'Le Directeur' }, AKOUAVI = { name: 'SIG-2', person_name: 'Akouavi', quality: 'La Responsable de la scolarité' },
   BIO = { name: 'SIG-3', person_name: 'Bio', quality: 'Le Directeur des études' };
-const OPTIONS = { signatories: [{ ...DOSSA, is_default: false }, { ...AKOUAVI, is_default: true }], default: 'SIG-2', delegates: [BIO], on_behalf_of: [DOSSA, AKOUAVI], specimen: false };
+const OPTIONS = { signatories: [{ ...DOSSA, is_default: false }, { ...AKOUAVI, is_default: true }], default: 'SIG-2', delegates: [BIO], on_behalf_of: [DOSSA, AKOUAVI], specimen: false, issuable: true };
 
 test('le choix posé d’avance : celui par défaut, le seul, ou aucun', () => {
   assert.deepEqual([choixParDefaut(OPTIONS), choixParDefaut({ ...OPTIONS, default: null }), choixParDefaut({ ...OPTIONS, default: null, signatories: [DOSSA] })], ['t:SIG-2', '', 't:SIG-1']);
@@ -27,8 +27,34 @@ test('ce qui part : le signataire seul, ou le délégué au nom d’une qualité
 });
 
 test('sans aucun signataire, seul un spécimen peut sortir', () => {
-  const vide = { signatories: [], default: null, delegates: [], on_behalf_of: [] };
+  const vide = { signatories: [], default: null, delegates: [], on_behalf_of: [], issuable: true };
   assert.deepEqual([lireChoix({ ...vide, specimen: true }, '', '').pret, lireChoix({ ...vide, specimen: false }, '', '').pret], [true, false]);
+  // Un délégué sans personne à représenter ne peut pas signer : le spécimen sort sans nom, comme l'écran l'annonce.
+  assert.equal(lireChoix({ ...vide, delegates: [BIO], specimen: true }, '', '').pret, true);
+});
+
+test('une forme qui attend sa validation : l’écran dit pourquoi, et ne propose ni signataire ni nouvel essai', async () => {
+  const e = await choix({ ...OPTIONS, issuable: false, blocked_reason: 'La forme de cette pièce n’est pas encore validée.' });
+  const vu = await e.texte();
+  assert.match(vu, /pas encore validée/);
+  assert.doesNotMatch(vu, /Réessayer|Akouavi/);
+  assert.equal(e.partis.at(-1).pret, false);
+});
+
+test('une pièce remplacée ne se dit plus valable ; un diplôme sans forme n’offre pas de PDF', () => {
+  const ligne = { name: 'AID-1', doc_label: 'Relevé', document_uuid: 'u-1', issue_date: '2026-09-10', verification_code: 'LNM-1', printable: true };
+  const [active, remplacee, diplome] = lireDocuments([{ ...ligne, status: 'Active' }, { ...ligne, status: 'Remplacé', revoked_on: '2027-07-28', revocation_reason: 'Relevé définitif' },
+    { ...ligne, status: 'Active', printable: false }], 'Awa');
+  assert.deepEqual([active.etat, remplacee.etat, remplacee.pill], ['Valable', 'Remplacé', 'echue']);
+  assert.match(remplacee.detail, /remplacé le 28 juillet 2027 : Relevé définitif/);
+  assert.doesNotMatch(remplacee.detail, /LNM-1/);
+  assert.deepEqual([!!active.pdf, diplome.pdf], [true, null]);
+});
+
+test('une demande à laquelle une pièce répondait déjà : l’écran dit laquelle, et qui l’a signée', () => {
+  const demande = { doc_label: 'Relevé semestriel', student_name: 'Awa' };
+  assert.equal(resultatDEmission({ issued_document: 'AID-1', document_number: 'RN-1' }, demande), 'Relevé semestriel de Awa émis, pièce RN-1.');
+  assert.match(resultatDEmission({ already_exists: true, document_number: 'RN-1', issue_date: '2026-09-10', signatory_name: 'Bio' }, demande), /RN-1 existait déjà, du 10 septembre 2026, signée par Bio/);
 });
 
 async function choix(options, props = {}) {
@@ -59,7 +85,7 @@ test('une seule qualité à représenter se pose d’elle-même', async () => {
 });
 
 test('sans signataire hors essai, l’écran dit qui l’inscrit et rien ne s’émet ; une panne se dit et se relance', async () => {
-  const vide = await choix({ signatories: [], default: null, delegates: [], on_behalf_of: [], specimen: false });
+  const vide = await choix({ signatories: [], default: null, delegates: [], on_behalf_of: [], specimen: false, issuable: true });
   assert.match(await vide.texte(), /Le Directeur l’inscrit dans sa page « Signataires »/);
   assert.equal(vide.partis.at(-1).pret, false);
   let panne = true;
@@ -133,7 +159,7 @@ test('une demande s’émet avec le signataire choisi, sous son numéro', async 
 });
 
 test('une pièce se lit : son numéro, qui l’a signée, spécimen ou non, et son PDF', () => {
-  const [a] = lireDocuments([{ name: 'AID-1', document_number: 'CS-2627-S00001', specimen: true, signatory_name: 'Dossa', issue_date: '2026-09-10', status: 'Active', document_uuid: 'u 1', verification_code: 'AB' }], 'Awa');
+  const [a] = lireDocuments([{ name: 'AID-1', document_number: 'CS-2627-S00001', specimen: true, signatory_name: 'Dossa', issue_date: '2026-09-10', status: 'Active', document_uuid: 'u 1', printable: true, verification_code: 'AB' }], 'Awa');
   assert.match(a.detail, /^CS-2627-S00001, du 10 septembre 2026 · spécimen, sans valeur · signé par Dossa · code AB$/);
   assert.match(a.pdf, /get_document_pdf\?document_uuid=u%201$/);
   assert.match(resultatDeDelivrance({ status: 'already_exists', document_number: 'CS-1', issue_date: '2026-09-10', signatory_name: 'Dossa', verification_code: 'AB' }, 'Awa'), /certificat CS-1.*signé par Dossa/);

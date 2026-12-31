@@ -28,7 +28,7 @@ export function revoquerPiece({ document_uuid, reason }) {
 // S1 — MANDAT-40, lot 31 : les documents d'un étudiant, et l'attestation (`ETU-23-0091` : sans inscription validée).
 const uuid = '9b0e5d7c-2a41-4f6e-8c3b-71d2e0a4f915';
 const pieces = [{ student: 'ETU-24-0164', name: 'AID-2026-00131', document_type: 'releve_annuel', doc_label: 'Relevé de notes annuel',
-  issue_date: '2026-09-03', document_uuid: uuid, verification_code: 'LNM-4H2P-9XQ7', academic_year: '2025-2026', academic_term: null, document_number: 'RA-2526-000131', version: 1,
+  issue_date: '2026-09-03', document_uuid: uuid, printable: true, verification_code: 'LNM-4H2P-9XQ7', academic_year: '2025-2026', academic_term: null, document_number: 'RA-2526-000131', version: 1,
   specimen: false, signatory_name: 'Dossa SPÉCIMEN', signatory_quality: 'Le Directeur' }];
 export const documentsDe = ({ student_id }) => pieces.filter((x) => x.student === student_id).map((x) => {
   const motif = revoquees.get(x.document_uuid);
@@ -40,6 +40,6 @@ export function delivrer({ student_id, ...choix }) {
   if (deja) return { ...deja, status: 'already_exists' };
   const n = 140 + pieces.length;
   pieces.push({ student: student_id, name: 'AID-2026-00' + n, document_type: 'attestation_scolarite', doc_label: 'Certificat de scolarité', document_number: 'CS-2627-S00' + n, version: 1, specimen: true, ...signature(choix),
-    issue_date: '2026-09-10', document_uuid: 'maquette-' + n, verification_code: 'LNM-7K' + n, academic_year: '2026-2027', academic_term: null });
+    issue_date: '2026-09-10', document_uuid: 'maquette-' + n, printable: true, verification_code: 'LNM-7K' + n, academic_year: '2026-2027', academic_term: null });
   return { ...pieces.at(-1), status: 'issued' };
 }

@@ -6,6 +6,7 @@
       {{ erreur }} <button type="button" class="ln-btn-secondary" @click="lire">Réessayer</button>
     </p>
     <p v-else-if="!options" class="text-body-sm text-ln-gray-500" role="status">Lecture des signataires…</p>
+    <p v-else-if="!options.issuable" class="text-body-sm text-ln-gray-700" role="status">{{ options.blocked_reason }}</p>
     <template v-else>
       <p v-if="!personne" class="text-body-sm text-ln-gray-700">
         Aucun signataire n’est inscrit pour cette pièce.
@@ -41,7 +42,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
 import { getIssuanceOptions } from '../../api/documents.js';
-import { auNomDe, choixParDefaut, enMinuscule, lireChoix } from './signataires.js';
+import { auNomDe, choixParDefaut, enMinuscule, lireChoix, sansPersonne } from './signataires.js';
 
 const props = defineProps({ documentType: { type: String, required: true }, id: { type: String, default: 'signataire' }, busy: { type: Boolean, default: false } });
 const emit = defineEmits(['choix']);
@@ -51,7 +52,7 @@ const valeur = ref('');
 const pour = ref('');
 let tour = 0;
 
-const personne = computed(() => options.value.signatories.length + (options.value.on_behalf_of.length ? options.value.delegates.length : 0) > 0);
+const personne = computed(() => !sansPersonne(options.value));
 const delegation = computed(() => valeur.value[0] === 'd');
 const titulaires = computed(() => auNomDe(options.value, valeur.value));
 const lu = computed(() => (options.value ? lireChoix(options.value, valeur.value, pour.value) : { pret: false, signatory: null, on_behalf_of: null, dit: '' }));

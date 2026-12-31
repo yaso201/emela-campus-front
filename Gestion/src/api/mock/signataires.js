@@ -38,7 +38,7 @@ const dire = ({ name, person_name, quality }) => ({ name, person_name, quality }
 export function choix({ document_type: t }) {
   const titulaires = liste.filter((s) => s.document_types.some((d) => d.document_type === t));
   const presents = titulaires.filter((s) => etat(s) === 'actif');
-  return { document_type: t, label: TITRES[t], specimen: true, signatories: presents.map((s) => ({ ...dire(s), is_default: defaut(s, t) })),
+  return { document_type: t, label: TITRES[t], issuable: true, blocked_reason: null, specimen: true, signatories: presents.map((s) => ({ ...dire(s), is_default: defaut(s, t) })),
     default: presents.find((s) => defaut(s, t))?.name || null, delegates: actifs().filter((s) => s.can_sign_by_delegation).map(dire),
     on_behalf_of: [...new Map(titulaires.filter((s) => etat(s) !== 'a_venir').map((s) => [s.quality, dire(s)])).values()] };
 }

@@ -23,7 +23,7 @@
             <li v-for="d in lus" :key="d.name" class="px-4 py-3">
               <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <b class="min-w-0 flex-1 text-body-sm font-semibold text-ln-gray-900">{{ d.titre }}</b>
-                <StatusPill :status="d.revoquee ? 'renvoyee' : 'valide'" :label="d.revoquee ? 'Révoqué' : 'Valable'" />
+                <StatusPill :status="d.pill" :label="d.etat" />
                 <a v-if="d.pdf" :href="d.pdf" target="_blank" rel="noopener" class="ln-btn-secondary inline-flex items-center" :aria-label="'Ouvrir le PDF : ' + d.titre">PDF</a>
                 <button v-if="d.revocable && choisie !== d.name" type="button" class="ln-btn-secondary" :aria-label="'Révoquer : ' + d.titre" @click="choisie = d.name">Révoquer…</button>
               </div>

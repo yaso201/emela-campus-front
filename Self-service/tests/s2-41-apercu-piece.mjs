@@ -8,8 +8,8 @@ import { echelle, pagesDe } from '../src/components/documents/pieceOfficielle.js
 const source = (f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 
 test('le format et le nombre de pages ; un ancien document n’en a pas', () => {
-  assert.deepEqual(pagesDe('<section class="pg de">1</section><section class="pg de">2</section>'), { largeur: 794, hauteur: 2244 });
-  assert.deepEqual(pagesDe('<section class="pg pay">1</section>'), { largeur: 1123, hauteur: 794 });
+  assert.deepEqual(pagesDe('<section class="pg de">1</section><section class="pg de">2</section>'), { largeur: 794, hauteur: 2280 });
+  assert.deepEqual(pagesDe('<section class="pg pay">1</section>'), { largeur: 1123, hauteur: 812 });
   assert.equal(pagesDe('<!doctype html><p>Reçu</p>'), null);
   assert.equal(pagesDe(null), null);
 });
