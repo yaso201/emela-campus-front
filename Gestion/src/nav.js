@@ -72,6 +72,8 @@ export const NAV = [
       { key: 'council-preconisations', label: 'Préconisations', path: '/conseil/preconisations', icon: IconLife, view: 'CouncilRecommendationsView', need: 'read:council', grappe: 8, hidden: true },
       { key: 'council-absences', label: 'Seuils d’absence', path: '/conseil/absences', icon: IconLife, view: 'CouncilAbsenceView', need: 'read:council', grappe: 8, hidden: true, hint: 'Seuils d’absence franchis, signaux et avertissements.' },
       { key: 'documents', label: 'Documents', path: '/documents', icon: IconDoc, view: 'DocumentsView', need: 'emit:documents', grappe: 9, hint: 'Demandes de documents officiels : émission, refus motivé.' },
+      // S2 — MANDAT-41, lot 4 (DEC-395) : le Directeur tient la liste ; la scolarité choisit un signataire en émettant.
+      { key: 'signataires', label: 'Signataires', path: '/documents/signataires', icon: IconDoc, view: 'SignatairesView', need: 'write:signatories', grappe: 9, hint: 'Qui signe les pièces officielles, lesquelles et jusqu’à quand.' },
       // S1 — MANDAT-40, lot 35 : la scolarité rédige, le Director approuve, la qualité relit.
       { key: 'obligatoires', label: 'Documents obligatoires', path: '/documents/obligatoires', icon: IconDoc, view: 'ObligatoiresView', need: 'read:mandatory_documents', grappe: 9, hint: 'Règlement et chartes que chacun valide avant d’entrer au portail.' },
       // S1 — MANDAT-40, lot 48 : la qualité rédige, la scolarité choisit lequel sert. Sans lui, aucune évaluation ne s'ouvre.
@@ -109,6 +111,8 @@ export const NAV = [
       { key: 'integrations', label: 'Intégrations', path: '/administration/integrations', icon: IconShare, view: 'SupervisionView', need: 'grant_role', grappe: 11, hint: 'Ce qui circule avec Moodle, les boîtiers et la gestion : état, échecs, relance.' },
       // Lot 2 (DEC-391) : la scolarité relie chaque fiche à son compte, et invite.
       { key: 'comptes-etudiants', label: 'Comptes étudiants', path: '/administration/comptes-etudiants', icon: IconUsers, view: 'ComptesEtudiantsView', need: 'write:charpente', grappe: 11, hint: 'Fiches sans compte, invitations, comptes jamais ouverts.' },
+      // Lot 3 (DEC-390) : le doute d'un vérificateur, à qui émet les pièces.
+      { key: 'verifications', label: 'Vérifications', path: '/verifications', icon: IconDoc, view: 'VerificationsView', need: 'emit:documents', grappe: 9, hint: 'Un tiers doute d’une pièce : la comparer au registre, répondre.' },
       // fin S2 — MANDAT-42
       { key: 'atelier', label: 'Atelier des composants', path: '/atelier', icon: IconCog, view: 'AtelierView', grappe: 0, hint: 'Atelier : démonstrateur de la grille temporelle.' },
     ],

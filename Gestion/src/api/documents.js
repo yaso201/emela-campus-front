@@ -41,6 +41,7 @@ export const listDocumentRequests = (p) =>
 export const getDocumentRequest = (p) => call('get_document_request', p);
 
 /**
+ * S2 — MANDAT-41, lot 4 : `fulfill_document_request(name, signatory, on_behalf_of)` ; le retour porte le numéro et le code.
  * 🟢 Traduit RF-G-01 : l'acte serveur est `fulfill_document_request(name)` — EM.
  * Rend {request, status: 'Émise', issued_document}. ⚠️ Arbitrage A3 : le code de
  * vérification NAÎT de l'émission et MANQUE au retour (S-3 accepté, BACK-G-01) —
@@ -73,7 +74,23 @@ export const revokeDocument = (p) =>
 export const listStudentDocuments = (p) =>
   call('portal_app.api.academic.academic_documents.get_my_documents', { student_id: p.student_id });
 
-/** 🟢 `academic_documents.issue_document(student_id, document_type)`. ÉCRITURE. L'attestation de scolarité ; une pièce valable de la
- *  même année est rendue telle quelle (`already_exists`). */
+/** 🟢 `academic_documents.issue_document(student_id, document_type, signatory, on_behalf_of)`. ÉCRITURE. Le certificat de scolarité ; une
+ *  pièce valable de la même année est rendue telle quelle (`already_exists`). S2 — MANDAT-41, lot 4 : signé par la personne choisie. */
 export const issueCertificate = (p) =>
-  call('portal_app.api.academic.academic_documents.issue_document', { student_id: p.student_id, document_type: 'attestation_scolarite' });
+  call('portal_app.api.academic.academic_documents.issue_document', { student_id: p.student_id, document_type: 'attestation_scolarite',
+    signatory: p.signatory ?? null, on_behalf_of: p.on_behalf_of ?? null });
+
+// S2 — MANDAT-41, lot 4 (DEC-395).
+/** 🟢 `documents.signatories.get_issuance_options(document_type)`. Qui peut signer cette pièce aujourd'hui, celui par défaut, les délégués,
+ *  et si elle sort en spécimen. */
+export const getIssuanceOptions = (p) =>
+  call('portal_app.api.documents.signatories.get_issuance_options', { document_type: p.document_type });
+
+/** 🟢 `documents.signatories.list_signatories()`. La liste des signataires, avec leur état du jour et les pièces sans signataire par défaut. */
+export const listSignatories = () => call('portal_app.api.documents.signatories.list_signatories', {});
+
+/** 🟢 `documents.signatories.save_signatory(values, name)`. ÉCRITURE. Le Directeur seul ; aucune pièce déjà émise ne change. */
+export const saveSignatory = (p) => call('portal_app.api.documents.signatories.save_signatory', { values: p.values, name: p.name ?? null });
+
+/** 🟢 `academic_documents.get_document_pdf(document_uuid)`. Un fichier : le navigateur l'ouvre, `call` ne le lit pas. */
+export const lienPdf = (uuid) => '/api/method/portal_app.api.academic.academic_documents.get_document_pdf?document_uuid=' + encodeURIComponent(uuid);

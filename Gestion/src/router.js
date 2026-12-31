@@ -34,10 +34,12 @@ import PlansView from './views/structure/PlansView.vue'; // S1 — MANDAT-40, lo
 import MoodleView from './views/structure/MoodleView.vue'; // S1 — MANDAT-40, lot 22
 import SupervisionView from './views/supervision/SupervisionView.vue'; // S2 — MANDAT-42, lot 1
 import ComptesEtudiantsView from './views/comptes/ComptesEtudiantsView.vue'; // S2 — MANDAT-42, lot 2
+import VerificationsView from './views/verification/VerificationsView.vue'; // S2 — MANDAT-42, lot 3
 import StagesView from './views/StagesView.vue'; // S1 — MANDAT-40, lot 26
 import ObligatoiresView from './views/referentiel/ObligatoiresView.vue'; // S1 — MANDAT-40, lot 35
 import QuestionnairesView from './views/referentiel/QuestionnairesView.vue'; // S1 — MANDAT-40, lot 48
 import BlocagesView from './views/BlocagesView.vue'; // S1 — MANDAT-40, lot 32
+import SignatairesView from './views/documents/SignatairesView.vue'; // S2 — MANDAT-41, lot 4
 // S1 — MANDAT-39 : le socle de l'école.
 import SallesView from './views/administration/SallesView.vue';
 import DepartementsView from './views/administration/DepartementsView.vue';
@@ -73,7 +75,9 @@ const VIEWS = {
   ReferentielView, MoodleView, StagesView, BlocagesView, ObligatoiresView, QuestionnairesView, PlansView, // S1 — MANDAT-40
   // S1 — MANDAT-39 (la virgule sépare ce commentaire des noms, pour le lecteur de la carte),
   SallesView, DepartementsView, PersonnelView, EnseignantsView, EtablissementView, SeancesPresenceView, JustificatifsView, SeuilsView, NotificationsView, CodesFilieresView, BoitiersView, PerimetresView,
-  SupervisionView, ComptesEtudiantsView, // S2 — MANDAT-42
+  SupervisionView, ComptesEtudiantsView, VerificationsView, // S2 — MANDAT-42
+  // S2 — MANDAT-41 (la virgule sépare ce commentaire des noms, pour le lecteur de la carte),
+  SignatairesView,
 };
 
 const routes = NAV_ITEMS.map((item) => {

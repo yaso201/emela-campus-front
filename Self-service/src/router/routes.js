@@ -59,6 +59,13 @@ export const routes = [
     component: () => import('@/pages/DocumentsPage.vue'),
     meta: { label: 'Documents', icon: 'file-text', requiresProfile: ['student', 'dossier'] },
   },
+  // S2 — MANDAT-42, lot 3 (DEC-390) : l'étudiant montre une pièce à un tiers. L'accès réduit garde ce droit (DEC-333).
+  {
+    path: '/partage',
+    name: 'partage',
+    component: () => import('@/pages/PartagePage.vue'),
+    meta: { label: 'Partage de mes pièces', icon: 'file-text', requiresProfile: ['student', 'dossier'] },
+  },
   {
     path: '/notifications',
     name: 'notifications',

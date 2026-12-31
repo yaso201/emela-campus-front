@@ -8,6 +8,11 @@
         La vérification en ligne ne la reconnaît plus. Pour un document corrigé, l’étudiant dépose une nouvelle demande.
       </p>
     </template>
+    <template v-else-if="piece.remplacee">
+      <h4 :id="'revocation-titre-' + request.name" class="text-[14px] font-semibold text-ln-gray-900">Pièce remplacée le {{ piece.le }}</h4>
+      <p class="mt-1 text-body-sm text-ln-gray-700">{{ piece.motif }}</p>
+      <p class="mt-1 text-caption text-ln-gray-600">L’étudiant trouve la version qui vaut dans « Mes documents ».</p>
+    </template>
     <template v-else>
       <h4 :id="'revocation-titre-' + request.name" class="text-[14px] font-semibold text-ln-gray-900">Pièce émise par erreur</h4>
       <div v-if="!ouvert" class="mt-2 flex flex-wrap items-center gap-3">

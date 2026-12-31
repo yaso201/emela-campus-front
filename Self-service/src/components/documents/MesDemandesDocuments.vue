@@ -48,7 +48,9 @@ async function demander() {
 
 /** S1, MANDAT-40, lot 34 (E-19) : la pièce émise a été révoquée ; son code ne se vérifie plus. */
 const revoquee = (d) => d.status === 'Émise' && d.issued_status === 'Révoqué';
-const ton = (d) => tonDe(revoquee(d) ? 'Refusée' : d.status);
+/** S2, MANDAT-41, lot 4 : une version nouvelle a pris la place de celle que la demande avait obtenue. */
+const remplacee = (d) => d.status === 'Émise' && d.issued_status === 'Remplacé';
+const ton = (d) => tonDe(revoquee(d) ? 'Refusée' : remplacee(d) ? 'Remplacée' : d.status);
 const tonDe = (s) => (s === 'Émise' ? 'border-ln-success/30 bg-ln-success-bg text-ln-success'
   : s === 'Refusée' ? 'border-ln-error/30 bg-ln-error-bg text-ln-error' : 'border-ln-warning/40 bg-ln-warning-bg text-ln-warning');
 </script>
@@ -125,6 +127,11 @@ const tonDe = (s) => (s === 'Émise' ? 'border-ln-success/30 bg-ln-success-bg te
             <p class="flex items-center gap-1 font-semibold"><XCircle class="w-4 h-4" aria-hidden="true" /> Révoquée<template v-if="d.revoked_on"> le {{ formatDate(d.revoked_on) }}</template></p>
             <p v-if="d.revocation_reason">{{ d.revocation_reason }}</p>
             <p class="text-xs">Cette pièce, émise le {{ formatDate(d.issued_on) }}, n’est plus valable. Son code <span class="font-mono">{{ d.verification_code }}</span> ne la confirme plus.</p>
+          </div>
+          <div v-else-if="remplacee(d)" class="rounded-md border border-ln-warning/40 bg-ln-warning-bg p-3 text-sm text-ln-warning space-y-1">
+            <p class="font-semibold">Remplacée<template v-if="d.revoked_on"> le {{ formatDate(d.revoked_on) }}</template></p>
+            <p v-if="d.revocation_reason">{{ d.revocation_reason }}</p>
+            <p class="text-xs">Le code <span class="font-mono">{{ d.verification_code }}</span> ne la confirme plus : utilisez la version de l’onglet « Mes documents ».</p>
           </div>
           <div v-else-if="d.status === 'Émise'" class="rounded-md border border-ln-success/30 bg-ln-success-bg p-3 text-sm text-ln-success">
             Émise le {{ formatDate(d.issued_on) }}. Code de vérification : <span class="font-mono font-semibold tracking-wide">{{ d.verification_code }}</span>
