@@ -24,7 +24,7 @@
         <textarea :id="'revocation-motif-' + request.name" v-model="motif" rows="3" :disabled="busy" :aria-describedby="'revocation-effet-' + request.name"
                   class="mt-1 w-full rounded-sm-ln border border-ln-gray-300 p-3 text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600" />
         <p :id="'revocation-effet-' + request.name" class="mt-1 text-caption text-ln-gray-600">
-          La pièce {{ request.issued_document }} ne vaudra plus, et cela ne se défait pas. L’étudiant lit la révocation dans son espace.
+          La pièce {{ numero }} ne vaudra plus, et cela ne se défait pas. L’étudiant lit la révocation dans son espace.
         </p>
         <StateBanner v-if="refus" class="mt-3" variant="error" lead="Révocation refusée." :text="refus" />
         <div class="mt-3 flex flex-wrap justify-end gap-2">
@@ -54,16 +54,18 @@ const ouvert = ref(props.ouverte);
 const motif = ref('');
 const refus = ref('');
 const piece = computed(() => lirePiece(props.request));
+const numero = computed(() => props.request.document_number || props.request.issued_document); // S2 — MANDAT-41 : le numéro imprimé, pas le code interne
 
 function fermer() { ouvert.value = false; motif.value = ''; refus.value = ''; emit('fermer'); }
 async function revoquer() {
   if (!motif.value.trim()) return;
   refus.value = '';
-  const { document_uuid, issued_document, student_name } = props.request;
+  const { document_uuid, student_name } = props.request;
+  const laquelle = numero.value;
   try {
     await jouer(async () => {
       await revokeDocument({ document_uuid, reason: motif.value.trim() });
-      emit('fait', `Pièce ${issued_document} de ${student_name} révoquée.`);
+      emit('fait', `Pièce ${laquelle} de ${student_name} révoquée.`);
       fermer();
     }, props.relire);
   } catch (err) { refus.value = err.message || 'La pièce vaut toujours.'; }

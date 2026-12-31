@@ -117,7 +117,7 @@
               <a v-if="request.document_uuid" :href="lienPdf(request.document_uuid)" target="_blank" rel="noopener" class="ln-btn-secondary mt-3 flex w-fit items-center">Ouvrir le PDF</a>
             </p>
             <p v-else-if="request.issued_on" class="mt-1 text-body-sm leading-relaxed text-ln-gray-600">
-              Pièce {{ request.issued_document }}, émise le {{ fr(request.issued_on) }} ; le code de vérification n’est
+              Pièce {{ request.document_number || request.issued_document }}, émise le {{ fr(request.issued_on) }} ; le code de vérification n’est
               pas disponible dans cette lecture.
             </p>
             <p v-else class="mt-1 text-body-sm leading-relaxed text-ln-gray-600">
