@@ -24,10 +24,11 @@
                   :class="t.key === tab ? 'bg-ln-blue-900 font-semibold text-white' : 'text-ln-gray-700'"
                   @click="tab = t.key">{{ t.label }}</button>
         </span>
-        <button type="button" class="ln-btn-secondary" @click="notBuilt('Export du procès-verbal')">Exporter</button>
+        <!-- S1, MANDAT-40, lot 50 : « Exporter » ne faisait rien. Le procès-verbal est le fichier que la clôture fige. -->
+        <a v-if="dash.pv_attachment" :href="dash.pv_attachment" target="_blank" rel="noopener" class="ln-btn-secondary">Procès-verbal</a>
         <!-- C-6 (MANDAT-10) : rendu seulement avec une délibération choisie — sans sujet, le geste n'avait
              aucun effet (bouton qui feignait). -->
-        <button v-if="can('close:deliberation') && subject" type="button" class="ln-btn-primary" :disabled="busy" @click="closeOpen = true">
+        <button v-if="can('close:deliberation') && subject && enCours" type="button" class="ln-btn-primary" :disabled="busy" @click="closeOpen = true">
           Clore la délibération…
         </button>
       </div>
@@ -44,9 +45,7 @@
         <button type="button" class="ln-btn-primary" @click="openOpenPanel">Ouvrir une délibération…</button>
       </div>
       <StateBanner variant="info" lead="Aucune délibération sélectionnée.">
-        Cet écran s'ouvre sur UNE délibération, désignée dans l'adresse.
-        Choisissez un jury ci-dessous — la liste ne porte que l'identification
-        (année, filière, statut) ; les résultats vivent dans le tableau.
+        Choisissez un jury ci-dessous pour lire ses résultats et ses décisions.
       </StateBanner>
       <section class="overflow-hidden rounded-md-ln border border-ln-gray-200" aria-label="Choisir une délibération">
         <BlockState v-if="listState !== 'ready'" :state="listState" title="Aucune délibération"
@@ -82,8 +81,6 @@
     </template>
 
     <template v-else>
-    <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" />
-
     <StateBanner variant="info" lead="Colonne « Conseil pédagogique ».">
       Elle porte ce que janvier a produit pour chaque étudiant : les préconisations rendues, le constat
       du contrat de remédiation, et l'absence non justifiée à la convocation. Elle est
@@ -234,7 +231,7 @@
                   <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 13 4.5 4.5L19 7" /></svg>
                   {{ r.new_academic_status }}
                 </span>
-                <span v-else-if="can('deliberate')" class="flex gap-1.5">
+                <span v-else-if="can('deliberate') && enCours" class="flex gap-1.5">
                   <!-- « Suivre » pré-remplit depuis la PROPOSITION serveur si elle existe ;
                        sans proposition, les deux boutons ouvrent le même formulaire vide
                        (jamais un défaut inventé). -->
@@ -295,7 +292,7 @@
         <!-- Décision de jury SUR L'UNITÉ (M3 g6) — distincte de la décision sur
              l'étudiant. Deux natures serveur : rattrapage confirmé / validée par
              le jury. Le fondement est obligatoire → bouton inerte sans lui. -->
-        <div v-if="can('deliberate') && panel.ueResultId" class="mt-4 rounded-md-ln border border-ln-gray-200 p-3.5">
+        <div v-if="can('deliberate') && enCours && panel.ueResultId" class="mt-4 rounded-md-ln border border-ln-gray-200 p-3.5">
           <p class="text-body-sm font-semibold text-ln-gray-900">Décision de jury sur l'unité</p>
           <div class="mt-2 flex flex-col gap-2">
             <label v-for="k in UE_KINDS" :key="k.value"
@@ -503,7 +500,6 @@ const tab = ref('synth');
 const selectedId = ref(null);
 const panel = ref(null);
 const closeOpen = ref(false);  // M3 g6 close wiring v2
-const pending = ref('');
 
 // S1, MANDAT-40, lot 47 : les semestres sont ceux du jury. L'écran cherchait « T-1 » et « T-2 », les noms du simulacre : devant le
 // vrai serveur, les onglets « S1 » et « S2 » n'avaient aucune unité.
@@ -519,6 +515,9 @@ const CLOSE_CONDITIONS = [
 ];
 
 const dash = computed(() => dashRes.data.value || {});
+// Lot 50 : le serveur refuse tout acte sur un jury clos ; l'écran le dit, et ne les propose plus.
+const clos = computed(() => dash.value.status === 'Clôturée');
+const enCours = computed(() => !!dash.value.name && !clos.value);
 const rows = computed(() => rosterRes.data.value?.items || []);
 const total = computed(() => rosterRes.data.value?.count || 0);
 const instructed = computed(() => rows.value.filter((r) => r.decision).length);
@@ -529,10 +528,10 @@ const subtitle = computed(() => {
   if (tableState.value === 'error') return 'Lecture impossible : le tableau du jury ne se lit pas.';
   if (tableState.value !== 'ready') return 'Chargement du jury';
   const jury = (dash.value.jury_members || []).length;
-  return [plural(total.value, 'étudiant'),
+  return [clos.value ? 'Délibération close' : null, plural(total.value, 'étudiant'),
     plural(instructed.value, 'décision') + ' instruite' + (instructed.value > 1 ? 's' : ''),
     jury ? 'jury de ' + plural(jury, 'membre') : null,
-    'délibération annuelle — deux semestres'].filter(Boolean).join(' · ');
+    semestres.value.length > 1 ? 'deux semestres' : null].filter(Boolean).join(' · ');
 });
 
 /** Les unités du semestre affiché, dérivées des lignes — jamais écrites. */
@@ -700,11 +699,6 @@ function openUe(r, code) {
   };
 }
 
-function notBuilt(what) {
-  pending.value = what + " — cet acte n'est pas encore branché au serveur. Rien n'a été enregistré.";
-  closeOpen.value = false;
-}
-
 /* ── Actes BRANCHÉS (M3 g6) ─────────────────────────────────────────────── */
 const actError = ref('');
 const busy = ref(false);
@@ -785,7 +779,7 @@ const openPrograms = ref([]);
 const openLevels = ref([]);
 const openOptions = computed(() => ({ programs: openPrograms.value, levels: openLevels.value }));
 async function openOpenPanel() {
-  pending.value = ''; openError.value = ''; openPanelShown.value = true;
+  openError.value = ''; openPanelShown.value = true;
   try { const s = await listStructureOptions(); openPrograms.value = (s?.programs || []).map((p) => p.name || p); }
   catch { openPrograms.value = []; }
 }

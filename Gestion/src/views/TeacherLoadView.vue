@@ -197,7 +197,7 @@ const byActivity = computed(() => load.value.by_activity || []);
 const derogation = computed(() => load.value.derogation || null);
 
 const subtitle = computed(() =>
-  loadState.value !== 'ready' ? 'Chargement du bilan'
+  loadState.value === 'empty' ? 'Aucun bilan à montrer' : loadState.value === 'error' ? 'Lecture impossible' : loadState.value !== 'ready' ? 'Chargement du bilan'
     : [load.value.quality, load.value.discipline, 'année ' + load.value.year_label].filter(Boolean).join(' · '));
 
 const totals = computed(() => {

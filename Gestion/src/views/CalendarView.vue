@@ -250,7 +250,7 @@ const queueItems = computed(() => years.value.map((y) => ({
   statusLabel: yearStatus(y).label,
 })));
 
-const subtitle = computed(() => (state.value !== 'ready' ? 'Chargement du calendrier'
+const subtitle = computed(() => (state.value === 'empty' ? 'Aucune année ouverte' : state.value === 'error' ? 'Lecture impossible' : state.value !== 'ready' ? 'Chargement du calendrier'
   : years.value.length + (years.value.length > 1 ? ' années' : ' année') + ' · année courante ' + (cal.value?.current_academic_year || 'non désignée')));
 
 const totals = computed(() => {

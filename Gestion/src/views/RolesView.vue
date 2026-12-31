@@ -272,7 +272,7 @@ const warnings = computed(() => Object.values(data.value.warnings || {}));
 const fromDossier = computed(() => route.query.dossier || '');
 
 const subtitle = computed(() => {
-  if (state.value !== 'ready') return 'Chargement des dotations';
+  if (state.value !== 'ready') return { empty: 'Aucune personne dotée', error: 'Lecture impossible' }[state.value] || 'Chargement des dotations';
   return [
     data.value.count + ' personnes dotées',
     (data.value.profiles || []).length + ' profils disponibles',

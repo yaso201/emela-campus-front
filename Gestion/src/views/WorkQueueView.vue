@@ -83,7 +83,7 @@ const selected = computed(() => items.value.find((i) => i.id === selectedId.valu
 const subtitle = computed(() =>
   state.value === 'ready'
     ? items.value.length + ' objet' + (items.value.length > 1 ? 's' : '') + ' · toutes vos files réunies'
-    : 'Chargement de vos files');
+    : { empty: 'Aucun objet · toutes vos files réunies', error: 'Lecture impossible' }[state.value] || 'Chargement de vos files');
 
 const DOMAINS = { grades: 'Notes', documents: 'Documents', planning: 'Planning', council: 'Conseil pédagogique', dossiers: 'Dossiers', structure: 'Structure' };
 function domainLabel(key) { return DOMAINS[key] || key; }

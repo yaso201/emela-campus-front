@@ -331,7 +331,7 @@ const visibleGroups = computed(() => {
 
 const subtitle = computed(() => {
   const p = plan.value;
-  if (planState.value !== 'ready') return 'Chargement de la répartition';
+  if (planState.value !== 'ready') return { empty: 'Aucun module à répartir', error: 'Lecture impossible' }[planState.value] || 'Chargement de la répartition';
   return [p.year_label, (p.module_count || 0) + ' modules', (p.count || 0) + ' lignes',
     p.covered_modules != null ? p.covered_modules + ' modules couverts sur ' + p.module_count : null,
     // F3-PROV : le total « posé sans titulaire » se DIT (données serveur)
