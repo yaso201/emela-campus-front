@@ -27,8 +27,8 @@ import { PERMISSIONS, PERMISSION_SET } from '../../permissions.js';
  *
  * Ces cinq-là sont refusées parce qu'un gestionnaire académique cumulant
  * Education Manager ne les porte pas : l'arbitrage d'un congé appartient au
- * Director, la décision d'appel et celle de diplomation à la Direction, la
- * clôture au Director, l'attribution de rôle à l'administration technique.
+ * Director, la décision d'appel à la Direction, la décision de
+ * diplomation, la clôture d'un jury et celle de l'année au Director, l'attribution de rôle à l'administration technique.
  *
  * ⚠️ Ce sont des chaînes libres, donc un piège : la version 02 du vocabulaire a
  * RENOMMÉ une clé (`arbitrate:dossiers` → `arbitrate:leave` + `decide:appeal`).
@@ -45,6 +45,7 @@ export const DENIED = new Set([
   'arbitrate:leave', 'decide:appeal', 'decide:graduation', 'close:year', 'grant_role',
   'lift:financial_block', // S1 — MANDAT-40, lot 32 : à la comptabilité et au Director
   'write:signatories', // S2 — MANDAT-41, lot 4 : au Director
+  'close:deliberation', // S2 — MANDAT-41, lot 5 (DEC-392) : au Director
 ]);
 
 const DEAD_KEYS = [...DENIED].filter((k) => !PERMISSION_SET.has(k));
