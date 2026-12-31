@@ -13,6 +13,7 @@ import {
   normalizePlanningSession,
   sessionDurationMinutes,
   sessionDate,
+  sessionNature,
   timeToMinutes,
 } from '@/utils/planning';
 
@@ -178,7 +179,7 @@ function titleClass(state) {
           class="absolute rounded-lg border p-2 overflow-hidden"
           :class="sessionCardClass(item.state)"
           :style="sessionStyle(item)"
-          :title="`${formatTimeRange(item.session)} · ${item.session.title}`"
+          :title="`${formatTimeRange(item.session)} · ${sessionNature(item.session)} · ${item.session.title}`"
         >
           <div class="flex h-full gap-2">
             <div
@@ -187,8 +188,8 @@ function titleClass(state) {
               aria-hidden="true"
             ></div>
             <div class="min-w-0">
-              <span class="mb-1 inline-flex rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-bold uppercase leading-none text-white">
-                Cours
+              <span class="mb-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase leading-none text-white" :class="item.session.exam_label ? 'bg-ln-blue-900' : 'bg-orange-500'">
+                {{ sessionNature(item.session) }}
               </span>
               <h3 class="truncate text-xs font-bold" :class="titleClass(item.state)">
                 {{ item.session.title }}

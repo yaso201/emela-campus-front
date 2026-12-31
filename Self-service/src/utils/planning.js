@@ -33,6 +33,11 @@ export function normalizePlanningSession(session = {}) {
   };
 }
 
+/** S1 — MANDAT-40, lot 69 (E-45) : « Examen », « Devoir surveillé »… (`exam_label` du serveur) ; tout se disait « Cours ». */
+export function sessionNature(session) {
+  return session?.exam_label || 'Cours';
+}
+
 export function isCancelledStatus(status) {
   const value = String(status || '')
     .normalize('NFD')
