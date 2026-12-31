@@ -86,12 +86,11 @@
 
       <section v-if="current">
         <!-- ⚠️ L'échéance a DEUX règles, et l'écran dit laquelle s'applique. -->
-        <StateBanner :variant="late ? 'warning' : 'info'"
+        <StateBanner v-if="!current.submission_deadline" lead="Aucune échéance n’est connue pour cette soumission." />
+        <StateBanner v-else :variant="late ? 'warning' : 'info'"
                      :lead="late ? 'Soumise après l’échéance.' : 'Soumise dans les délais.'">
-          Échéance du <b class="font-semibold">{{ current.submission_deadline }}</b>, posée explicitement
-          sur la composante. Sans échéance explicite, elle retomberait sur la
-          <b class="font-semibold">dernière séance planifiée</b> du module — une échéance absente n'est
-          donc pas une absence d'échéance.
+          Échéance du <b class="font-semibold">{{ enClair(current.submission_deadline) }}</b> : la date posée sur la composante
+          ou, sans elle, la <b class="font-semibold">dernière séance réalisée</b> du module plus le délai de saisie.
         </StateBanner>
 
         <div class="mb-4 flex flex-wrap items-stretch gap-6 rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 px-5 py-4">
@@ -199,6 +198,7 @@ import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource, memeContexte } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
+import { enClair } from './structure/dates.js';
 import { listSubmissionsForControl, receiveSubmission, processSubmission, integrateSubmission, rejectSubmission } from '../api/grades.js';
 import RetakePanel from './notes/RetakePanel.vue';
 import MoyennesPanel from './notes/MoyennesPanel.vue';
@@ -299,6 +299,8 @@ const stats = computed(() => {
 
 const subtitle = computed(() => {
   const s = current.value;
+  if (queueState.value === 'empty') return 'Aucune soumission à contrôler.';
+  if (queueState.value === 'error') return 'Lecture impossible : la file des soumissions ne se lit pas.';
   if (queueState.value !== 'ready') return 'Chargement des soumissions';
   if (!s) return plural(submissions.value.length, 'soumission') + ' en file';
   return ['Soumise le ' + String(s.submitted_at || '').slice(0, 10).split('-').reverse().join('/'), 'par ' + s.instructor,

@@ -106,8 +106,8 @@
             <tr>
               <th :class="[stickyStu, headCell, headTop, headPin]" class="!text-left" :rowspan="tab === 'synth' ? 2 : 1">Étudiant</th>
               <template v-if="tab === 'synth'">
-                <th :class="[headCell, headTop, headBg]" colspan="2" class="border-l border-ln-gray-200">Semestre 1</th>
-                <th :class="[headCell, headTop, headBg]" colspan="2" class="border-l border-ln-gray-200">Semestre 2</th>
+                <th :class="[headCell, headTop, headBg]" colspan="2" class="border-l border-ln-gray-200">{{ semestres.length > 1 ? termLabel(semestres[0]) : 'Semestre précédent' }}</th>
+                <th :class="[headCell, headTop, headBg]" colspan="2" class="border-l border-ln-gray-200">{{ termLabel(semestres.at(-1)) || 'Semestre du jury' }}</th>
                 <th :class="[headCell, headTop, headBg]" rowspan="2" class="border-l border-ln-gray-200">Année</th>
               </template>
               <template v-else>
@@ -339,7 +339,7 @@
           <p class="mt-1.5 text-caption leading-relaxed text-ln-gray-700">{{ p.details }}</p>
           <p v-if="p.finding" class="mt-2 border-t border-ln-gray-100 pt-2 text-caption leading-relaxed text-ln-gray-700">
             <b class="font-semibold text-ln-gray-900">Constat :</b> {{ p.finding }}
-            <span class="text-ln-gray-500">— posé le {{ p.closed_on }}</span>
+            <span v-if="p.closed_on" class="text-ln-gray-500">— posé le {{ enClair(p.closed_on) }}</span>
           </p>
           <p v-else-if="p.kind.includes('Contrat')" class="mt-2 border-t border-ln-gray-100 pt-2 text-caption leading-relaxed text-[var(--ln-warning-ink)]">
             <b class="font-semibold">Aucun constat n'a été posé.</b> Le contrat a été rendu ; son constat
@@ -351,7 +351,7 @@
                  class="rounded-md-ln border border-ln-error bg-ln-error-bg p-3.5">
           <b class="text-body-sm font-semibold text-[#7A2020]">Absence non justifiée à la convocation</b>
           <p class="mt-1.5 text-caption leading-relaxed text-[#7A2020]">
-            Séance du {{ a.session_date }} ({{ termLabel(a.academic_term) }}). C'est le
+            Séance du {{ enClair(a.session_date) }} ({{ termLabel(a.academic_term) }}). C'est le
             <b class="font-semibold">seul effet automatique</b> de la séance du conseil : l'absence est
             portée au jury, sans qu'aucune décision n'en découle.
           </p>
@@ -459,6 +459,7 @@ import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
+import { enClair } from './structure/dates.js';
 import {
   getDeliberationDashboard, createDeliberation, addJuryMember, startDeliberation,
   addDecision, applyJuryUeDecision, closeDeliberation,
@@ -473,7 +474,7 @@ const jourFr = (iso) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00')
   .toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ') : '—');
 
 const { can } = useSession();
-const { params } = useAcademicContext();
+const { params, terms } = useAcademicContext();
 // F3-PROV : le sujet vient de l'ADRESSE — jamais deviné, jamais codé en dur.
 const route = useRoute();
 const router = useRouter();
@@ -504,11 +505,12 @@ const panel = ref(null);
 const closeOpen = ref(false);  // M3 g6 close wiring v2
 const pending = ref('');
 
-const TABS = [
-  { key: 'synth', label: 'Synthèse annuelle' },
-  { key: 'T-1', label: 'S1' },
-  { key: 'T-2', label: 'S2' },
-];
+// S1, MANDAT-40, lot 47 : les semestres sont ceux du jury. L'écran cherchait « T-1 » et « T-2 », les noms du simulacre : devant le
+// vrai serveur, les onglets « S1 » et « S2 » n'avaient aucune unité.
+const semestres = computed(() => [...new Set(['previous_semester_result', 'semester_result']
+  .map((k) => rows.value.map((r) => r[k]?.academic_term).find(Boolean)).filter(Boolean))]);
+const TABS = computed(() => [{ key: 'synth', label: 'Synthèse annuelle' },
+  ...semestres.value.map((t) => ({ key: t, label: termLabel(t).replace(/^Semestre /, 'S') }))]);
 
 const CLOSE_CONDITIONS = [
   'Vous n’êtes pas la personne qui a instruit cette délibération.',
@@ -523,6 +525,8 @@ const instructed = computed(() => rows.value.filter((r) => r.decision).length);
 const missingRoster = computed(() => instructed.value < total.value);
 
 const subtitle = computed(() => {
+  if (tableState.value === 'empty') return 'Aucun étudiant à ce jury.';
+  if (tableState.value === 'error') return 'Lecture impossible : le tableau du jury ne se lit pas.';
   if (tableState.value !== 'ready') return 'Chargement du jury';
   const jury = (dash.value.jury_members || []).length;
   return [plural(total.value, 'étudiant'),
@@ -610,8 +614,11 @@ function bodyPin(r) {
 function fmt(v) { return v === null || v === undefined ? '—' : v.toFixed(2); }
 function plural(n, w) { const v = Number(n) || 0; return v + ' ' + w + (v > 1 ? 's' : ''); }
 
-const TERM_LABELS = { 'T-1': 'Semestre 1', 'T-2': 'Semestre 2' };
-function termLabel(t) { return TERM_LABELS[t] || t; }
+/** « 2026-2027 (S1) » se lit « Semestre 1 » ; un semestre nommé autrement garde le nom que lui donne le contexte. */
+function termLabel(t) {
+  const label = (terms.value || []).find((x) => x.id === t)?.label || t || '';
+  return label.replace(/^(?:.*\()?S(\d+)\)?$/, 'Semestre $1');
+}
 
 function ueOf(r, code) {
   return r.ue_results.find((u) => u.course_ue === code && u.academic_term === tab.value) || null;
@@ -630,11 +637,11 @@ function ueTone(r, code) {
   return 'text-ln-error';
 }
 function termAvg(r) {
-  const sem = tab.value === 'T-1' ? r.previous_semester_result : r.semester_result;
+  const sem = [r.previous_semester_result, r.semester_result].find((s) => s?.academic_term === tab.value);
   return sem ? sem.semester_average : null;
 }
 function termCredits(r) {
-  const sem = tab.value === 'T-1' ? r.previous_semester_result : r.semester_result;
+  const sem = [r.previous_semester_result, r.semester_result].find((s) => s?.academic_term === tab.value);
   return sem ? sem.total_ects_earned + ' / ' + sem.total_ects_possible : '—';
 }
 
