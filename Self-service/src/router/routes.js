@@ -106,6 +106,13 @@ export const routes = [
   // MANDAT-18 (E4, Q5, Q6) : chaque route de présences porte `attendancePage` ; le routeur la fait passer par sa porte
   // (`router/index.js`), qui ne charge la page que si le serveur l'ouvre au compte. En janvier : Absences justifiées,
   // Corrections, Présences papier, Seuils d'absence ; les indicateurs et les cinq pages de pilotage après MES-1.
+  // S2 — MANDAT-42, lot 4 (Q-39-17, Q-39-18) : l'appel de la séance, par son enseignant ou celui qui le remplace.
+  {
+    path: '/appel',
+    name: 'attendance-roll',
+    component: () => import('@/components/attendance/AppelSeance.vue'),
+    meta: { label: 'Faire l’appel', icon: 'check-square', requiresProfile: ['instructor'] },
+  },
   {
     path: '/attendance-paper',
     name: 'attendance-paper',

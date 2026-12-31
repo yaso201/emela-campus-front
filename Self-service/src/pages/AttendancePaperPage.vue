@@ -4,6 +4,7 @@
 // le lit du serveur (`capabilities.reenter`), plus de `canAccessDesk`. L'appelant unique (`callAttendanceApi`) dit
 // chaque refus en une phrase ; le scan se dépose en pièce privée jointe à sa séance.
 import { computed, onMounted, reactive, ref } from 'vue';
+import { RouterLink } from 'vue-router';
 import { CheckCircle2, Clock, FileText, Printer, RefreshCw, Save, Upload, X } from 'lucide-vue-next';
 import AlertBlock from '@/components/ui/AlertBlock.vue';
 import BlockError from '@/components/ui/BlockError.vue';
@@ -349,12 +350,12 @@ function fileNameFromUrl(value) {
         <p class="text-sm text-ln-gray-600 mt-1">
           Feuilles préremplies et ressaisie administrative des séances basculées.
         </p>
-        <!-- MANDAT-14 (P7) : la séance QR d'émargement (page serveur) a un chemin PERMANENT depuis le menu —
-             la tuile « QR d'émargement » de l'accueil n'existe que lorsque le serveur la montre. -->
-        <a v-if="profile.profile === 'instructor'" href="/app-emela/attendance-session"
+        <!-- MANDAT-14 (P7) : l'appel a un chemin PERMANENT depuis le menu — la tuile de l'accueil n'existe que lorsque
+             le serveur la montre. S2 — MANDAT-42, lot 4 : il se fait dans l'espace (`/appel`). -->
+        <RouterLink v-if="profile.profile === 'instructor'" to="/appel"
            class="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-ln-blue-800 hover:underline min-h-[44px]">
-          Ouvrir une séance d’émargement par QR →
-        </a>
+          Faire l’appel dans l’espace →
+        </RouterLink>
       </div>
       <button
         type="button"

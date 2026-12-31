@@ -142,6 +142,13 @@ test('qui n’a pas la file « À traiter » arrive sur son premier écran', asy
   }
 });
 
+// S2 — MANDAT-42, lot 4 (DEC-393, E-42-6)
+test('une liste vide dit d’où naît une séance de présence', () => {
+  const ecran = src('views/administration/SeancesPresenceView.vue');
+  assert.match(ecran, /Publier une séance au planning crée la sienne/);
+  assert.doesNotMatch(ecran, /n’en crée pas/);
+});
+
 test('créer depuis le planning : proposées, créées, relues ; un refus reste dans la fenêtre', async () => {
   let refuse = true; const lectures = [];
   const { l, lire } = await jouerEcran('views/administration/SeancesPresenceView.vue', {
