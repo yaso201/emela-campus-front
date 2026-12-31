@@ -2,9 +2,9 @@
   <div>
     <header class="mb-4">
       <p class="mb-2 text-caption text-ln-gray-500">
-        Conseil pédagogique · <b class="font-semibold text-ln-gray-900">Séance du {{ dateLabel }}</b>
+        Conseil pédagogique · <b class="font-semibold text-ln-gray-900">{{ data.date ? 'Séance du ' + dateLabel : 'Séance du conseil' }}</b>
       </p>
-      <h1 class="text-h1 tracking-tight text-ln-gray-900">Séance du {{ dateLabel }}</h1>
+      <h1 class="text-h1 tracking-tight text-ln-gray-900">{{ data.date ? 'Séance du ' + dateLabel : 'Séance du conseil' }}</h1>
       <p class="mt-1 text-body-sm text-ln-gray-500">{{ subtitle }}</p>
     </header>
 
@@ -262,7 +262,7 @@ const counts = computed(() => {
     unjustified: rows.filter((p) => p === 'absent_non_justifie').length };
 });
 const subtitle = computed(() => {
-  if (state.value !== 'ready') return 'Chargement de la séance';
+  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement de la séance' : '';
   const d = data.value;
   return [
     d.convoked ? nb(d.convoked, 'étudiant convoqué', 'étudiants convoqués') : nb(d.agenda.length, 'étudiant', 'étudiants') + ' à convoquer',

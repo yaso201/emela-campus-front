@@ -316,7 +316,7 @@ const items = computed(() => data.value.items || []);
 const complete = computed(() => !!verdict.value && appreciation.value.trim().length > 0);
 
 const subtitle = computed(() => {
-  if (state.value !== 'ready') return 'Chargement des préconisations';
+  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement des préconisations' : '';
   return [
     data.value.count + ' préconisations',
     data.value.missing_findings + ' contrats sans constat',

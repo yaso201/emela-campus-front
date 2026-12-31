@@ -2,29 +2,13 @@
 // Vu au banc : « Validée le 2026-12-31 03:40:12.809217 » ; et, faute de la date du jury, « null j — Avant le jury du — ».
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { parse } from '@vue/compiler-sfc';
-import * as Vue from 'vue/dist/vue.cjs.js';
-import { renderToString } from 'vue/server-renderer';
-import { calme, jouerEcran, racine } from './s1-structure-ecran.mjs';
+import * as Vue from 'vue';
+import { calme, jouerEcran, texteRendu } from './s1-structure-ecran.mjs';
 
 const session = { useSession: () => ({ can: () => true, user: Vue.ref({}) }) };
 const contexte = { useAcademicContext: () => ({ params: Vue.ref({ academic_year: '2026-2027', term: 'T-1' }), term: Vue.ref({ label: 'S1' }) }) };
 
-/** Le texte de l'écran : ses vraies liaisons dans son vrai gabarit ; un composant enfant rend ses seuls emplacements. */
-async function texte(rel, faux) {
-  const { l } = await jouerEcran(rel, { 'useSession.js': session, 'useAcademicContext.js': contexte, ...faux });
-  await calme();
-  const { template } = parse(readFileSync(path.join(racine, rel), 'utf8')).descriptor;
-  const app = Vue.createSSRApp({ template: template.content, setup: () => ({ ...l }) });
-  for (const [, nom] of template.content.matchAll(/<([A-Z]\w+)/g)) {
-    if (!app.component(nom)) app.component(nom, { inheritAttrs: false, render() { return Object.values(this.$slots).map((s) => s({})); } });
-  }
-  app.component('router-link', { render() { return this.$slots.default?.(); } });
-  app.config.warnHandler = () => {};
-  return (await renderToString(app)).replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-}
+const texte = async (rel, faux) => texteRendu(rel, (await jouerEcran(rel, { 'useSession.js': session, 'useAcademicContext.js': contexte, ...faux })).l);
 const BRUTE = /\b20\d\d-\d\d-\d\d\b|\bnull\b|undefined/;
 
 test('les préconisations : dates en clair, et rien sur le jury quand sa date n’est pas connue', async () => {

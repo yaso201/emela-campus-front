@@ -79,7 +79,7 @@ const attendu = (s) => s.acts.some((a) => a !== 'cancel' && a !== 'record_report
 const resume = computed(() => {
   if (etat.value === 'empty') return clos.value ? 'Aucun stage clos' : 'Aucun stage en cours';
   if (etat.value === 'error') return 'Lecture impossible';
-  if (etat.value !== 'ready') return 'Chargement des stages';
+  if (etat.value !== 'ready') return etat.value === 'loading' ? 'Chargement des stages' : '';
   const n = stages.value.filter(attendu).length;
   return data.value.count + (clos.value ? ' stage' + (data.value.count > 1 ? 's' : '') + ' clos' : ' en cours · ' + (n ? n + ' à traiter' : 'rien à traiter'));
 });

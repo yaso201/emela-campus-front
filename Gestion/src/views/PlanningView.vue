@@ -414,7 +414,7 @@ const draftCount = computed(() =>
 const subtitle = computed(() => {
   if (gridStateRaw.value === 'empty') return [programLabel.value, 'aucune séance cette semaine'].filter(Boolean).join(' · ');
   if (gridStateRaw.value === 'error') return 'Séances indisponibles';
-  if (gridStateRaw.value !== 'ready') return 'Chargement des séances';
+  if (gridStateRaw.value !== 'ready') return gridStateRaw.value === 'loading' ? 'Chargement des séances' : '';
   const off = sessions.value.filter((s) => s.instructor_service_source === 'choisi').length;
   return [programLabel.value,
     plural(sessions.value.length, 'séance'),
