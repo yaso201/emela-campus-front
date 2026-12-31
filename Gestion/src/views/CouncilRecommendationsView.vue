@@ -57,7 +57,7 @@
             Contrats sans constat
           </span>
         </div>
-        <div>
+        <div v-if="data.days_to_jury != null">
           <span class="block text-h2 tabular text-ln-gray-900">{{ data.days_to_jury }} j</span>
           <span class="text-caption text-ln-gray-500">Avant le jury du {{ data.jury_date }}</span>
         </div>
@@ -104,7 +104,7 @@
             <div class="px-4 py-3">
               <p class="text-body-sm leading-relaxed text-ln-gray-700">{{ p.body }}</p>
               <p v-if="p.finding" class="mt-2 rounded-sm-ln bg-ln-gray-50 px-3 py-2 text-caption leading-relaxed text-ln-gray-700">
-                <b class="font-semibold text-ln-gray-900">Constat posé le {{ p.finding.posted_on }}
+                <b class="font-semibold text-ln-gray-900">Constat posé{{ p.finding.posted_on ? ' le ' + enClair(p.finding.posted_on) : '' }}
                   par {{ p.finding.posted_by }} — {{ p.finding.verdict }}.</b>
                 <template v-if="p.finding.text">« {{ p.finding.text }} »</template>
               </p>
@@ -117,14 +117,14 @@
                   <dt class="text-caption text-ln-gray-500">Clôture</dt>
                   <dd class="text-body-sm font-semibold text-ln-gray-900">{{ closesLabel(p.kind) }}</dd>
                 </div>
-                <div>
+                <div v-if="p.rendered_on">
                   <dt class="text-caption text-ln-gray-500">Rendue le</dt>
-                  <dd class="text-body-sm font-semibold text-ln-gray-900">{{ p.rendered_on }}</dd>
+                  <dd class="text-body-sm font-semibold text-ln-gray-900">{{ enClair(p.rendered_on) }}</dd>
                 </div>
                 <div v-if="p.due_on">
                   <dt class="text-caption text-ln-gray-500">Échéance</dt>
                   <dd class="text-body-sm font-semibold text-ln-gray-900">
-                    {{ p.due_on }}<span v-if="p.days_left" class="font-normal text-ln-gray-500"> — dans {{ p.days_left }} j</span>
+                    {{ enClair(p.due_on) }}<span v-if="p.days_left" class="font-normal text-ln-gray-500"> — dans {{ p.days_left }} j</span>
                   </dd>
                 </div>
                 <div v-if="isMissing(p)">
@@ -150,7 +150,7 @@
             <header class="border-b border-ln-warning-bg bg-ln-warning-bg px-4 py-3">
               <h3 class="text-[15px] font-semibold text-ln-gray-900">Constat de fin de semestre</h3>
               <p class="mt-0.5 text-caption leading-relaxed text-ln-warning">
-                Contrat de {{ firstMissing.student_name }} — échéance le {{ firstMissing.due_on }}.
+                Contrat de {{ firstMissing.student_name }}{{ firstMissing.due_on ? ' — échéance le ' + enClair(firstMissing.due_on) : '' }}.
                 Sans ce constat, le contrat reste une intention : le jury lira « non constaté ».
               </p>
             </header>
@@ -278,6 +278,7 @@ import {
   listCouncilPreconisations, postPreconisationFinding, closePreconisation,
   addCouncilPreconisation, CONTRACT_FINDINGS,
 } from '../api/council.js';
+import { enClair } from './structure/dates.js';
 
 // ⚠️ Le verdict est le Select SERVEUR (Academic Preconisation.finding, au pluriel) —
 // jamais un libellé de mon choix : « Partiellement » seul faisait un 417.
@@ -319,7 +320,7 @@ const subtitle = computed(() => {
   return [
     data.value.count + ' préconisations',
     data.value.missing_findings + ' contrats sans constat',
-    'toutes lisibles par le jury du ' + data.value.jury_date,
+    data.value.days_to_jury == null ? 'toutes lisibles par le jury' : 'toutes lisibles par le jury du ' + data.value.jury_date,
   ].join(' · ');
 });
 

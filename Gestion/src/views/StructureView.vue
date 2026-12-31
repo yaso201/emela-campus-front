@@ -277,6 +277,7 @@ import BlockState from '../components/internal/BlockState.vue';
 import ModuleForm from './structure/ModuleForm.vue';
 import UeForm from './structure/UeForm.vue';
 import StructureTabs from './structure/StructureTabs.vue';
+import { enClair } from './structure/dates.js';
 import { ACTIVITES, CAPACITES, constat, heuresPlates, resynchroniser } from './structure/saisie.js';
 
 const { can } = useSession();
@@ -386,7 +387,7 @@ const subtitle = computed(() => {
     .filter(Boolean).join(' · ');
 });
 const panelSubtitle = computed(() =>
-  maquette.value.validated_on ? 'Validée le ' + maquette.value.validated_on : 'Brouillon');
+  maquette.value.validated_on ? 'Validée le ' + enClair(maquette.value.validated_on) : 'Brouillon');
 
 /** Verrouillé par défaut : la réponse LIBÈRE, elle ne restreint pas. */
 const usageLocked = computed(() => {
@@ -410,7 +411,7 @@ const usageSentence = computed(() => {
 // date écrite en dur — « 2 juillet 2026 » s'affichait quelle que soit la maquette.
 const validatedLead = computed(() => {
   const on = tree.data.value?.maquette?.validated_on;
-  return on ? 'Maquette validée le ' + String(on).slice(0, 10) + '.' : 'Maquette validée.';
+  return on ? 'Maquette validée le ' + enClair(on) + '.' : 'Maquette validée.';
 });
 const lockSentence = computed(() =>
   'La validation n\'a rien figé par elle-même : ce sont les inscriptions et les notes qui verrouillent un code. ' +
@@ -472,7 +473,7 @@ const attribution = computed(() => {
   const s = semestre.value;
   const t = s ? s.trace : maquette.value;
   if (t && t.proposed_by) {
-    return 'Proposée le ' + t.proposed_on + ' par <b class="font-semibold text-ln-gray-900">' + t.proposed_by + '</b>';
+    return 'Proposée le ' + enClair(t.proposed_on) + ' par <b class="font-semibold text-ln-gray-900">' + (t.proposed_by_name || t.proposed_by) + '</b>';
   }
   // F3-FORMES arb.4 : l'existant n'est JAMAIS reconstitué — l'écran le dit,
   // plutôt qu'un vide qui ressemblerait à un oubli.

@@ -170,6 +170,7 @@ import SeancesTenues from './planning/SeancesTenues.vue';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
 import { getTeacherLoad } from '../api/service.js';
+import { enClair } from './structure/dates.js';
 
 const route = useRoute();
 const { params } = useAcademicContext();
@@ -232,7 +233,7 @@ const errorSafeguard = computed(() =>
   if (!d) return '';
   if (!d.motivated) return 'Dépassement de la norme — dérogation non motivée à ce jour.';
   const who = d.motivated_by ? ' par ' + d.motivated_by : '';
-  const when = d.motivated_on ? ' le ' + d.motivated_on : '';
+  const when = d.motivated_on ? ' le ' + enClair(d.motivated_on) : '';
   return 'Dérogation motivée' + when + who + '.';
 });
 

@@ -144,7 +144,7 @@
 
       <p class="mt-4 text-caption text-ln-gray-500">
         La séance se tient ailleurs :
-        <router-link :to="{ name: 'council-session' }" class="font-semibold">ouvrir la séance{{ data.session_date ? ' du ' + data.session_date : '' }}</router-link>
+        <router-link :to="{ name: 'council-session' }" class="font-semibold">ouvrir la séance{{ data.session_date ? ' du ' + enClair(data.session_date) : '' }}</router-link>
         · <router-link :to="{ name: 'council-absences' }" class="font-semibold">les seuils d'absence</router-link>
         · <router-link :to="{ name: 'council-preconisations' }" class="font-semibold">les préconisations de l'année</router-link>
       </p>
@@ -203,6 +203,7 @@ import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource, memeContexte } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
 import { listCouncilCandidates, prepareCouncilSession, examineCouncilStudent } from '../api/council.js';
+import { enClair } from './structure/dates.js';
 
 const { can } = useSession();
 const { params } = useAcademicContext();
@@ -246,7 +247,7 @@ const subtitle = computed(() => {
   const semestre = d.term_label || params.value.term || '';
   return [
     n,
-    d.session_date ? d.retained + ' retenus pour la séance du ' + d.session_date : '',
+    d.session_date ? d.retained + ' retenus pour la séance du ' + enClair(d.session_date) : '',
     semestre ? 'calculé sur le semestre ' + semestre : '',
   ].filter(Boolean).join(' · ');
 });
