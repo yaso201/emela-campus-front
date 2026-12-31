@@ -107,6 +107,8 @@ export const NAV = [
       { key: 'socle-personnel', label: 'Personnel', path: '/administration/personnel', icon: IconCog, view: 'PersonnelView', need: 'grant_role', grappe: 11, hint: 'Comptes du personnel : création, profil, désactivation.' },
       // S2 — MANDAT-42, lot 1 (DEC-397) : la supervision des intégrations, à l'administration technique (garde System Manager).
       { key: 'integrations', label: 'Intégrations', path: '/administration/integrations', icon: IconShare, view: 'SupervisionView', need: 'grant_role', grappe: 11, hint: 'Ce qui circule avec Moodle, les boîtiers et la gestion : état, échecs, relance.' },
+      // Lot 2 (DEC-391) : la scolarité relie chaque fiche à son compte, et invite.
+      { key: 'comptes-etudiants', label: 'Comptes étudiants', path: '/administration/comptes-etudiants', icon: IconUsers, view: 'ComptesEtudiantsView', need: 'write:charpente', grappe: 11, hint: 'Fiches sans compte, invitations, comptes jamais ouverts.' },
       // fin S2 — MANDAT-42
       { key: 'atelier', label: 'Atelier des composants', path: '/atelier', icon: IconCog, view: 'AtelierView', grappe: 0, hint: 'Atelier : démonstrateur de la grille temporelle.' },
     ],
