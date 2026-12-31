@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as Vue from 'vue';
 import { calme, jouerEcran } from './s1-structure-ecran.mjs';
-import { ACTES, COMPOSE, manque, motifDu, prochainDocument } from '../src/views/diplomation/actes.js';
+import { ACTES, COMPOSE, enVigueur, manque, motifDu, prochainDocument } from '../src/views/diplomation/actes.js';
 import * as api from '../src/api/graduation.js';
 
 const ISSUES = [{ decision: 'Diplômé', needs_reason: false, needs_deadline: false }, { decision: 'Ajourné', needs_reason: true, needs_deadline: true },
@@ -30,7 +30,8 @@ test('le jury : chaque siège tenu ; l’attestation précède le diplôme', () 
 
 test('chaque acte nommé par le serveur a ses mots et son appel', () => {
   const duServeur = ['present_eligibility', 'open_graduation_jury', 'decide_graduation', 'reopen_after_adjournment',
-    'issue_graduation_document', 'award_felicitations', 'attest_national_exam', 'issue_graduation_minutes'];
+    'issue_graduation_document', 'award_felicitations', 'attest_national_exam', 'issue_graduation_minutes',
+    'revoke_graduation_document']; // S2 — MANDAT-41, lot 6 (Q-40-22)
   assert.deepEqual(Object.keys(ACTES).sort(), [...duServeur].sort());
 });
 
@@ -65,7 +66,7 @@ test('l’écran n’offre que les actes du lecteur, relit après l’acte et ch
 test('un acte refusé garde la saisie et dit le refus ; un délai resté saisi ne part pas avec une autre décision', async () => {
   const envois = [];
   const faux = { decideGraduation: async (p) => { envois.push(p); if (envois.length === 1) throw new Error('Transition refusée.'); return { status: 'Diplômé' }; } };
-  const actes = { ACTES: { decide_graduation: { ...ACTES.decide_graduation, jouer: (d, v) => faux.decideGraduation({ name: d.name, ...v }) } }, COMPOSE, manque, motifDu };
+  const actes = { ACTES: { decide_graduation: { ...ACTES.decide_graduation, jouer: (d, v) => faux.decideGraduation({ name: d.name, ...v }) } }, COMPOSE, enVigueur, manque, motifDu };
   const { l, lire } = await jouerEcran('views/diplomation/ActeDiplomation.vue', { 'actes.js': actes },
     { acte: 'decide_graduation', dossier: dossier(), issues: ISSUES });
   Object.assign(lire('v'), { decision: 'Diplômé', delai: '2027-09-01', motif: 'x' });

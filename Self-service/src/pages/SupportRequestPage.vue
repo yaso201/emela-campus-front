@@ -85,6 +85,7 @@ onBeforeUnmount(() => {
 });
 
 // ── Sélection de service depuis l'annuaire ─────────────────────────
+const nomDuService = (code) => services.value.find((s) => s.service_code === code)?.service_name || code;
 const selectedService = computed(
   () => services.value.find((s) => s.service_code === form.service) || null,
 );
@@ -575,7 +576,7 @@ onMounted(async () => {
                   :status="mapRequestStatus(req.status).status"
                   :label="mapRequestStatus(req.status).label"
                 />
-                <span class="text-xs text-ln-gray-500 truncate">{{ req.target_service }}</span>
+                <span class="text-xs text-ln-gray-500 truncate">{{ nomDuService(req.target_service) }}</span>
               </div>
               <h3 class="text-sm font-semibold text-ln-gray-900 truncate">{{ req.subject }}</h3>
               <p class="text-xs text-ln-gray-500 mt-0.5">

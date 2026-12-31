@@ -178,6 +178,8 @@
                   Registre <b class="font-mono text-[11.5px] font-semibold text-ln-gray-900">{{ d.registry }}</b>
                   · code <b class="font-mono text-[11.5px] font-semibold text-ln-gray-900">{{ d.code }}</b>
                   <span class="block text-ln-gray-500">Émis le {{ fr(d.issued_on, true) }}</span>
+                  <!-- S2 — MANDAT-41, lot 6 (Q-40-22) -->
+                  <span v-if="d.revoked_on" class="block max-w-[420px] break-words font-semibold text-ln-error">Révoqué le {{ fr(d.revoked_on, true) }} : {{ d.revocation_reason }}</span>
                 </span>
                 <span v-else class="text-caption text-ln-gray-500">Non émis</span>
               </li>
@@ -308,7 +310,8 @@ function decimal(v) { return v == null ? '—' : Number(v).toFixed(2).replace('.
 // Les actes que le serveur ouvre à CE lecteur sur ce dossier ; un acte ouvert remplace la barre.
 const actions = computed(() => (!dossier.value || acte.value ? [] : (dossier.value.available_acts || []).filter((k) => ACTES[k] || k === 'designate_representative')
   .map((k, i) => ({ key: k, label: (ACTES[k] ? ACTES[k].label(dossier.value) : dossier.value.representative ? 'Changer de représentant' : 'Désigner un représentant') + '…',
-    kind: i === 0 ? 'primary' : 'secondary' }))));
+    // Révoquer n'est jamais l'acte attendu (S2 — MANDAT-41, lot 6).
+    kind: k === 'revoke_graduation_document' ? 'secondary' : i === 0 ? 'primary' : 'secondary' }))));
 
 /** Sans acte pour ce lecteur : qui le dossier attend. */
 const ATTENTE = {
@@ -317,7 +320,7 @@ const ATTENTE = {
   'Diplômé': 'La Direction émet les documents.', 'Non-attribué': 'La décision est définitive ; le recours de l’article 53 reste ouvert.',
   'Émis': 'Les deux documents sont émis.',
 };
-const attente = computed(() => ATTENTE[dossier.value?.status] || '');
+const attente = computed(() => ((dossier.value?.documents || []).some((p) => p.revoked_on) ? 'Un document est révoqué : la Direction l’émet de nouveau.' : ATTENTE[dossier.value?.status] || ''));
 
 const hint = computed(() => {
   const d = dossier.value;

@@ -40,11 +40,23 @@
       </div>
     </template>
 
+    <template v-if="acte === 'revoke_graduation_document'">
+      <fieldset class="mt-3">
+        <legend class="text-caption font-semibold text-ln-gray-700">Document à révoquer</legend>
+        <label v-for="p in enVigueur(dossier)" :key="p.registry" class="mt-2 flex items-start gap-2 text-body-sm text-ln-gray-900">
+          <input v-model="v.piece" type="radio" name="diplomation-piece" :value="p.type" class="mt-1 accent-ln-blue-900" />
+          <span>{{ p.kind }}<span class="block text-caption text-ln-gray-600">Registre {{ p.registry }}, émis le {{ enClair(p.issued_on) }}</span></span>
+        </label>
+      </fieldset>
+      <label for="diplomation-revocation" class="mt-3 block text-caption font-semibold text-ln-gray-700">Motif, que l’étudiant lira — obligatoire</label>
+      <textarea id="diplomation-revocation" v-model="v.motif" rows="3" class="mt-1 w-full rounded-sm-ln border border-ln-gray-300 p-2 text-body-sm" />
+    </template>
+
     <p v-if="erreur" class="mt-3 rounded-sm-ln bg-ln-error-bg p-3 text-caption text-ln-error" role="alert">{{ erreur }}</p>
     <div class="mt-4 flex flex-wrap items-center justify-end gap-2">
       <span v-if="reste" class="mr-auto text-caption text-ln-gray-500">{{ reste }}</span>
       <button type="button" class="ln-btn-secondary" :disabled="occupe" @click="emit('fermer')">Annuler</button>
-      <button type="submit" class="ln-btn-primary" :disabled="!!reste || occupe">{{ def.label(dossier) }}</button>
+      <button type="submit" :class="acte === 'revoke_graduation_document' ? 'ln-btn-danger' : 'ln-btn-primary'" :disabled="!!reste || occupe">{{ def.label(dossier, v) }}</button>
     </div>
   </form>
 </template>
@@ -58,7 +70,7 @@ import { seanceVierge } from '../../components/jury/sieges.js';
 import { useResource } from '../../composables/useResource.js';
 import { getGraduationSession } from '../../api/jury.js';
 import { enClair } from '../structure/dates.js';
-import { ACTES, COMPOSE, manque, motifDu } from './actes.js';
+import { ACTES, COMPOSE, enVigueur, manque, motifDu } from './actes.js';
 
 /** Props : `acte` — la clé rendue par le serveur ; `dossier` — la ligne lue ; `issues` — les trois décisions du serveur. */
 const props = defineProps({
@@ -69,7 +81,7 @@ const props = defineProps({
 /** Événements : `fermer` ; `occupe(oui)` — l'acte est parti, ou refusé ; `fait(phrase)` — l'acte est enregistré. */
 const emit = defineEmits(['fermer', 'fait', 'occupe']);
 const def = computed(() => ACTES[props.acte]);
-const v = reactive({ rangs: [], manque: 'Les sièges se lisent encore.', decision: '', motif: '', delai: '', seance: null, bloque: '' });
+const v = reactive({ rangs: [], manque: 'Les sièges se lisent encore.', decision: '', motif: '', delai: '', seance: null, bloque: '', piece: '' });
 // S2 — MANDAT-41, lot 5 : le procès-verbal réunit la séance ; l'écran montre lesquels avant de l'établir.
 const lecture = useResource(getGraduationSession, { isEmpty: (d) => !d?.dossiers?.length, localDenial: true });
 const seance = computed(() => lecture.data.value || {});
@@ -99,5 +111,5 @@ async function enregistrer() {
   }
 }
 const cadre = ref(null);
-onMounted(() => { if (props.acte === 'issue_graduation_minutes') lireLaSeance(); cadre.value?.scrollIntoView?.({ block: 'nearest' }); cadre.value?.focus?.({ preventScroll: true }); });
+onMounted(() => { if (enVigueur(props.dossier).length === 1) v.piece = enVigueur(props.dossier)[0].type; if (props.acte === 'issue_graduation_minutes') lireLaSeance(); cadre.value?.scrollIntoView?.({ block: 'nearest' }); cadre.value?.focus?.({ preventScroll: true }); });
 </script>

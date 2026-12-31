@@ -42,6 +42,7 @@ import { rouvrirAcces, suspensionsActives, suspensionsARouvrir } from './suspens
 import { avecPieces, delivrer, documentsDe, revoquerPiece, traiterDemande } from './documents.js';
 import * as SIGNATAIRES from './signataires.js'; // S2 — MANDAT-41, lot 4
 import * as JURY from './jury.js'; // S2 — MANDAT-41, lot 5
+import * as SUPPORT from './support.js'; // S2 — MANDAT-41, lot 6
 import * as S1R from './referentiel.js';
 import * as S1P from './structure-plans.js';
 import * as SOCLE from './socle.js'; // S1 — MANDAT-39
@@ -611,6 +612,16 @@ const HANDLERS = {
   'portal_app.api.academic.academic_documents.issue_document': (p) => delivrer(p),
   // S2 — MANDAT-41, lot 4 : les signataires, et l'émission d'une demande.
   'portal_app.api.academic.document_requests.fulfill_document_request': (p) => traiterDemande(p, Z.documentRequest(p)),
+  // S2 — MANDAT-41, lot 6 (DEC-394).
+  'portal_app.api.helpdesk.file_support.list_support_queue': (p) => SUPPORT.lister(p, readerRoles()),
+  'portal_app.api.helpdesk.file_support.get_support_item': (p) => SUPPORT.lire(p, readerRoles()),
+  'portal_app.api.helpdesk.file_support.take_support_request': (p) => SUPPORT.prendre(p, readerRoles()),
+  'portal_app.api.helpdesk.file_support.answer_support_request': (p) => SUPPORT.repondre(p, readerRoles()),
+  'portal_app.api.helpdesk.file_support.transfer_support_request': (p) => SUPPORT.transmettre(p, readerRoles()),
+  [GR + 'list_departed_members']: (p) => SUPPORT.listerPartis(p),
+  [GR + 'remove_departed_student']: (p) => SUPPORT.retirerParti(p),
+  'portal_app.api.academic.structure.save_mandatory_document_quiz': (p) => OBL.ecrireLeQuiz(p, readerRoles()),
+  'portal_app.api.academic.graduation.revoke_graduation_document': (p) => DIP.ecrire.revoke_graduation_document(p, readerRoles()),
   'portal_app.api.documents.signatories.list_signatories': () => SIGNATAIRES.lister(readerRoles()),
   'portal_app.api.documents.signatories.save_signatory': (p) => SIGNATAIRES.enregistrer(p, readerRoles()),
   'portal_app.api.documents.signatories.get_issuance_options': (p) => SIGNATAIRES.choix(p),

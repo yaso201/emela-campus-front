@@ -202,6 +202,10 @@
  "portal_app.api.academic.academic_leave_request.instruct_coa_request": [
   "name"
  ],
+ "portal_app.api.academic.academic_leave_request.lift_future_leave": [
+  "name",
+  "reason"
+ ],
  "portal_app.api.academic.academic_leave_request.reactivate_from_coa": [
   "name",
   "decision_reason"
@@ -585,6 +589,11 @@
   "representative",
   "representative_quality"
  ],
+ "portal_app.api.academic.graduation.revoke_graduation_document": [
+  "name",
+  "doc_type",
+  "reason"
+ ],
  "portal_app.api.academic.groups.add_students_to_group": [
   "group",
   "students"
@@ -615,6 +624,7 @@
  "portal_app.api.academic.groups.list_assignable_instructors": [
   "group"
  ],
+ "portal_app.api.academic.groups.list_departed_members": [],
  "portal_app.api.academic.groups.list_group_candidates": [
   "group"
  ],
@@ -624,6 +634,9 @@
   "academic_term",
   "group_type",
   "include_disabled"
+ ],
+ "portal_app.api.academic.groups.remove_departed_student": [
+  "student"
  ],
  "portal_app.api.academic.groups.remove_instructor": [
   "group",
@@ -1292,6 +1305,11 @@
   "values",
   "modified"
  ],
+ "portal_app.api.academic.structure.save_mandatory_document_quiz": [
+  "name",
+  "questions",
+  "modified"
+ ],
  "portal_app.api.academic.structure.set_current_academic_year": [
   "academic_year",
   "reason"
@@ -1471,6 +1489,24 @@
   "student_id",
   "reason",
   "actor"
+ ],
+ "portal_app.api.helpdesk.file_support.answer_support_request": [
+  "name",
+  "response"
+ ],
+ "portal_app.api.helpdesk.file_support.get_support_item": [
+  "name"
+ ],
+ "portal_app.api.helpdesk.file_support.list_support_queue": [
+  "view"
+ ],
+ "portal_app.api.helpdesk.file_support.take_support_request": [
+  "name"
+ ],
+ "portal_app.api.helpdesk.file_support.transfer_support_request": [
+  "name",
+  "service",
+  "note"
  ],
  "portal_app.api.identity.role_administration.add_role": [
   "target_user",

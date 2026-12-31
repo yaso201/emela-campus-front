@@ -54,7 +54,7 @@
       </div>
       <form class="flex flex-wrap items-center gap-2 sm:ml-auto" @submit.prevent="openByNumber">
         <label for="dossier-numero" class="text-caption font-semibold text-ln-gray-700">Ouvrir par numéro</label>
-        <input id="dossier-numero" v-model="numero" type="text" placeholder="CNG-2026-007"
+        <input id="dossier-numero" v-model="numero" type="text" placeholder="COA-2026-00007"
                class="h-[30px] w-[160px] rounded-sm-ln border border-ln-gray-300 px-2 font-mono text-caption" />
         <button type="submit" class="ln-btn-secondary" :disabled="!numero.trim()">Ouvrir</button>
       </form>
@@ -63,7 +63,7 @@
 
     <!-- D-FRONT-LARGEURS-ETROITES-01 : `grid-cols-1` borne la colonne unique en étroit (minmax(0, 1fr)) — sans
          elle, la colonne implicite prenait la largeur du plus long texte de la file. -->
-    <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[368px_1fr]">
+    <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[368px_minmax(0,1fr)]">
       <WorkQueue :title="closedMode ? 'Dossiers clos' : 'Dossiers ouverts'" :items="queueItems" :selected-id="selectedId"
                  :total="queueItems.length"
                  :state="listState === 'denied' ? 'loading' : listState"
@@ -78,7 +78,7 @@
         <!-- MANDAT-12 (K-d de la PC1B) : l'appel, l'arbitrage, la commission, le contradictoire et la
              rétractation se lisent dans les faits du dossier (`detail`, S-18) — plus de bandeau ni de
              panneau lisant des champs que le serveur ne rend pas. -->
-        <div class="grid items-start gap-5 lg:grid-cols-[1fr_340px]">
+        <div class="grid grid-cols-1 items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_320px]">
           <div>
             <!-- L'identité du dossier -->
             <section class="mb-4 overflow-hidden rounded-md-ln border border-ln-gray-200">
@@ -340,7 +340,7 @@ const NOTES = {
 const subtitle = computed(() => {
   if (listState.value !== 'ready') return listState.value === 'loading' ? 'Chargement des dossiers' : '';
   const c = current.value;
-  if (!c) return plural(items.value.length, 'dossier') + ' ouvert' + (items.value.length > 1 ? 's' : '')
+  if (!c) return plural(items.value.length, 'dossier') + (closedMode.value ? ' clos' : ' ouvert' + (items.value.length > 1 ? 's' : ''))
     + ' · six procédures';
   return [c.name, c.ground, c.status].filter(Boolean).join(' · ');
 });
@@ -362,7 +362,7 @@ const REASON_KEY = {
   arbitrateCoaRequest: 'arbitration_reason', refuseResignation: 'refusal_reason',
   pronounceAbandonment: 'pronounce_reason', dismissAbandonment: 'dismiss_reason',
   pronounceDisciplinarySuspension: 'pronounce_reason', closeWithoutSanction: 'closure_reason',
-  decideSuspensionAppeal: 'appeal_reason', liftSuspension: 'lift_reason',
+  decideSuspensionAppeal: 'appeal_reason', liftSuspension: 'lift_reason', liftFutureLeave: 'reason',
 };
 const actError = ref('');
 const busy = ref(false);

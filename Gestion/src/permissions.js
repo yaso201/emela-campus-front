@@ -104,6 +104,9 @@ export const PERMISSIONS = [
 
   // S2 — MANDAT-41 (lot 4, DEC-395) : tenir la liste des signataires des pièces, au Directeur (garde TENEURS).
   'write:signatories',
+  // Lot 6 (DEC-394) : lire les stages (EM, Director ; garde LECTEURS de `internship_app.api.suivi`) ; répondre aux demandes de support
+  // (les rôles que l'annuaire des services charge d'un service ; garde REPONDANTS).
+  'read:internships', 'answer:support',
 ];
 
 /** Pour une recherche en temps constant, dans l'audit comme à l'exécution. */

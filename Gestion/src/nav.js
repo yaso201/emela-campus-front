@@ -78,8 +78,11 @@ export const NAV = [
       { key: 'obligatoires', label: 'Documents obligatoires', path: '/documents/obligatoires', icon: IconDoc, view: 'ObligatoiresView', need: 'read:mandatory_documents', grappe: 9, hint: 'Règlement et chartes que chacun valide avant d’entrer au portail.' },
       // S1 — MANDAT-40, lot 48 : la qualité rédige, la scolarité choisit lequel sert. Sans lui, aucune évaluation ne s'ouvre.
       { key: 'questionnaires', label: 'Questionnaires d’évaluation', path: '/evaluations/questionnaires', icon: IconDoc, view: 'QuestionnairesView', need: 'read:questionnaires', grappe: 9, hint: 'Les questions posées aux étudiants sur chaque enseignement.' },
-      // S1 — MANDAT-40, lot 26 : l'instruction de la scolarité (EM). Le serveur nomme les actes du lecteur, stage par stage.
-      { key: 'stages', label: 'Stages', path: '/stages', icon: IconDoc, view: 'StagesView', need: 'instruct:dossiers', grappe: 9, hint: 'Stages : entreprise, soutenance, évaluation, note.' },
+      // S1 — MANDAT-40, lot 26 : l'instruction de la scolarité (EM) ; S2 — MANDAT-41, lot 6 (Q-40-20) : le Director les lit. Le serveur
+      // nomme les actes du lecteur, stage par stage.
+      { key: 'stages', label: 'Stages', path: '/stages', icon: IconDoc, view: 'StagesView', need: 'read:internships', grappe: 9, hint: 'Stages : entreprise, soutenance, évaluation, note.' },
+      // S2 — MANDAT-41, lot 6 (DEC-394, Q-39-19) : chaque service lit les demandes qui lui sont adressées, et y répond.
+      { key: 'support', label: 'Support', path: '/support', icon: IconInbox, view: 'SupportView', need: 'answer:support', grappe: 9, hint: 'Ce que les étudiants et le personnel demandent à vos services.' },
       // S1 — MANDAT-40, lot 32 : la comptabilité et le Director, seuls.
       { key: 'blocages', label: 'Blocages financiers', path: '/blocages', icon: IconLock, view: 'BlocagesView', need: 'lift:financial_block', grappe: 9, hint: 'Étudiants bloqués pour leurs frais : lever par dérogation.' },
       { key: 'graduation', label: 'Diplomation', path: '/diplomation', icon: IconAward, view: 'GraduationView', need: 'read:graduation', grappe: 10, hint: 'Dossiers de diplomation : jury, mentions, émission.' },

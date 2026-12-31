@@ -2,15 +2,16 @@
 // (`available_acts`) ; ici, seulement comment ils se nomment et ce qu'ils demandent.
 import {
   attestNationalExam, awardFelicitations, decideGraduation, issueGraduationDocument, openGraduationJury,
-  presentEligibility, reopenAfterAdjournment,
+  presentEligibility, reopenAfterAdjournment, revokeGraduationDocument,
 } from '../../api/graduation.js';
 import { issueGraduationMinutes } from '../../api/jury.js';
 import { enSeance, manqueALaSeance } from '../../components/jury/sieges.js';
 
 const membres = (v) => v.rangs.map((r) => ({ seat: r.seat, member_user: r.user }));
 
-/** Le document à émettre : l'attestation d'abord, le diplôme ensuite (Art. 47). */
-export const prochainDocument = (d) => (!(d.documents || [])[0]?.registry
+/** Le document à émettre : l'attestation d'abord, le diplôme ensuite (Art. 47). Une pièce révoquée est à refaire (S2 — MANDAT-41, lot 6). */
+const aFaire = (p) => !p?.registry || !!p.revoked_on;
+export const prochainDocument = (d) => (aFaire((d.documents || [])[0])
   ? { type: 'attestation_reussite', nom: 'l’attestation de réussite' } : { type: 'diplome', nom: 'le diplôme' });
 
 export const ACTES = {
@@ -52,6 +53,13 @@ export const ACTES = {
     texte: () => 'Un numéro est pris au registre. Il ne se réattribue jamais. L’étudiant est prévenu.',
     jouer: (d) => issueGraduationDocument({ name: d.name, doc_type: prochainDocument(d).type }),
     fait: (d, r) => 'Document émis au registre sous le numéro ' + r.issued + '.' },
+  // S2 — MANDAT-41, lot 6 (DEC-394, Q-40-22) : l'écran demande laquelle des pièces en vigueur, et pourquoi.
+  revoke_graduation_document: {
+    label: (d, v) => { const p = v?.piece && enVigueur(d).find((x) => x.type === v.piece); return p ? 'Révoquer : ' + p.kind.toLowerCase() : 'Révoquer un document'; },
+    texte: () => 'Le document reste au registre et sa vérification publique le dira révoqué. La décision du jury et le statut de l’étudiant ne changent pas. '
+      + 'Vous pourrez l’émettre de nouveau, sous un autre numéro.',
+    jouer: (d, v) => revokeGraduationDocument({ name: d.name, doc_type: v.piece, reason: v.motif.trim() }),
+    fait: (d, r) => 'Le document ' + r.revoked + ' est révoqué. L’étudiant en est averti.' },
   award_felicitations: {
     label: () => 'Attribuer les félicitations',
     texte: (d) => 'La moyenne ' + (d.annual_average >= 18 ? 'atteint' : 'n’atteint pas') + ' 18. Le système ne sait pas si le parcours est sans '
@@ -62,6 +70,9 @@ export const ACTES = {
 /** Le motif est dû si l'issue l'exige, ou pour diplômer un dossier non éligible (indulgence, Art. 46). */
 export const motifDu = (issue, d) => !!issue && (issue.needs_reason || (issue.decision === 'Diplômé' && !d.eligible));
 
+/** Les pièces en vigueur, que l'acte de révocation propose. */
+export const enVigueur = (d) => (d.documents || []).filter((p) => p.registry && !p.revoked_on);
+
 /** Les deux actes qui composent un jury. */
 export const COMPOSE = ['open_graduation_jury', 'reopen_after_adjournment'];
 
@@ -69,6 +80,7 @@ export const COMPOSE = ['open_graduation_jury', 'reopen_after_adjournment'];
 export function manque(acte, d, v, issues) {
   if (acte === 'open_graduation_jury' || acte === 'reopen_after_adjournment') return v.manque;
   if (acte === 'issue_graduation_minutes') return v.seance && !v.bloque ? manqueALaSeance(d.jury.members, v.seance) : v.bloque || 'La séance se lit encore.';
+  if (acte === 'revoke_graduation_document') return !v.piece ? 'Choisissez le document.' : v.motif.trim() ? '' : 'Le motif est obligatoire.';
   if (acte !== 'decide_graduation') return '';
   const issue = issues.find((o) => o.decision === v.decision);
   if (!issue) return 'Choisissez la décision du jury.';

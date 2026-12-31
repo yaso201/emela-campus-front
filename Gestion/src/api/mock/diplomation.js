@@ -16,6 +16,7 @@ function actes(d, roles) {
   // S2 — MANDAT-41, lot 5 (DEC-392) : le directeur préside ; son représentant n'agit qu'une fois le jury ouvert.
   const directeur = roles.includes('Director');
   const preside = directeur || (!!d.representative && roles.includes('Directeur des Études'));
+  const emet = roles.some((r) => ['Direction', 'Director'].includes(r));
   const examen = d.status === 'Brouillon' ? d.program.startsWith('L') && !d.atteste
     : (d.conditions || []).some((c) => c.label.startsWith('Examens nationaux') && !c.met);
   return [
@@ -25,7 +26,8 @@ function actes(d, roles) {
     d.status === 'En jury' && directeur && 'designate_representative',
     d.decision && preside && !d.minutes && 'issue_graduation_minutes',
     d.status === 'Ajourné' && directeur && d.minutes && 'reopen_after_adjournment',
-    d.status === 'Diplômé' && roles.some((r) => ['Direction', 'Director'].includes(r)) && 'issue_graduation_document',
+    (d.status === 'Diplômé' || (d.status === 'Émis' && d.documents.some((x) => x.revoked_on))) && emet && 'issue_graduation_document',
+    ['Diplômé', 'Émis'].includes(d.status) && emet && d.documents.some((x) => x.registry && !x.revoked_on) && 'revoke_graduation_document',
     ['Diplômé', 'Émis'].includes(d.status) && preside && !d.felicitations && !d.minutes && 'award_felicitations',
     examen && !['Diplômé', 'Émis', 'Non-attribué'].includes(d.status) && roles.some((r) => INSTRUCTION.includes(r)) && 'attest_national_exam',
   ].filter(Boolean);
@@ -81,8 +83,8 @@ export const ecrire = {
     statut(d, p.decision, { 'Diplômé': 'Diplômé · émission à suivre', 'Ajourné': 'Ajourné · nouvelle présentation' }[p.decision] || 'Non attribué', {
       decision: p.decision, decided_on: AUJOURDHUI, decided_by_name: 'R. Dossou-Yovo', decision_reason: p.decision_reason || null,
       adjournment_deadline: p.adjournment_deadline || null, mention: diplome ? mentionOf(d.annual_average) : null,
-      documents: diplome ? [{ kind: 'Attestation de réussite', due: '15 jours après la décision', registry: null },
-        { kind: 'Diplôme', due: '3 mois, après l’attestation', registry: null }] : [] });
+      documents: diplome ? [{ kind: 'Attestation de réussite', type: 'attestation_reussite', due: '15 jours après la décision', registry: null },
+        { kind: 'Diplôme', type: 'diplome', due: '3 mois, après l’attestation', registry: null }] : [] });
     return { name: d.name, status: d.status, mention: d.mention };
   },
   reopen_after_adjournment(p) {
@@ -99,8 +101,15 @@ export const ecrire = {
   issue_graduation_document(p) {
     const d = trouver(p.name);
     const i = p.doc_type === 'diplome' ? 1 : 0;
-    d.documents[i] = { ...d.documents[i], registry: 'ADOC-2027-000' + (60 + i), code: 'K7R2M9XA', issued_on: AUJOURDHUI };
+    d.documents[i] = { ...d.documents[i], registry: 'ADOC-2027-000' + (60 + i + (d.documents[i].registry ? 10 : 0)), code: 'K7R2M9XA', issued_on: AUJOURDHUI, revoked_on: null, revocation_reason: null };
     if (i) statut(d, 'Émis', 'Diplômé · diplôme émis');
     return { name: d.name, issued: d.documents[i].registry, type: p.doc_type, status: d.status };
+  },  // S2 — MANDAT-41, lot 6 (Q-40-22).
+  revoke_graduation_document(p, roles) {
+    exiger(roles, ['Direction', 'Director'], 'Art. 47 — un diplôme se révoque par qui l’émet : la Direction ou le directeur.');
+    if (!String(p.reason || '').trim()) refus('Une révocation se motive : dites pourquoi ce document ne vaut plus.');
+    const piece = trouver(p.name).documents.find((x) => x.type === p.doc_type && x.registry && !x.revoked_on) || refus('Aucun document de ce type n’est en vigueur sur ce dossier.');
+    Object.assign(piece, { revoked_on: AUJOURDHUI, revocation_reason: p.reason.trim() });
+    return { name: p.name, revoked: piece.registry, type: p.doc_type };
   },
 };

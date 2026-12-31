@@ -73,7 +73,7 @@ const STATUS_MAP = {
   Nouveau: { status: 'pending', label: 'Nouveau' },
   'En cours': { status: 'in-review', label: 'En cours' },
   Répondu: { status: 'validated', label: 'Répondu' },
-  Transféré: { status: 'in-review', label: 'Transféré' },
+  Transféré: { status: 'in-review', label: 'Transmise' },
   Clos: { status: 'closed', label: 'Clos' },
   Annulé: { status: 'withdrawn', label: 'Annulé' },
 };
