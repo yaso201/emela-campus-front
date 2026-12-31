@@ -193,3 +193,10 @@ test('le prévu-réalisé d\'une filière ne compte que ses lignes ; la charge n
   const gabarit = readFileSync(path.join(racine, 'views/TeacherLoadView.vue'), 'utf8');
   assert.doesNotMatch(gabarit, /elsewhere_programs/, 'le serveur ne rend pas ce compte : l\'écran affichait « 0 filière »');
 });
+
+test('la grille du planning dit la salle par son nom, pas par son code (lot 65)', async () => {
+  const seance = { name: 'S', schedule_date: '2031-01-07', from_time: '8:00:00', to_time: '10:00:00', course: 'M', student_group: 'G', custom_session_type: 'CM',
+    room: 'HTL-ROOM-2026-00001', room_name: 'Amphi A', instructor: 'I', instructor_name: 'Ama K.', custom_status: 'Planifié', custom_planning_status: 'Brouillon' };
+  const { e } = await planning({ id: 'T', start: '2031-01-06', end: '2031-06-27' }, [seance]);
+  assert.deepEqual(e.lire('gridItems').map((i) => i.lines), [['CM · Amphi A', 'Ama K.']]);
+});

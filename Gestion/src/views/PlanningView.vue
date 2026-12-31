@@ -60,7 +60,7 @@
               {{ detail.course }} — {{ detail.course_name }}
             </h3>
             <p class="mt-0.5 text-caption text-ln-gray-500">
-              {{ dayLabel(detail.day) }} · {{ hm(detail.from_time) }} – {{ hm(detail.to_time) }} · {{ detail.room }}
+              {{ dayLabel(detail.day) }} · {{ hm(detail.from_time) }} – {{ hm(detail.to_time) }} · {{ detail.room_name || detail.room }}
             </p>
           </header>
           <div class="px-4 py-3">
@@ -189,7 +189,7 @@
                      class="border-b border-ln-gray-100 px-4 py-3 last:border-b-0">
               <p class="text-body-sm font-semibold text-ln-gray-900">{{ e.course }} — {{ e.exam_type }}</p>
               <p class="mt-0.5 text-caption text-ln-gray-500">
-                {{ jour(e.schedule_date) }} · {{ hm(e.from_time) }} – {{ hm(e.to_time) }} · {{ e.room }}
+                {{ jour(e.schedule_date) }} · {{ hm(e.from_time) }} – {{ hm(e.to_time) }} · {{ e.room_name || e.room }}
               </p>
               <p class="mt-1.5 flex flex-wrap items-center gap-2">
                 <StatusPill :status="publishTone(e)" :label="e.custom_planning_status" />
@@ -441,7 +441,7 @@ const gridItems = computed(() => sessions.value.map((s) => ({
   start: toDecimal(s.from_time),
   end: toDecimal(s.to_time),
   code: s.course + (s.student_group ? ' · ' + shortGroup(s.student_group) : ''),
-  lines: [s.custom_session_type + ' · ' + s.room, s.instructor_name || s.instructor],
+  lines: [s.custom_session_type + ' · ' + (s.room_name || s.room), s.instructor_name || s.instructor],
   // ⚠️ L'annulation prime sur la publication DANS LE TON, parce que c'est elle
   // qu'on doit voir d'un coup d'œil sur une grille — mais les deux statuts sont
   // écrits en clair au panneau. Le ton résume ; il ne remplace pas.
