@@ -18,9 +18,13 @@ import {
 import SupportServiceTile from '@/components/ui/SupportServiceTile.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
 import AlertBlock from '@/components/ui/AlertBlock.vue';
+import MesBlocages from '@/components/dossier/MesBlocages.vue';
+import { delaiAnnonce } from '@/components/dossier/mesBlocages.js';
+import { useProfileStore } from '@/stores/profile';
 
 const api = useSupportApi();
 const route = useRoute();
+const profile = useProfileStore();
 
 // Destructuration : les refs / reactive / computed restent réactifs,
 // les fonctions opèrent sur le singleton partagé du domaine support.
@@ -64,13 +68,16 @@ const QUERY_TYPE_SERVICE = {
 
 // ── Toast succès (AlertBlock inline + auto-hide 4s) ────────────────
 const showSuccess = ref(false);
+const reponseAttendue = ref('');
 let successTimer = null;
 
 async function onSubmit() {
   if (!canSubmit.value || attachmentError.value) return;
+  const delai = delaiAnnonce(selectedService.value); // le délai du service choisi, tel que l'annuaire l'annonce
   const ok = await submitRequest();
   if (ok) {
     clearAttachment();
+    reponseAttendue.value = delai;
     showSuccess.value = true;
     if (successTimer) clearTimeout(successTimer);
     successTimer = setTimeout(() => {
@@ -150,12 +157,17 @@ function switchToScolarite() {
 }
 
 function applyQueryType() {
-  const rawType = String(route.query.type || '').trim().toLowerCase();
+  ecrireA(route.query.type);
+}
+
+/** Ouvre une demande au service nommé (l'adresse `?type=`, ou un blocage). Un service que l'annuaire ne montre pas : l'annuaire s'ouvre. */
+function ecrireA(type) {
+  const rawType = String(type || '').trim().toLowerCase();
   const serviceCode = QUERY_TYPE_SERVICE[rawType];
   if (!serviceCode) return;
-  if (!services.value.some((svc) => svc.service_code === serviceCode)) return;
-  form.service = serviceCode;
-  tab.value = 'new';
+  const propose = services.value.some((svc) => svc.service_code === serviceCode);
+  if (propose) form.service = serviceCode;
+  tab.value = propose ? 'new' : 'directory';
 }
 
 // ── Quota (DEC-119) ─────────────────────────────────────────────────
@@ -234,9 +246,12 @@ onMounted(async () => {
         v-if="showSuccess"
         severity="success"
         title="Demande envoyée"
-        description="Nous vous répondrons sous 48h."
+        :description="reponseAttendue"
       />
     </Transition>
+
+    <!-- S2 — MANDAT-41, lot 7 (D27) : ce qui bloque l'espace, avant d'écrire -->
+    <MesBlocages v-if="profile.profile === 'student'" @ecrire="ecrireA" />
 
     <!-- Onglets -->
     <nav
