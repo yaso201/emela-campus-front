@@ -68,3 +68,7 @@ test('un appel resté ouvert se retrouve, avec son jour', () => {
 test('chaque état d’une séance a son nom', () => {
   for (const etat of ['a_venir', 'a_ouvrir', 'en_cours', 'terminee', 'passee', 'annulee']) assert.ok(ETATS[etat]);
 });
+
+test('l’enseignant sait dire à ses étudiants comment lire le carré', () => {
+  assert.match(lire('components/attendance/AppelSeance.vue'), /L’étudiant le vise avec l’appareil photo de son téléphone/);
+});
