@@ -113,6 +113,8 @@ export const NAV = [
       { key: 'acces-systemes', label: 'Accès des systèmes', path: '/administration/acces-systemes', icon: IconLock, view: 'AccesSystemesView', need: 'grant_role', grappe: 11, hint: 'Les systèmes autorisés et leur clé, les accès aux boîtiers sans réseau.' },
       // Lot 2 (DEC-391) : la scolarité relie chaque fiche à son compte, et invite.
       { key: 'comptes-etudiants', label: 'Comptes étudiants', path: '/administration/comptes-etudiants', icon: IconUsers, view: 'ComptesEtudiantsView', need: 'write:charpente', grappe: 11, hint: 'Fiches sans compte, invitations, comptes jamais ouverts.' },
+      // Lot 7 (DEC-394, C-10) : l'étudiant qui n'a pas de candidature.
+      { key: 'hors-admission', label: 'Étudiants hors admission', path: '/administration/etudiants-hors-admission', icon: IconUsers, view: 'HorsAdmissionView', need: 'write:charpente', grappe: 11, hint: 'Créer un étudiant sans candidature, sous un motif.' },
       // Lot 3 (DEC-390) : le doute d'un vérificateur, à qui émet les pièces.
       { key: 'verifications', label: 'Vérifications', path: '/verifications', icon: IconDoc, view: 'VerificationsView', need: 'emit:documents', grappe: 9, hint: 'Un tiers doute d’une pièce : la comparer au registre, répondre.' },
       // fin S2 — MANDAT-42
