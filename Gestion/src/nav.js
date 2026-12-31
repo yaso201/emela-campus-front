@@ -85,6 +85,8 @@ export const NAV = [
       { key: 'presences', label: 'Présences', path: '/presences/seances', icon: IconCalendar, view: 'SeancesPresenceView', need: 'assign:replacement', grappe: 5, hint: 'Séances de présence : l’appel, et le remplaçant d’un absent.' },
       { key: 'justificatifs', label: 'Justificatifs', path: '/presences/justificatifs', icon: IconDoc, view: 'JustificatifsView', need: 'decide:absences', grappe: 5, hint: 'Justificatifs d’absence : décider, déposer pour un étudiant.' },
       { key: 'seuils', label: 'Seuils d’absence', path: '/presences/seuils', icon: IconDoc, view: 'SeuilsView', need: 'decide:absences', grappe: 5, hint: 'Revues du seuil de congés, et assiduité d’un étudiant.' },
+      // Lot 23 : la responsable de la scolarité et le directeur (garde INFRA_READ_ROLES).
+      { key: 'boitiers', label: 'Clés des boîtiers', path: '/presences/boitiers', icon: IconCog, view: 'BoitiersView', need: 'read:attendance_infra', grappe: 5, hint: 'Les clés des boîtiers de présence : à jour, ou à renouveler.' },
       // fin S1 — MANDAT-39
     ],
   },

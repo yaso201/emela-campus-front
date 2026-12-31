@@ -1,4 +1,9 @@
 {
+ "attendance_app.lanem_attendance.api.attendance_infra.get_attendance_infra_readiness": [],
+ "attendance_app.lanem_attendance.api.attendance_infra.rotate_attendance_api_client_token": [
+  "client_code",
+  "reason"
+ ],
  "attendance_app.lanem_attendance.api.attendance_replacement.assign_replacement_teacher": [
   "attendance_session",
   "replacement_instructor",

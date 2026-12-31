@@ -44,6 +44,7 @@ import * as SOCLE from './socle.js'; // S1 — MANDAT-39
 import * as ABSENCES from './socle-absences.js'; // S1 — MANDAT-39 (lot 15)
 import * as ENVOIS from './socle-notifications.js'; // S1 — MANDAT-39 (lot 17)
 import * as CODES from './socle-codes.js'; // S1 — MANDAT-39 (lot 19)
+import * as BOITIERS from './socle-boitiers.js'; // S1 — MANDAT-39 (lot 23)
 import { detailDesRoles } from './socle-roles.js'; // S1 — MANDAT-39 (lot 18)
 import * as EPREUVES from './exams.js'; // S1 — MANDAT-39
 import * as MOYENNES from './grades.js'; // S1 — MANDAT-39
@@ -282,6 +283,8 @@ const HANDLERS = {
   // ─── S1 — MANDAT-39 · lot 19 ───
   'portal_app.api.academic.structure_reconciliation.get_reconciliation_reports': (p) => CODES.getReconciliationReports(p),
   'portal_app.api.academic.structure_reconciliation.run_reconciliation': () => CODES.runReconciliation(),
+  // ─── S1 — MANDAT-39 · lot 23 ───
+  'attendance_app.lanem_attendance.api.attendance_infra.get_attendance_infra_readiness': () => BOITIERS.getAttendanceInfraReadiness(),
   // AN-09 (M3) : fermeture de session — cœur Frappe, no-op en simulacre.
   logout: (p) => ({}),
   // ─── MANDAT-14 (L4-C) · lectures neuves ─────────────────────────────────

@@ -97,3 +97,6 @@ export const replayNotification = (name) => call('portal_app.api.messaging.notif
 /* ─── Codes des filières [lecture : read:structure · comparer : GA, DE] — `portal_app.api.academic.structure_reconciliation` ─── */
 export const getReconciliationReports = (limit) => call('portal_app.api.academic.structure_reconciliation.get_reconciliation_reports', { limit });
 export const runReconciliation = () => call('portal_app.api.academic.structure_reconciliation.run_reconciliation');
+
+/* ─── Clés des boîtiers de présence [EM, Director] — `attendance_app.lanem_attendance.api.attendance_infra` ─── */
+export const getAttendanceInfraReadiness = () => call('attendance_app.lanem_attendance.api.attendance_infra.get_attendance_infra_readiness');
