@@ -61,3 +61,9 @@ export const emitDocument = (p) =>
 export const refuseDocumentRequest = (p) =>
   call('portal_app.api.academic.document_requests.refuse_document_request',
     { name: p && p.name, refusal_category: p && p.refusal_category, refusal_reason: p && p.refusal_reason });
+
+// S1 — MANDAT-40, lot 28 (T4-09).
+/** 🟢 `academic_documents.revoke_document(document_uuid, reason)`. ÉCRITURE. Le motif est obligatoire ; la scolarité seule, et
+ *  jamais sur un diplôme ni une attestation de réussite (Art. 47). */
+export const revokeDocument = (p) =>
+  call('portal_app.api.academic.academic_documents.revoke_document', { document_uuid: p.document_uuid, reason: p.reason });

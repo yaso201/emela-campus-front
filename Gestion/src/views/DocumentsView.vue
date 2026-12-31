@@ -105,8 +105,8 @@
             <h4 class="text-[14px] font-semibold text-ln-gray-900">Code de vérification publique</h4>
             <p v-if="request.verification_code" class="mt-1 text-body-sm text-ln-gray-700">
               <b class="font-mono text-[13px] font-semibold text-ln-gray-900">{{ request.verification_code }}</b>
-              — pièce {{ request.issued_document }}, émise le {{ fr(request.issued_on) }}. Celui qui reçoit le
-              document en contrôle l'authenticité en ligne.
+              — pièce {{ request.issued_document }}, émise le {{ fr(request.issued_on) }}.<template v-if="request.issued_status !== 'Révoqué'">
+              Celui qui reçoit le document en contrôle l'authenticité en ligne.</template>
             </p>
             <p v-else-if="request.issued_on" class="mt-1 text-body-sm leading-relaxed text-ln-gray-600">
               Pièce {{ request.issued_document }}, émise le {{ fr(request.issued_on) }} ; le code de vérification n’est
@@ -119,6 +119,8 @@
               autant de fois que nécessaire.
             </p>
           </div>
+
+          <RevocationPiece v-if="can('emit:documents')" :request="request" :relire="reload" @fait="pieceRevoquee" />
 
           <p v-if="request.refusal_reason" class="mt-5 rounded-md-ln border border-[#F3C6C6] bg-ln-error-bg px-4 py-3 text-body-sm leading-relaxed text-[#7A2020]">
             <b class="font-semibold">Refusée le {{ fr(request.refused_on) }}<template v-if="request.refusal_label"> — {{ request.refusal_label }}</template>.</b>
@@ -145,7 +147,7 @@
              role="group" aria-label="Confirmer l'émission">
           <p class="text-body-sm text-ln-gray-900">
             Émettre <b class="font-semibold">{{ request.doc_label }}</b> pour <b class="font-semibold">{{ request.student_name }}</b> :
-            la pièce est produite et signée, son code de vérification naît avec elle. L’émission ne se défait pas.
+            la pièce est produite et signée, son code de vérification naît avec elle. Une pièce émise ne s’efface pas ; par erreur, elle se révoque.
           </p>
           <div class="mt-3 flex flex-wrap justify-end gap-2">
             <button type="button" class="ln-btn-secondary" @click="confirmingEmit = false">Revenir</button>
@@ -201,6 +203,7 @@ import { computed, onMounted, ref } from 'vue';
 import { ActionBar, ObjectPanel, ReasonStep, StateBanner, StatusPill, WorkQueue }
   from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
+import RevocationPiece from './documents/RevocationPiece.vue';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
 import { useSession } from '../composables/useSession.js';
@@ -226,7 +229,7 @@ const fr = (iso) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00')
   .toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }).replace(/^1 /, '1er ') : '—');
 const nb = (n, un, plusieurs) => `${n} ${n >= 2 ? plusieurs : un}`;
 const periode = (r) => (r.academic_term ? r.academic_term : 'année ' + r.academic_year);
-const pastille = (r) => (r.status === 'Émise' ? 'valide' : r.status === 'Refusée' ? 'renvoyee'
+const pastille = (r) => (r.issued_status === 'Révoqué' ? 'renvoyee' : r.status === 'Émise' ? 'valide' : r.status === 'Refusée' ? 'renvoyee'
   : r.issuable ? 'propose' : 'incomplete');
 const queueItems = computed(() => (data.value.items || []).map((r) => ({
   id: r.name,
@@ -275,6 +278,7 @@ const actions = computed(() => {
 const hint = computed(() => {
   const r = request.value;
   if (!r) return '';
+  if (r.issued_status === 'Révoqué') return 'La demande est traitée ; la pièce émise ne vaut plus.';
   if (r.issued_on) return 'Émise le ' + fr(r.issued_on) + '. Une année close n’y change rien : un relevé d’année close s’émet.';
   if (r.refused_on) return 'Refusée le ' + fr(r.refused_on) + '. L’étudiant lit le motif dans son espace.';
   if (!r.issuable) return 'L’émission est indisponible tant que la condition affichée n’est pas remplie. Le refus reste possible — et « prématurée » annonce à l’étudiant qu’il pourra reformuler.';
@@ -319,6 +323,8 @@ async function emitConfirmed() {
     await reload();
   } catch (e) { actError.value = e.message; } finally { busy.value = false; }
 }
+
+function pieceRevoquee(texte) { done.value = texte; actError.value = ''; }
 
 async function submitRefusal(payload) {
   const r = request.value;
