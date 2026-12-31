@@ -6,7 +6,7 @@ import { AlertCircle, ArrowLeft, CheckCircle2, FileText, WifiOff } from 'lucide-
 import BlockError from '@/components/ui/BlockError.vue';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import { ETATS, STATUTS, ditTotaux, imageDuCarre, useAppel } from './appel.js';
-import { telechargement } from './format.js';
+import { formatDay, telechargement } from './format.js';
 
 const { seances, appel, compte, loading, error, busy, message, lireLesSeances, lireLAppel, ouvrir, marquer, terminer, produire, fermer } = useAppel();
 const route = useRoute();
@@ -51,6 +51,20 @@ const premier = 'inline-flex items-center justify-center rounded-md bg-ln-blue-8
         <WifiOff class="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" /><span>Le réseau du campus n’est pas déclaré : les téléphones seront refusés. Marquez les présences à la main, et prévenez l’administrateur.</span>
       </p>
 
+      <section v-if="!choisie && seances?.restees_ouvertes?.length" aria-labelledby="a-restees" class="space-y-3">
+        <h2 id="a-restees" class="text-base font-semibold text-ln-gray-900">À terminer</h2>
+        <p class="text-sm text-ln-gray-600">Ces appels sont restés ouverts. Leurs absents ne comptent pas encore.</p>
+        <article v-for="x in seances.restees_ouvertes" :key="x.schedule" class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ln-warning/40 bg-white p-4">
+          <div class="min-w-0 flex-1 basis-[220px] text-sm">
+            <p class="font-semibold text-ln-gray-900">{{ x.course_name }}</p>
+            <p class="text-ln-gray-600">{{ formatDay(x.date) }}, {{ x.start }} à {{ x.end }} · {{ x.student_group }}</p>
+            <p v-if="x.remplace" class="font-medium text-ln-blue-800">Vous remplacez {{ x.remplace }}</p>
+            <p v-if="x.remplacee_par" class="text-ln-gray-600">Remplacée par {{ x.remplacee_par }}</p>
+          </div>
+          <RouterLink :to="{ path: '/appel', query: { schedule: x.schedule } }" :class="premier" :aria-label="'Terminer l’appel : ' + x.course_name">Reprendre l’appel</RouterLink>
+        </article>
+      </section>
+
       <section v-if="!choisie && seances" aria-labelledby="a-jour" class="space-y-3">
         <h2 id="a-jour" class="text-base font-semibold text-ln-gray-900">Mes séances d’aujourd’hui</h2>
         <p v-if="!seances.items.length" class="rounded-lg border border-ln-gray-200 bg-white p-4 text-sm text-ln-gray-600">Aucune séance publiée pour vous aujourd’hui.</p>
@@ -69,7 +83,7 @@ const premier = 'inline-flex items-center justify-center rounded-md bg-ln-blue-8
         </article>
       </section>
 
-      <template v-else-if="appel">
+      <template v-if="choisie && appel">
         <section aria-labelledby="a-seance" class="space-y-4 rounded-lg border border-ln-gray-200 bg-white p-4">
           <button type="button" :class="second" @click="revenir"><ArrowLeft class="h-4 w-4" aria-hidden="true" />Mes séances</button>
           <div class="text-sm">

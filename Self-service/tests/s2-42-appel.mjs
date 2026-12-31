@@ -59,6 +59,12 @@ test('un fichier privé se télécharge par l’API : l’adresse directe renvoi
   assert.doesNotMatch(lire('pages/AttendancePdfPage.vue'), /:href="row\.file_url"/);
 });
 
+test('un appel resté ouvert se retrouve, avec son jour', () => {
+  const ecran = lire('components/attendance/AppelSeance.vue');
+  assert.match(ecran, /v-for="x in seances\.restees_ouvertes"/);
+  assert.match(ecran, /formatDay\(x\.date\)/);
+});
+
 test('chaque état d’une séance a son nom', () => {
   for (const etat of ['a_venir', 'a_ouvrir', 'en_cours', 'terminee', 'passee', 'annulee']) assert.ok(ETATS[etat]);
 });
