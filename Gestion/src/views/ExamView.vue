@@ -30,7 +30,7 @@
         <!-- ⚠️ Le bouton dit PUBLIER, jamais « convoquer » — mais la phrase qui
              l'accompagne dit que publier convoque. L'acte a un nom, ses effets en
              ont un autre, et l'écran porte les deux. -->
-        <button v-if="exam && can('publish:planning') && exam.source_course_schedule && !published"
+        <button v-if="exam && can('publish:planning') && exam.source_course_schedule && exam.custom_planning_status === 'Brouillon'"
                 type="button" class="ln-btn-primary" :disabled="busy" @click="publier">
           Publier l'épreuve
         </button>
