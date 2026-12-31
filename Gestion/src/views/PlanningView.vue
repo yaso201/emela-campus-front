@@ -215,7 +215,8 @@
 
     <SessionForm v-if="sessionForm" :mode="sessionForm.mode" :initial="sessionForm.initial"
                  :program="program" :program-label="programLabel" :context="params" :term="term" :slot="sessionForm.slot"
-                 :error="sessionError" :error-type="sessionErrorType" :busy="busy" @cancel="sessionForm = null" @submit="submitSession" />
+                 :error="sessionError" :error-type="sessionErrorType" :busy="busy"
+                 :lien-epreuve="can('write:exams') && sessionForm.initial?.exam_schedule ? '#/planning/examens?epreuve=' + encodeURIComponent(sessionForm.initial.exam_schedule) : ''" @cancel="sessionForm = null" @submit="submitSession" />
 
     <!-- Annuler une séance — motif EXIGÉ À L'ÉCRAN (règle d'interface, pas serveur :
          le motif est facultatif côté serveur ; l'écran l'impose pour l'annulation). -->

@@ -737,6 +737,7 @@ const HANDLERS = {
   'portal_app.api.academic.s1_evaluations.list_exam_candidates': (p) => EPREUVES.listExamCandidates(p),
   [EX + 'add_exam_students']: (p) => EPREUVES.addExamStudents(p),
   [EX + 'update_exam_schedule']: (p) => EPREUVES.updateExamSchedule(p),
+  [EX + 'check_exam_move']: (p) => EPREUVES.checkExamMove(p),   // S2 — MANDAT-41 (DEC-393)
   'portal_app.api.academic.s1_evaluations.list_module_averages': (p) => MOYENNES.listModuleAverages(p),
   'portal_app.api.academic.s1_evaluations.get_module_averages': (p) => MOYENNES.getModuleAverages(p),
   [MG + 'validate_module_average']: (p) => MOYENNES.validateModuleAverage(p),
