@@ -87,9 +87,9 @@ function selectDay(iso) {
             class="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] leading-none truncate"
             :class="cell.inCurrentMonth ? 'text-ln-blue-900' : 'text-ln-gray-500'"
           >
-            <span class="h-1.5 w-1.5 rounded-full bg-orange-400 flex-shrink-0" aria-hidden="true"></span>
+            <span class="h-1.5 w-1.5 rounded-full flex-shrink-0" :class="session.exam_label ? 'bg-ln-blue-900' : 'bg-orange-400'" aria-hidden="true"></span>
             <span class="truncate">
-              {{ formatTimeRange(session) }} {{ session.title }}
+              {{ formatTimeRange(session) }} <b v-if="session.exam_label">{{ session.exam_label }} · </b>{{ session.title }}
             </span>
           </span>
           <span

@@ -14,7 +14,7 @@ const props = defineProps({
     type: Object,
     required: true,
     // Accepts two shapes:
-    //   get_planning_range: { title, date, from_time, to_time, room, subtitle, status }
+    //   get_planning_range: { title, date, from_time, to_time, room, subtitle, status, exam_label }
     //   get_my_planning:    { course_name, schedule_date, from_time, to_time, room, student_group, custom_planning_status }
   },
 });
@@ -91,6 +91,8 @@ const courseTitle = computed(() => normalizedSession.value.title || 'Sans titre'
     ></div>
     <div class="flex-1 min-w-0">
       <div class="text-sm font-semibold text-ln-gray-900" :class="titleClass">
+        <span v-if="normalizedSession.exam_label"
+              class="mr-1.5 inline-flex rounded-full bg-ln-blue-900 px-2 py-0.5 text-[11px] font-bold text-white">{{ normalizedSession.exam_label }}</span>
         {{ courseTitle }}
       </div>
       <div class="text-xs text-ln-gray-600 mt-0.5">{{ scheduleDisplay }}</div>

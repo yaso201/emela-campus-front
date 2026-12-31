@@ -57,7 +57,10 @@ const EXAM = 'portal_app.api.academic.exam_mgmt.';
  * de l'AFFICHAGE, dérivés ici de schedule_date / custom_session_type ; la
  * provenance arrive du serveur par ligne (exposée F3-FORMES).
  */
-const EXAM_SESSION_TYPES = new Set(['DS', 'CC', 'EXM', 'ORAL', 'Colle', 'Soutenance']);
+/** Les sept types du serveur (`planning_hooks.EXAM_SESSION_TYPES`). S1 — MANDAT-40, lot 69 : le projet manquait, il se lisait en cours. */
+const EXAM_SESSION_TYPES = new Set(['DS', 'CC', 'PRJ', 'EXM', 'ORAL', 'Colle', 'Soutenance']);
+/** Une séance de ce type est une épreuve : préavis, convocation. */
+export const estEpreuve = (type) => EXAM_SESSION_TYPES.has(type);
 const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 /** Le serveur écrit « hors répartition » (`service_provenance_for_session`) ; l'écran lisait « choisi » : un enseignant
  * remplacé se lisait « aucune ligne de service ». S1 — MANDAT-40, lot 17. */
@@ -70,7 +73,7 @@ export const listSchedules = async (p) => {
   return (rows || []).map((r) => ({
     ...provenance(r),
     day: r.schedule_date ? DAY_KEYS[new Date(r.schedule_date + 'T00:00:00').getDay()] : r.day,
-    is_exam: EXAM_SESSION_TYPES.has(r.custom_session_type),
+    is_exam: estEpreuve(r.custom_session_type),
   }));
 };
 

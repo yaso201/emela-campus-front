@@ -11,6 +11,7 @@ import {
   normalizePlanningSession,
   sessionDurationMinutes,
   sessionDate,
+  sessionNature,
   timeToMinutes,
 } from '@/utils/planning';
 
@@ -119,8 +120,8 @@ function titleClass(state) {
         class="rounded-lg border p-4"
         :class="sessionCardClass(item.state)"
       >
-        <div class="mb-2 inline-flex rounded-full bg-orange-500 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
-          Cours
+        <div class="mb-2 inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white" :class="item.session.exam_label ? 'bg-ln-blue-900' : 'bg-orange-500'">
+          {{ sessionNature(item.session) }}
         </div>
         <h3 class="text-sm font-bold" :class="titleClass(item.state)">
           {{ item.session.title }}
@@ -180,8 +181,8 @@ function titleClass(state) {
               aria-hidden="true"
             ></div>
             <div class="min-w-0">
-              <span class="mb-2 inline-flex rounded-full bg-orange-500 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
-                Cours
+              <span class="mb-2 inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white" :class="item.session.exam_label ? 'bg-ln-blue-900' : 'bg-orange-500'">
+                {{ sessionNature(item.session) }}
               </span>
               <h3 class="truncate text-sm font-bold" :class="titleClass(item.state)">
                 {{ item.session.title }}
