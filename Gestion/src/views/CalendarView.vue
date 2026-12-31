@@ -14,9 +14,12 @@
       </div>
     </header>
 
-    <StateBanner v-if="ecart" variant="warning" lead="À vérifier." :text="ecart" />
-    <StateBanner v-if="done" variant="success" lead="Enregistré." :text="done" />
-    <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
+    <!-- S2 — MANDAT-41, lot 16 : un férié s'ajoute au bas de la page ; ce que l'acte a fait vient sous les yeux. -->
+    <div ref="annonces" class="scroll-mt-28" aria-live="polite">
+      <StateBanner v-if="ecart" variant="warning" lead="À vérifier." :text="ecart" />
+      <StateBanner v-if="done" variant="success" lead="Enregistré." :text="done" />
+      <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
+    </div>
 
     <CharpenteForm v-if="form === 'year'" name="cal-year" title="Ouvrir une année académique"
                    subtitle="Le nom de l'année se déduit de ses dates (2027-2028). Une année ne chevauche jamais une autre (RUN-05)."
@@ -189,7 +192,7 @@
  * Choix laissés à la MOA (note de maquette) : (a) les fériés portés par l'année ; (b) l'année courante désignée
  * ici ou par la seule clôture ; (d) le numéro `S<n>` imposé au nom du semestre.
  */
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { WorkQueue, DenseTable, StatusPill, StateBanner, ReasonStep, headTh, bodyTd } from '../components/index.js';
 import CharpenteForm from './structure/CharpenteForm.vue';
 import StructureTabs from './structure/StructureTabs.vue';
@@ -381,6 +384,9 @@ async function submitEdit(values) {
 // MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture ; les fenêtres de
 // motif le reçoivent (`:busy`) — avant, un double clic sur « Retirer le férié » ou « Désigner » rejouait l'acte.
 const { jouer } = useActe(busy);
+const annonces = ref(null);
+watch(() => done.value + ecart.value + actError.value, async (dit) => { if (dit) { await nextTick(); annonces.value?.scrollIntoView?.({ block: 'nearest' }); } });
+
 /** S2 — MANDAT-41, lot 16 : le férié ne déplace rien ; les séances déjà posées ce jour-là se disent. */
 function seancesDuFerie(rendu, { holiday_date: jour }) {
   const n = rendu?.sessions_that_day || 0;

@@ -65,3 +65,14 @@ test('un refus perd les références internes, et rien d’autre', () => {
     ['', ''],
   ]) assert.equal(sansReferences(serveur), lu);
 });
+
+const { amener } = await import('../src/composables/useSousLesYeux.js');
+
+test('le bandeau né au-dessus de l’écran vient sous les yeux ; visible ou plus bas, il ne fait rien bouger', () => {
+  const bandeau = (bottom) => { const e = { vus: [], getBoundingClientRect: () => ({ bottom }), scrollIntoView: (o) => e.vus.push(o) }; return e; };
+  for (const [bas, bouge] of [[-240, true], [60, true], [180, false], [1900, false]]) {
+    const e = bandeau(bas);
+    assert.deepEqual([amener(e), e.vus], [bouge, bouge ? [{ block: 'nearest' }] : []], String(bas));
+  }
+  assert.equal(amener(null), false);
+});
