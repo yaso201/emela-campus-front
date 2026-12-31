@@ -11,7 +11,9 @@ test('la pièce : valable, révoquée avec sa date et son motif, ou rien quand l
   assert.deepEqual(lirePiece({ ...emise, issued_status: 'Révoqué', revoked_on: '2026-10-01', revocation_reason: 'Note corrigée' }),
     { revoquee: true, le: '1er octobre 2026', motif: 'Note corrigée' });
   assert.equal(lirePiece({ name: 'DRQ-2', status: 'Demandée' }), null);
-  assert.equal(lirePiece({ ...emise, issued_status: 'Remplacé' }), null);
+  // S2 — MANDAT-41, lot 4 (DEC-395) : une pièce remplacée le dit, avec sa date et sa raison.
+  assert.deepEqual(lirePiece({ ...emise, issued_status: 'Remplacé', revoked_on: '2027-07-28', revocation_reason: 'Relevé définitif' }),
+    { revoquee: false, remplacee: true, le: '28 juillet 2027', motif: 'Relevé définitif' });
 });
 
 async function ecran(refus) {

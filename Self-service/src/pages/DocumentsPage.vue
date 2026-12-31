@@ -18,6 +18,8 @@ import { useRoute, useRouter } from 'vue-router';
 import MesDemandesDocuments from '@/components/documents/MesDemandesDocuments.vue';
 import MaDiplomation from '@/components/dossier/MaDiplomation.vue';
 import SuiviPedagogique from '@/components/dossier/SuiviPedagogique.vue';
+import ApercuPiece from '@/components/documents/ApercuPiece.vue';
+import { pagesDe } from '@/components/documents/pieceOfficielle';
 
 const profile = useProfileStore();
 const route = useRoute();
@@ -126,8 +128,10 @@ const PURIFY_CONFIG = {
   ALLOW_DATA_ATTR: false,
 };
 
+// S2 — MANDAT-41, lot 4 : une pièce du moteur s'affiche telle qu'imprimée, dans un cadre fermé ; le reste passe par DOMPurify.
+const previewPages = computed(() => pagesDe(previewHtml.value));
 const sanitizedPreviewHtml = computed(() => {
-  if (!previewHtml.value) return '';
+  if (!previewHtml.value || previewPages.value) return '';
   return DOMPurify.sanitize(previewHtml.value, PURIFY_CONFIG);
 });
 
@@ -187,8 +191,8 @@ function closePreview() {
 
 function handleAction(action) {
   if (!action) return;
-  if (action.type === 'verify' && action.url) {
-    window.open(action.url, '_blank');
+  if (['verify', 'pdf'].includes(action.type) && action.url) {
+    window.open(action.url, '_blank', 'noopener');
   } else if (action.type === 'view' && action.url) {
     window.location.href = action.url;
   } else if (action.type === 'view' && action.endpoint) {
@@ -461,6 +465,7 @@ const showProfileGuard = computed(() => !profile.isLoading && !profile.isGuest &
 
               <!-- Meta : version, montant, code -->
               <div class="flex flex-wrap items-center gap-3 pl-2 text-xs text-ln-gray-600">
+                <span v-if="item.document_number" class="font-mono text-ln-gray-700">{{ item.document_number }}</span>
                 <span v-if="item.document_version">Version {{ item.document_version }}</span>
                 <span v-if="item.amount != null" class="font-medium text-ln-gray-900">
                   {{ formatAmount(item.amount, item.currency) }}
@@ -504,6 +509,14 @@ const showProfileGuard = computed(() => !profile.isLoading && !profile.isGuest &
                     @click="handleAction(action)"
                   >
                     Voir
+                  </button>
+                  <button
+                    v-else-if="action.type === 'pdf'"
+                    type="button"
+                    class="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-ln-blue-900 bg-ln-blue-50 hover:bg-ln-blue-100 px-3 py-2 rounded-sm focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 min-h-[44px]"
+                    @click="handleAction(action)"
+                  >
+                    PDF
                   </button>
                   <button
                     v-else-if="action.type === 'verify'"
@@ -586,6 +599,7 @@ const showProfileGuard = computed(() => !profile.isLoading && !profile.isGuest &
                 :message="previewError"
                 :retry="null"
               />
+              <ApercuPiece v-else-if="previewPages" :html="previewHtml" :pages="previewPages" />
               <!-- HTML from whitelisted endpoints only, then sanitised via DOMPurify. -->
               <div v-else class="text-sm text-ln-gray-800" v-html="sanitizedPreviewHtml" />
             </div>
