@@ -144,6 +144,7 @@ import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
+import { enClair } from './structure/dates.js';
 import {
   listServiceProposals, getServiceProposal, validateServicePlan, returnServicePlan,
 } from '../api/service.js';
@@ -206,7 +207,7 @@ const subtitle = computed(() => {
   if (detailState.value === 'error') return 'Lecture impossible';
   if (!detailPret.value && detailState.value !== 'empty') return 'Chargement de la proposition';
   if (detailState.value === 'empty') return 'Aucune ligne proposée';
-  return [c.proposed_on ? 'Proposées le ' + c.proposed_on : null,
+  return [c.proposed_on ? 'Proposées le ' + enClair(c.proposed_on) : null,
     c.proposed_by ? 'par ' + c.proposed_by + ', responsable de formation' : null,
     c.total_hours ? c.total_hours + ' heures' : null].filter(Boolean).join(' · ');
 });
