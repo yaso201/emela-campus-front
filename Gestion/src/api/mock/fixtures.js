@@ -637,7 +637,10 @@ export function servicePlan(params = {}) {
   // F3-PROV : la forme serveur — les heures posées SANS enseignant, à part.
   const unassigned_draft_hours = SERVICE_LINES
     .filter((l) => !l.t).reduce((n, l) => n + l.hours, 0);
-  return { ...base, lines, missing, teachers, over_norm_notes, unassigned_draft_hours };
+  // Lot 64 : ce que le formulaire peut choisir — tout enseignant actif, tout groupe de la filière.
+  const instructor_choices = Object.values(TEACHERS).map((t) => ({ instructor: t.name, instructor_name: t.name }));
+  const group_choices = [...new Set(SERVICE_LINES.map((l) => l.group).filter(Boolean))].map((name) => ({ name, student_group_name: name }));
+  return { ...base, lines, missing, teachers, over_norm_notes, unassigned_draft_hours, instructor_choices, group_choices };
 }
 
 /**
