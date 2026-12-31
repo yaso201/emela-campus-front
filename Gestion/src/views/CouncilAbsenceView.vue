@@ -53,15 +53,15 @@
               <span class="block font-mono text-[11.5px] text-ln-gray-500">{{ row.student }}</span>
             </span>
             <span class="min-w-[280px] flex-1 text-caption leading-relaxed text-ln-gray-600">
-              {{ row.program_label }} · <b class="font-semibold text-ln-gray-900">{{ row.sessions }} séances</b>
-              / {{ row.modules }} modules · dernière absence le {{ row.last_absence }}
+              {{ row.program_label ? row.program_label + ' · ' : '' }}<b class="font-semibold text-ln-gray-900">{{ row.sessions }} séances</b>
+              {{ [row.modules != null && '/ ' + row.modules + ' modules', row.last_absence && '· dernière absence le ' + enClair(row.last_absence)].filter(Boolean).join(' ') }}
               <!-- ⚠️ LE FAIT QUI JUSTIFIE DEUX ACTES PLUTÔT QU'UN. Il est écrit en
                    clair : sans lui, on croirait à un doublon d'interface. -->
               <b v-if="!row.first_pronounced && row.level === 2" class="block font-semibold text-ln-error">
                 Aucun avertissement prononcé — les deux seuils sont franchis, et le premier reste dû.
               </b>
               <span v-else-if="row.first_pronounced_on" class="block text-ln-gray-500">
-                Avertissement du premier seuil prononcé le {{ row.first_pronounced_on }}
+                Avertissement du premier seuil prononcé le {{ enClair(row.first_pronounced_on) }}
               </span>
             </span>
             <span class="ml-auto flex flex-wrap items-center gap-2">
@@ -157,6 +157,7 @@ import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
 import { listAbsenceThresholds, pronounceAbsenceWarning } from '../api/council.js';
+import { enClair } from './structure/dates.js';
 
 /** Le libellé de chaque acte dérivé. Une seule table, ici. */
 const ACTS = {
@@ -203,7 +204,7 @@ const subtitle = computed(() => {
     (first?.count || 0) + ' étudiants au premier seuil',
     (second?.count || 0) + ' au second',
     due ? due + ' dont l’avertissement du premier reste dû' : null,
-    'sur ' + data.value.programs + ' filières',
+    data.value.programs ? 'sur ' + data.value.programs + ' filières' : null,
   ].filter(Boolean).join(' · ');
 });
 
