@@ -35,7 +35,7 @@
       </section>
     </template>
 
-    <CharpenteForm v-if="choisie" name="meme-personne" title="C’est la même personne" :subtitle="choisie.records.map((f) => f.type_label + ' : ' + f.label).join(' · ')"
+    <CharpenteForm v-if="choisie" name="meme-personne" title="C’est la même personne" :subtitle="enUneLigne(choisie)"
                    :fields="champMotif" confirm-label="Relier les fiches" refusal-lead="Rien n’est relié." :error="erreur" :busy="busy"
                    :footnote="consequence(choisie)" @cancel="choisie = null" @submit="relier" />
   </div>
@@ -47,7 +47,7 @@ import { computed, onMounted, ref } from 'vue';
 import { StateBanner } from '../../components/index.js';
 import BlockState from '../../components/internal/BlockState.vue';
 import CharpenteForm from '../structure/CharpenteForm.vue';
-import { bilan, bloquees, champMotif, consequence, ditFiche, ditRelie, reliables } from './memePersonne.js';
+import { bilan, bloquees, champMotif, consequence, ditFiche, ditRelie, enUneLigne, reliables } from './memePersonne.js';
 import { useResource } from '../../composables/useResource.js';
 import { useActe } from '../../composables/useActe.js';
 import { linkSamePerson, listRecordsToLink } from '../../api/accounts.js';

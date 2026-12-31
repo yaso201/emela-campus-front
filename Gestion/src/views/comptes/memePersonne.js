@@ -3,6 +3,8 @@ const s = (n) => (n > 1 ? 's' : '');
 const jour = (d) => String(d).slice(0, 10).split('-').reverse().join('/');
 
 export const ditFiche = (f) => [f.ref, f.detail ? 'naissance le ' + jour(f.detail) : '', f.state].filter(Boolean).join(' · ');
+/** Les fiches en une ligne ; une fiche sans nom se dit par sa référence. */
+export const enUneLigne = (x) => x.records.map((f) => `${f.type_label} : ${f.label || f.ref}`).join(' · ');
 export const reliables = (items) => items.filter((x) => !x.refusal);
 export const bloquees = (items) => items.filter((x) => x.refusal);
 export function bilan(items) {

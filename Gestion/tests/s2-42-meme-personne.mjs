@@ -52,6 +52,7 @@ test('ce que l’écran dit avant l’acte', async () => {
   assert.match(P.consequence({ suspended: true }), /ne pourra plus se connecter/);
   assert.match(P.consequence({}), /aucun droit/);
   assert.equal(P.bilan([]).variant, 'success');
+  assert.equal(P.enUneLigne({ records: [{ type_label: 'Identité', label: 'Awa Essai', ref: 'P1' }, { type_label: 'Compte', label: null, ref: 'awa@exemple.invalid' }] }), 'Identité : Awa Essai · Compte : awa@exemple.invalid');
   assert.equal(P.bilan([{ refusal: 'x' }]).lead, 'Rien à relier.');
   assert.match(P.bilan([{}, {}]).lead, /^2 adresses/);
   assert.equal((await jouer({ listRecordsToLink: async () => { throw new Error('Refusé.'); } })).lire('state'), 'error');
