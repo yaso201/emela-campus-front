@@ -47,6 +47,11 @@ test('terminer se confirme et dit combien seront absents ; seule une présence m
   assert.match(ecran, /e\.statut === 'Present' && e\.a_la_main" type="button"/);
 });
 
+test('terminée, la séance a sa feuille : produite une fois, puis ouverte', () => {
+  assert.match(usage, /attendance_pdf\.generate_attendance_pdf'/);
+  assert.match(ecran, /<a v-if="appel\.feuille" :href="appel\.feuille\.file_url"[\s\S]{0,260}<button v-else type="button"[^>]*@click="produire\(choisie\)"/);
+});
+
 test('chaque état d’une séance a son nom', () => {
   for (const etat of ['a_venir', 'a_ouvrir', 'en_cours', 'terminee', 'passee', 'annulee']) assert.ok(ETATS[etat]);
 });

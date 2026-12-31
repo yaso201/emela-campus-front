@@ -2,12 +2,12 @@
 // S2 — MANDAT-42, lot 4 (Q-39-17, Q-39-18) — « Faire l'appel ».
 import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
-import { AlertCircle, ArrowLeft, CheckCircle2, WifiOff } from 'lucide-vue-next';
+import { AlertCircle, ArrowLeft, CheckCircle2, FileText, WifiOff } from 'lucide-vue-next';
 import BlockError from '@/components/ui/BlockError.vue';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import { ETATS, STATUTS, ditTotaux, imageDuCarre, useAppel } from './appel.js';
 
-const { seances, appel, compte, loading, error, busy, message, lireLesSeances, lireLAppel, ouvrir, marquer, terminer, fermer } = useAppel();
+const { seances, appel, compte, loading, error, busy, message, lireLesSeances, lireLAppel, ouvrir, marquer, terminer, produire, fermer } = useAppel();
 const route = useRoute();
 const router = useRouter();
 const choisie = computed(() => String(route.query.schedule || ''));
@@ -81,6 +81,10 @@ const premier = 'inline-flex items-center justify-center rounded-md bg-ln-blue-8
           <p v-else-if="s.etat === 'a_venir'" class="text-sm text-ln-gray-600">L’appel s’ouvre dix minutes avant le début.</p>
           <p v-else-if="s.etat === 'passee'" class="text-sm text-ln-gray-600">L’heure est passée : l’appel se fait sur la <RouterLink to="/attendance-paper" class="font-semibold text-ln-blue-800 underline">feuille papier</RouterLink>.</p>
           <p v-else-if="s.etat === 'annulee'" class="text-sm text-ln-gray-600">Cette séance est annulée.</p>
+          <template v-else-if="s.etat === 'terminee'">
+            <a v-if="appel.feuille" :href="appel.feuille.file_url" target="_blank" rel="noopener" :class="second"><FileText class="h-4 w-4" aria-hidden="true" />Ouvrir la feuille de présence ({{ appel.feuille.version_label }})</a>
+            <button v-else type="button" :class="premier" :disabled="busy" @click="produire(choisie)">Produire la feuille de présence</button>
+          </template>
           <div v-if="appel.carre" class="flex flex-col items-center gap-3 sm:flex-row sm:items-center sm:gap-8">
             <img v-if="appel.carre.qr_svg" :src="imageDuCarre(appel.carre.qr_svg)" alt="Carré à lire pour se dire présent" class="h-64 w-64 rounded-md border border-ln-gray-200 bg-white p-2 sm:h-80 sm:w-80" />
             <div class="text-center sm:text-left">

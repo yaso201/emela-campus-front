@@ -88,9 +88,12 @@ export function useAppel() {
   const terminer = (schedule) => agir(schedule, () => callAttendanceApi('portal_app.api.attendance.roll_call.close_roll_call', { schedule_name: schedule }),
     (r) => `Appel terminé. ${ditTotaux(r)}.`);
 
+  const produire = (schedule) => agir(schedule, () => callAttendanceApi('attendance_app.lanem_attendance.api.attendance_pdf.generate_attendance_pdf',
+    { attendance_session: appel.value.seance.presence, generation_source: 'User' }), () => 'La feuille de présence est produite.');
+
   function fermer() { clearTimeout(minuterie); ouverte = ''; appel.value = null; message.value = null; error.value = ''; }
   onBeforeUnmount(() => { clearTimeout(minuterie); ouverte = ''; });
-  return { seances, appel, compte, loading, error, busy, message, lireLesSeances, lireLAppel, ouvrir, marquer, terminer, fermer };
+  return { seances, appel, compte, loading, error, busy, message, lireLesSeances, lireLAppel, ouvrir, marquer, terminer, produire, fermer };
 }
 
 const accord = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`; // 0 et 1 au singulier
