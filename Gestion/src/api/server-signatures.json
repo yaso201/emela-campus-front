@@ -1425,6 +1425,17 @@
   "academic_year",
   "reason"
  ],
+ "portal_app.api.bff.portal_services.list_portal_services": [],
+ "portal_app.api.bff.portal_services.save_portal_service": [
+  "service_name",
+  "target_url",
+  "icon",
+  "audience",
+  "name",
+  "description",
+  "display_order",
+  "is_active"
+ ],
  "portal_app.api.external.verification_reviews.answer_review": [
   "name",
   "conforme",

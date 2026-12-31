@@ -36,6 +36,7 @@ import SupervisionView from './views/supervision/SupervisionView.vue'; // S2 —
 import AccesSystemesView from './views/supervision/AccesSystemesView.vue'; // S2 — MANDAT-42, lot 6
 import ComptesEtudiantsView from './views/comptes/ComptesEtudiantsView.vue'; // S2 — MANDAT-42, lot 2
 import HorsAdmissionView from './views/etudiants/HorsAdmissionView.vue'; // S2 — MANDAT-42, lot 7
+import ServicesPortailView from './views/etudiants/ServicesPortailView.vue'; // S2 — MANDAT-42, lot 7
 import VerificationsView from './views/verification/VerificationsView.vue'; // S2 — MANDAT-42, lot 3
 import StagesView from './views/StagesView.vue'; // S1 — MANDAT-40, lot 26
 import ObligatoiresView from './views/referentiel/ObligatoiresView.vue'; // S1 — MANDAT-40, lot 35
@@ -78,6 +79,7 @@ const VIEWS = {
   // S1 — MANDAT-39 (la virgule sépare ce commentaire des noms, pour le lecteur de la carte),
   SallesView, DepartementsView, PersonnelView, EnseignantsView, EtablissementView, SeancesPresenceView, JustificatifsView, SeuilsView, NotificationsView, CodesFilieresView, BoitiersView, PerimetresView,
   SupervisionView, AccesSystemesView, ComptesEtudiantsView, VerificationsView, HorsAdmissionView, // S2 — MANDAT-42
+  ServicesPortailView, // S2 — MANDAT-42, lot 7
   // S2 — MANDAT-41 (la virgule sépare ce commentaire des noms, pour le lecteur de la carte),
   SignatairesView,
 };

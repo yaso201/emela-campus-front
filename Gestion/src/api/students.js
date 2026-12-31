@@ -12,3 +12,12 @@ export const createStudentOutsideAdmission = (p) => call(SC + 'create_student_ou
   program: p.program, academic_level: p.academic_level, academic_year: p.academic_year, academic_term: p.academic_term ?? null,
   reason: p.reason, person: p.person ?? null, distinct: p.distinct ? 1 : 0,
 });
+
+/** Les services du portail, tuiles de l'accueil de l'espace [administration des accès] : `portal_app.api.bff.portal_services`. */
+const PS = 'portal_app.api.bff.portal_services.';
+export const listPortalServices = () => call(PS + 'list_portal_services', {});
+/** Sans `name`, une tuile de plus ; avec, celle-là. `is_active` à 0 la retire de l'accueil. */
+export const savePortalService = (p) => call(PS + 'save_portal_service', {
+  name: p.name ?? null, service_name: p.service_name, target_url: p.target_url, icon: p.icon, audience: JSON.stringify(p.audience || []),
+  description: p.description ?? null, display_order: p.display_order || 0, is_active: p.is_active ? 1 : 0,
+});

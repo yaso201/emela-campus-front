@@ -23,3 +23,24 @@ export function createStudentOutsideAdmission(p) {
   return { outcome: 'cree', student, student_name: nom, email: p.email, has_account: true, program_enrollment: 'PE-' + student, academic_year: p.academic_year,
     academic_term: p.academic_term, program_name: p.program, level_name: p.academic_level, code_inscription: null, courses: 6, incomplet: [], invited: true };
 }
+
+/** Simulacre de `portal_app.api.bff.portal_services`. */
+const services = [
+  { name: 'PSVC-00001', service_name: 'Mes cours en ligne', service_code: 'MOODLE_MY_COURSES', description: 'Accès aux cours en ligne', target_url: '/app-emela/moodle-launch', icon: 'graduation_cap', is_active: true, display_order: 20, audience: ['Instructor', 'Student'], managed: true },
+  { name: 'PSVC-00002', service_name: 'Bibliothèque', service_code: 'ECOLE_BIBLIOTHEQUE', description: 'Le catalogue en ligne.', target_url: '/app-emela/documents', icon: 'book', is_active: true, display_order: 30, audience: ['Student'], managed: false },
+  { name: 'PSVC-00003', service_name: 'Ancien forum', service_code: 'ECOLE_ANCIEN_FORUM', description: '', target_url: '/app-emela/support', icon: 'help', is_active: false, display_order: 40, audience: ['Student'], managed: false },
+];
+export const listPortalServices = () => ({ items: services.map((x) => ({ ...x })), audiences: [{ value: 'Student', label: 'Étudiants' }, { value: 'Instructor', label: 'Enseignants' }],
+  icons: [{ value: 'book', label: 'Livre' }, { value: 'file_text', label: 'Document' }, { value: 'graduation_cap', label: 'Formation' }, { value: 'help', label: 'Aide' }] });
+export function savePortalService(p) {
+  const x = services.find((y) => y.name === p.name);
+  if (p.name && !x) throw new Error('Service introuvable.');
+  if (x?.managed) throw new Error('Ce service est posé par l’installation : une mise à jour effacerait votre changement.');
+  if (!/^(https:\/\/[^/\s]+\.|\/app-emela(\/|$))/.test(p.target_url || '')) throw new Error('Adresse : un site en « https:// », ou une page de l’espace qui commence par « /app-emela/ ».');
+  if (services.some((y) => y !== x && y.service_name === p.service_name)) throw new Error('Un service porte déjà ce nom.');
+  const { name, ...lu } = p;
+  const rendu = { ...lu, audience: [].concat(typeof p.audience === 'string' ? JSON.parse(p.audience) : p.audience), is_active: !!Number(p.is_active), display_order: Number(p.display_order) || 0 };
+  if (x) return { ...Object.assign(x, rendu) };
+  services.push({ name: 'PSVC-0000' + (services.length + 1), service_code: 'ECOLE_' + services.length, managed: false, ...rendu });
+  return { ...services.at(-1) };
+}
