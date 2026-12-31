@@ -55,7 +55,7 @@ export const NAV = [
       { key: 'enrollment', label: 'Inscriptions', path: '/groupes/inscriptions', icon: IconUsers, view: 'EnrollmentView', need: 'read:groups', grappe: 4, hidden: true, hint: 'Inscriptions : rapport, reprises, orphelins Moodle.' },
       { key: 'planning', label: 'Planning', path: '/planning', icon: IconCalendar, view: 'PlanningView', need: 'read:planning', grappe: 5, hint: 'Séances de la semaine : publication et statuts.' },
       { key: 'grades', label: 'Notes', path: '/notes', icon: IconGrade, view: 'GradeControlView', need: 'control:grades', grappe: 6, hint: 'Contrôle des soumissions de notes.' },
-      { key: 'deliberation', label: 'Délibération', path: '/notes/deliberation', icon: IconGrade, view: 'DeliberationView', need: 'deliberate', ouNeed: 'close:deliberation', grappe: 6, hint: 'Délibérations de jury : tableau, décisions, clôture avec PV.' },
+      { key: 'deliberation', label: 'Délibération', path: '/notes/deliberation', icon: IconGrade, view: 'DeliberationView', need: 'read:deliberation', grappe: 6, hint: 'Délibérations de jury : tableau, décisions, clôture avec PV.' },
       // MANDAT-16 (L4-E, G-E1 à G-E5) : les reliquats d'UE (DEC-370) — la scolarité et la direction (`read:debts`).
       { key: 'debts', label: 'Reliquats d’UE', path: '/notes/reliquats', icon: IconGrade, view: 'ReliquatsView', need: 'read:debts', grappe: 6, hint: 'Reliquats d’UE après le jury : prescription, résultat, validation, échéances.' },
       { key: 'exams', label: 'Examens', path: '/planning/examens', icon: IconCalendar, view: 'ExamView', need: 'write:exams', grappe: 6, hidden: true, hint: 'Épreuves : composition des listes de candidats, publication.' },
