@@ -26,7 +26,8 @@
 
     <StateBanner v-if="done" variant="success" lead="Calcul fait." :text="done" class="m-4" />
     <StateBanner v-if="actError" variant="warning" lead="Calcul refusé." :text="actError" class="m-4" />
-    <StateBanner v-if="manque" variant="info" lead="Rien à calculer." :text="manque" class="m-4" />
+    <StateBanner v-if="sansSemestre" variant="info" lead="Choisissez un semestre." text="Les résultats d’une cohorte se lisent semestre par semestre : prenez-le dans le bandeau." class="m-4" />
+    <StateBanner v-else-if="manque" variant="info" lead="Rien à calculer." :text="manque" class="m-4" />
     <BlockState v-else-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
                 :title="state === 'error' ? 'Les résultats ne se lisent pas' : 'Aucun étudiant dans la cohorte'"
                 :message="state === 'error' ? erreur : 'Personne n’a de résultat d’UE de ce programme, à ce niveau, ce semestre.'"
@@ -115,6 +116,8 @@ const actError = ref('');
 // Conception (lot 7 bis) : sans filière lisible ni niveau, le calcul n'est jamais chargé — l'écran le DIT au lieu d'un
 // squelette sans fin.
 const manque = ref('');
+// S1 — MANDAT-40, lot 42 : sans semestre au bandeau, la lecture partait quand même et le serveur refusait « Le semestre None ».
+const sansSemestre = computed(() => !params.value?.term);
 const nb = (n, mot) => `${n} ${n >= 2 ? mot + 's' : mot}`;
 
 async function loadLevels() {
@@ -129,7 +132,7 @@ async function loadLevels() {
 }
 function reload() {
   // Le contexte rend `{academic_year, term}` (`useAcademicContext`) : le semestre est `term`.
-  if (!level.value) return undefined;
+  if (!level.value || sansSemestre.value) return undefined;
   return res.load({ academic_level: level.value, academic_term: params.value?.term,
     academic_year: params.value?.academic_year });
 }
