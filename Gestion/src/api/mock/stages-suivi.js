@@ -15,11 +15,13 @@ const base = () => {
     program: 'LIS', program_label: 'Licence Informatique et systèmes', company_name: 'Sahel Numérique', company_city: 'Cotonou',
     company_supervisor_name: 'Clarisse Hounsou', company_supervisor_email: 'c.hounsou@entreprise.test', company_supervisor_phone: '+2290197000000',
     academic_tutor: 'ENS-3', academic_tutor_name: 'Pr Kossi Adjovi', mission_title: 'Suivi des stocks en ligne', start_date: iso(20), end_date: iso(110),
-    convention_url: null, report_url: null, defense_date: null, absence_rate_unjustified: 0, company_grade: null, link_sent_at: null, link_expires_at: null, ...plus });
+    convention_url: null, report_url: null, defense_date: null, absence_rate_unjustified: 0, company_grade: null, link_sent_at: null, link_expires_at: null, monthly_reports: [], ...plus });
   lignes = lignes || [
     s(11, 'Awa Sossa', 'Fiche soumise', { link_sent_at: heure(-12), link_expires_at: heure(-2) }),
     s(12, 'Koffi Dossou', 'Convention signée étudiant', { company_name: 'Atelier Bois du Mono', convention_url: '/private/files/convention-12.pdf', link_sent_at: heure(-1), link_expires_at: heure(6) }),
-    s(13, 'Mariam Bio', 'En cours', { start_date: iso(-60), end_date: iso(10), convention_url: '/private/files/convention-13.pdf' }),
+    s(13, 'Mariam Bio', 'En cours', { monthly_reports: [
+      { period_year: '2027', period_month: '01', status: 'Validé', validated_at: heure(-28), working_days_in_period: 21, days_present: 19, days_absent_justified: 1, days_absent_unjustified: 1 },
+      { period_year: '2027', period_month: '02', status: 'En attente', validated_at: null, working_days_in_period: 20, days_present: 20, days_absent_justified: 0, days_absent_unjustified: 0 }], start_date: iso(-60), end_date: iso(10), convention_url: '/private/files/convention-13.pdf' }),
     s(14, 'Jules Agossou', 'Rapport déposé', { start_date: iso(-100), end_date: iso(-10), convention_url: '/private/files/convention-14.pdf', report_url: '/private/files/rapport-14.pdf', final_report_submitted_at: heure(-3) }),
     s(15, 'Reine Gnonlonfin', 'Soutenance planifiée', { start_date: iso(-110), end_date: iso(-20), report_url: '/private/files/rapport-15.pdf', final_report_submitted_at: heure(-12), defense_date: iso(4), defense_location: 'Salle 4' }),
     s(16, 'Sadia Moussa', 'Soutenance planifiée', { start_date: iso(-120), end_date: iso(-25), report_url: '/private/files/rapport-16.pdf', final_report_submitted_at: heure(-20), defense_date: iso(-2), defense_location: 'Salle 4',

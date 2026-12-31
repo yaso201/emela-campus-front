@@ -68,7 +68,7 @@ import { useRouter } from 'vue-router';
 import { WorkQueue, StatusPill } from '../components/index.js';
 import { useResource } from '../composables/useResource.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
-import { FILE_DOMAINES, listWorkQueue } from '../api/queues.js';
+import { FILE_DOMAINES, adresseDe, listWorkQueue } from '../api/queues.js';
 import { useSession } from '../composables/useSession.js';
 import { NAV_ITEMS } from '../nav.js';
 
@@ -107,8 +107,7 @@ function cible(item) {
   return n && (!n.need || can(n.need) || (!!n.ouNeed && can(n.ouNeed))) ? n : null;
 }
 function openDomain(item) {
-  const { query } = FILE_DOMAINES[item.domain];
-  router.push({ path: cible(item).path, query: query ? { [query]: item.name } : {} });
+  router.push({ path: cible(item).path, query: adresseDe(item) });
 }
 
 onMounted(reload);

@@ -33,3 +33,22 @@ export function linkExistingStudentAccounts() {
   const avant = sans.length; sans.filter((x) => x.attente === 'relier').forEach(relier);
   return { avant, relies: avant - sans.length, restent: sans.length, echecs: [] };
 }
+
+/** Lot 7 (Q-39-8) — simulacre de `portal_app.api.identity.same_person`. */
+const fiche = (type, type_label, ref, label, state = null, detail = null) => ({ type, type_label, ref, label, state, detail });
+const aRelier = [
+  { email: 'koffi.essai@exemple.invalid', refusal: null, links: 3, suspended: false, records: [fiche('Person', 'Identité', 'PERS-00031', 'Koffi Essai', 'Actif', '1994-02-11'),
+    fiche('User', 'Compte', 'koffi.essai@exemple.invalid', 'Koffi Essai', 'Ouvert'), fiche('Employee', 'Employé', 'HR-EMP-00012', 'Koffi Essai', 'Active')] },
+  { email: 'reine.essai@exemple.invalid', refusal: 'Cette identité a déjà un autre compte (r.essai@exemple.invalid).', links: 0, suspended: true,
+    records: [fiche('Person', 'Identité', 'PERS-00040', 'Reine Essai', 'Suspendu'), fiche('User', 'Compte', 'reine.essai@exemple.invalid', 'Reine Essai', 'Ouvert')] },
+].map((x) => ({ ...x, seen: x.records.map((r) => r.type + ':' + r.ref) }));
+export const listRecordsToLink = () => ({ items: aRelier.map((x) => ({ ...x })), truncated: false });
+export function linkSamePerson(p) {
+  const x = aRelier.find((y) => y.email === p.email);
+  if (!x) throw new Error('Rien à relier à cette adresse.');
+  if (x.refusal) throw new Error(x.refusal);
+  if (String(p.reason || '').trim().length < 10) throw new Error('Motif : dites en quelques mots comment vous le savez.');
+  if (String([...p.seen].sort()) !== String([...x.seen].sort())) throw new Error('Ces fiches ont changé depuis l’affichage : relisez-les avant de confirmer.');
+  aRelier.splice(aRelier.indexOf(x), 1);
+  return { ...x, linked: x.links, links: 0 };
+}

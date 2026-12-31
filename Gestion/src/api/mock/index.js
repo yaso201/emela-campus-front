@@ -58,6 +58,7 @@ import * as SUPERVISION from './supervision.js'; // S2 — MANDAT-42, lot 1
 import * as COMPTES from './accounts.js'; // S2 — MANDAT-42, lot 2
 import * as VERIFICATION from './verification.js'; // S2 — MANDAT-42, lot 3
 import * as SYSTEMES from './supervision-acces.js'; // S2 — MANDAT-42, lot 6
+import * as HORS from './students.js'; // S2 — MANDAT-42, lot 7
 
 
 const LATENCY = 260;
@@ -287,6 +288,7 @@ const HANDLERS = {
   'attendance_app.lanem_attendance.api.attendance_summary.get_attendance_summary': (p) => ABSENCES.getAttendanceSummary(p),
   // ─── S1 — MANDAT-39 · lot 17 ───
   'portal_app.api.messaging.notifications_admin.list_failed_notifications': () => ENVOIS.listFailedNotifications(),
+  'portal_app.api.messaging.rappels.list_sent_reminders': (p) => ENVOIS.listSentReminders(p), // S2 — MANDAT-41
   'portal_app.api.messaging.notifications_admin.replay_notification': (p) => ENVOIS.replayNotification(p),
   // ─── S1 — MANDAT-39 · lot 22 ───
   [GC + 'receive_submission']: (p) => ({ name: p && p.name, status: 'Reçue' }),
@@ -299,6 +301,8 @@ const HANDLERS = {
   [SO + 'list_attendance_scopes']: () => PERIMETRES.listAttendanceScopes(),
   [SO + 'update_attendance_scope']: (p) => PERIMETRES.updateAttendanceScope(p),
   // ─── S2 — MANDAT-42 ───
+  'portal_app.api.identity.same_person.list_records_to_link': () => COMPTES.listRecordsToLink(),
+  'portal_app.api.identity.same_person.link_same_person': (p) => COMPTES.linkSamePerson(p),
   'portal_app.api.integrations.supervision.get_supervision': () => SUPERVISION.getSupervision(),
   'portal_app.api.integrations.supervision.get_supervision_flux': (p) => SUPERVISION.getSupervisionFlux(p),
   'portal_app.api.integrations.supervision.relancer_flux': (p) => SUPERVISION.relancerFlux(p),
@@ -317,6 +321,10 @@ const HANDLERS = {
   'portal_app.api.external.verification_reviews.list_reviews': (p) => VERIFICATION.listReviews(p),
   'portal_app.api.external.verification_reviews.get_review': (p) => VERIFICATION.getReview(p),
   'portal_app.api.external.verification_reviews.answer_review': (p) => VERIFICATION.answerReview(p),
+  'portal_app.api.academic.student_creation.list_students_outside_admission': () => HORS.listStudentsOutsideAdmission(),
+  'portal_app.api.academic.student_creation.create_student_outside_admission': (p) => HORS.createStudentOutsideAdmission(p),
+  'portal_app.api.bff.portal_services.list_portal_services': () => HORS.listPortalServices(),
+  'portal_app.api.bff.portal_services.save_portal_service': (p) => HORS.savePortalService(p),
   // ─── fin S2 — MANDAT-42 ───
   // AN-09 (M3) : fermeture de session — cœur Frappe, no-op en simulacre.
   logout: (p) => ({}),
@@ -633,7 +641,6 @@ const HANDLERS = {
   'portal_app.api.documents.signatories.list_signatories': () => SIGNATAIRES.lister(readerRoles()),
   'portal_app.api.documents.signatories.save_signatory': (p) => SIGNATAIRES.enregistrer(p, readerRoles()),
   'portal_app.api.documents.signatories.get_issuance_options': (p) => SIGNATAIRES.choix(p),
-  get_document_request: (p) => Z.documentRequest(p),
   // MANDAT-16 (G-E6) : la forme du serveur.
   'portal_app.api.academic.year_closure.get_year_status': (p) => R.yearStatus(p),
   'portal_app.api.academic.year_closure.reopen_academic_year': (p) => R.reopenYear(p),
@@ -662,6 +669,10 @@ const HANDLERS = {
   'internship_app.api.evaluation.request_company_evaluation': (p) => STG.demander(p, readerRoles()),
   'internship_app.api.evaluation.preview_internship_grade': (p) => STG.apercu(p, readerRoles()),
   'internship_app.api.evaluation.finalize_internship_grade': (p) => STG.noter(p, readerRoles()),
+  // S2 — MANDAT-41, lot 8 : la fiche seule, sous la forme de la liste
+  'portal_app.api.academic.document_requests.get_document_request': (p) => Z.documentRequest(p),
+  'portal_app.api.academic.graduation.get_graduation_dossier': (p) => DIP.lister({}, readerRoles()).dossiers.find((d) => d.name === p.name),
+  'portal_app.api.academic.ue_debt.get_debt': (p) => R.listDebts().items.find((d) => d.name === p.name),
   'portal_app.api.academic.graduation.list_graduation_dossiers': (p) => DIP.lister(p, readerRoles()),
   'portal_app.api.academic.graduation.create_graduation_dossier': (p) => DIP.ecrire.create_graduation_dossier(p, readerRoles()),
   'portal_app.api.academic.graduation.attest_national_exam': (p) => DIP.ecrire.attest_national_exam(p, readerRoles()),

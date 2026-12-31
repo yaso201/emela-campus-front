@@ -3,10 +3,10 @@
     <header class="mb-4 flex flex-wrap items-start justify-between gap-5">
       <div>
         <p class="mb-2 text-caption text-ln-gray-500">
-          Dossiers · <b class="font-semibold text-ln-gray-900">{{ current ? current.kind_label : 'Six procédures' }}</b>
+          Dossiers · <b class="font-semibold text-ln-gray-900">{{ current ? current.kind_label : reorientationSeule ? 'Réorientations' : 'Six procédures' }}</b>
         </p>
         <h1 class="text-h1 tracking-tight text-ln-gray-900">
-          {{ current ? current.student_name : 'Dossiers' }}
+          {{ current ? current.student_name : reorientationSeule ? 'Réorientations' : 'Dossiers' }}
         </h1>
         <p class="mt-1 text-body-sm text-ln-gray-500">{{ subtitle }}</p>
       </div>
@@ -32,9 +32,9 @@
     <OpenDossierForm v-if="openForm" :terms="terms" :term-id="termId" :busy="busy" :error="openError"
                      @cancel="openForm = false" @submit="onOpen" />
 
-    <SuspensionsPanel @ouvrir="(n) => { numero = n; openByNumber(); }" />
+    <SuspensionsPanel v-if="!reorientationSeule" @ouvrir="(n) => { numero = n; openByNumber(); }" />
 
-    <div class="mb-3 flex flex-wrap items-center gap-2">
+    <div v-if="!reorientationSeule" class="mb-3 flex flex-wrap items-center gap-2">
       <button v-for="f in filters" :key="f.key" type="button"
               class="inline-flex h-[30px] items-center gap-1.5 rounded-sm-ln border px-3 text-caption font-medium"
               :class="f.key === kind ? 'border-ln-blue-900 bg-ln-blue-900 font-semibold text-white' : 'border-ln-gray-300 text-ln-gray-700'"
@@ -54,7 +54,7 @@
       </div>
       <form class="flex flex-wrap items-center gap-2 sm:ml-auto" @submit.prevent="openByNumber">
         <label for="dossier-numero" class="text-caption font-semibold text-ln-gray-700">Ouvrir par numéro</label>
-        <input id="dossier-numero" v-model="numero" type="text" placeholder="COA-2026-00007"
+        <input id="dossier-numero" v-model="numero" type="text" :placeholder="reorientationSeule ? 'REOR-2026-00007' : 'COA-2026-00007'"
                class="h-[30px] w-[160px] rounded-sm-ln border border-ln-gray-300 px-2 font-mono text-caption" />
         <button type="submit" class="ln-btn-secondary" :disabled="!numero.trim()">Ouvrir</button>
       </form>
@@ -110,7 +110,8 @@
               <MutualisationPanel v-if="current.kind === 'reorientation' && detailOf.detail?.origin_program && detailOf.detail?.target_program"
                                   :key="detailOf.name" :origine="detailOf.detail.origin_program" :visee="detailOf.detail.target_program"
                                   :constat="detailOf.detail.mutualization_term || null" />
-              <ActsPanel :available="detailOf.available_acts" :blocked="detailOf.blocked_acts"
+              <!-- S2 — MANDAT-41, lot 6 (Q-40-14) : le responsable de formation lit la réorientation, il n'y agit pas. -->
+              <ActsPanel v-if="!reorientationSeule" :available="detailOf.available_acts" :blocked="detailOf.blocked_acts"
                          :waiting-roles="detailOf.waiting_for_roles" :busy="busy" :choices="choices" @act="onAct" />
             </template>
             <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
@@ -154,7 +155,7 @@
 
       <section v-else class="rounded-md-ln border border-dashed border-ln-gray-300 px-6 py-8 text-center">
         <h4 class="text-h3 text-ln-gray-900">Choisissez un dossier</h4>
-        <p class="mx-auto mt-1.5 max-w-md text-body-sm leading-relaxed text-ln-gray-500">
+        <p v-if="!reorientationSeule" class="mx-auto mt-1.5 max-w-md text-body-sm leading-relaxed text-ln-gray-500">
           Les six procédures partagent un patron : créer, déposer, instruire, décider, notifier. Ce
           qu'une procédure ajoute — un arbitrage, une commission, un contradictoire, un appel — est
           nommé sur son dossier.
@@ -207,6 +208,9 @@ const { can } = useSession();
 const res = useResource(listDossiers, { isEmpty: (d) => !d?.items?.length });
 const listState = res.state;
 const truncated = computed(() => res.data.value?.may_be_truncated || []);
+
+// S2 — MANDAT-41, lot 6 (Q-40-14) : le Responsable de formation lit les réorientations de ses filières, et rien d'autre.
+const reorientationSeule = computed(() => !can('read:dossiers') && can('read:reorientations'));
 
 const kind = ref('all');
 const selectedId = ref(null);
@@ -341,7 +345,7 @@ const subtitle = computed(() => {
   if (listState.value !== 'ready') return listState.value === 'loading' ? 'Chargement des dossiers' : '';
   const c = current.value;
   if (!c) return plural(items.value.length, 'dossier') + (closedMode.value ? ' clos' : ' ouvert' + (items.value.length > 1 ? 's' : ''))
-    + ' · six procédures';
+    + (reorientationSeule.value ? ' · vos filières, départs et arrivées' : ' · six procédures');
   return [c.name, c.ground, c.status].filter(Boolean).join(' · ');
 });
 
