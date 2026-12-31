@@ -46,7 +46,10 @@ async function demander() {
   } catch (err) { error.value = err.message; } finally { busy.value = false; }
 }
 
-const ton = (s) => (s === 'Émise' ? 'border-ln-success/30 bg-ln-success-bg text-ln-success'
+/** S1, MANDAT-40, lot 34 (E-19) : la pièce émise a été révoquée ; son code ne se vérifie plus. */
+const revoquee = (d) => d.status === 'Émise' && d.issued_status === 'Révoqué';
+const ton = (d) => tonDe(revoquee(d) ? 'Refusée' : d.status);
+const tonDe = (s) => (s === 'Émise' ? 'border-ln-success/30 bg-ln-success-bg text-ln-success'
   : s === 'Refusée' ? 'border-ln-error/30 bg-ln-error-bg text-ln-error' : 'border-ln-warning/40 bg-ln-warning-bg text-ln-warning');
 </script>
 
@@ -112,13 +115,18 @@ const ton = (s) => (s === 'Émise' ? 'border-ln-success/30 bg-ln-success-bg text
             <FileText class="w-4 h-4 text-ln-gray-500" aria-hidden="true" />
             <span class="font-medium text-ln-gray-900">{{ d.doc_label }}</span>
             <span class="text-sm text-ln-gray-600">— {{ periode(d) }}</span>
-            <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium" :class="ton(d.status)">{{ d.status_label }}</span>
+            <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium" :class="ton(d)">{{ d.status_label }}</span>
           </div>
           <p class="text-xs text-ln-gray-500">
             {{ d.name }} · demandée le {{ formatDate(d.requested_on) }}<template v-if="d.program_label"> · {{ d.program_label }}</template>
           </p>
           <p v-if="d.status === 'Demandée' && d.eligibility_note" class="text-sm text-ln-gray-700">{{ d.eligibility_note }}</p>
-          <div v-if="d.status === 'Émise'" class="rounded-md border border-ln-success/30 bg-ln-success-bg p-3 text-sm text-ln-success">
+          <div v-if="revoquee(d)" class="rounded-md border border-ln-error/30 bg-ln-error-bg p-3 text-sm text-ln-error space-y-1">
+            <p class="flex items-center gap-1 font-semibold"><XCircle class="w-4 h-4" aria-hidden="true" /> Révoquée<template v-if="d.revoked_on"> le {{ formatDate(d.revoked_on) }}</template></p>
+            <p v-if="d.revocation_reason">{{ d.revocation_reason }}</p>
+            <p class="text-xs">Cette pièce, émise le {{ formatDate(d.issued_on) }}, n’est plus valable. Son code <span class="font-mono">{{ d.verification_code }}</span> ne la confirme plus.</p>
+          </div>
+          <div v-else-if="d.status === 'Émise'" class="rounded-md border border-ln-success/30 bg-ln-success-bg p-3 text-sm text-ln-success">
             Émise le {{ formatDate(d.issued_on) }}. Code de vérification : <span class="font-mono font-semibold tracking-wide">{{ d.verification_code }}</span>
             <span class="block text-xs mt-1">La pièce est dans l’onglet « Mes documents ».</span>
           </div>
