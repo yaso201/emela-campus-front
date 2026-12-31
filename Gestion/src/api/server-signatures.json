@@ -1131,6 +1131,9 @@
  "portal_app.api.academic.structure.get_internship_config": [
   "program"
  ],
+ "portal_app.api.academic.structure.get_mandatory_document": [
+  "name"
+ ],
  "portal_app.api.academic.structure.get_maquette_validation_status": [
   "program",
   "academic_term"
@@ -1165,6 +1168,7 @@
   "program",
   "academic_year"
  ],
+ "portal_app.api.academic.structure.list_mandatory_documents": [],
  "portal_app.api.academic.structure.list_moodle_spaces": [
   "program"
  ],
@@ -1181,6 +1185,12 @@
  "portal_app.api.academic.structure.list_structure_options": [],
  "portal_app.api.academic.structure.list_ue_module_catalogue": [
   "ue"
+ ],
+ "portal_app.api.academic.structure.move_mandatory_document": [
+  "name",
+  "status",
+  "modified",
+  "reason"
  ],
  "portal_app.api.academic.structure.propose_maquette": [
   "program",
@@ -1200,6 +1210,11 @@
  ],
  "portal_app.api.academic.structure.save_internship_config": [
   "program",
+  "values",
+  "modified"
+ ],
+ "portal_app.api.academic.structure.save_mandatory_document": [
+  "name",
   "values",
   "modified"
  ],

@@ -31,6 +31,7 @@ import * as S1 from './structure-s1.js';
 import * as S1I from './structure-inscriptions.js';
 import { lireStages, poserStages } from './stages.js';
 import * as STG from './stages-suivi.js'; // S1 — MANDAT-40, lot 26
+import * as OBL from './obligatoires.js'; // S1 — MANDAT-40, lot 35
 import { leverBlocages, listerBlocages } from './blocages.js'; // S1 — MANDAT-40, lot 32
 import { serviceRealized } from './charge.js';
 import { arreterEspace, listerEspaces, relierEspace } from './moodle.js';
@@ -580,6 +581,11 @@ const HANDLERS = {
   // ─── Grappe 10 · diplomation ────────────────────────────────────────────
   // 🟢 RF-G-01 — chemins réels confrontés et posés (graduation.py, mêmes noms).
   // S1 — MANDAT-40, lot 19 : la liste a sa mémoire, les actes l'écrivent (`?as=direction` pour ceux du jury).
+  // S1 — MANDAT-40, lot 35 : les documents obligatoires.
+  'portal_app.api.academic.structure.list_mandatory_documents': (p) => OBL.lister(p, readerRoles()),
+  'portal_app.api.academic.structure.get_mandatory_document': (p) => OBL.lire(p),
+  'portal_app.api.academic.structure.save_mandatory_document': (p) => OBL.enregistrer(p, readerRoles()),
+  'portal_app.api.academic.structure.move_mandatory_document': (p) => OBL.mener(p, readerRoles()),
   // S1 — MANDAT-40, lot 32 : les blocages financiers.
   'portal_app.api.finance.financial_blocking.list_financial_blocks': () => listerBlocages(),
   'portal_app.api.finance.financial_blocking.manual_unblock': (p) => leverBlocages(p),

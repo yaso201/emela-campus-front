@@ -35,6 +35,8 @@
                     class="mt-2 w-full rounded-sm-ln border border-ln-gray-300 bg-white px-3 py-2 text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600">
               <option v-for="o in f.options" :key="o.value ?? o" :value="o.value ?? o">{{ o.label ?? o }}</option>
             </select>
+            <textarea v-else-if="f.type === 'textarea'" :id="idOf(f)" v-model="form[f.key]" rows="8"
+                      class="mt-2 w-full rounded-sm-ln border border-ln-gray-300 p-3 text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600" />
             <input v-else :id="idOf(f)" v-model="form[f.key]" :type="f.type || 'text'" :min="f.min"
                    :placeholder="f.placeholder || ''"
                    class="mt-2 h-11 w-full rounded-sm-ln border border-ln-gray-300 px-3 text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600" />
@@ -57,7 +59,7 @@ import { computed, reactive, watch } from 'vue';
 import { StateBanner } from '../../components/index.js';
 
 /**
- * `fields` : [{ key, label, type ('text'|'date'|'number'|'select'|'check'), required, options, placeholder, hint,
+ * `fields` : [{ key, label, type ('text'|'textarea'|'date'|'number'|'select'|'check'), required, options, placeholder, hint,
  * live(form) → { text, tone } | null, initial }]. `live` donne un retour CALCULÉ à la saisie (ex. la parité lue
  * dans le nom d'un semestre) — une aide, jamais une garde : le refus qui fait foi reste au serveur.
  * S1 — MANDAT-40, lot 3 : `options` d'un « select » peut dépendre de la saisie (`options(form)`) ; une valeur qui n'y est
