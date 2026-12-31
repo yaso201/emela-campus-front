@@ -30,10 +30,10 @@
       <button type="button" class="ln-btn-secondary mt-2" @click="report = null">Fermer le rapport</button>
     </div>
 
-    <GroupForm v-if="createOpen" :program="program" :year-label="year?.label || ''"
+    <GroupForm v-if="createOpen" :program="program" :year-label="year?.label || ''" :modules="modules" :modules-erreur="modulesErreur"
                :error="createError" :busy="busy" @cancel="createOpen = false" @submit="submitGroup" />
     <GroupForm v-if="editOpen && enEdition" :key="enEdition.name + enEdition.modified" :program="program" :year-label="year?.label || ''"
-               :initial="enEdition" :error="createError" :busy="busy" :perimee="editPerime" :relu="editRelu"
+               :initial="enEdition" :modules="modules" :modules-erreur="modulesErreur" :error="createError" :busy="busy" :perimee="editPerime" :relu="editRelu"
                @cancel="editOpen = false" @submit="submitEdit" @relire="relireEdition" />
 
     <!-- Un étudiant de deux groupes du même type y compte deux fois : ce sont des places tenues, pas une promotion. -->
@@ -305,6 +305,7 @@ import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { WorkQueue, DenseTable, StatusPill, StateBanner, BatchReport, headTh, bodyTd } from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
 import GroupForm from './groupes/GroupForm.vue';
+import { listGroupPlans } from '../api/structure.js';
 import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
@@ -379,8 +380,8 @@ const queueItems = computed(() => groups.value.map((g) => ({
   id: g.name,
   title: g.student_group_name || g.name,
   subtitle: g.max_strength
-    ? g.active_count + ' membres sur ' + g.max_strength + ' · ' + basis(g.group_based_on)
-    : g.active_count + ' membres · ' + basis(g.group_based_on),
+    ? g.active_count + ' membres sur ' + g.max_strength + ' · ' + nature(g)
+    : g.active_count + ' membres · ' + nature(g),
   // ⚠️ Vocabulaire de StatusPill, pas celui de la file de travail : un statut
   // hors vocabulaire retombe en gris et affiche sa propre clé — trois lignes
   // affichaient littéralement « ok ».
@@ -389,7 +390,9 @@ const queueItems = computed(() => groups.value.map((g) => ({
 })));
 
 const BASIS = { Batch: 'par promotion', Course: 'par module', Activity: 'par activité' };
-function basis(k) { return BASIS[k] || k; }
+/** « TD · Algèbre » quand le groupe tient à un module ; son découpage sinon. */
+const nature = (g) => [g.custom_group_type, (g.group_based_on === 'Course' || ['TD', 'TP'].includes(g.custom_group_type)) && g.course
+  ? g.course : BASIS[g.group_based_on] || g.group_based_on].filter(Boolean).join(' · ');
 
 /**
  * D-GROUPES-SOUSTITRE-VIDE-01 (MANDAT-12) : le sous-titre suit l'état — une filière
@@ -429,6 +432,7 @@ function openEdit() {
   const [liste, fiche] = [selected.value, detail.value];
   enEdition.value = fiche && String(fiche.modified || '') > String(liste?.modified || '') ? fiche : liste;
   editOpen.value = true;
+  lireModules();
 }
 /** « Relire », après un 409 : le formulaire repart des valeurs et de la version enregistrées. */
 async function relireEdition() {
@@ -516,7 +520,18 @@ function notBuilt(what) { pending.value = what + " — cet acte n'est pas encore
 const selectedStudents = computed(() => [...picked]);
 function togglePick(student, on) { if (on) picked.add(student); else picked.delete(student); }
 const createError = ref('');
-function openCreate() { pending.value = ''; actError.value = ''; createError.value = ''; createOpen.value = true; }
+function openCreate() { pending.value = ''; actError.value = ''; createError.value = ''; createOpen.value = true; lireModules(); }
+// S1 — MANDAT-40, lot 43 : les modules que la filière porte, lus à l'ouverture du formulaire.
+const modules = ref(null);
+const modulesErreur = ref('');
+async function lireModules() {
+  const filiere = program.value;
+  modules.value = null; modulesErreur.value = '';
+  try {
+    const lu = (await listGroupPlans({ program: filiere, academic_year: params.value.academic_year }))?.modules || [];
+    if (program.value === filiere) modules.value = lu;
+  } catch (e) { if (program.value === filiere) modulesErreur.value = 'Les modules ne se lisent pas : ' + (e.message || 'réessayez.'); }
+}
 /**
  * La vue-parente AJOUTE les clés de contexte (`program`, `academic_year`) aux
  * champs émis par le formulaire — le formulaire ne fabrique aucune clé de contexte.

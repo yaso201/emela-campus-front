@@ -425,7 +425,13 @@ const HANDLERS = {
   [GR + 'get_cohort_overview']: (p) => G.cohortOverview(p),
   [GR + 'get_student_groups']: (p) => G.studentGroupsOf(p),
   // Actes M2 g4 — forme serveur inline (create + batch peuplement + désactivation).
-  [GR + 'create_group']: (p) => ({ name: 'SG-MOCK-0001', student_group_name: (p.values || {}).student_group_name }),
+  [GR + 'create_group']: (p) => {
+    const v = p.values || {};
+    if (!v.course && (v.group_based_on === 'Course' || ['TD', 'TP'].includes(v.custom_group_type))) {
+      throw Object.assign(new Error('Choisissez le module : un groupe par module, de TD ou de TP se rattache à un module.'), { status: 417 });
+    }
+    return { name: 'SG-MOCK-0001', student_group_name: v.student_group_name };
+  },
   [GR + 'add_students_to_group']: (p) => grpAddReport(p),
   [GR + 'deactivate_students_in_group']: (p) => ({ deactivated: (p.students || []) }),
   // MANDAT-12 (M1) — S-7 et les actes du détail d'un groupe, forme serveur.
