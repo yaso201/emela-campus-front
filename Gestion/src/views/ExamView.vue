@@ -24,11 +24,14 @@
                 @click="ouvrirInscription">Inscrire des étudiants…</button>
         <button v-if="exam && can('write:exams')" type="button" class="ln-btn-secondary" :disabled="busy"
                 @click="ouvrirCalendrier">Modifier…</button>
+        <!-- S1 — MANDAT-40, lot 68 : l'écran demandait « Lier une séance d'abord » sans offrir le geste. -->
+        <button v-if="exam && can('write:exams') && !published" type="button" class="ln-btn-secondary" :disabled="busy"
+                @click="ouvrirLien">{{ exam.source_course_schedule ? 'Changer de séance…' : 'Lier une séance…' }}</button>
         <!-- ⚠️ Le bouton dit PUBLIER, jamais « convoquer » — mais la phrase qui
              l'accompagne dit que publier convoque. L'acte a un nom, ses effets en
              ont un autre, et l'écran porte les deux. -->
-        <button v-if="exam && can('publish:planning') && exam.custom_planning_status !== 'Publié'"
-                type="button" class="ln-btn-primary" @click="notBuilt('Publication de l’épreuve')">
+        <button v-if="exam && can('publish:planning') && exam.source_course_schedule && !published"
+                type="button" class="ln-btn-primary" :disabled="busy" @click="publier">
           Publier l'épreuve
         </button>
       </div>
@@ -41,6 +44,10 @@
     <CharpenteForm v-if="exam && calendrier" name="calendrier-epreuve" title="Modifier l’épreuve" :subtitle="avertissementSeance(exam)"
                    :fields="calendrier" modification confirm-label="Enregistrer" refusal-lead="Modification refusée."
                    :error="formError" :busy="busy" @cancel="calendrier = null" @saisie="formError = ''" @submit="modifierCalendrier" />
+    <CharpenteForm v-if="exam && lien" name="lier-seance" title="Lier l’épreuve à sa séance du planning"
+                   subtitle="La séance porte la convocation : publiée au planning, elle paraît dans l’emploi du temps des étudiants de son groupe."
+                   :fields="lien" confirm-label="Lier" refusal-lead="Séance non liée."
+                   :error="formError" :busy="busy" @cancel="lien = null" @saisie="formError = ''" @submit="lier" />
     <!-- Audit de conception (lot 7) : une fenêtre en ligne (`role="dialog"`, non modale) — l'observateur des fenêtres
          lui donne le focus, Échap la ferme par « Annuler » ; le bouton grisé dit ce qui manque. -->
     <section v-if="creating" class="mb-5 rounded-md-ln border border-ln-blue-200 bg-white p-4" role="dialog" aria-label="Nouvelle épreuve">
@@ -99,7 +106,6 @@
       </div>
     </section>
 
-    <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" />
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
     <!-- Relecture G4 (A2) : une région d'annonce toujours montée — le bandeau inséré seul se taisait. (D6) : la
          phrase du serveur dit déjà « rien n’a changé » ; l'en-tête ne le répète pas. -->
@@ -160,8 +166,8 @@
              class="border-t border-ln-gray-200 bg-ln-warning-bg px-4 py-3 text-caption leading-relaxed text-[var(--ln-warning-ink)]">
             <b class="font-semibold">Aucune séance liée — le statut de publication n'existe pas.</b>
             La convocation passe par la publication d'une séance de planning ;
-            cette épreuve n'en a pas encore. Lier une séance d'abord, publier
-            ensuite.
+            cette épreuve n'en a pas encore. « Lier une séance… » la rattache à la sienne ;
+            le Gestionnaire académique publie ensuite cette séance au planning.
           </p>
           <p v-else
              class="border-t border-ln-gray-200 bg-ln-gray-50 px-4 py-3 text-caption leading-relaxed text-ln-gray-600">
@@ -340,7 +346,7 @@ import { useResource, memeContexte } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
 import {
   listExamSchedules, getExamSchedule, populateExamStudentsFromGroup, removeExamStudents,
-  listExamOptions, createExamSchedule, phraseRetraitCandidats, addExamStudents, updateExamSchedule,
+  listExamOptions, createExamSchedule, phraseRetraitCandidats, addExamStudents, updateExamSchedule, listSchedules, publishSchedules,
 } from '../api/planning.js';
 import { getGroup, listGroups } from '../api/groups.js';
 import { useProgramScope } from '../composables/useProgramScope.js';
@@ -354,7 +360,7 @@ import {
 } from './notes/epreuve.js';
 
 const { can } = useSession();
-const { params } = useAcademicContext();
+const { params, term } = useAcademicContext();
 
 const listRes = useResource(listExamSchedules, { isEmpty: (d) => !d?.length });
 const examRes = useResource(getExamSchedule, { isEmpty: (d) => !d });
@@ -363,7 +369,6 @@ const listState = listRes.state;
 const selectedId = ref(null);
 const populateOpen = ref(false);
 const report = ref(null);
-const pending = ref('');
 
 const exams = computed(() => listRes.data.value || []);
 // MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : l'épreuve montrée est la donnée lue POUR l'épreuve choisie, rien d'autre.
@@ -510,7 +515,7 @@ const busy = ref(false);
 const { jouer } = useActe(busy);
 const sansEffet = ref('');
 async function removeCandidate(row) {
-  actError.value = ''; pending.value = ''; sansEffet.value = '';
+  actError.value = ''; sansEffet.value = '';
   const examSchedule = exam.value?.name;
   if (!examSchedule) return;
   try {
@@ -541,8 +546,8 @@ async function lireChoix(program) {
   }
   return choix.value[program];
 }
-function annonces() { fait.value = null; formError.value = ''; actError.value = ''; pending.value = ''; sansEffet.value = ''; created.value = ''; }
-function fermerActes() { inscription.value = false; calendrier.value = null; fait.value = null; formError.value = ''; }
+function annonces() { fait.value = null; formError.value = ''; actError.value = ''; sansEffet.value = ''; created.value = ''; }
+function fermerActes() { inscription.value = false; calendrier.value = null; lien.value = null; fait.value = null; formError.value = ''; }
 function ouvrirInscription() { annonces(); inscription.value = true; }
 async function ouvrirCalendrier() {
   annonces();
@@ -553,6 +558,58 @@ async function ouvrirCalendrier() {
       if (exam.value?.name === e.name) calendrier.value = champsCalendrier(exam.value, lus, EXAM_TYPES, MODALITIES);
     });
   } catch (err) { actError.value = err.message || 'Les salles et les enseignants n’ont pas pu être lus.'; }
+}
+/* ── S1 — MANDAT-40, lot 68 : lier l'épreuve à sa séance, puis publier cette séance ──
+ * `update_exam_schedule` acceptait le lien ; aucun écran ne l'envoyait. L'unicité (une séance, une épreuve) est jugée
+ * par le serveur. Les séances se lisent dans le semestre montré : sans cela, celles de l'an passé étaient proposées.
+ * L'épreuve et la séance gardent chacune leur date : un écart se dit. */
+const lien = ref(null);
+const lireSeance = (s, e) => [horaire(s), s.room_name || nomSalle(s.room, choixDe(e)), s.student_group, s.custom_planning_status].filter((x) => x && x !== '—').join(' · ');
+async function ouvrirLien() {
+  annonces();
+  const e = exam.value;
+  try {
+    await jouer(async () => {
+      const prises = new Set(exams.value.filter((x) => x.name !== e.name).map((x) => x.source_course_schedule));
+      const seances = (await listSchedules({ program: e.program, course: e.course, date_from: term.value?.start, date_to: term.value?.end, limit: 500 }))
+        .filter((s) => s.is_exam && s.custom_status !== 'Annulé' && !prises.has(s.name));
+      if (exam.value?.name !== e.name) return;
+      if (!seances.length) {
+        actError.value = 'Aucune séance d’épreuve du module « ' + (e.course_name || e.course) + ' » n’est libre au planning ce semestre. Elle s’y crée d’abord, avec le type de l’épreuve.';
+        return;
+      }
+      lien.value = [{ key: 'source_course_schedule', label: 'Séance du planning', type: 'select', required: true, initial: e.source_course_schedule || '',
+        options: seances.map((s) => ({ value: s.name, label: lireSeance(s, e) })) }];
+    });
+  } catch (err) { actError.value = err.message || 'Les séances n’ont pas pu être lues.'; }
+}
+async function lier({ source_course_schedule }) {
+  const e = exam.value;
+  if (!e || !source_course_schedule) return;
+  const seance = lien.value[0].options.find((o) => o.value === source_course_schedule);
+  formError.value = '';
+  try {
+    await jouer(async () => {
+      await updateExamSchedule({ name: e.name, values: { source_course_schedule } });
+      lien.value = null;
+    }, async () => {
+      await relireTout();
+      if (selectedId.value !== e.name) return;
+      const ecart = seance && !seance.label.startsWith(horaire(e)) ? ' L’épreuve, elle, est inscrite au ' + horaire(e) + ' : accordez les deux dates.' : '';
+      fait.value = { lead: 'Séance liée.', text: (seance?.label || '') + '.' + ecart };
+    });
+  } catch (err) { formError.value = err.message || 'Rien n’a été enregistré.'; }
+}
+async function publier() {
+  annonces();
+  const e = exam.value;
+  try {
+    await jouer(async () => {
+      const [ligne] = (await publishSchedules({ schedules: [e.source_course_schedule] }))?.lines || [];
+      if (ligne?.status !== 'ok') throw new Error(ligne?.reason || 'La séance n’a pas été publiée.');
+      fait.value = { lead: 'Séance publiée.', text: 'Les étudiants de son groupe la voient dans leur emploi du temps.' };
+    }, relireTout);
+  } catch (err) { actError.value = err.message || 'Publication refusée.'; }
 }
 const relireTout = () => Promise.all([loadExam(), reload()]);
 
@@ -597,11 +654,6 @@ async function modifierCalendrier(saisie) {
 }
 // Les noms affichés : lus une fois par filière, sans bruit s'ils ne se lisent pas (l'identifiant reste).
 watch(() => can('write:exams') && exam.value?.program, (p) => { if (p) lireChoix(p).catch(() => {}); });
-
-function notBuilt(what) {
-  pending.value = what + " — cet acte n'est pas encore branché au serveur. Rien n'a été enregistré.";
-  populateOpen.value = false;
-}
 
 /* ── MANDAT-16 (G-E7) — la création d'une épreuve, portée de la maquette validée et branchée.
  * Les choix viennent de `list_exam_options` (modules de la filière, salles, enseignants actifs) ; les
