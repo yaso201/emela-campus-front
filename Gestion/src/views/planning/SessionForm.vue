@@ -111,6 +111,7 @@ import { StateBanner } from '../../components/index.js';
 import { listScheduleOptions } from '../../api/planning.js';
 import { listGroups } from '../../api/groups.js';
 import SessionChecks from './SessionChecks.vue';
+import { heure } from '../notes/epreuve.js';
 
 const props = defineProps({
   mode: { type: String, default: 'create' },       // create | edit | instructor
@@ -136,8 +137,9 @@ const field = 'mt-2 h-11 w-full rounded-sm-ln border border-ln-gray-300 bg-white
 const form = reactive({
   student_group: props.initial?.student_group || '',
   schedule_date: props.initial?.schedule_date || props.slot?.schedule_date || '',
-  from_time: props.initial?.from_time || props.slot?.from_time || '',
-  to_time: props.initial?.to_time || props.slot?.to_time || '',
+  // S1 — MANDAT-40, lot 67 : le serveur rend « 8:00:00 » ; un champ d'heure le refuse et s'affichait vide.
+  from_time: heure(props.initial?.from_time || props.slot?.from_time),
+  to_time: heure(props.initial?.to_time || props.slot?.to_time),
   course: props.initial?.course || '',
   custom_session_type: props.initial?.custom_session_type || '',
   room: props.initial?.room || '',
