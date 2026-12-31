@@ -215,7 +215,7 @@
 
     <SessionForm v-if="sessionForm" :mode="sessionForm.mode" :initial="sessionForm.initial"
                  :program="program" :program-label="programLabel" :context="params" :term="term" :slot="sessionForm.slot"
-                 :error="sessionError" :busy="busy" @cancel="sessionForm = null" @submit="submitSession" />
+                 :error="sessionError" :error-type="sessionErrorType" :busy="busy" @cancel="sessionForm = null" @submit="submitSession" />
 
     <!-- Annuler une séance — motif EXIGÉ À L'ÉCRAN (règle d'interface, pas serveur :
          le motif est facultatif côté serveur ; l'écran l'impose pour l'annulation). -->
@@ -477,8 +477,9 @@ watch(selectedId, (n) => { derogateOne.value = false; if (n) detailRes.load({ na
 /* ── MANDAT-12 (M2) — créer, modifier, remplacer l'enseignant (S-9) ; dérogation du DE (Q15 de MANDAT-10) ── */
 const sessionForm = ref(null);
 const sessionError = ref('');
+const sessionErrorType = ref('');
 function openSession(mode, s = null) {
-  sessionError.value = '';
+  sessionError.value = ''; sessionErrorType.value = '';
   sessionForm.value = {
     mode,
     initial: s ? { ...s } : null,
@@ -494,7 +495,7 @@ async function requalifier(name) {
   catch (e) { actError.value = e.message || 'La séance ne se lit pas.'; }
 }
 async function submitSession(values, confirmation = {}) {
-  sessionError.value = '';
+  sessionError.value = ''; sessionErrorType.value = '';
   const { mode, initial } = sessionForm.value;
   try {
     await jouer(async () => {
@@ -505,7 +506,7 @@ async function submitSession(values, confirmation = {}) {
       // Une séance posée dans une autre semaine se montre là où elle est.
       if (values.schedule_date && (!initial?.program || initial.program === program.value)) lundi.value = lundiDe(values.schedule_date);
     }, () => Promise.all([reload(), requalification.value?.relire?.()]));
-  } catch (e) { sessionError.value = e.message || 'Enregistrement refusé.'; }
+  } catch (e) { sessionError.value = e.message || 'Enregistrement refusé.'; sessionErrorType.value = e.type || ''; }
 }
 async function publishOneWithDerogation() {
   actError.value = '';

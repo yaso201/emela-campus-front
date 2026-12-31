@@ -104,3 +104,18 @@ test('les plans de groupes : le total du service, et chaque groupe déplié', as
   assert.match(deplie, /LIS-L1-TD2 placé 6,5 h · prévu 10 h · reste 3,5 h/);
   assert.match(deplie, /LIS-L1-TD3 · sans type/);
 });
+
+test('le serveur demande une confirmation que l’écran n’avait pas vue venir : la case paraît, et tombe si le groupe change', async () => {
+  const envois = [];
+  const props = Vue.reactive({ mode: 'edit', initial: { name: 'S-1', student_group: 'L1-TD4', course: 'Réseau', custom_session_type: 'TD', room: 'R1', instructor: 'E1', schedule_date: '2027-01-12', from_time: '8:00:00', to_time: '10:00:00' },
+    error: '', errorType: '', onSubmit: (v, c) => envois.push(c) });
+  const e = await jouerEcran('views/planning/SessionForm.vue', { 'planning.js': { listScheduleOptions: async () => ({ courses: [], rooms: [], instructors: [] }) }, 'groups.js': { listGroups: async () => [] } }, props);
+  await attendre();
+  assert.deepEqual([e.lire('supplement'), e.lire('retenu')], ['', false]);
+  Object.assign(props, { error: 'Le plan prévoit 3 groupes de TD : confirmez-le.', errorType: 'GroupeSupplementaire' }); await attendre();
+  assert.deepEqual([e.lire('supplement'), e.lire('retenu')], ['Ce groupe dépasse le plan du module.', true]);
+  e.l.confirme.value = true; await calme(); e.l.submit();
+  assert.deepEqual(envois, [{ confirm_extra_group: 1 }]);
+  e.l.form.student_group = 'L1-TD1'; await attendre();
+  assert.deepEqual([e.lire('supplement'), e.l.confirme.value], ['', false]);
+});
