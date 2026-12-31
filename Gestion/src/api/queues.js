@@ -21,6 +21,7 @@ import { call } from './client.js';
 const DOSSIER = (label) => ({ ecran: 'dossiers', label, query: 'numero' });
 export const FILE_DOMAINES = {
   coa: DOSSIER('Demandes de congé'), retour_conge: DOSSIER('Retours de congé'), reorientation: DOSSIER('Réorientations'),
+  reliquats: { ecran: 'debts', label: 'Reliquats d’UE', query: 'numero' }, // S2 — MANDAT-41, lot 8 (DEC-370)
   demission: DOSSIER('Démissions'), abandon: DOSSIER('Constats d’abandon'), discipline: DOSSIER('Discipline'),
   releves: { ecran: 'documents', label: 'Relevés et attestations' }, notes: { ecran: 'grades', label: 'Soumissions de notes' },
   modifications_note: { ecran: 'grades', label: 'Modifications de note' }, justificatifs: { ecran: 'justificatifs', label: 'Justificatifs d’absence' },
@@ -28,6 +29,13 @@ export const FILE_DOMAINES = {
   diplomation: { ecran: 'graduation', label: 'Dossiers de diplomation' }, deliberations: { ecran: 'deliberation', label: 'Délibérations' },
   verifications: { ecran: 'verifications', label: 'Vérifications de pièces' }, // S2 — MANDAT-42 (DEC-390, E-42-5)
 };
+/** S2 — MANDAT-41, lot 8 : les écrans qui savent maintenant ouvrir l'objet lui-même, et ce qu'ils lisent à l'adresse. */
+const OUVRE = { releves: 'numero', notes: 'numero', modifications_note: 'numero', diplomation: 'numero', deliberations: 'deliberation' };
+const AVEC = { modifications_note: { onglet: 'demandes' } };
+export function adresseDe({ domain, name }) {
+  const cle = FILE_DOMAINES[domain].query || OUVRE[domain];
+  return { ...AVEC[domain], ...(cle ? { [cle]: name } : {}) };
+}
 const jour = (iso) => String(iso || '').slice(0, 10).split('-').reverse().join('/');
 
 /** La ligne du serveur, dite pour l'écran : l'acte attendu, la personne, l'échéance. Rien n'est déduit. */

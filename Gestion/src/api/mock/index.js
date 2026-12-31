@@ -615,7 +615,6 @@ const HANDLERS = {
   'portal_app.api.documents.signatories.list_signatories': () => SIGNATAIRES.lister(readerRoles()),
   'portal_app.api.documents.signatories.save_signatory': (p) => SIGNATAIRES.enregistrer(p, readerRoles()),
   'portal_app.api.documents.signatories.get_issuance_options': (p) => SIGNATAIRES.choix(p),
-  get_document_request: (p) => Z.documentRequest(p),
   // MANDAT-16 (G-E6) : la forme du serveur.
   'portal_app.api.academic.year_closure.get_year_status': (p) => R.yearStatus(p),
   'portal_app.api.academic.year_closure.reopen_academic_year': (p) => R.reopenYear(p),
@@ -644,6 +643,10 @@ const HANDLERS = {
   'internship_app.api.evaluation.request_company_evaluation': (p) => STG.demander(p, readerRoles()),
   'internship_app.api.evaluation.preview_internship_grade': (p) => STG.apercu(p, readerRoles()),
   'internship_app.api.evaluation.finalize_internship_grade': (p) => STG.noter(p, readerRoles()),
+  // S2 — MANDAT-41, lot 8 : la fiche seule, sous la forme de la liste
+  'portal_app.api.academic.document_requests.get_document_request': (p) => Z.documentRequest(p),
+  'portal_app.api.academic.graduation.get_graduation_dossier': (p) => DIP.lister({}, readerRoles()).dossiers.find((d) => d.name === p.name),
+  'portal_app.api.academic.ue_debt.get_debt': (p) => R.listDebts().items.find((d) => d.name === p.name),
   'portal_app.api.academic.graduation.list_graduation_dossiers': (p) => DIP.lister(p, readerRoles()),
   'portal_app.api.academic.graduation.create_graduation_dossier': (p) => DIP.ecrire.create_graduation_dossier(p, readerRoles()),
   'portal_app.api.academic.graduation.attest_national_exam': (p) => DIP.ecrire.attest_national_exam(p, readerRoles()),

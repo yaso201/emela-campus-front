@@ -10,6 +10,7 @@
       </div>
       <button v-if="data.can_create && !ouverture" type="button" class="ln-btn-primary" @click="ouverture = true; message = ''">Ouvrir un dossier…</button>
     </header>
+    <StateBanner v-if="introuvable" variant="warning" lead="Ce dossier ne s’ouvre pas." :text="introuvable" class="mb-4" />
     <StateBanner v-if="message" variant="success" lead="Enregistré." :text="message" class="mb-4" />
     <OuvrirDossier v-if="ouverture" @fermer="ouverture = false" @cree="cree" />
 
@@ -35,6 +36,7 @@
                      :text="'Les ' + data.items.length + ' dossiers les plus récents sont affichés, sur ' + data.count + '.'" />
         <WorkQueue title="Dossiers" :items="queueItems" :selected-id="selectedId"
                    :total="data.count" state="ready" @select="select" />
+        <p v-if="horsListe" class="-mt-3 text-caption text-ln-gray-600">Le dossier ouvert n’est pas dans la liste affichée.</p>
 
         <!-- Le jury est une COMPOSITION (Art. 46), pas un bouton. Le quorum est
              vérifié au serveur : le recompter ici dupliquerait la règle.
@@ -235,7 +237,8 @@ import { ActionBar, ObjectPanel, StateBanner, StatusPill, WorkQueue } from '../c
 import BlockState from '../components/internal/BlockState.vue';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
-import { listGraduationDossiers } from '../api/graduation.js';
+import { useFiche } from '../composables/useFiche.js';
+import { getGraduationDossier, listGraduationDossiers } from '../api/graduation.js';
 import OuvrirDossier from './diplomation/OuvrirDossier.vue';
 import ActeDiplomation from './diplomation/ActeDiplomation.vue';
 import { ACTES } from './diplomation/actes.js';
@@ -246,9 +249,10 @@ const state = res.state;
 const message = ref('');
 const ouverture = ref(false);
 const acte = ref(null);
-const selectedId = ref(null);
 
 const data = computed(() => res.data.value || { items: [], outcomes: [] });
+// S2 — MANDAT-41, lot 8 : « À traiter » mène au dossier ; il se relit seul à l'ouverture, avant qu'on ne décide.
+const { choisie: selectedId, fiche: dossier, horsListe, introuvable, suivre } = useFiche(computed(() => data.value.items || []), getGraduationDossier);
 const queueItems = computed(() => (data.value.items || []).map((r) => ({
   id: r.name,
   title: r.student_name,
@@ -259,15 +263,7 @@ const queueItems = computed(() => (data.value.items || []).map((r) => ({
   done: !!r.decision,
 })));
 
-const dossier = computed(() =>
-  (data.value.items || []).find((r) => r.name === selectedId.value) || null);
 const jury = computed(() => (dossier.value && dossier.value.jury) || { opened: false, members: [] });
-
-// Le premier dossier de la file est choisi à l'arrivée — l'ancien nom codé en dur
-// (« DIP-2027-0044 ») n'existe qu'au simulacre.
-watch(() => data.value.items, (items) => {
-  if (items && items.length && !items.some((r) => r.name === selectedId.value)) selectedId.value = items[0].name;
-});
 
 const fr = (iso, an = false) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00')
   .toLocaleDateString('fr-FR', an ? { day: 'numeric', month: 'long', year: 'numeric' } : { day: 'numeric', month: 'long' })
@@ -338,7 +334,7 @@ async function cree({ name, nom }) {
   message.value = 'Dossier ' + name + ' ouvert pour ' + nom + '.';
 }
 
-function reload() { return res.load({ ...params.value }); }
+async function reload() { await res.load({ ...params.value }); await suivre(); }
 onMounted(reload);
 // Répétition du lot 6 (08/12) : un contexte qui arrive après le montage, ou qui change, relit les dossiers.
 watch(params, () => { message.value = ''; acte.value = null; reload(); });

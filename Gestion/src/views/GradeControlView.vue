@@ -29,7 +29,7 @@
         <h1 class="text-h1 tracking-tight text-ln-gray-900">Demandes de modification de note</h1>
         <p class="mt-1 text-body-sm text-ln-gray-500">Un enseignant demande à corriger une note déjà intégrée. Il est prévenu de votre décision.</p>
       </header>
-      <DemandesPanel @moyennes="onglet = 'moyennes'" />
+      <DemandesPanel :demandee="lien.onglet === 'demandes' ? lien.numero : ''" @moyennes="onglet = 'moyennes'" />
     </template>
     <template v-else-if="onglet === 'echeances'">
       <header class="mb-4">
@@ -198,6 +198,7 @@ import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource, memeContexte } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
+import { lienDirect } from '../composables/useFiche.js';
 import { enClair } from './structure/dates.js';
 import { listSubmissionsForControl, receiveSubmission, processSubmission, integrateSubmission, rejectSubmission } from '../api/grades.js';
 import RetakePanel from './notes/RetakePanel.vue';
@@ -365,5 +366,13 @@ onMounted(reload);
 // MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : un changement de contexte ferme la soumission ouverte — elle est d'une
 // autre année ; la file relue rouvre la première de la nouvelle.
 watch(params, () => { selectedId.value = null; reload(); });
-watch(submissions, (s) => { if (s.length && !selectedId.value) selectedId.value = s[0].name; });
+// S2 — MANDAT-41, lot 8 : « À traiter » mène à la soumission (`?numero=`), ou à la demande, dans son onglet.
+const lien = lienDirect();
+if (ONGLETS.some((o) => o.k === lien.onglet)) onglet.value = lien.onglet;
+let visee = onglet.value === 'controle' ? String(lien.numero || '') : '';
+watch(submissions, (s) => {
+  if (!s.length || selectedId.value) return;
+  selectedId.value = (s.find((x) => x.name === visee) || s[0]).name;
+  visee = '';
+});
 </script>

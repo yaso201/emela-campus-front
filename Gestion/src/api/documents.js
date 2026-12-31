@@ -34,11 +34,8 @@ export const listDocumentRequests = (p) =>
   call('portal_app.api.academic.document_requests.list_document_requests',
     { status: p && p.status });
 
-/** 🔴 M (RF-G-01 S-1, ACCEPTÉ pour BACK-G-01) — la lecture unitaire staff d'une
- *  demande n'existe pas au serveur (seules la liste et la vue étudiante existent).
- *  Clé nue conservée à dessein : le simulacre la sert, le branchement attendra
- *  la fonction. */
-export const getDocumentRequest = (p) => call('get_document_request', p);
+/** 🟢 `document_requests.get_document_request(name)` : une demande seule, sous la forme de la file (S2 — MANDAT-41, lot 8). */
+export const getDocumentRequest = (p) => call('portal_app.api.academic.document_requests.get_document_request', { name: p.name });
 
 /**
  * S2 — MANDAT-41, lot 4 : `fulfill_document_request(name, signatory, on_behalf_of)` ; le retour porte le numéro et le code.

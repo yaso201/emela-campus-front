@@ -697,7 +697,8 @@
  "portal_app.api.academic.module_grade.list_adjusted_module_averages": [
   "course",
   "student",
-  "limit"
+  "limit",
+  "academic_year"
  ],
  "portal_app.api.academic.module_grade.list_mhc_enrollments": [
   "academic_term",

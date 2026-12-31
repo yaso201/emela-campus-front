@@ -1,8 +1,8 @@
 /**
  * Grappe 10 · la diplomation.
  *
- * S1 — MANDAT-40, lot 19 : les actes ont leur écran (`views/diplomation/`). `get_graduation_dossier` n'est pas appelée : la
- * liste rend déjà tout ce que l'écran montre.
+ * S1 — MANDAT-40, lot 19 : les actes ont leur écran (`views/diplomation/`). S2 — MANDAT-41, lot 8 : un dossier se
+ * relit seul à son ouverture (`get_graduation_dossier`), sous la forme de la liste.
  *
  * ⚠️ QUATRE RÈGLES DU DOMAINE, toutes trahissables par un écran :
  *
@@ -39,14 +39,13 @@ const PILL = {
 };
 const OUTCOME_KEY = { 'Diplômé': 'diplome', 'Ajourné': 'ajourne', 'Non-attribué': 'non_attribue' };
 
+const avecPastille = (r) => ({ ...r, pill: PILL[r.status] || (r.eligible ? 'a_decider' : 'non_eligible') });
+
 export function adaptGraduationList(d) {
   const src = d || {};
   return {
     ...src,
-    items: (src.dossiers || []).map((r) => ({
-      ...r,
-      pill: PILL[r.status] || (r.eligible ? 'a_decider' : 'non_eligible'),
-    })),
+    items: (src.dossiers || []).map(avecPastille),
     outcomes: (src.outcomes || []).map((o) => ({ ...o, key: OUTCOME_KEY[o.decision] || o.decision })),
   };
 }
@@ -55,6 +54,8 @@ export function adaptGraduationList(d) {
 export const listGraduationDossiers = async (p) =>
   adaptGraduationList(await call('portal_app.api.academic.graduation.list_graduation_dossiers',
     { status: p && p.status, limit: 200 }));
+
+export const getGraduationDossier = async (p) => avecPastille(await call(GR + 'get_graduation_dossier', { name: p.name }));
 
 /* ─── Instruction ──────────────────────────────────────────────────────── */
 

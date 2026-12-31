@@ -13,6 +13,7 @@
 
     <DocumentsEtudiant v-if="fenetre" @cancel="fermerFenetre" />
     <StateBanner v-if="done" variant="success" lead="Acte enregistré." :text="done" />
+    <StateBanner v-if="introuvable" variant="warning" lead="Cette demande ne s’ouvre pas." :text="introuvable" />
     <StateBanner v-if="actError" variant="warning" lead="Acte refusé." :text="actError" />
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
@@ -25,6 +26,7 @@
       <div class="flex flex-col gap-5">
         <WorkQueue title="Demandes" :items="queueItems" :selected-id="selectedId"
                    :total="data.count" state="ready" @select="select" />
+        <p v-if="horsListe" class="-mt-3 text-caption text-ln-gray-600">La demande ouverte n’est pas dans la liste affichée.</p>
 
         <!-- ⚠️ LE CATALOGUE EST RESTREINT, ET IL DIT POURQUOI. Masquer les deux
              types non demandables laisserait croire à un oubli ; les griser
@@ -217,8 +219,9 @@ import RevocationPiece from './documents/RevocationPiece.vue';
 import { etatDe, resultatDEmission } from './documents/revocation.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
+import { useFiche } from '../composables/useFiche.js';
 import { useSession } from '../composables/useSession.js';
-import { emitDocument, lienPdf, listDocumentRequests, refuseDocumentRequest } from '../api/documents.js';
+import { emitDocument, getDocumentRequest, lienPdf, listDocumentRequests, refuseDocumentRequest } from '../api/documents.js';
 
 const { params } = useAcademicContext();
 const { can } = useSession();
@@ -228,7 +231,6 @@ const pending = ref('');
 const done = ref('');
 const actError = ref('');
 const busy = ref(false);
-const selectedId = ref(null);
 const refusing = ref(false);
 const fenetre = ref(false); // S1 — MANDAT-40, lot 31
 // Une pièce de la file a pu être révoquée dans la fenêtre : la file se relit à sa fermeture.
@@ -255,13 +257,8 @@ const queueItems = computed(() => (data.value.items || []).map((r) => ({
   done: r.status !== 'Demandée',
 })));
 
-/**
- * Le détail vient de la LISTE, non d'un second appel : elle rend déjà tout ce que
- * l'écran montre. Un second appel au clic aurait doublé la chaîne pour la même
- * donnée — et les deux auraient pu diverger.
- */
-const request = computed(() =>
-  (data.value.items || []).find((r) => r.name === selectedId.value) || null);
+// S2 — MANDAT-41, lot 8 : la demande se relit seule à l'ouverture, sous la forme de la file (le serveur n'en a plus qu'une).
+const { choisie: selectedId, fiche: request, horsListe, introuvable, suivre } = useFiche(computed(() => data.value.items || []), getDocumentRequest);
 
 const subtitle = computed(() => {
   if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement de la file' : state.value === 'error' ? 'Lecture impossible' : '';
@@ -360,10 +357,6 @@ function cancelRefusal() {
   pending.value = 'La demande reste en attente ; rien n’a été enregistré.';
 }
 
-function reload() { return res.load({ ...params.value }); }
-onMounted(async () => {
-  await reload();
-  // `?demande=` ouvre une demande donnée (lien depuis la file de travail) ; sinon, la première de la file.
-  selectedId.value = new URLSearchParams(location.search).get('demande') || (data.value.items || [])[0]?.name || null;
-});
+async function reload() { await res.load({ ...params.value }); await suivre(); }
+onMounted(reload);
 </script>

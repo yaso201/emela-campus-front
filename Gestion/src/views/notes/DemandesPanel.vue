@@ -75,11 +75,15 @@ import { actesDe, COMPOSANTES, effetAcceptation, enFile, jour, phraseDecision } 
 import { num } from './moyennes.js';
 
 const emit = defineEmits(['moyennes']);
+// S2 — MANDAT-41, lot 8 : la demande que « À traiter » désigne.
+const props = defineProps({
+  demandee: { type: String, default: '' },
+});
 const { can } = useSession();
 const peut = computed(() => can('control:grades'));
 const liste = useResource(listModificationRequests);
 const decidees = ref(false);
-const choisie = ref(null);
+const choisie = ref(props.demandee || null);
 
 const etat = computed(() => (liste.state.value === 'denied' ? 'loading' : liste.state.value));
 // La liste montrée est celle de l'onglet choisi, lue avec succès : jamais celle d'avant.
