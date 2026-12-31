@@ -44,6 +44,7 @@ import { PERMISSIONS, PERMISSION_SET } from '../../permissions.js';
 export const DENIED = new Set([
   'arbitrate:leave', 'decide:appeal', 'decide:graduation', 'close:year', 'grant_role',
   'lift:financial_block', // S1 — MANDAT-40, lot 32 : à la comptabilité et au Director
+  'write:signatories', // S2 — MANDAT-41, lot 4 : au Director
 ]);
 
 const DEAD_KEYS = [...DENIED].filter((k) => !PERMISSION_SET.has(k));
@@ -95,7 +96,7 @@ const AS = {
   // MANDAT-12 (maquettes) : le gestionnaire seul — il publie, il ne déroge pas (Q15 de MANDAT-10,
   // VERDICT-MANDAT-10-PC2.md §4).
   ga: { roles: ['Gestionnaire académique'], drop: ['derogate:planning', 'write:structure', 'instruct:dossiers', 'decide:mhc', 'read:mandatory_documents', 'read:questionnaires'] },
-  director: { roles: ['Director'], add: ['close:year', 'lift:financial_block'], drop: ['write:calendar', 'write:charpente', 'write:structure', 'write:groups',
+  director: { roles: ['Director'], add: ['close:year', 'lift:financial_block', 'write:signatories'], drop: ['write:calendar', 'write:charpente', 'write:structure', 'write:groups',
     'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'read:mhc', 'decide:mhc', 'prescribe:debts', 'read:questionnaires'] },
   // S1 — MANDAT-40, lot 48 : le responsable qualité relit les documents obligatoires, et rédige les questionnaires.
   qualite: { roles: ['Quality Manager'], drop: PERMISSIONS.filter((k) => !['read:mandatory_documents', 'read:questionnaires'].includes(k)) },

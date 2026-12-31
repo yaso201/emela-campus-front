@@ -109,8 +109,10 @@
             <h4 class="text-[14px] font-semibold text-ln-gray-900">Code de vérification publique</h4>
             <p v-if="request.verification_code" class="mt-1 text-body-sm text-ln-gray-700">
               <b class="font-mono text-[13px] font-semibold text-ln-gray-900">{{ request.verification_code }}</b>
-              — pièce {{ request.issued_document }}, émise le {{ fr(request.issued_on) }}.<template v-if="request.issued_status !== 'Révoqué'">
+              — pièce {{ request.document_number || request.issued_document }}, émise le {{ fr(request.issued_on) }}<template v-if="request.signatory_name">, signée par {{ request.signatory_name }}</template>.<template v-if="request.issued_status !== 'Révoqué'">
               Celui qui reçoit le document en contrôle l'authenticité en ligne.</template>
+              <template v-if="request.specimen"> C’est un spécimen, sans valeur.</template>
+              <a v-if="request.document_uuid" :href="lienPdf(request.document_uuid)" target="_blank" rel="noopener" class="ln-btn-secondary mt-3 flex w-fit items-center">Ouvrir le PDF</a>
             </p>
             <p v-else-if="request.issued_on" class="mt-1 text-body-sm leading-relaxed text-ln-gray-600">
               Pièce {{ request.issued_document }}, émise le {{ fr(request.issued_on) }} ; le code de vérification n’est
@@ -153,9 +155,11 @@
             Émettre <b class="font-semibold">{{ request.doc_label }}</b> pour <b class="font-semibold">{{ request.student_name }}</b> :
             la pièce est produite et signée, son code de vérification naît avec elle. Une pièce émise ne s’efface pas ; par erreur, elle se révoque.
           </p>
+          <!-- S2 — MANDAT-41, lot 4 (DEC-395) -->
+          <ChoixSignataire id="demande" class="mt-3" :document-type="request.document_type" :busy="busy" @choix="signature = $event" />
           <div class="mt-3 flex flex-wrap justify-end gap-2">
-            <button type="button" class="ln-btn-secondary" @click="confirmingEmit = false">Revenir</button>
-            <button type="button" class="ln-btn-primary" :disabled="busy" @click="emitConfirmed">Confirmer l’émission</button>
+            <button type="button" class="ln-btn-secondary" :disabled="busy" @click="confirmingEmit = false">Revenir</button>
+            <button type="button" class="ln-btn-primary" :disabled="busy || !signature.pret" @click="emitConfirmed">{{ busy ? 'Envoi…' : 'Confirmer l’émission' }}</button>
           </div>
         </div>
 
@@ -207,12 +211,13 @@ import { computed, onMounted, ref } from 'vue';
 import { ActionBar, ObjectPanel, ReasonStep, StateBanner, StatusPill, WorkQueue }
   from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
+import ChoixSignataire from './documents/ChoixSignataire.vue';
 import DocumentsEtudiant from './documents/DocumentsEtudiant.vue';
 import RevocationPiece from './documents/RevocationPiece.vue';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
 import { useSession } from '../composables/useSession.js';
-import { emitDocument, listDocumentRequests, refuseDocumentRequest } from '../api/documents.js';
+import { emitDocument, lienPdf, listDocumentRequests, refuseDocumentRequest } from '../api/documents.js';
 
 const { params } = useAcademicContext();
 const { can } = useSession();
@@ -290,7 +295,7 @@ const hint = computed(() => {
   if (r.issued_on) return 'Émise le ' + fr(r.issued_on) + '. Une année close n’y change rien : un relevé d’année close s’émet.';
   if (r.refused_on) return 'Refusée le ' + fr(r.refused_on) + '. L’étudiant lit le motif dans son espace.';
   if (!r.issuable) return 'L’émission est indisponible tant que la condition affichée n’est pas remplie. Le refus reste possible — et « prématurée » annonce à l’étudiant qu’il pourra reformuler.';
-  return 'Le document sera signé par la scolarité, déposé dans l’espace de l’étudiant, et portera un code de vérification publique produit par l’acte.';
+  return 'Le document sera signé par la personne que vous choisissez, déposé dans l’espace de l’étudiant, et portera un code de vérification publique produit par l’acte.';
 });
 
 const refusalGroups = computed(() => [{
@@ -303,7 +308,9 @@ const refusalGroups = computed(() => [{
 }]);
 
 const confirmingEmit = ref(false);
+const signature = ref({ pret: false }); // S2 — MANDAT-41, lot 4 : le choix de `ChoixSignataire`
 function select(id) {
+  if (busy.value) return;
   selectedId.value = id;
   refusing.value = false;
   confirmingEmit.value = false;
@@ -322,14 +329,15 @@ async function act(key) {
   confirmingEmit.value = true;
 }
 async function emitConfirmed() {
-  confirmingEmit.value = false;
   const r = request.value;
+  if (busy.value || !signature.value.pret) return;
   busy.value = true;
   try {
-    const out = await emitDocument({ name: r.name });
-    done.value = `${r.doc_label} de ${r.student_name} émis${out?.issued_document ? ' — pièce ' + out.issued_document : ''}.`;
+    const out = await emitDocument({ name: r.name, signatory: signature.value.signatory, on_behalf_of: signature.value.on_behalf_of });
+    done.value = `${r.doc_label} de ${r.student_name} émis${out?.issued_document ? ' — pièce ' + (out.document_number || out.issued_document) : ''}.`;
+    confirmingEmit.value = false;
     await reload();
-  } catch (e) { actError.value = e.message; } finally { busy.value = false; }
+  } catch (e) { confirmingEmit.value = false; actError.value = e.message; } finally { busy.value = false; }
 }
 
 function pieceRevoquee(texte) { done.value = texte; actError.value = ''; }

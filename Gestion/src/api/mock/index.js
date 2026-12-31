@@ -39,7 +39,8 @@ import { arreterEspace, listerEspaces, relierEspace } from './moodle.js';
 import * as DIP from './diplomation.js';
 import { mutualisation } from './mutualisation.js';
 import { rouvrirAcces, suspensionsActives, suspensionsARouvrir } from './suspensions.js';
-import { avecPieces, delivrer, documentsDe, revoquerPiece } from './documents.js';
+import { avecPieces, delivrer, documentsDe, revoquerPiece, traiterDemande } from './documents.js';
+import * as SIGNATAIRES from './signataires.js'; // S2 — MANDAT-41, lot 4
 import * as S1R from './referentiel.js';
 import * as S1P from './structure-plans.js';
 import * as SOCLE from './socle.js'; // S1 — MANDAT-39
@@ -336,9 +337,7 @@ const HANDLERS = {
     return { academic_year: p.academic_year, action: Number(p.early_closure) ? 'Clôture anticipée' : 'Clôture',
       new_current_year: p.new_current_year };
   },
-  // MANDAT-14 (G-M4, Q10) : délivrer et refuser une demande de relevé.
-  'portal_app.api.academic.document_requests.fulfill_document_request': (p) =>
-    ({ request: p.name, status: 'Émise', issued_document: 'AID-2026-00140' }),
+  // MANDAT-14 (G-M4, Q10) : refuser une demande de relevé (l'émission : lot 4 de MANDAT-41, plus bas).
   'portal_app.api.academic.document_requests.refuse_document_request': (p) => {
     if (!(p.refusal_reason || '').trim()) {
       throw Object.assign(new Error('Un refus SE MOTIVE (refusal_reason).'), { code: 'VALIDATION' });
@@ -593,6 +592,11 @@ const HANDLERS = {
   'portal_app.api.academic.academic_documents.revoke_document': (p) => revoquerPiece(p),
   'portal_app.api.academic.academic_documents.get_my_documents': (p) => documentsDe(p),
   'portal_app.api.academic.academic_documents.issue_document': (p) => delivrer(p),
+  // S2 — MANDAT-41, lot 4 : les signataires, et l'émission d'une demande.
+  'portal_app.api.academic.document_requests.fulfill_document_request': (p) => traiterDemande(p, Z.documentRequest(p)),
+  'portal_app.api.documents.signatories.list_signatories': () => SIGNATAIRES.lister(readerRoles()),
+  'portal_app.api.documents.signatories.save_signatory': (p) => SIGNATAIRES.enregistrer(p, readerRoles()),
+  'portal_app.api.documents.signatories.get_issuance_options': (p) => SIGNATAIRES.choix(p),
   get_document_request: (p) => Z.documentRequest(p),
   // MANDAT-16 (G-E6) : la forme du serveur.
   'portal_app.api.academic.year_closure.get_year_status': (p) => R.yearStatus(p),

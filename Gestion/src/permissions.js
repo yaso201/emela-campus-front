@@ -101,6 +101,9 @@ export const PERMISSIONS = [
   'read:mandatory_documents',
   // S1 — MANDAT-40 (lot 48) : lire les questionnaires d'évaluation et choisir lequel sert (EM, Quality Manager) ; la rédaction vient du serveur.
   'read:questionnaires',
+
+  // S2 — MANDAT-41 (lot 4, DEC-395) : tenir la liste des signataires des pièces, au Directeur (garde TENEURS).
+  'write:signatories',
 ];
 
 /** Pour une recherche en temps constant, dans l'audit comme à l'exécution. */
