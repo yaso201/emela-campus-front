@@ -68,3 +68,13 @@ test('les TP liés à une épreuve se listent, les autres se comptent', async ()
   await calme();
   assert.deepEqual([e.lire('liees').map((x) => x.name), e.lire('publiees'), e.lire('sansModalite').length], [['A'], 1, 1]);
 });
+
+test('« Modifier la séance » montre l’heure d’une séance du matin (lot 67)', async () => {
+  const form = async (initial) => (await jouerEcran('views/planning/SessionForm.vue', {
+    'planning.js': { ...await import('../src/api/planning.js'), listScheduleOptions: async () => ({}) },
+    'groups.js': { ...await import('../src/api/groups.js'), listGroups: async () => [] } }, { mode: 'edit', initial })).lire('form');
+  const f = await form({ name: 'S', from_time: '8:00:00', to_time: '10:00:00' });
+  assert.deepEqual([f.from_time, f.to_time], ['08:00', '10:00']);
+  const vide = await form({ name: 'S' });
+  assert.deepEqual([vide.from_time, vide.to_time], ['', '']);
+});

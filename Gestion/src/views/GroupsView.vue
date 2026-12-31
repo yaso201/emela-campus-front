@@ -126,6 +126,10 @@
                           class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                           @click="deactivateMember(s)">Retirer</button>
                 </span>
+                <!-- S1, lot 66 : le retour d'un membre désactivé ; l'éligibilité et la capacité restent jugées par le serveur. -->
+                <button v-else-if="can('write:groups')" type="button" :disabled="busy" :aria-label="'Réintégrer ' + s.student_name"
+                        class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
+                        @click="reintegrer(s)">Réintégrer</button>
               </td>
             </tr>
           </template>
@@ -241,7 +245,10 @@
             </div>
             <!-- C8 (VERDICT-MANDAT-12-PC1B) : le compte dit ce qu'on peut AJOUTER — les candidats qui
                  ne sont pas déjà membres —, ou ce qui est coché. -->
-            <button v-if="can('write:groups')" type="button" class="ln-btn-primary ml-auto"
+            <!-- S1, lot 66 : une promotion entière se cochait étudiant par étudiant. -->
+            <button v-if="can('write:groups') && addable.length > 1" type="button" class="ln-btn-secondary ml-auto" :disabled="busy"
+                    @click="toutCocher">{{ toutEstCoche ? 'Tout décocher' : 'Tout cocher' }}</button>
+            <button v-if="can('write:groups')" type="button" class="ln-btn-primary" :class="{ 'ml-auto': addable.length < 2 }"
                     :disabled="!selectedStudents.length || busy"
                     @click="populate">
               Peupler · {{ selectedStudents.length || addable.length }} candidat{{ (selectedStudents.length || addable.length) > 1 ? 's' : '' }}
@@ -269,6 +276,7 @@
               <StatusPill class="ml-auto" :status="s.eligible_via === 'shared' ? 'propose' : 'valide'"
                           :label="s.eligible_via === 'shared' ? 'Tronc commun' : 'Inscrit à la filière'" />
               <StatusPill v-if="memberIds.has(s.student)" status="propose" label="Déjà membre" />
+              <StatusPill v-else-if="desactives.has(s.student)" status="brouillon" label="Désactivé ici" />
             </label>
           </div>
         </div>
@@ -370,7 +378,10 @@ const detail = computed(() => (detailRes.data.value?.name === selectedId.value ?
 const members = computed(() => detail.value?.students || []);
 const instructors = computed(() => detail.value?.instructors || []);
 const eligible = computed(() => eligibleRes.data.value || []);
-const memberIds = computed(() => new Set(members.value.map((s) => s.student)));
+// S1 — MANDAT-40, lot 66 : les membres ACTIFS. Un désactivé comptait comme « Déjà membre » : retiré par erreur, il ne
+// revenait par aucun geste, alors que `add_students_to_group` le réactive.
+const memberIds = computed(() => new Set(members.value.filter((s) => s.active).map((s) => s.student)));
+const desactives = computed(() => new Set(members.value.filter((s) => !s.active).map((s) => s.student)));
 
 const selected = computed(() => groups.value.find((g) => g.name === selectedId.value) || null);
 const overCapacity = computed(() =>
@@ -380,8 +391,8 @@ const queueItems = computed(() => groups.value.map((g) => ({
   id: g.name,
   title: g.student_group_name || g.name,
   subtitle: g.max_strength
-    ? g.active_count + ' membres sur ' + g.max_strength + ' · ' + nature(g)
-    : g.active_count + ' membres · ' + nature(g),
+    ? membresDe(g) + ' sur ' + g.max_strength + ' · ' + nature(g)
+    : membresDe(g) + ' · ' + nature(g),
   // ⚠️ Vocabulaire de StatusPill, pas celui de la file de travail : un statut
   // hors vocabulaire retombe en gris et affiche sa propre clé — trois lignes
   // affichaient littéralement « ok ».
@@ -390,6 +401,7 @@ const queueItems = computed(() => groups.value.map((g) => ({
 })));
 
 const BASIS = { Batch: 'par promotion', Course: 'par module', Activity: 'par activité' };
+const membresDe = (g) => g.active_count + ' membre' + (g.active_count > 1 ? 's' : '');
 /** « TD · Algèbre » quand le groupe tient à un module ; son découpage sinon. */
 const nature = (g) => [g.custom_group_type, (g.group_based_on === 'Course' || ['TD', 'TP'].includes(g.custom_group_type)) && g.course
   ? g.course : BASIS[g.group_based_on] || g.group_based_on].filter(Boolean).join(' · ');
@@ -477,7 +489,7 @@ function openTransfer(s) { transferFor.value = s; transferTo.value = ''; }
 function transfer() {
   const envoi = { from_group: selectedId.value, to_group: transferTo.value, student: transferFor.value.student };
   act(() => transferStudent(envoi),
-    () => { transferFor.value = null; return Promise.all([loadDetail(), loadGroups()]); });
+    () => { transferFor.value = null; return relireMembres(); });
 }
 function loadAssignable() { return selectedId.value ? assignableRes.load({ group: selectedId.value }) : undefined; }
 function openAssign() { assignOpen.value = !assignOpen.value; if (assignOpen.value) loadAssignable(); }
@@ -519,6 +531,11 @@ function notBuilt(what) { pending.value = what + " — cet acte n'est pas encore
 /* ── Actes BRANCHÉS (M2 g4) — création, peuplement, retrait de membre. ── */
 const selectedStudents = computed(() => [...picked]);
 function togglePick(student, on) { if (on) picked.add(student); else picked.delete(student); }
+const toutEstCoche = computed(() => addable.value.length > 0 && addable.value.every((s) => picked.has(s.student)));
+function toutCocher() {
+  const cocher = !toutEstCoche.value;
+  addable.value.forEach((s) => togglePick(s.student, cocher));
+}
 const createError = ref('');
 function openCreate() { pending.value = ''; actError.value = ''; createError.value = ''; createOpen.value = true; lireModules(); }
 // S1 — MANDAT-40, lot 43 : les modules que la filière porte, lus à l'ouverture du formulaire.
@@ -547,16 +564,22 @@ async function submitGroup(values) {
   } catch (e) { createError.value = e.message || 'Création refusée.'; }
 }
 
-async function populate() {
+function populate() {
+  if (!selectedStudents.value.length) { actError.value = ''; sansEffet.value = ''; pending.value = 'Cochez au moins un candidat à ajouter.'; return undefined; }
+  return ajouter(selectedStudents.value);
+}
+const reintegrer = (s) => ajouter([s.student]);
+// S1, lot 66 : après un ajout ou un retrait, les effectifs de la liste se relisent aussi — l'écran disait « 0 membre » sous
+// deux membres, jusqu'au rechargement de la page.
+const relireMembres = () => Promise.all([loadDetail(), loadGroups(), loadEligible()]);
+async function ajouter(students) {
   actError.value = ''; pending.value = ''; sansEffet.value = '';
-  const students = selectedStudents.value;
-  if (!students.length) { pending.value = 'Cochez au moins un candidat à ajouter.'; return; }
   const group = selectedId.value;
   try {
     await jouer(async () => {
       report.value = await addStudentsToGroup({ group, students });
       picked.clear();
-    }, () => Promise.all([loadDetail(), loadEligible()]));
+    }, relireMembres);
   } catch (e) { actError.value = e.message || 'Peuplement refusé.'; }
 }
 
@@ -566,7 +589,7 @@ async function deactivateMember(s) {
   try {
     await jouer(() => deactivateStudentsInGroup({ group, students: [s.student] }), async (out) => {
       if (selectedId.value === group) sansEffet.value = phraseRetraitMembres(out, () => s.student_name || s.student);
-      await loadDetail();
+      await relireMembres();
     });
   } catch (e) { actError.value = e.message || 'Retrait refusé.'; }
 }

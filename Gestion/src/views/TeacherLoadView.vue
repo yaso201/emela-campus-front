@@ -85,7 +85,7 @@
                   <span class="ml-1.5 font-mono text-[11.5px] text-ln-gray-500">{{ l.module_code }}</span>
                   <span class="ml-1">{{ l.module_label }}</span>
                   <span v-if="l.shared_count" class="ml-1.5 inline-flex h-5 items-center rounded-[4px] bg-ln-blue-50 px-[7px] text-[11px] font-semibold text-ln-blue-700">
-                    mutualisé · compté une fois
+                    réalisé au prorata
                   </span>
                 </td>
                 <td :class="bodyTd">{{ l.group || 'Promotion' }}</td>

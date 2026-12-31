@@ -53,3 +53,50 @@ test('après son propre ajout de membres, modifier le groupe n\'est pas refusé'
   assert.equal(partis.at(-1).modified, '2026-12-30 11:00:00.000001', 'la version de la liste, dépassée par l\'ajout, est partie');
   assert.equal(base.max_strength, 40);
 });
+
+/** Un groupe dont le serveur tient les membres : ce que l'écran relit après un acte (lot 66). */
+async function peuplement(membres = []) {
+  const tous = ['E1', 'E2', 'E3']; const partis = [];
+  const actifs = () => membres.filter((m) => m.active);
+  const e = await jouerEcran('views/GroupsView.vue', {
+    'useSession.js': { useSession: () => ({ can: () => true }) },
+    'useAcademicContext.js': { useAcademicContext: () => ({ params: Vue.ref({ academic_year: 'A' }), year: Vue.ref({ label: 'A' }) }) },
+    'useProgramScope.js': { useProgramScope: () => ({ program: Vue.ref('LIS'), label: Vue.ref('LIS'), load: async () => {} }) },
+    'groups.js': { ...vrai,
+      getCohortOverview: async () => ({ groups: [{ name: 'G1', active_count: actifs().length }], totals_by_type: { Promotion: actifs().length } }),
+      getGroup: async () => ({ name: 'G1', students: membres.map((m) => ({ ...m })), instructors: [] }),
+      listGroupCandidates: async () => tous.filter((t) => !actifs().some((m) => m.student === t)).map((student) => ({ student })),
+      addStudentsToGroup: async ({ students }) => { partis.push(students);
+        students.forEach((x) => { const m = membres.find((y) => y.student === x); if (m) m.active = 1; else membres.push({ student: x, active: 1 }); });
+        return { lines: [] }; },
+      deactivateStudentsInGroup: async ({ students }) => { membres.forEach((m) => { if (students.includes(m.student)) m.active = 0; }); return {}; } },
+  });
+  e.l.selectedId.value = 'G1'; await calme();
+  return { e, partis, compte: () => [e.lire('selected').active_count, e.lire('members').filter((m) => m.active).length] };
+}
+
+test('après un ajout ou un retrait, l’effectif de la liste suit les membres (lot 66)', async () => {
+  const { e, compte } = await peuplement();
+  e.l.togglePick('E1', true); e.l.togglePick('E2', true);
+  await e.l.populate(); await calme();
+  assert.deepEqual(compte(), [2, 2]);
+  await e.l.deactivateMember({ student: 'E1' }); await calme();
+  assert.deepEqual(compte(), [1, 1]);
+  assert.deepEqual(e.lire('addable').map((s) => s.student), ['E1', 'E3'], 'un membre retiré redevient candidat sans recharger la page');
+  assert.match(e.lire('queueItems')[0].subtitle, /^1 membre ·/);
+});
+
+test('un membre désactivé se réintègre, par sa ligne ou parmi les candidats (lot 66)', async () => {
+  const { e, partis, compte } = await peuplement([{ student: 'E1', active: 0 }, { student: 'E2', active: 1 }]);
+  assert.deepEqual([[...e.lire('memberIds')], e.lire('addable').map((s) => s.student)], [['E2'], ['E1', 'E3']]);
+  await e.l.reintegrer({ student: 'E1' }); await calme();
+  assert.deepEqual([partis, compte()], [[['E1']], [2, 2]]);
+});
+
+test('« Tout cocher » coche les candidats qu’on peut ajouter, puis les décoche (lot 66)', async () => {
+  const { e } = await peuplement([{ student: 'E2', active: 1 }]);
+  e.l.toutCocher();
+  assert.deepEqual([e.lire('selectedStudents'), e.lire('toutEstCoche')], [['E1', 'E3'], true]);
+  e.l.toutCocher();
+  assert.deepEqual([e.lire('selectedStudents'), e.lire('toutEstCoche')], [[], false]);
+});
