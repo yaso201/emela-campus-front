@@ -73,7 +73,7 @@
 
       <section v-if="current">
         <!-- Le fil, DÉRIVÉ du patron de la procédure -->
-        <ProcedureChain :steps="current.chain" class="mb-4" />
+        <ProcedureChain :steps="fil" class="mb-4" />
 
         <!-- MANDAT-12 (K-d de la PC1B) : l'appel, l'arbitrage, la commission, le contradictoire et la
              rétractation se lisent dans les faits du dossier (`detail`, S-18) — plus de bandeau ni de
@@ -253,6 +253,15 @@ function person(d, field) {
   if (!d) return null;
   return d.detail_labels?.[field] || d.detail?.[field] || d[field] || null;
 }
+
+/** S1, lot 61 : le fil du dossier OUVERT porte ses dates (celui de la liste n'en a pas) ; une personne y paraît par son nom. */
+const fil = computed(() => {
+  const d = detailOf.value;
+  return (d?.chain || current.value?.chain || []).map((s) => {
+    const champ = Object.keys(d?.detail || {}).find((k) => k.endsWith('_by') && d.detail[k] === s.actor);
+    return { ...s, actor: champ ? person(d, champ) : s.actor, date: s.date ? frDate(s.date) : '' };
+  });
+});
 
 /**
  * Le décideur : d'abord le FAIT de décision du dossier (son champ varie avec la procédure — `decision_by`
