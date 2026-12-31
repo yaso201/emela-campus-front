@@ -67,7 +67,7 @@
             <select id="ses-room" v-model="form.room" :class="field">
               <option value="" disabled>—</option>
               <option v-for="r in options?.rooms || []" :key="r.name" :value="r.name">
-                {{ r.room_name }} · {{ r.seating_capacity }} places{{ r.busy ? ' — occupée sur ce créneau' : '' }}
+                {{ r.room_name }}{{ r.seating_capacity ? ' · ' + r.seating_capacity + ' places' : '' }}{{ r.busy ? ' — occupée sur ce créneau' : '' }}
               </option>
             </select>
           </div>
@@ -78,7 +78,7 @@
           <select id="ses-instr" v-model="form.instructor" :class="field">
             <option value="">{{ suggested ? 'Celui de la répartition — ' + (noms[suggested] || suggested) : '—' }}</option>
             <option v-for="i in options?.instructors || []" :key="i.instructor" :value="i.instructor">
-              {{ i.instructor_name }} · {{ i.instructor_type }}{{ i.busy ? ' — déjà en séance sur ce créneau' : '' }}
+              {{ i.instructor_name }}{{ i.instructor_type ? ' · ' + i.instructor_type : '' }}{{ i.busy ? ' — déjà en séance sur ce créneau' : '' }}
             </option>
           </select>
           <p class="mt-1.5 text-caption leading-snug text-ln-gray-500">
@@ -93,21 +93,26 @@
           </p>
         </div>
 
-        <SessionChecks :seance="{ ...form, instructor: form.instructor || suggested, avant: initial }" :noms="noms" :exclude="mode === 'create' ? null : initial?.name" />
+        <SessionChecks :seance="{ ...form, instructor: form.instructor || suggested, avant: initial }" :noms="noms" :exclude="mode === 'create' ? null : initial?.name" @verdict="juger" />
+        <!-- S2 — MANDAT-41, lot 2 (DEC-389, R6) : un groupe au-delà du plan se confirme. -->
+        <label v-if="supplement" class="flex items-start gap-3 rounded-sm-ln border border-ln-warning px-3 py-2.5 text-body-sm text-ln-gray-900">
+          <input v-model="confirme" type="checkbox" class="mt-0.5 h-4 w-4 flex-none" data-seance="supplement" />
+          <span>{{ supplement }} Je confirme ce groupe supplémentaire.</span>
+        </label>
         <StateBanner v-if="error" variant="error" lead="Enregistrement refusé." :text="error" />
       </div>
 
       <footer class="flex items-center gap-3 border-t border-ln-gray-200 bg-ln-gray-50 px-5 py-4">
         <p class="mr-auto text-caption text-ln-gray-500">{{ FOOT[mode] }}</p>
         <button type="button" class="ln-btn-secondary" @click="emit('cancel')">Annuler</button>
-        <button type="button" class="ln-btn-primary" :disabled="!complete || busy" @click="submit">{{ CONFIRM[mode] }}</button>
+        <button type="button" class="ln-btn-primary" :disabled="!complete || retenu || busy" @click="submit">{{ CONFIRM[mode] }}</button>
       </footer>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { StateBanner } from '../../components/index.js';
 import { listScheduleOptions } from '../../api/planning.js';
 import { listGroups } from '../../api/groups.js';
@@ -124,6 +129,7 @@ const props = defineProps({
   initial: { type: Object, default: null },
   slot: { type: Object, default: null },           // { schedule_date, from_time, to_time }
   error: { type: String, default: '' },
+  errorType: { type: String, default: '' },        // le nom de l'erreur du serveur
   busy: { type: Boolean, default: false },
 });
 const emit = defineEmits(['cancel', 'submit']);
@@ -150,6 +156,18 @@ const form = reactive({
 });
 const options = ref(null);
 const groups = ref([]);
+// S2 — MANDAT-41, lot 2 (DEC-389) : ce que le serveur refuserait ne part pas. La confirmation vaut pour CE groupe, ce module
+// et ce type : elle tombe dès que l'un d'eux change. Le serveur peut la demander sans que l'écran l'ait vu venir (la lecture a
+// échoué, ou un collègue vient de servir le dernier groupe du plan) : la case paraît alors sur son refus.
+const verdict = ref({ bloque: '', supplement: '' });
+const confirme = ref(false);
+function juger(v) { if (verdict.value.supplement && v.supplement !== verdict.value.supplement) confirme.value = false; verdict.value = v; }
+const cible = computed(() => [form.student_group, form.course, form.custom_session_type].join('|'));
+const refusee = ref('');
+watch(() => props.errorType, (t) => { refusee.value = t === 'GroupeSupplementaire' ? cible.value : ''; }, { immediate: true });
+watch(cible, () => { confirme.value = false; });
+const supplement = computed(() => verdict.value.supplement || (refusee.value && refusee.value === cible.value ? 'Ce groupe dépasse le plan du module.' : ''));
+const retenu = computed(() => props.mode !== 'instructor' && (!!verdict.value.bloque || (!!supplement.value && !confirme.value)));
 
 const suggested = computed(() => {
   const c = (options.value?.courses || []).find((x) => x.course === form.course);
@@ -187,7 +205,7 @@ function submit() {
   if (props.mode === 'instructor') { emit('submit', { instructor: form.instructor }); return; }
   const values = { ...form };
   if (!values.instructor) delete values.instructor;      // la répartition propose (create_schedule)
-  emit('submit', values);
+  emit('submit', values, supplement.value && confirme.value ? { confirm_extra_group: 1 } : {});
 }
 onMounted(async () => {
   if (props.mode === 'create' && props.program) {

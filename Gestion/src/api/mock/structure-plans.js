@@ -35,13 +35,31 @@ const lire = (values, creation) => {
   return v;
 };
 
+/** S2 — MANDAT-41, lot 2 (DEC-389) : le suivi d'un module, comme `suivi_des_heures.suivi`. Le premier groupe a commencé. */
+function suivre(m) {
+  const plan = plans.find((x) => x.course === m.course);
+  const lignes = Object.keys(TYPES).filter((t) => m.volumes?.[t]).map((t) => {
+    const allocated_hours = m.volumes[t];
+    const n = plan?.counts[t].groups || 0;
+    const groups = Array.from({ length: n }, (_x, i) => {
+      const placed_hours = i ? 0 : Math.min(4, allocated_hours);
+      const nom = m.course + ' · ' + (t === 'cm' ? 'Promotion' : t.toUpperCase() + (i + 1));
+      return { student_group: nom, student_group_name: nom, group_type: t === 'cm' ? 'Promotion' : t.toUpperCase(), allocated_hours, placed_hours, remaining_hours: allocated_hours - placed_hours };
+    });
+    const planned_hours = Math.max(0, ...groups.map((g) => g.placed_hours));
+    return { session_type: t.toUpperCase(), allocated_hours, planned_hours, remaining_hours: allocated_hours - planned_hours, expected_groups: n || null, served_groups: n ? 1 : 0,
+      service_expected_hours: allocated_hours * n, service_planned_hours: groups.reduce((s, g) => s + g.placed_hours, 0), groups };
+  });
+  return { tracking: lignes, service: { expected_hours: lignes.reduce((s, l) => s + l.service_expected_hours, 0), planned_hours: lignes.reduce((s, l) => s + l.service_planned_hours, 0) } };
+}
+
 export function listerPlans(p, arbre, ecrit) {
   const ues = (arbre.terms || []).flatMap((t) => t.ues || []);
   const modules = ues.flatMap((u) => (u.modules || []).map((m) => ({ ...m, ue: u })));
   semer(modules);
   return { program: p.program, academic_year: p.academic_year || null, can_write: ecrit, modules: modules.map((m) => ({
     course: m.course, course_name: m.course_name, module_code: m.custom_module_code, ue: m.ue.name, ue_name: m.ue.ue_name,
-    academic_term: m.ue.academic_term, enrolled: p.academic_year ? 86 : null,
+    academic_term: m.ue.academic_term, ...suivre(m), enrolled: p.academic_year ? 86 : null,
     activities: Object.keys(TYPES).filter((t) => m.volumes?.[t]).map((t) => t.toUpperCase()),
     missing_capacity: Object.keys(TYPES).filter((t) => m.volumes?.[t] && !capacite(m, t)).map((t) => t.toUpperCase()),
     plans: plans.filter((x) => x.course === m.course).map(({ course, ...x }) => ({ ...structuredClone(x),
