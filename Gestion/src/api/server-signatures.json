@@ -1020,6 +1020,7 @@
  ],
  "portal_app.api.academic.socle.get_school": [],
  "portal_app.api.academic.socle.get_staff_options": [],
+ "portal_app.api.academic.socle.list_attendance_scopes": [],
  "portal_app.api.academic.socle.list_attendance_sessions": [
   "date_from",
   "date_to"
@@ -1051,6 +1052,11 @@
  "portal_app.api.academic.socle.set_teacher_active": [
   "name",
   "active"
+ ],
+ "portal_app.api.academic.socle.update_attendance_scope": [
+  "program_manager",
+  "add",
+  "remove"
  ],
  "portal_app.api.academic.socle.update_department": [
   "name",
