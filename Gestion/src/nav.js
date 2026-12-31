@@ -107,6 +107,8 @@ export const NAV = [
       { key: 'admin', label: 'Administration', path: '/administration', icon: IconCog, view: 'RolesView', need: 'grant_role', grappe: 11 },
       // S1 — MANDAT-39 : les comptes du personnel, à l'administration des accès seule.
       { key: 'socle-personnel', label: 'Personnel', path: '/administration/personnel', icon: IconCog, view: 'PersonnelView', need: 'grant_role', grappe: 11, hint: 'Comptes du personnel : création, profil, désactivation.' },
+      // S2 — MANDAT-42, lot 7 (DEC-394, Q-39-8) : « c'est la même personne », à l'administration des accès.
+      { key: 'fiches-a-relier', label: 'Fiches à relier', path: '/administration/fiches-a-relier', icon: IconUsers, view: 'MemePersonneView', need: 'grant_role', grappe: 11, hint: 'Une même adresse sur plusieurs fiches : dire si c’est la même personne.' },
       // S2 — MANDAT-42, lot 1 (DEC-397) : la supervision des intégrations, à l'administration technique (garde System Manager).
       { key: 'integrations', label: 'Intégrations', path: '/administration/integrations', icon: IconShare, view: 'SupervisionView', need: 'grant_role', grappe: 11, hint: 'Ce qui circule avec Moodle, les boîtiers et la gestion : état, échecs, relance.' },
       // Lot 6 (D28) : les systèmes autorisés, leur clé, les accès aux boîtiers sans réseau.

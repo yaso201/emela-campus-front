@@ -299,6 +299,8 @@ const HANDLERS = {
   [SO + 'list_attendance_scopes']: () => PERIMETRES.listAttendanceScopes(),
   [SO + 'update_attendance_scope']: (p) => PERIMETRES.updateAttendanceScope(p),
   // ─── S2 — MANDAT-42 ───
+  'portal_app.api.identity.same_person.list_records_to_link': () => COMPTES.listRecordsToLink(),
+  'portal_app.api.identity.same_person.link_same_person': (p) => COMPTES.linkSamePerson(p),
   'portal_app.api.integrations.supervision.get_supervision': () => SUPERVISION.getSupervision(),
   'portal_app.api.integrations.supervision.get_supervision_flux': (p) => SUPERVISION.getSupervisionFlux(p),
   'portal_app.api.integrations.supervision.relancer_flux': (p) => SUPERVISION.relancerFlux(p),

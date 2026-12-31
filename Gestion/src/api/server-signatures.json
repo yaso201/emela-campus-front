@@ -1506,6 +1506,12 @@
   "kind",
   "value"
  ],
+ "portal_app.api.identity.same_person.link_same_person": [
+  "email",
+  "reason",
+  "seen"
+ ],
+ "portal_app.api.identity.same_person.list_records_to_link": [],
  "portal_app.api.identity.session_context.get_session_context": [],
  "portal_app.api.integrations.supervision.get_supervision": [],
  "portal_app.api.integrations.supervision.get_supervision_flux": [
