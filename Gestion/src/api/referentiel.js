@@ -35,6 +35,8 @@ export const listMandatoryDocuments = () => call(ST + 'list_mandatory_documents'
 export const getMandatoryDocument = (p) => call(ST + 'get_mandatory_document', { name: p.name });
 /** 🟢 `structure.save_mandatory_document(name, values, modified)`. ÉCRITURE. Crée un brouillon, ou modifie celui qui est nommé. */
 export const saveMandatoryDocument = (p) => call(ST + 'save_mandatory_document', { name: p.name, values: p.values, modified: p.modified });
+/** 🟢 `structure.save_mandatory_document_quiz(name, questions, modified)`. ÉCRITURE. Remplace le quiz d'un brouillon (S2 — MANDAT-41, lot 6). */
+export const saveMandatoryDocumentQuiz = (p) => call(ST + 'save_mandatory_document_quiz', { name: p.name, questions: p.questions, modified: p.modified });
 /** 🟢 `structure.move_mandatory_document(name, status, modified, reason)`. ÉCRITURE. Le motif accompagne un renvoi. */
 export const moveMandatoryDocument = (p) => call(ST + 'move_mandatory_document', { name: p.name, status: p.status, modified: p.modified, reason: p.reason });
 

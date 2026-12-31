@@ -6,7 +6,7 @@
         <h1 class="text-h1 tracking-tight text-ln-gray-900">Documents obligatoires</h1>
         <p class="mt-1 text-body-sm text-ln-gray-500">Chacun les valide avant d’entrer au portail : le règlement de l’année, par exemple.</p>
       </div>
-      <button v-if="lu.can_create" type="button" class="ln-btn-primary ml-auto" :disabled="busy" @click="rediger(null)">+ Rédiger un document</button>
+      <button v-if="lu.can_create" type="button" class="ln-btn-primary ml-auto" :disabled="busy || quizOuvert" @click="rediger(null)">+ Rédiger un document</button>
     </header>
 
     <div ref="annonce" class="scroll-mt-24">
@@ -16,14 +16,17 @@
                 :message="etat === 'error' ? lecture.error.value?.message : 'Le portail s’ouvre à tous sans rien à valider.'"
                 :rows="3" :row-height="56" :skeleton-widths="[220, 160, 120]" @retry="lire" />
 
-    <div v-else class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[392px_1fr]">
-      <WorkQueue title="Documents" :items="file" :selected-id="choisi" state="ready" @select="choisir" />
+    <div v-else class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[392px_minmax(0,1fr)]">
+      <div>
+        <StateBanner v-if="retenu" variant="warning" lead="Le quiz n’est pas enregistré." text="Enregistrez-le, ou annulez, avant d’ouvrir un autre document." />
+        <WorkQueue title="Documents" :items="file" :selected-id="choisi" state="ready" @select="choisir" />
+      </div>
 
       <div ref="panneau" class="scroll-mt-24">
         <ObjectPanel v-if="doc" :title="doc.title" :subtitle="doc.name + ' · version ' + doc.version" state="ready">
           <StateBanner v-if="texte?.returned" variant="warning" :lead="'Renvoyé le ' + jour(texte.returned.on) + '.'" :text="texte.returned.reason" />
           <StateBanner v-if="quizIncomplet(doc)" variant="warning" lead="Quiz incomplet."
-                       :text="'Il lui faut deux questions actives, il en a ' + doc.active_questions + '. L’administration technique les ajoute. D’ici là, il ne se publie pas.'" />
+                       :text="'Il lui faut deux questions, il en a ' + doc.active_questions + '. ' + (doc.can_edit ? 'Écrivez-les ci-dessous.' : doc.status === 'Brouillon' ? 'La scolarité les écrit.' : 'Renvoyé au brouillon, il pourra les recevoir.') + ' D’ici là, il ne se publie pas.'" />
           <dl class="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
             <div v-for="f in faits" :key="f.label">
               <dt class="text-caption text-ln-gray-500">{{ f.label }}</dt>
@@ -37,6 +40,9 @@
           </p>
           <div v-else-if="texte.content" class="mt-1 max-h-80 overflow-auto whitespace-pre-line rounded-md-ln border border-ln-gray-200 p-4 text-body-sm text-ln-gray-900" tabindex="0">{{ enClair(texte.content) }}</div>
           <a v-if="texte?.content_url" :href="texte.content_url" target="_blank" rel="noopener noreferrer" class="mt-2 inline-block break-all text-body-sm font-semibold text-ln-blue-600">{{ texte.content_url }}</a>
+
+          <QuizDuReglement v-if="texte && aQuiz(doc)" :key="doc.name + texte.modified" :document="doc.name" :version="texte.modified" :questions="texte.questions || []" :minimum="texte.questions_min"
+                           :maximum="texte.questions_max" :modifiable="!!doc.can_edit && !geste" @garde="quizGarde" @ouvert="quizOuvert = $event; retenu = false" />
 
           <form v-if="geste" class="mt-5 rounded-md-ln border border-ln-blue-900 p-4" @submit.prevent="mener">
             <h4 class="text-[14px] font-semibold text-ln-gray-900">{{ geste.label }}</h4>
@@ -52,7 +58,7 @@
               <button type="submit" class="ln-btn-primary" :disabled="busy || (geste.motif && !motif.trim())">{{ busy ? 'Envoi…' : geste.label }}</button>
             </div>
           </form>
-          <template #actions><ActionBar v-if="!geste && boutons.length" :actions="boutons" @act="agir" /></template>
+          <template #actions><ActionBar v-if="!geste && !quizOuvert && boutons.length" :actions="boutons" @act="agir" /></template>
         </ObjectPanel>
       </div>
     </div>
@@ -69,12 +75,14 @@ import { computed, nextTick, onMounted, ref } from 'vue';
 import { ActionBar, ObjectPanel, StateBanner, WorkQueue } from '../../components/index.js';
 import BlockState from '../../components/internal/BlockState.vue';
 import CharpenteForm from '../structure/CharpenteForm.vue';
+// S2 — MANDAT-41, lot 6 (Q-40-15).
+import QuizDuReglement from './QuizDuReglement.vue';
 import { useAcademicContext } from '../../composables/useAcademicContext.js';
 import { useActe } from '../../composables/useActe.js';
 import { useResource } from '../../composables/useResource.js';
 import { getMandatoryDocument, listMandatoryDocuments, moveMandatoryDocument, saveMandatoryDocument } from '../../api/referentiel.js';
 import { listPrograms } from '../../api/structure.js';
-import { ATTENTE, POPULATIONS, TONS, VALIDATIONS, acte, enClair, estRiche, lecteurs, quizIncomplet, versHtml, versTexte } from './obligatoires.js';
+import { ATTENTE, POPULATIONS, TONS, VALIDATIONS, aQuiz, acte, enClair, estRiche, lecteurs, quizIncomplet, versHtml, versTexte } from './obligatoires.js';
 
 const { years, year } = useAcademicContext();
 const lecture = useResource(listMandatoryDocuments, { isEmpty: (d) => !d?.documents?.length });
@@ -92,6 +100,9 @@ const fenetre = ref(null);
 const erreur = ref('');
 const annonce = ref(null);
 const panneau = ref(null);
+// S2 — MANDAT-41, lot 6 : un quiz en cours d'écriture ne se perd pas d'un clic sur un autre document, ni par un acte sur celui-ci.
+const quizOuvert = ref(false);
+const retenu = ref(false);
 
 const jour = (iso) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ') : '');
 const anneeDite = (id) => years.value.find((y) => y.id === id)?.label || id;
@@ -126,7 +137,8 @@ async function lireTexte() {
 }
 function fermer() { vers.value = ''; motif.value = ''; refus.value = ''; }
 async function choisir(nom) {
-  if (busy.value) return;
+  if (busy.value || nom === choisi.value) return;
+  if (quizOuvert.value) { retenu.value = true; return; }
   choisi.value = nom; fermer(); fait.value = '';
   await Promise.all([lireTexte(), nextTick()]);
   panneau.value?.scrollIntoView?.({ block: 'nearest' });
@@ -152,6 +164,8 @@ async function mener() {
   } catch (e) { refus.value = e.message || 'Le document n’a pas changé.'; }
 }
 
+async function quizGarde(phrase) { fait.value = phrase; await lire(); await montrer(); }
+
 async function rediger(d) {
   erreur.value = ''; fait.value = '';
   let filieres = [];
@@ -166,7 +180,7 @@ async function rediger(d) {
     champ('academic_year', 'Année académique', { required: true, type: 'select', initial: d?.academic_year || year.value?.id, options: years.value.map((y) => ({ value: y.id, label: y.label })) }),
     champ('target_population', 'Lecteurs', { required: true, type: 'select', options: POPULATIONS }),
     champ('target_program', 'Filière, pour un programme spécifique', { type: 'select', aucun: '—', options: (f) => (f.target_population === 'Programme spécifique' ? filieres.map((p) => ({ value: p.name, label: p.program_name || p.name })) : []) }),
-    champ('validation_type', 'Validation', { required: true, type: 'select', options: VALIDATIONS, live: (f) => (/Quiz/.test(f.validation_type) ? { text: 'Il faudra deux questions actives : l’administration technique les ajoute.' } : null) }),
+    champ('validation_type', 'Validation', { required: true, type: 'select', options: VALIDATIONS, live: (f) => (/Quiz/.test(f.validation_type) ? { text: 'Vous écrirez les questions une fois le brouillon créé : deux au moins.' } : null) }),
     { key: 'content', label: 'Texte', type: 'textarea', initial: riche ? t.content : versTexte(t?.content), hint: riche ? 'Ce texte a été mis en forme au Desk : gardez ses balises.' : 'Une ligne vide sépare deux paragraphes.' },
     { key: 'content_url', label: 'Lien vers le document', initial: t?.content_url, placeholder: 'https://', hint: 'Montré aux lecteurs seulement si le texte est vide.' },
   ] };

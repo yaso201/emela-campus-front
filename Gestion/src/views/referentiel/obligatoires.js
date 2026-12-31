@@ -27,6 +27,23 @@ export function acte(vers, d, tous) {
     + (autres.length ? ' « ' + autres.map((x) => x.title).join(' », « ') + ' » ' + (autres.length > 1 ? 'restent publiés' : 'reste publié')
       + ' : archivez ce que ce document remplace, sinon il faudra valider chacun d’eux.' : '') };
 }
+export const aQuiz = (d) => /Quiz/.test(d?.validation_type || '');
+/* S2 — MANDAT-41, lot 6 (Q-40-15) : le quiz que la scolarité écrit. */
+export const LETTRES = ['A', 'B', 'C', 'D'];
+const net = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+/** Ce qui manque avant d'enregistrer, en une phrase ; vide si le quiz peut partir. */
+export function manqueAuQuiz(questions) {
+  for (const [i, q] of questions.entries()) {
+    const n = 'Question ' + (i + 1) + ' : ';
+    if (net(q.question_text).length < 10) return n + 'écrivez l’énoncé, dix caractères au moins.';
+    if (q.choices.some((c) => !net(c))) return n + 'écrivez les quatre réponses.';
+    if (new Set(q.choices.map((c) => net(c).toLowerCase())).size < 4) return n + 'deux réponses sont identiques.';
+    if (!q.correct) return n + 'cochez la bonne réponse.';
+  }
+  return '';
+}
+export const aEnvoyer = (questions) => questions.map((q) => ({ ...(q.name ? { name: q.name } : {}), question_text: net(q.question_text), choices: q.choices.map(net),
+  correct: q.correct, section: net(q.section) }));
 export const quizIncomplet = (d) => /Quiz/.test(d.validation_type || '') && d.active_questions < 2;
 
 const proteger = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

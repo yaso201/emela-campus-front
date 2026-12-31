@@ -1,5 +1,6 @@
 // suiviPedagogique — les mots du « Suivi pédagogique » (S1, MANDAT-40, lot 27, D-TROU-PRECONISATIONS-ETUDIANT-01).
-// Trois écrits s'adressent à l'étudiant. Le signalement au jury s'adresse au jury : il n'est pas montré ici (Q-40-21).
+// Trois écrits s'adressent à l'étudiant. Le signalement au jury s'adresse au jury : le serveur ne le rend
+// pas à l'étudiant (Q-40-21 ; S2 — MANDAT-41, lot 6), et rien ici ne le montrerait.
 const MOTS = {
   'Avertissement solennel': { titre: 'Avertissement solennel', ton: 'avertissement' },
   'Avertissement d\'absences': { titre: 'Avertissement pour absences', ton: 'avertissement' },

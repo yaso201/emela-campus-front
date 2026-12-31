@@ -36,6 +36,8 @@
                :initial="enEdition" :modules="modules" :modules-erreur="modulesErreur" :error="createError" :busy="busy" :perimee="editPerime" :relu="editRelu"
                @cancel="editOpen = false" @submit="submitEdit" @relire="relireEdition" />
 
+    <EtudiantsPartis v-if="can('write:groups')" @retire="loadGroups" />
+
     <!-- Un étudiant de deux groupes du même type y compte deux fois : ce sont des places tenues, pas une promotion. -->
     <p v-if="effectifs.length && groupsState === 'ready'" class="mb-4 text-body-sm text-ln-gray-600" data-groupes="effectifs">
       Membres actifs par type de groupe :
@@ -332,6 +334,8 @@ import {
 import { versionPerimee } from '../api/service.js';
 import { useProgramScope } from '../composables/useProgramScope.js';
 import ProgramPicker from './planning/ProgramPicker.vue';
+// S2 — MANDAT-41, lot 6 (DEC-394).
+import EtudiantsPartis from './groupes/EtudiantsPartis.vue';
 
 const { can } = useSession();
 const { params, year } = useAcademicContext();

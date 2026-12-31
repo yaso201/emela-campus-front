@@ -71,6 +71,8 @@ export const arbitrateCoaRequest = (p) => call(COA + 'arbitrate_coa_request', p)
 export const cancelCoaRequest = (p) => call(COA + 'cancel_coa_request', p);
 /** 🟢 `:71` — `reactivate_from_coa(name, decision_reason)`. */
 export const reactivateFromCoa = (p) => call(COA + 'reactivate_from_coa', p);
+/** S2 — MANDAT-41, lot 6 (Q-40-25) : avant le premier jour du congé. Le motif est exigé ; le statut de l'étudiant ne change pas. */
+export const liftFutureLeave = (p) => call(COA + 'lift_future_leave', { name: p.name, reason: p.reason });
 /** 🟢 `:77` — `get_my_coa_requests(student_id)`. Vue de l'étudiant. */
 export const getMyCoaRequests = (p) => call(COA + 'get_my_coa_requests', p);
 
