@@ -172,3 +172,13 @@ test('la maquette tient les règles du serveur', () => {
   assert.throws(() => maquette.enregistrer({ values: { person_name: 'X', quality: 'Directeur', document_types: [] } }, ['Director']), /avec son article/);
   assert.equal(maquette.choix({ document_type: 'attestation_scolarite' }).on_behalf_of.length, 3, 'une fonction demeure quand la personne part');
 });
+
+test('la révocation nomme la pièce par son numéro imprimé, pas par son code interne (lot 12)', async () => {
+  const [lue] = lireDocuments([{ name: 'ADOC-1', document_number: 'CS-2627-000001', document_uuid: 'u-1', status: 'Active', document_type: 'x' }], 'Awa');
+  for (const [demande, dit] of [[lue.demande, 'Pièce CS-2627-000001 de Awa révoquée.'], [{ ...lue.demande, document_number: null }, 'Pièce ADOC-1 de Awa révoquée.']]) {
+    const dits = [], e = await jouerEcran('views/documents/RevocationPiece.vue', { 'documents.js': { revokeDocument: async () => {} } }, { request: demande, relire: async () => {}, onFait: (m) => dits.push(m) });
+    e.l.motif.value = 'Erreur de personne';
+    await e.l.revoquer();
+    assert.deepEqual([dits, e.lire('refus')], [[dit], '']);
+  }
+});
