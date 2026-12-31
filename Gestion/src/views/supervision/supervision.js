@@ -22,6 +22,7 @@ export function etat(f) {
 
 /** Le compte des 30 derniers jours, puis ce qui attend son jour. */
 export function compte(f) {
+  if (f.gardes != null) return `${N(f.gardes, 'méthode est bien gardée', 'méthodes sont bien gardées')}${f.echecs_ouverts ? `, ${f.echecs_ouverts} ne l’${f.echecs_ouverts > 1 ? 'sont' : 'est'} plus` : ''}.`;
   if (f.en_place != null) return f.en_place ? `${N(f.en_place, 'fiche en place', 'fiches en place')}.` : 'Rien n’est encore en place.';
   if (!f.dernier_passage) return 'Rien n’est encore passé par ici.';
   const prevus = f.en_attente - f.en_retard;
@@ -56,8 +57,12 @@ export function gesteDuFlux(f) {
   return f.relance === 'lignes' && f.echecs_ouverts + f.en_retard > 1 ? 'Relancer tout' : '';
 }
 
-/** Ce qui circule chaque jour, puis l'outillage : deux listes, parce qu'on ne les regarde pas pour la même raison. */
+/** Quand : un flux est passé ; une garde se vérifie à l'ouverture de la page. */
+export const quand = (f) => (!f.dernier_passage ? 'Jamais passé' : (f.famille === 'gardes' ? 'Vérifié : ' : 'Dernier passage : ') + moment(f.dernier_passage));
+
+/** Ce qui circule chaque jour, les gardes, puis l'outillage : trois listes, parce qu'on ne les regarde pas pour la même raison. */
 export const familles = (flux) => [
-  { cle: 'interfaces', titre: 'Ce qui circule', flux: flux.filter((f) => f.domaine !== 'D29') },
+  { cle: 'interfaces', titre: 'Ce qui circule', flux: flux.filter((f) => f.domaine !== 'D29' && f.famille !== 'gardes') },
+  { cle: 'gardes', titre: 'Ce que le campus protège', flux: flux.filter((f) => f.famille === 'gardes') }, // lot 7
   { cle: 'outils', titre: 'Outils d’installation et d’essai', flux: flux.filter((f) => f.domaine === 'D29') },
 ].filter((g) => g.flux.length);

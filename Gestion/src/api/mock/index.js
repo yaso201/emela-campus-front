@@ -56,6 +56,7 @@ import * as SUPERVISION from './supervision.js'; // S2 — MANDAT-42, lot 1
 import * as COMPTES from './accounts.js'; // S2 — MANDAT-42, lot 2
 import * as VERIFICATION from './verification.js'; // S2 — MANDAT-42, lot 3
 import * as SYSTEMES from './supervision-acces.js'; // S2 — MANDAT-42, lot 6
+import * as HORS from './students.js'; // S2 — MANDAT-42, lot 7
 
 
 const LATENCY = 260;
@@ -316,6 +317,10 @@ const HANDLERS = {
   'portal_app.api.external.verification_reviews.list_reviews': (p) => VERIFICATION.listReviews(p),
   'portal_app.api.external.verification_reviews.get_review': (p) => VERIFICATION.getReview(p),
   'portal_app.api.external.verification_reviews.answer_review': (p) => VERIFICATION.answerReview(p),
+  'portal_app.api.academic.student_creation.list_students_outside_admission': () => HORS.listStudentsOutsideAdmission(),
+  'portal_app.api.academic.student_creation.create_student_outside_admission': (p) => HORS.createStudentOutsideAdmission(p),
+  'portal_app.api.bff.portal_services.list_portal_services': () => HORS.listPortalServices(),
+  'portal_app.api.bff.portal_services.save_portal_service': (p) => HORS.savePortalService(p),
   // ─── fin S2 — MANDAT-42 ───
   // AN-09 (M3) : fermeture de session — cœur Frappe, no-op en simulacre.
   logout: (p) => ({}),

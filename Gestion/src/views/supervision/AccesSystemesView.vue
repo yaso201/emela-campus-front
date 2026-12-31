@@ -134,6 +134,15 @@
           </li>
         </ul>
       </section>
+
+      <section class="mt-8" aria-labelledby="acces-documentation">
+        <h2 id="acces-documentation" class="text-[15px] font-semibold text-ln-gray-900">Pour brancher un système</h2>
+        <p class="mt-1 max-w-[70ch] text-body-sm text-ln-gray-600">Ce qu’un système peut demander, comment il présente sa clé, et ce qu’il reçoit. Le fichier s’envoie à l’équipe qui le branche.</p>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <a :href="lienDocumentation" target="_blank" rel="noopener" class="ln-btn-secondary">Lire la documentation</a>
+          <a :href="lienFichierOpenApi" download class="ln-btn-secondary">Télécharger le fichier</a>
+        </div>
+      </section>
     </template>
   </div>
 </template>
@@ -148,7 +157,7 @@ import BlockState from '../../components/internal/BlockState.vue';
 import { IDENTITES, accesVide, bilanAcces, codeDepuis, envoiSysteme, etatAcces, etatSysteme, manqueAcces, manqueSysteme, secretDAcces, secretDeCle, systemeVide, traceAcces, traceSysteme } from './acces.js';
 import { useResource } from '../../composables/useResource.js';
 import { useActe } from '../../composables/useActe.js';
-import { changeExternalClientKey, createExternalClient, getExternalClients, getOfflineAccess, grantOfflineAccess, revokeOfflineAccess, setExternalClientActive } from '../../api/supervision-acces.js';
+import { changeExternalClientKey, createExternalClient, getExternalClients, getOfflineAccess, grantOfflineAccess, lienDocumentation, lienFichierOpenApi, revokeOfflineAccess, setExternalClientActive } from '../../api/supervision-acces.js';
 
 const LABEL = 'mb-1 block text-caption font-medium text-ln-gray-700';
 const CHAMP = 'h-11 w-full rounded-sm-ln border border-ln-gray-300 bg-white px-3 text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600';

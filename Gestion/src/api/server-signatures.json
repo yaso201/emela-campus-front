@@ -1348,6 +1348,22 @@
  "portal_app.api.academic.student_accounts.open_student_account": [
   "student"
  ],
+ "portal_app.api.academic.student_creation.create_student_outside_admission": [
+  "first_name",
+  "last_name",
+  "gender",
+  "date_of_birth",
+  "email",
+  "program",
+  "academic_level",
+  "academic_year",
+  "reason",
+  "academic_term",
+  "phone",
+  "person",
+  "distinct"
+ ],
+ "portal_app.api.academic.student_creation.list_students_outside_admission": [],
  "portal_app.api.academic.ue_debt.get_debt": [
   "name"
  ],
@@ -1409,6 +1425,17 @@
   "academic_year",
   "reason"
  ],
+ "portal_app.api.bff.portal_services.list_portal_services": [],
+ "portal_app.api.bff.portal_services.save_portal_service": [
+  "service_name",
+  "target_url",
+  "icon",
+  "audience",
+  "name",
+  "description",
+  "display_order",
+  "is_active"
+ ],
  "portal_app.api.external.verification_reviews.answer_review": [
   "name",
   "conforme",
@@ -1432,7 +1459,8 @@
  "portal_app.api.finance.financial_blocking.manual_unblock": [
   "student_id",
   "reason",
-  "actor"
+  "actor",
+  "until"
  ],
  "portal_app.api.identity.role_administration.add_role": [
   "target_user",

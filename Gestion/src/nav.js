@@ -111,8 +111,12 @@ export const NAV = [
       { key: 'integrations', label: 'Intégrations', path: '/administration/integrations', icon: IconShare, view: 'SupervisionView', need: 'grant_role', grappe: 11, hint: 'Ce qui circule avec Moodle, les boîtiers et la gestion : état, échecs, relance.' },
       // Lot 6 (D28) : les systèmes autorisés, leur clé, les accès aux boîtiers sans réseau.
       { key: 'acces-systemes', label: 'Accès des systèmes', path: '/administration/acces-systemes', icon: IconLock, view: 'AccesSystemesView', need: 'grant_role', grappe: 11, hint: 'Les systèmes autorisés et leur clé, les accès aux boîtiers sans réseau.' },
+      // Lot 7 (D19) : les tuiles que l'établissement ajoute à l'accueil de l'espace.
+      { key: 'services-portail', label: 'Services du portail', path: '/administration/services-portail', icon: IconCog, view: 'ServicesPortailView', need: 'grant_role', grappe: 11, hint: 'Les tuiles de l’accueil des étudiants et des enseignants.' },
       // Lot 2 (DEC-391) : la scolarité relie chaque fiche à son compte, et invite.
       { key: 'comptes-etudiants', label: 'Comptes étudiants', path: '/administration/comptes-etudiants', icon: IconUsers, view: 'ComptesEtudiantsView', need: 'write:charpente', grappe: 11, hint: 'Fiches sans compte, invitations, comptes jamais ouverts.' },
+      // Lot 7 (DEC-394, C-10) : l'étudiant qui n'a pas de candidature.
+      { key: 'hors-admission', label: 'Étudiants hors admission', path: '/administration/etudiants-hors-admission', icon: IconUsers, view: 'HorsAdmissionView', need: 'write:charpente', grappe: 11, hint: 'Créer un étudiant sans candidature, sous un motif.' },
       // Lot 3 (DEC-390) : le doute d'un vérificateur, à qui émet les pièces.
       { key: 'verifications', label: 'Vérifications', path: '/verifications', icon: IconDoc, view: 'VerificationsView', need: 'emit:documents', grappe: 9, hint: 'Un tiers doute d’une pièce : la comparer au registre, répondre.' },
       // fin S2 — MANDAT-42

@@ -12,6 +12,7 @@ import RattachementEtudiant from '@/components/compte/RattachementEtudiant.vue';
 import {
   AlertCircle,
   FileCheck, // S2 — MANDAT-42
+  IdCard, // S2 — MANDAT-42
   ExternalLink as ExternalLinkIcon,
   Lock,
   Settings,
@@ -128,6 +129,20 @@ const matricule = computed(() => profile.matricule);
 
     <!-- Actions -->
     <section class="space-y-3">
+      <!-- S2 — MANDAT-42, lot 7 (D19). -->
+      <router-link
+        v-if="profile.profile === 'student'"
+        to="/student-card"
+        class="flex items-center justify-between p-4 bg-white border border-ln-gray-200 rounded-lg hover:border-ln-gray-300 hover:bg-ln-gray-50 transition-colors focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 min-h-[44px]"
+      >
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-md bg-ln-blue-50 flex items-center justify-center">
+            <IdCard class="w-5 h-5 text-ln-blue-800" />
+          </div>
+          <span class="text-sm font-medium text-ln-gray-900">Ma carte étudiante</span>
+        </div>
+        <ChevronRight class="w-5 h-5 text-ln-gray-500" />
+      </router-link>
       <!-- S2 — MANDAT-42, lot 3 (DEC-390). -->
       <router-link
         v-if="['student', 'dossier'].includes(profile.profile)"
