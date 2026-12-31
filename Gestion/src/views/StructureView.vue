@@ -375,7 +375,7 @@ const partnersState = computed(() =>
 
 const subtitle = computed(() => {
   const d = tree.data.value;
-  if (!d) return 'Chargement de la maquette';
+  if (!d) return tree.state.value === 'error' ? 'Lecture impossible' : 'Chargement de la maquette';
   // Le plafond se lit à côté du total déclaré : sans lui, « 27 crédits » ne dit
   // pas s'il reste de la place, et c'est précisément ce que le responsable
   // cherche à savoir en juillet.

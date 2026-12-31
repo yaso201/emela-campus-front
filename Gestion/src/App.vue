@@ -214,7 +214,7 @@ const navGroups = computed(() =>
     title: group.title,
     items: group.items
       .filter((item) => !item.hidden)                     // déclarée pour le routeur, pas pour la barre
-      .filter((item) => !item.need || can(item.need))     // règle 3 : non rendu, jamais grisé
+      .filter((item) => !item.need || can(item.need) || (!!item.ouNeed && can(item.ouNeed)))     // règle 3 : non rendu, jamais grisé
       .filter((item) => item.path !== FILE || litLaFile.value || accueil.value === FILE)
       .map((item) => ({
         ...item,
