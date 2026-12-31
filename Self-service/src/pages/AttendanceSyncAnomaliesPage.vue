@@ -7,6 +7,10 @@ import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
 import { callAttendanceApi } from '@/components/attendance/api.js';
+import GesteNote from '@/components/attendance/GesteNote.vue';
+import {
+  couleurGravite, couleurStatut, ditDetails, ditMoment, libelleEcart, libelleGravite, libelleRejeu, libelleStatut, pluriel,
+} from '@/components/attendance/pilotage.js';
 
 const filters = reactive({
   status: 'Open',
@@ -71,37 +75,56 @@ function resetFilters() {
   loadDashboard();
 }
 
-async function act(row, action) {
-  const notes = window.prompt('Notes de traitement');
-  if (!notes?.trim()) return;
+const GESTES = {
+  Resolve: { titre: 'Marquer l’anomalie résolue', verbe: 'Marquer résolue', fait: 'résolue' },
+  Ignore: { titre: 'Ignorer l’anomalie', verbe: 'Ignorer', fait: 'ignorée' },
+  Replay: { titre: 'Rejouer l’enregistrement', verbe: 'Rejouer', fait: 'rejouée' },
+  'Request Local Replay': { titre: 'Demander un rejeu au serveur local', verbe: 'Demander le rejeu', fait: '' },
+};
+const METHODES = {
+  Replay: 'attendance_app.lanem_attendance.api.attendance_sync_reconciliation.replay_attendance_sync_anomaly',
+  'Request Local Replay': 'attendance_app.lanem_attendance.api.attendance_sync_reconciliation.request_local_replay_for_anomaly',
+};
+const geste = ref(null);   // { row, action } : le traitement en cours de saisie
+
+async function act({ note }) {
+  const { row, action } = geste.value;
   acting.value = `${row.name}:${action}`;
   error.value = '';
-  success.value = '';
   try {
-    let result;
-    if (action === 'Replay') {
-      result = await callApi('attendance_app.lanem_attendance.api.attendance_sync_reconciliation.replay_attendance_sync_anomaly', {
-        anomaly: row.name,
-        notes,
-      });
-    } else if (action === 'Request Local Replay') {
-      result = await callApi('attendance_app.lanem_attendance.api.attendance_sync_reconciliation.request_local_replay_for_anomaly', {
-        anomaly: row.name,
-        notes,
-      });
-    } else {
-      result = await callApi('attendance_app.lanem_attendance.api.attendance_sync_reconciliation.resolve_attendance_sync_anomaly', {
-        anomaly: row.name,
-        action,
-        notes,
-      });
-    }
-    success.value = `${row.name} · ${result.status || result.local_replay_status}`;
+    const result = METHODES[action]
+      ? await callApi(METHODES[action], { anomaly: row.name, notes: note })
+      : await callApi('attendance_app.lanem_attendance.api.attendance_sync_reconciliation.resolve_attendance_sync_anomaly', { anomaly: row.name, action, notes: note });
+    geste.value = null;
     await loadDashboard();
+    success.value = action === 'Request Local Replay'
+      ? `Anomalie ${row.name} : ${libelleRejeu(result.local_replay_status).toLowerCase()}.`
+      : `Anomalie ${row.name} ${GESTES[action].fait}.`;
   } catch (err) {
+    geste.value = null;
     error.value = err.message;
   } finally {
     acting.value = '';
+  }
+}
+
+// La comparaison tourne chaque nuit sur quatorze jours ; à la main, elle relit la même fenêtre.
+const comparing = ref(false);
+async function comparer() {
+  comparing.value = true;
+  error.value = '';
+  try {
+    const depuis = new Date();
+    depuis.setDate(depuis.getDate() - 13);
+    const r = await callApi('attendance_app.lanem_attendance.api.attendance_sync_reconciliation.run_attendance_sync_reconciliation', {
+      start_date: depuis.toLocaleDateString('fr-CA'), end_date: new Date().toLocaleDateString('fr-CA'), limit: 500,
+    });
+    await loadDashboard();
+    success.value = `${pluriel(r.sessions_checked, 'séance comparée', 'séances comparées')} : ${pluriel(r.created, 'anomalie nouvelle', 'anomalies nouvelles')}, ${pluriel(r.reopened, 'rouverte', 'rouvertes')}, ${pluriel(r.existing, 'déjà connue', 'déjà connues')}.`;
+  } catch (err) {
+    error.value = err.message;
+  } finally {
+    comparing.value = false;
   }
 }
 
@@ -109,36 +132,6 @@ function formatCount(value) {
   return Number(value || 0).toLocaleString('fr-FR');
 }
 
-function formatDate(value) {
-  if (!value) return 'N/A';
-  return new Intl.DateTimeFormat('fr-FR', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  }).format(new Date(value.replace(' ', 'T')));
-}
-
-function statusVisual(status) {
-  if (status === 'Open') return 'open';
-  if (status === 'Resolved' || status === 'Replayed') return 'validated';
-  if (status === 'Ignored') return 'closed';
-  return 'pending';
-}
-
-function severityVisual(severity) {
-  if (severity === 'Critical') return 'failed';
-  if (severity === 'Warning') return 'compensated';
-  return 'pending';
-}
-
-function typeLabel(value) {
-  return String(value || '').replaceAll('_', ' ');
-}
-
-function detailSummary(row) {
-  const entries = Object.entries(row.details || {}).slice(0, 3);
-  if (!entries.length) return 'Aucun détail';
-  return entries.map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : value}`).join(' · ');
-}
 </script>
 
 <template>
@@ -147,9 +140,10 @@ function detailSummary(row) {
       <div>
         <h1 class="text-2xl font-bold text-ln-gray-900">Anomalies de synchronisation</h1>
         <p class="mt-1 text-sm text-ln-gray-600">
-          Écarts entre les données locales, centrales et consolidées.
+          Écarts entre les signatures reçues et les présences enregistrées.
         </p>
       </div>
+      <div class="flex flex-wrap gap-2">
       <button
         type="button"
         class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md-ln border border-ln-gray-200 bg-white px-4 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-500 hover:text-ln-blue-900 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
@@ -159,6 +153,12 @@ function detailSummary(row) {
         <RefreshCw class="h-4 w-4" :class="{ 'motion-safe:animate-spin': loading }" />
         Actualiser
       </button>
+      <button v-if="dashboard?.can_reconcile" type="button" :disabled="comparing || loading" @click="comparer"
+        class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md-ln bg-ln-blue-800 px-4 py-2 text-sm font-semibold text-white hover:bg-ln-blue-900 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25">
+        <Search class="h-4 w-4" />
+        {{ comparing ? 'Comparaison…' : 'Comparer maintenant' }}
+      </button>
+      </div>
     </header>
 
     <AlertBlock
@@ -168,7 +168,7 @@ function detailSummary(row) {
       :description="`${formatCount(summary.critical)} ${summary.critical >= 2 ? 'anomalies critiques' : 'anomalie critique'} dans le périmètre affiché.`"
     />
 
-    <AlertBlock v-if="success" severity="success" title="Traitement enregistré" :description="success" />
+    <AlertBlock v-if="success" severity="success" title="C’est fait" :description="success" />
 
     <BlockError
       v-if="error"
@@ -182,19 +182,19 @@ function detailSummary(row) {
         <label class="block">
           <span class="text-sm font-semibold text-ln-gray-900">Statut</span>
           <select v-model="filters.status" class="mt-2 min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25">
-            <option v-for="option in statusOptions" :key="option || 'all-status'" :value="option">{{ option || 'Tous' }}</option>
+            <option v-for="option in statusOptions" :key="option || 'all-status'" :value="option">{{ option ? libelleStatut(option) : 'Tous' }}</option>
           </select>
         </label>
         <label class="block">
           <span class="text-sm font-semibold text-ln-gray-900">Sévérité</span>
           <select v-model="filters.severity" class="mt-2 min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25">
-            <option v-for="option in severityOptions" :key="option || 'all-severity'" :value="option">{{ option || 'Toutes' }}</option>
+            <option v-for="option in severityOptions" :key="option || 'all-severity'" :value="option">{{ option ? libelleGravite(option) : 'Toutes' }}</option>
           </select>
         </label>
         <label class="block">
           <span class="text-sm font-semibold text-ln-gray-900">Type</span>
           <select v-model="filters.anomaly_type" class="mt-2 min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25">
-            <option v-for="option in typeOptions" :key="option || 'all-types'" :value="option">{{ option ? typeLabel(option) : 'Tous' }}</option>
+            <option v-for="option in typeOptions" :key="option || 'all-types'" :value="option">{{ option ? libelleEcart(option) : 'Tous' }}</option>
           </select>
         </label>
         <label class="block">
@@ -238,7 +238,7 @@ function detailSummary(row) {
         <div class="mt-2 text-2xl font-bold text-ln-success">{{ formatCount(summary.replayed) }}</div>
       </article>
       <article class="rounded-md-ln border border-ln-gray-200 bg-white p-4">
-        <div class="text-xs font-semibold uppercase text-ln-gray-500">Rejeu local</div>
+        <div class="text-xs font-semibold uppercase text-ln-gray-500">Rejeux locaux échoués</div>
         <div class="mt-2 text-2xl font-bold text-ln-warning">{{ formatCount(summary.local_replay_failed) }}</div>
       </article>
     </section>
@@ -252,7 +252,7 @@ function detailSummary(row) {
         <BlockSkeleton :lines="6" :show-title="false" />
       </div>
 
-      <EmptyState v-else-if="rows.length === 0" icon="RefreshCw" label="Aucune anomalie" description="Aucune anomalie de synchronisation ne correspond aux filtres." />
+      <EmptyState v-else-if="rows.length === 0" icon="RefreshCw" label="Aucune anomalie" description="Aucun écart ne correspond aux filtres. La comparaison tourne chaque nuit." />
 
       <div v-else class="hidden overflow-x-auto md:block">
         <table class="min-w-full divide-y divide-ln-gray-200">
@@ -269,41 +269,41 @@ function detailSummary(row) {
             <tr v-for="row in rows" :key="row.name">
               <td class="px-4 py-3 align-top">
                 <div class="text-sm font-semibold text-ln-gray-900">{{ row.name }}</div>
-                <div class="text-xs text-ln-gray-500">{{ typeLabel(row.anomaly_type) }}</div>
-                <div class="mt-1 text-xs text-ln-gray-500">{{ formatDate(row.detected_at) }}</div>
+                <div class="text-xs text-ln-gray-500">{{ libelleEcart(row.anomaly_type) }}</div>
+                <div class="mt-1 text-xs text-ln-gray-500">{{ ditMoment(row.detected_at) }}</div>
               </td>
               <td class="px-4 py-3 align-top">
                 <div class="text-sm font-semibold text-ln-gray-900">{{ row.session_id || row.attendance_session }}</div>
-                <div class="text-xs text-ln-gray-500">{{ row.local_server_id || 'Sans serveur' }}</div>
-                <div class="text-xs text-ln-gray-500">{{ row.student_group || 'Sans groupe' }}</div>
+                <div class="text-xs text-ln-gray-500">{{ row.local_server_id || 'Pas de serveur local' }}</div>
+                <div class="text-xs text-ln-gray-500">{{ row.student_group || 'Pas de groupe' }}</div>
               </td>
               <td class="px-4 py-3 align-top">
                 <div class="space-y-2">
-                  <StatusBadge :status="severityVisual(row.severity)" :label="row.severity" size="sm" />
-                  <StatusBadge :status="statusVisual(row.status)" :label="row.status" size="sm" />
-                  <StatusBadge v-if="row.local_replay_status && row.local_replay_status !== 'Not Requested'" status="compensated" :label="row.local_replay_status" size="sm" />
+                  <StatusBadge :status="couleurGravite(row.severity)" :label="libelleGravite(row.severity)" size="sm" />
+                  <StatusBadge :status="couleurStatut(row.status)" :label="libelleStatut(row.status)" size="sm" />
+                  <StatusBadge v-if="row.local_replay_status && row.local_replay_status !== 'Not Requested'" status="compensated" :label="libelleRejeu(row.local_replay_status)" size="sm" />
                 </div>
               </td>
               <td class="max-w-[360px] px-4 py-3 align-top text-sm text-ln-gray-700">
-                <div class="line-clamp-3">{{ detailSummary(row) }}</div>
+                <div class="line-clamp-3">{{ ditDetails(row.details) }}</div>
                 <div v-if="row.student_id" class="mt-1 text-xs text-ln-gray-500">Étudiant : {{ row.student_name || row.student_id }}</div>
               </td>
               <td class="px-4 py-3 align-top">
-                <div v-if="row.status === 'Open'" class="flex justify-end gap-1.5">
-                  <button type="button" class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-success hover:border-ln-success focus:outline-none focus:ring-2 focus:ring-ln-success/25" :disabled="!!acting" aria-label="Résoudre" @click="act(row, 'Resolve')">
+                <div v-if="row.status === 'Open' && dashboard.can_reconcile" class="flex justify-end gap-1.5">
+                  <button type="button" class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-success hover:border-ln-success focus:outline-none focus:ring-2 focus:ring-ln-success/25" :disabled="!!acting" aria-label="Résoudre" @click="geste = { row, action: 'Resolve' }">
                     <CheckCircle2 class="h-4 w-4" />
                   </button>
-                  <button type="button" class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-gray-700 hover:border-ln-gray-500 focus:outline-none focus:ring-2 focus:ring-ln-gray-300" :disabled="!!acting" aria-label="Ignorer" @click="act(row, 'Ignore')">
+                  <button type="button" class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-gray-700 hover:border-ln-gray-500 focus:outline-none focus:ring-2 focus:ring-ln-gray-300" :disabled="!!acting" aria-label="Ignorer" @click="geste = { row, action: 'Ignore' }">
                     <XCircle class="h-4 w-4" />
                   </button>
-                  <button v-if="row.can_replay" type="button" class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-blue-800 hover:border-ln-blue-700 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25" :disabled="!!acting" aria-label="Rejouer" @click="act(row, 'Replay')">
+                  <button v-if="row.can_replay" type="button" class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-blue-800 hover:border-ln-blue-700 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25" :disabled="!!acting" aria-label="Rejouer" @click="geste = { row, action: 'Replay' }">
                     <Play class="h-4 w-4" />
                   </button>
-                  <button v-if="row.can_request_local_replay" type="button" class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-warning hover:border-ln-warning focus:outline-none focus:ring-2 focus:ring-ln-warning/25" :disabled="!!acting" aria-label="Demander rejeu local" @click="act(row, 'Request Local Replay')">
+                  <button v-if="row.can_request_local_replay" type="button" class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-warning hover:border-ln-warning focus:outline-none focus:ring-2 focus:ring-ln-warning/25" :disabled="!!acting" aria-label="Demander rejeu local" @click="geste = { row, action: 'Request Local Replay' }">
                     <RotateCcw class="h-4 w-4" />
                   </button>
                 </div>
-                <span v-else class="text-xs text-ln-gray-500">Traité</span>
+                <span v-else class="text-xs text-ln-gray-500">{{ row.status === 'Open' ? 'Lecture seule' : 'Traitée' }}</span>
               </td>
             </tr>
           </tbody>
@@ -315,43 +315,47 @@ function detailSummary(row) {
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
               <h3 class="truncate text-sm font-semibold text-ln-gray-900">{{ row.name }}</h3>
-              <p class="text-xs text-ln-gray-500">{{ typeLabel(row.anomaly_type) }}</p>
+              <p class="text-xs text-ln-gray-500">{{ libelleEcart(row.anomaly_type) }}</p>
             </div>
             <div class="flex flex-col items-end gap-1">
-              <StatusBadge :status="severityVisual(row.severity)" :label="row.severity" size="sm" />
-              <StatusBadge :status="statusVisual(row.status)" :label="row.status" size="sm" />
+              <StatusBadge :status="couleurGravite(row.severity)" :label="libelleGravite(row.severity)" size="sm" />
+              <StatusBadge :status="couleurStatut(row.status)" :label="libelleStatut(row.status)" size="sm" />
             </div>
           </div>
           <div class="grid grid-cols-2 gap-3 text-sm">
             <div>
               <div class="text-xs text-ln-gray-500">Séance</div>
-              <div class="font-semibold text-ln-gray-900">{{ row.session_id || row.attendance_session || 'N/A' }}</div>
+              <div class="font-semibold text-ln-gray-900">{{ row.session_id || row.attendance_session || '—' }}</div>
             </div>
             <div>
               <div class="text-xs text-ln-gray-500">Serveur</div>
-              <div class="font-semibold text-ln-gray-900">{{ row.local_server_id || 'N/A' }}</div>
+              <div class="font-semibold text-ln-gray-900">{{ row.local_server_id || '—' }}</div>
             </div>
             <div class="col-span-2">
               <div class="text-xs text-ln-gray-500">Détails</div>
-              <div class="text-ln-gray-700">{{ detailSummary(row) }}</div>
+              <div class="text-ln-gray-700">{{ ditDetails(row.details) }}</div>
             </div>
           </div>
-          <div v-if="row.status === 'Open'" class="grid grid-cols-4 gap-2">
-            <button type="button" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-success" :disabled="!!acting" aria-label="Résoudre" @click="act(row, 'Resolve')">
+          <div v-if="row.status === 'Open' && dashboard.can_reconcile" class="grid grid-cols-4 gap-2">
+            <button type="button" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-success" :disabled="!!acting" aria-label="Résoudre" @click="geste = { row, action: 'Resolve' }">
               <CheckCircle2 class="h-4 w-4" />
             </button>
-            <button type="button" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-gray-700" :disabled="!!acting" aria-label="Ignorer" @click="act(row, 'Ignore')">
+            <button type="button" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-gray-700" :disabled="!!acting" aria-label="Ignorer" @click="geste = { row, action: 'Ignore' }">
               <XCircle class="h-4 w-4" />
             </button>
-            <button type="button" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-blue-800 disabled:opacity-30" :disabled="!!acting || !row.can_replay" aria-label="Rejouer" @click="act(row, 'Replay')">
+            <button type="button" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-blue-800 disabled:opacity-30" :disabled="!!acting || !row.can_replay" aria-label="Rejouer" @click="geste = { row, action: 'Replay' }">
               <Play class="h-4 w-4" />
             </button>
-            <button type="button" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-warning disabled:opacity-30" :disabled="!!acting || !row.can_request_local_replay" aria-label="Demander rejeu local" @click="act(row, 'Request Local Replay')">
+            <button type="button" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-warning disabled:opacity-30" :disabled="!!acting || !row.can_request_local_replay" aria-label="Demander rejeu local" @click="geste = { row, action: 'Request Local Replay' }">
               <RotateCcw class="h-4 w-4" />
             </button>
           </div>
         </article>
       </div>
     </section>
+
+    <GesteNote v-if="geste" :key="geste.row.name + geste.action" :titre="GESTES[geste.action].titre" :verbe="GESTES[geste.action].verbe"
+      :phrase="`${libelleEcart(geste.row.anomaly_type)}. Séance ${geste.row.session_id || geste.row.attendance_session || '—'}.`" :occupe="!!acting"
+      @valider="act" @fermer="geste = null" />
   </div>
 </template>

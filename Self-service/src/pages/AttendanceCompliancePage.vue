@@ -7,6 +7,7 @@ import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
 import { callAttendanceApi } from '@/components/attendance/api.js';
+import ConservationPresences from '@/components/attendance/ConservationPresences.vue';
 // P16 (MANDAT-14) : une période s'écrit au format français, jamais « 2026-01-01 ».
 import { formatDate as jour } from '@/composables/useDemarche';
 
@@ -152,7 +153,7 @@ function exportStatus(row) {
       </button>
     </header>
 
-    <AlertBlock v-if="success" severity="success" title="Export généré" :description="success" />
+    <AlertBlock v-if="success" severity="success" title="Export prêt" :description="success" />
     <BlockError v-if="error" title="Conformité indisponible" :message="error" :retry="loadLogs" />
 
     <section class="rounded-md-ln border border-ln-gray-200 bg-white p-4">
@@ -205,7 +206,7 @@ function exportStatus(row) {
           </select>
         </label>
         <label class="block">
-          <span class="text-sm font-semibold text-ln-gray-900">Seuil anon.</span>
+          <span class="text-sm font-semibold text-ln-gray-900">Groupe min.</span>
           <input
             v-model.number="form.minimum_group_size"
             type="number"
@@ -232,7 +233,7 @@ function exportStatus(row) {
             @click="exportAnonymized"
           >
             <ShieldCheck class="h-4 w-4" />
-            {{ exporting === 'anonymized' ? 'Export...' : 'Reporting anonymisé' }}
+            {{ exporting === 'anonymized' ? 'Export...' : 'Rapport anonymisé' }}
           </button>
           <button
             type="button"
@@ -283,7 +284,7 @@ function exportStatus(row) {
         v-else-if="rows.length === 0"
         icon="FileText"
         label="Aucun export"
-        description="Aucun export conformité attendance n'est encore journalisé."
+        description="Chaque export laisse ici sa trace : qui, quand, pourquoi."
       />
 
       <div v-else class="hidden overflow-x-auto md:block">
@@ -301,7 +302,7 @@ function exportStatus(row) {
               <td class="px-4 py-3">
                 <div class="text-sm font-semibold text-ln-gray-900">{{ row.export_id }}</div>
                 <div class="mt-1 flex flex-wrap items-center gap-2">
-                  <StatusBadge :status="exportStatus(row)" :label="row.export_type" size="sm" />
+                  <StatusBadge :status="exportStatus(row)" :label="row.export_type === 'Audit Export' ? 'Paquet auditeur' : 'Rapport anonymisé'" size="sm" />
                   <span class="text-xs text-ln-gray-500">{{ row.format }}</span>
                 </div>
               </td>
@@ -326,11 +327,11 @@ function exportStatus(row) {
               <h3 class="truncate text-sm font-semibold text-ln-gray-900">{{ row.export_id }}</h3>
               <p class="text-xs text-ln-gray-500">{{ jour(row.start_date) }} → {{ jour(row.end_date) }}</p>
             </div>
-            <StatusBadge :status="exportStatus(row)" :label="row.export_type" size="sm" />
+            <StatusBadge :status="exportStatus(row)" :label="row.export_type === 'Audit Export' ? 'Paquet auditeur' : 'Rapport anonymisé'" size="sm" />
           </div>
           <div class="grid grid-cols-2 gap-3 text-sm">
             <div>
-              <div class="text-xs text-ln-gray-500">Hash</div>
+              <div class="text-xs text-ln-gray-500">Empreinte</div>
               <div class="font-mono text-xs font-semibold text-ln-gray-900">{{ shortHash(row.content_sha256) }}...</div>
             </div>
             <div>
@@ -341,5 +342,7 @@ function exportStatus(row) {
         </article>
       </div>
     </section>
+
+    <ConservationPresences />
   </div>
 </template>
