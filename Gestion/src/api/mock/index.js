@@ -30,6 +30,7 @@ import * as R from './fixtures-l4e.js';
 import * as S1 from './structure-s1.js';
 import * as S1I from './structure-inscriptions.js';
 import { lireStages, poserStages } from './stages.js';
+import * as STG from './stages-suivi.js'; // S1 — MANDAT-40, lot 26
 import { serviceRealized } from './charge.js';
 import * as DIP from './diplomation.js';
 import { mutualisation } from './mutualisation.js';
@@ -571,6 +572,15 @@ const HANDLERS = {
   // ─── Grappe 10 · diplomation ────────────────────────────────────────────
   // 🟢 RF-G-01 — chemins réels confrontés et posés (graduation.py, mêmes noms).
   // S1 — MANDAT-40, lot 19 : la liste a sa mémoire, les actes l'écrivent (`?as=direction` pour ceux du jury).
+  // S1 — MANDAT-40, lot 26 : les stages.
+  'internship_app.api.suivi.list_internships': (p) => STG.lister(p, readerRoles()),
+  'internship_app.api.suivi.resend_company_link': (p) => STG.renvoyer(p, readerRoles()),
+  'internship_app.api.lifecycle.submit_final_report': (p) => STG.deposer(p, readerRoles()),
+  'internship_app.api.lifecycle.schedule_defense': (p) => STG.planifier(p, readerRoles()),
+  'internship_app.api.lifecycle.cancel_internship': (p) => STG.annuler(p, readerRoles()),
+  'internship_app.api.evaluation.request_company_evaluation': (p) => STG.demander(p, readerRoles()),
+  'internship_app.api.evaluation.preview_internship_grade': (p) => STG.apercu(p, readerRoles()),
+  'internship_app.api.evaluation.finalize_internship_grade': (p) => STG.noter(p, readerRoles()),
   'portal_app.api.academic.graduation.list_graduation_dossiers': (p) => DIP.lister(p, readerRoles()),
   'portal_app.api.academic.graduation.create_graduation_dossier': (p) => DIP.ecrire.create_graduation_dossier(p, readerRoles()),
   'portal_app.api.academic.graduation.attest_national_exam': (p) => DIP.ecrire.attest_national_exam(p, readerRoles()),
