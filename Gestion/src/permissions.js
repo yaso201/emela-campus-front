@@ -90,6 +90,8 @@ export const PERMISSIONS = [
   'decide:absences',
   // Lot 19 : comparer les codes des filières (garde RUN_ROLES de structure_reconciliation).
   'run:reconciliation',
+  // Lot 23 : lire l'état des clés des boîtiers de présence (garde INFRA_READ_ROLES).
+  'read:attendance_infra',
 ];
 
 /** Pour une recherche en temps constant, dans l'audit comme à l'exécution. */
