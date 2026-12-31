@@ -14,10 +14,12 @@ export const enFile = (rows) => (rows || []).map((r) => ({
 /** Les actes que la machine du serveur admet depuis cet état. Une décision est définitive. */
 export const actesDe = (status) => ({ Soumise: ['En traitement', 'Acceptée', 'Rejetée'], 'En traitement': ['Acceptée', 'Rejetée'] })[status] || [];
 
-/** Accepter n'écrit aucune note (`decide_modification`) : l'écran dit où elle se corrige, ou pourquoi elle ne le peut plus. */
-export const effetAcceptation = (r) => (r.locked_reason
-  ? 'Accepter ne change pas la note, et elle ne se corrige plus ici. ' + r.locked_reason + ' L’accord reste écrit à la demande.'
-  : 'Accepter ne change pas la note d’elle-même : ajustez ensuite la moyenne de l’étudiant à l’onglet « Moyennes de module », avec ce motif.');
+/** Accepter n'écrit aucune note (`decide_modification`) : l'écran dit où elle se corrige, ou qu'elle ne le peut plus (le bandeau dit pourquoi). `ajuste` : ce
+ * lecteur a l'onglet des moyennes ; le Program Manager ne l'a pas (S2 — MANDAT-41, lot 6). */
+export const effetAcceptation = (r, ajuste = true) => (r.locked_reason
+  ? 'Accepter ne change pas la note, et elle ne se corrige plus ici. L’accord reste écrit à la demande.'
+  : ajuste ? 'Accepter ne change pas la note d’elle-même : ajustez ensuite la moyenne de l’étudiant à l’onglet « Moyennes de module », avec ce motif.'
+    : 'Accepter ne change pas la note d’elle-même : la scolarité ajuste ensuite la moyenne de l’étudiant.');
 
 export function phraseDecision(out, r) {
   const de = 'la demande de ' + (r.instructor_name || 'l’enseignant') + ' pour ' + r.student_name;

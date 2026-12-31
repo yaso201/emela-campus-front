@@ -109,6 +109,9 @@ export const PERMISSIONS = [
   // Lot 6 (DEC-394) : lire les stages (EM, Director ; garde LECTEURS de `internship_app.api.suivi`) ; répondre aux demandes de support
   // (les rôles que l'annuaire des services charge d'un service ; garde REPONDANTS).
   'read:internships', 'answer:support',
+  // Lot 6, droits : décider des demandes de modification de note, dans ses filières pour le Program Manager (Q-39-16) ; lire les réorientations
+  // de ses filières, au Responsable de formation (Q-40-14).
+  'decide:grade_changes', 'read:reorientations',
 ];
 
 /** Pour une recherche en temps constant, dans l'audit comme à l'exécution. */

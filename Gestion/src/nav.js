@@ -54,12 +54,12 @@ export const NAV = [
       { key: 'groups', label: 'Groupes', path: '/groupes', icon: IconUsers, view: 'GroupsView', need: 'read:groups', grappe: 4, hint: 'Groupes d’étudiants : création, peuplement, membres.' },
       { key: 'enrollment', label: 'Inscriptions', path: '/groupes/inscriptions', icon: IconUsers, view: 'EnrollmentView', need: 'read:groups', grappe: 4, hidden: true, hint: 'Inscriptions : rapport, reprises, orphelins Moodle.' },
       { key: 'planning', label: 'Planning', path: '/planning', icon: IconCalendar, view: 'PlanningView', need: 'read:planning', grappe: 5, hint: 'Séances de la semaine : publication et statuts.' },
-      { key: 'grades', label: 'Notes', path: '/notes', icon: IconGrade, view: 'GradeControlView', need: 'control:grades', grappe: 6, hint: 'Contrôle des soumissions de notes.' },
+      { key: 'grades', label: 'Notes', path: '/notes', icon: IconGrade, view: 'GradeControlView', need: 'control:grades', ouNeed: 'decide:grade_changes', grappe: 6, hint: 'Contrôle des soumissions de notes.' },
       { key: 'deliberation', label: 'Délibération', path: '/notes/deliberation', icon: IconGrade, view: 'DeliberationView', need: 'read:deliberation', grappe: 6, hint: 'Délibérations de jury : tableau, décisions, clôture avec PV.' },
       // MANDAT-16 (L4-E, G-E1 à G-E5) : les reliquats d'UE (DEC-370) — la scolarité et la direction (`read:debts`).
       { key: 'debts', label: 'Reliquats d’UE', path: '/notes/reliquats', icon: IconGrade, view: 'ReliquatsView', need: 'read:debts', grappe: 6, hint: 'Reliquats d’UE après le jury : prescription, résultat, validation, échéances.' },
       { key: 'exams', label: 'Examens', path: '/planning/examens', icon: IconCalendar, view: 'ExamView', need: 'write:exams', grappe: 6, hidden: true, hint: 'Épreuves : composition des listes de candidats, publication.' },
-      { key: 'dossiers', label: 'Dossiers', path: '/dossiers', icon: IconShield, view: 'DossiersView', need: 'read:dossiers', grappe: 7, hint: 'Les dossiers en procédure, toutes natures.' },
+      { key: 'dossiers', label: 'Dossiers', path: '/dossiers', icon: IconShield, view: 'DossiersView', need: 'read:dossiers', ouNeed: 'read:reorientations', grappe: 7, hint: 'Les dossiers en procédure, toutes natures.' },
       // AN-06 (M1) : la clé DÉDIÉE `read:stalled_dossiers` gouverne cette entrée —
       // `read:dossiers` la servait à GA/RF que la garde serveur refusait ensuite
       // (bouton mort). Porteurs matrice : DE, Direction, Director.
