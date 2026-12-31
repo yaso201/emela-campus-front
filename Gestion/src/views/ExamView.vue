@@ -492,8 +492,10 @@ async function runPopulate() {
   populateError.value = '';
   try {
     await jouer(async () => {
-      report.value = await populateExamStudentsFromGroup({ exam_schedule: examen, student_group: groupe });
-    }, loadExam);
+      const noms = new Map(groupCandidates.value.map((s) => [s.student, s.student_name]));   // le rapport ne rend que l'identifiant
+      const out = await populateExamStudentsFromGroup({ exam_schedule: examen, student_group: groupe });
+      report.value = out && { ...out, lines: (out.lines || []).map((l) => ({ ...l, label: noms.get(l.id) || l.label })) };
+    }, relireTout);
   } catch (e) { populateError.value = e.message || 'Le peuplement a été refusé. Rien n’a été modifié.'; }
 }
 function closePopulate() {
@@ -501,8 +503,8 @@ function closePopulate() {
   populateError.value = '';
   report.value = null;
   // Le peuplement a modifié la liste : la recharger, sinon le tableau des
-  // candidats resterait sur son compte d'avant l'ajout (règle 6 — un seul état).
-  loadExam();
+  // candidats resterait sur son compte d'avant l'ajout (règle 6 — un seul état). La file aussi : elle disait « liste vide ».
+  relireTout();
 }
 
 function plural(n, w) { const v = Number(n) || 0; return v + ' ' + w + (v > 1 ? 's' : ''); }
@@ -523,7 +525,7 @@ async function removeCandidate(row) {
       async (out) => {
         // Relecture G4 (constat 8) : la phrase ne se dit que sous l'épreuve de l'acte.
         if (exam.value?.name === examSchedule) sansEffet.value = phraseRetraitCandidats(out, () => row.student_name || row.student);
-        await loadExam();
+        await relireTout();
       });
   } catch (e) { actError.value = e.message || 'Retrait refusé.'; }
 }

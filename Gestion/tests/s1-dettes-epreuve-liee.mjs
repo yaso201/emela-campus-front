@@ -15,15 +15,18 @@ async function ecran(seances, { publication = { status: 'published' }, refus = n
   const base = [{ name: 'EX-1', course: 'Algo', course_name: 'Algorithmique', exam_type: 'EXM', program: 'LIS', schedule_date: '2028-01-20', from_time: '08:00:00', to_time: '10:00:00', source_course_schedule: null },
     { name: 'EX-2', course: 'Algo', exam_type: 'EXM', program: 'LIS', schedule_date: '2028-01-27', source_course_schedule: 'S-prise' }];
   const envois = [];
-  const vue = (e) => ({ ...e, has_linked_schedule: !!e.source_course_schedule, custom_planning_status: seances.find((s) => s.name === e.source_course_schedule)?.custom_planning_status || null });
+  const peuplee = new Set();
+  const vue = (e) => ({ ...e, student_count: peuplee.has(e.name) ? 1 : 0, has_linked_schedule: !!e.source_course_schedule, custom_planning_status: seances.find((s) => s.name === e.source_course_schedule)?.custom_planning_status || null });
   const e = await jouerEcran('views/ExamView.vue', {
     'planning.js': { ...vrai, listExamSchedules: async () => base.map(vue), getExamSchedule: async ({ name }) => ({ ...base.find((x) => x.name === name), students: [] }),
       listExamOptions: async () => ({ courses: [], rooms: [{ room: 'R1', room_name: 'Amphi A' }], instructors: [] }),
       listSchedules: async (q) => { envois.push(['lire', q.program, q.course, q.date_from, q.date_to]); return seances; },
       updateExamSchedule: async ({ name, values }) => { if (refus) throw new Error(refus); envois.push(['lier', name, values]); Object.assign(base.find((x) => x.name === name), values); },
+      populateExamStudentsFromGroup: async ({ exam_schedule }) => { peuplee.add(exam_schedule); return { ok: 1, ko: 0, lines: [vrai.populateRowToLine({ student: 'E-7', status: 'added' })] }; },
       publishSchedules: async ({ schedules }) => { envois.push(['publier', schedules]);
         if (publication.status === 'published') seances.find((s) => s.name === schedules[0]).custom_planning_status = 'Publié';
         return { lines: [vrai.publishRowToLine({ schedule: schedules[0], ...publication })] }; } },
+    'groups.js': { listGroups: async () => [{ name: 'L1' }], getGroup: async () => ({ students: [{ student: 'E-7', student_name: 'Awa Dossou' }] }) },
     'useSession.js': { useSession: () => ({ can: () => true }) },
     'useAcademicContext.js': { useAcademicContext: () => ({ params: Vue.ref({ academic_year: 'A', term: 'T' }), term: Vue.ref({ id: 'T', start: '2027-09-01', end: '2028-01-31' }) }) },
     'useProgramScope.js': { useProgramScope: () => ({ program: Vue.ref('LIS'), options: Vue.ref([{ name: 'LIS' }]), loaded: Vue.ref(true), label: Vue.ref('LIS'), load: async () => {} }) },
@@ -63,4 +66,26 @@ test('sans séance libre, l’écran dit où elle se crée ; un refus du serveur
   await retenue.e.l.ouvrirLien(); await calme(); await retenue.e.l.lier({ source_course_schedule: 'S-1' }); await calme();
   await retenue.e.l.publier(); await calme();
   assert.match(retenue.e.lire('actError'), /Préavis non tenu/); assert.equal(retenue.e.lire('fait'), null);
+});
+
+test('peupler depuis un groupe : le rapport nomme les étudiants, et la file ne dit plus « liste vide »', async () => {
+  const { e } = await ecran([]);
+  assert.equal(e.lire('queueItems')[0].statusLabel, 'liste vide');
+  e.l.populateOpen.value = true; await calme(); e.l.selectedGroup.value = 'L1'; await calme();
+  await e.l.runPopulate(); await calme();
+  assert.equal(e.lire('report').lines[0].label, 'Awa Dossou');
+  assert.equal(e.lire('queueItems')[0].statusLabel, '1 inscrit, non publiée');
+});
+
+test('le planning va droit à la semaine d’une date ; une date effacée ou en cours de frappe ne déplace rien', async () => {
+  const lus = [];
+  const e = await jouerEcran('views/PlanningView.vue', {
+    'planning.js': { ...vrai, listExamSchedules: async () => [], listSchedules: async (q) => { lus.push(q.date_from); return []; } },
+    'useSession.js': { useSession: () => ({ can: () => true }) },
+    'useAcademicContext.js': { useAcademicContext: () => ({ params: Vue.ref({ academic_year: 'A', term: 'T' }), term: Vue.ref({ id: 'T', start: '2031-01-06', end: '2031-06-27' }) }) },
+    'useProgramScope.js': { useProgramScope: () => ({ program: Vue.ref('LIS'), options: Vue.ref([{ name: 'LIS' }]), loaded: Vue.ref(true), label: Vue.ref('LIS'), load: async () => {} }) },
+  });
+  await calme();
+  for (const jour of ['2031-05-22', '', '0002-05-22', '2031-05-23']) { e.l.allerAuJour(jour); await calme(); }
+  assert.deepEqual(lus, ['2031-01-06', '2031-05-19']);
 });
