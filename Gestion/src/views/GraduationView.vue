@@ -279,9 +279,8 @@ const subtitle = computed(() => {
   if (state.value === 'error') return 'Lecture impossible';
   if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement des dossiers' : '';
   return [
-    data.value.count + ' dossiers instruits',
-    data.value.eligible + ' présentés éligibles',
-    data.value.decided + ' décidés par le jury',
+    ...[['dossier instruit', 'dossiers instruits', data.value.count], ['présenté éligible', 'présentés éligibles', data.value.eligible],
+      ['décidé par le jury', 'décidés par le jury', data.value.decided]].map(([un, des, n]) => n + ' ' + (n > 1 ? des : un)),
   ].join(' · ');
 });
 
