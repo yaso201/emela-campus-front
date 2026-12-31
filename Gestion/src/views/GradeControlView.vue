@@ -51,11 +51,16 @@
         <p class="mt-1 text-body-sm text-ln-gray-500">{{ subtitle }}</p>
       </div>
       <div v-if="current && fileDuContexte" class="flex flex-wrap items-center gap-2">
-        <!-- M3 g6 : le CTA suit la MACHINE serveur (Reçue → En traitement →
+        <!-- M3 g6 : le CTA suit la MACHINE serveur (Soumise → Reçue → En traitement →
              Intégrée/Rejetée) — le renvoi n'est possible qu'en traitement. -->
         <button v-if="can('control:grades') && current.status === 'En traitement'" type="button"
                 class="ln-btn-secondary" :disabled="busy" @click="returnOpen = true">
           Renvoyer…
+        </button>
+        <!-- S1, MANDAT-39 lot 22 : la réception est un pas de la machine (DEC-294) ; sans ce geste, un dépôt restait « Soumise ». -->
+        <button v-if="can('control:grades') && current.status === 'Soumise'" type="button"
+                class="ln-btn-primary" :disabled="busy" @click="runReceive">
+          Accuser réception
         </button>
         <button v-if="can('control:grades') && current.status === 'Reçue'" type="button"
                 class="ln-btn-primary" :disabled="busy" @click="runProcess">
@@ -194,7 +199,7 @@ import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource, memeContexte } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
-import { listSubmissionsForControl, processSubmission, integrateSubmission, rejectSubmission } from '../api/grades.js';
+import { listSubmissionsForControl, receiveSubmission, processSubmission, integrateSubmission, rejectSubmission } from '../api/grades.js';
 import RetakePanel from './notes/RetakePanel.vue';
 import MoyennesPanel from './notes/MoyennesPanel.vue';
 import DemandesPanel from './notes/DemandesPanel.vue';
@@ -231,7 +236,7 @@ const detailState = computed(() =>
  * `renvoyee`.
  */
 const STATUS_TONE = {
-  Reçue: 'propose', 'En traitement': 'brouillon', Intégrée: 'valide', Rejetée: 'renvoyee',
+  Soumise: 'a_instruire', Reçue: 'propose', 'En traitement': 'brouillon', Intégrée: 'valide', Rejetée: 'renvoyee',
 };
 
 const queueItems = computed(() => submissions.value.map((s) => ({
@@ -315,6 +320,12 @@ const busy = ref(false);
 // MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture — un second
 // « Renvoyer » sur l'ancien statut renotifiait l'enseignant (le contrôleur accepte la transition vers le même statut).
 const { jouer } = useActe(busy);
+async function runReceive() {
+  actError.value = ''; pending.value = '';
+  const name = current.value.name;
+  try { await jouer(() => receiveSubmission({ name }), reload); }
+  catch (e) { actError.value = e.message || 'Accusé de réception refusé.'; }
+}
 async function runProcess() {
   actError.value = ''; pending.value = '';
   const name = current.value.name;
