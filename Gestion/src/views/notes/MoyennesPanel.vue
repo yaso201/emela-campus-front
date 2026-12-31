@@ -6,7 +6,13 @@
     <StateBanner v-if="reste" variant="info" lead="Sans effet." :text="reste" />
     <StateBanner v-if="actError" variant="error" lead="Rien n’a été enregistré." :text="actError" />
 
-    <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[368px_1fr]">
+    <!-- S2 — MANDAT-41, lot 8 (D14) : avant le jury, relire tout ce qui s'écarte du calcul. -->
+    <div class="mb-3 inline-flex overflow-hidden rounded-sm-ln border border-ln-gray-300" role="group" aria-label="Moyennes montrées">
+      <button v-for="o in [{ v: false, l: 'À valider, par module' }, { v: true, l: 'Ajustées à la main' }]" :key="o.l" type="button" :aria-pressed="ajustees === o.v" :disabled="busy"
+              class="h-[32px] px-3 text-caption font-semibold" :class="ajustees === o.v ? 'bg-ln-blue-900 text-white' : 'bg-white text-ln-gray-700'" @click="ajustees = o.v">{{ o.l }}</button>
+    </div>
+    <MoyennesAjustees v-if="ajustees" />
+    <div v-else class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[368px_1fr]">
       <div>
       <label for="moyennes-recherche" class="text-body-sm font-semibold text-ln-gray-900">Module ou groupe</label>
       <input id="moyennes-recherche" v-model="texte" type="search" autocomplete="off" :disabled="busy"
@@ -113,6 +119,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { WorkQueue, StateBanner, StatusPill, headTh, bodyTd } from '../../components/index.js';
 import BlockState from '../../components/internal/BlockState.vue';
+import MoyennesAjustees from './MoyennesAjustees.vue';
 import { useResource, memeContexte } from '../../composables/useResource.js';
 import { useActe } from '../../composables/useActe.js';
 import { useSession } from '../../composables/useSession.js';
@@ -131,6 +138,7 @@ const erreurDe = (res) => res.error.value?.message || 'La lecture a échoué.';
 
 const cle = (m) => m.course + '|' + m.student_group;
 const choisi = ref(null);
+const ajustees = ref(false);
 const modules = computed(() => liste.data.value?.items || []);
 const module = computed(() => modules.value.find((m) => cle(m) === choisi.value) || null);
 const cible = computed(() => (module.value ? { course: module.value.course, student_group: module.value.student_group } : {}));

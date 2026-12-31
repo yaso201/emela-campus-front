@@ -7,6 +7,7 @@ import { onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { AlertCircle, BarChart3, BookOpen, Clock3, FilePen } from 'lucide-vue-next';
 import { callApi, plural } from '@/composables/useDemarche';
+import SuiviNotes from '@/components/results/SuiviNotes.vue'; // S2 — MANDAT-41, lot 8 (D20)
 
 const data = ref(null);
 const loading = ref(false);
@@ -85,5 +86,6 @@ onMounted(async () => {
         </div>
       </article>
     </div>
+    <SuiviNotes />
   </div>
 </template>

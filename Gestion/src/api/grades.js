@@ -161,7 +161,7 @@ export const listModuleDeadlines = (p) => call(S1 + 'list_module_deadlines', { a
  * motivé. L'écran ne doit pas en faire un signalement.
  */
 export const listAdjustedModuleAverages = (p) =>
-  call(MG + 'list_adjusted_module_averages', p);
+  call(MG + 'list_adjusted_module_averages', { academic_year: p.academic_year, limit: 500 });
 
 /* ─── Délibération ──────────────────────────────────────────────────────── */
 

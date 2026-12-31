@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as Vue from 'vue';
 import { calme, jouerEcran, texteRendu } from './s1-structure-ecran.mjs';
-import { FILE_DOMAINES, ligneDeFile } from '../src/api/queues.js';
+import { FILE_DOMAINES, adresseDe, ligneDeFile } from '../src/api/queues.js';
 import { NAV_ITEMS } from '../src/nav.js';
 
 // Relevé du serveur, le 31/12.
@@ -19,7 +19,7 @@ async function file(droits, pousses = []) {
     'useSession.js': { useSession: () => ({ can: (k) => droits.includes(k) }) },
     'useAcademicContext.js': { useAcademicContext: () => ({ params: Vue.ref({}) }) },
     'vue-router': { useRouter: () => ({ push: (r) => pousses.push(r) }) },
-    'queues.js': { FILE_DOMAINES, listWorkQueue: async () => ({ items: [LIGNE, CONGE].map(ligneDeFile) }) } });
+    'queues.js': { FILE_DOMAINES, adresseDe, listWorkQueue: async () => ({ items: [LIGNE, CONGE].map(ligneDeFile) }) } });
   await calme();
   return { l, lire };
 }
@@ -53,7 +53,8 @@ test('un filtre garde le compte des autres domaines', async () => {
 });
 
 test('chaque domaine du serveur a son écran dans la navigation', () => {
-  const serveur = ['coa', 'retour_conge', 'releves', 'notes', 'reorientation', 'demission', 'abandon', 'justificatifs', 'modifications_note', 'discipline',
+  const serveur = ['reliquats', 'coa', // S2 — MANDAT-41, lot 8 (DEC-370) : reliquats
+    'retour_conge', 'releves', 'notes', 'reorientation', 'demission', 'abandon', 'justificatifs', 'modifications_note', 'discipline',
     'maquettes', 'service', 'diplomation', 'deliberations', 'verifications']; // S2 — MANDAT-42 (E-42-5) : verifications
   assert.deepEqual(Object.keys(FILE_DOMAINES).sort(), serveur.sort());
   for (const d of serveur) assert.ok(NAV_ITEMS.some((n) => n.key === FILE_DOMAINES[d].ecran), d);

@@ -67,3 +67,15 @@ export function phraseValidation(out, nom = (s) => s) {
     reste: absents.length ? absents.join(', ') + (absents.length > 1 ? ' ne sont plus dans le groupe' : ' n’est plus dans le groupe') + ' : rien n’a été écrit.' : '',
   };
 }
+
+/** S2 — MANDAT-41, lot 8 : de combien la moyenne validée s'écarte du calcul ; '' quand il n'y a rien à comparer. */
+export function ecart(r) {
+  if (vide(r.proposed_average)) return '';
+  const e = centiemes(r.module_average) - centiemes(r.proposed_average);
+  return e ? (e > 0 ? '+' : '−') + num((Math.abs(e) / 100).toFixed(2)) : '';
+}
+const plat = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export const filtrer = (rows, texte) => {
+  const mots = plat(texte).split(/\s+/).filter(Boolean);
+  return (rows || []).filter((r) => { const t = plat([r.student_name, r.student, r.course_name, r.module_code].join(' ')); return mots.every((m) => t.includes(m)); });
+};
