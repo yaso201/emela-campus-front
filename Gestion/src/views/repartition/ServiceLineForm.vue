@@ -24,7 +24,8 @@
             <option v-for="c in courses" :key="c" :value="c">{{ c }}</option>
           </select>
           <p v-if="!courses.length" class="mt-1.5 text-caption text-ln-gray-500">
-            Aucun module lu pour cette filière — la maquette doit d'abord porter des unités.
+            Aucun module de cette filière n'a d'heures à répartir : donnez-lui ses heures (Structure) et son plan de groupes
+            (Plans de groupes).
           </p>
         </div>
 
@@ -56,7 +57,7 @@
             <option v-for="t in teachers" :key="t.id" :value="t.id">{{ t.name }}</option>
           </select>
           <p class="mt-1.5 text-caption text-ln-gray-500">
-            La liste ne porte que les enseignants déjà engagés sur la filière.
+            La liste porte les enseignants actifs de l'établissement.
           </p>
         </div>
 

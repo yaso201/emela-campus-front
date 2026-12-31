@@ -24,7 +24,7 @@
 
     <DenseTable :state="state === 'denied' ? 'loading' : state" :row-height="36"
                 :expected-count="data.line_count" expected-label="lignes"
-                :skeleton-widths="[240, 150, 70, 78, 186, 86, 160]" max-height="none"
+                :skeleton-widths="[240, 150, 70, 78, 186, 86]" max-height="none"
                 :state-title="state === 'error' ? 'Lecture impossible' : 'Aucun réalisé à ce jour'"
                 :state-message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucune séance tenue n’a encore été enregistrée pour cette filière.'"
                 @retry="reload">
@@ -36,7 +36,6 @@
           <th :class="headTh">Réalisé</th>
           <th :class="headTh">Avancement</th>
           <th :class="headTh">Écart</th>
-          <th :class="headTh" class="!text-left">Séances</th>
         </tr>
       </template>
       <template #body>
@@ -47,7 +46,7 @@
             <span class="ml-1">{{ l.module_label }}</span>
             <span v-if="l.group" class="text-ln-gray-500"> — {{ l.group }}</span>
             <span v-if="l.shared_count" class="ml-1.5 inline-flex h-5 items-center rounded-[4px] bg-ln-blue-50 px-[7px] text-[11px] font-semibold text-ln-blue-700">
-              mutualisé · {{ l.shared_count }} filières
+              réalisé au prorata
             </span>
           </td>
           <td :class="bodyTd" class="!text-left">{{ l.teacher }}</td>
@@ -65,7 +64,6 @@
                  normal. Le ton reste neutre sauf pour un écart signalé serveur. -->
             <span class="font-semibold" :class="gapTone(l)">{{ gapLabel(l) }}</span>
           </td>
-          <td :class="bodyTd" class="!text-left !whitespace-normal text-caption text-ln-gray-500">{{ l.sessions_note }}</td>
         </tr>
       </template>
       <template #footbar>
@@ -153,8 +151,8 @@ const notes = computed(() => {
     { lead: 'Les épreuves ne figurent pas dans ce tableau.',
       text: 'Les surveillances d’examen ne s’ajoutent pas au service réalisé : '
         + 'elles sont réputées incluses dans l’heure d’enseignement (décision de répartition).' },
-    { lead: 'Une ligne mutualisée porte le nombre de filières concernées.',
-      text: 'Ses heures sont comptées une seule fois, ici comme au bilan de charge — le total ne se retrouve pas en additionnant les tableaux de chaque filière.' },
+    { lead: '« Réalisé au prorata » : plusieurs lignes partagent le même module et la même activité.',
+      text: 'Le réalisé se répartit entre elles selon les heures prévues. Une séance mutualisée est comptée une seule fois, ici comme au bilan de charge — le total ne se retrouve pas en additionnant les tableaux de chaque filière.' },
   ];
 });
 
