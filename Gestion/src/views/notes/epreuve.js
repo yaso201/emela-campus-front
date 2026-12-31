@@ -12,11 +12,12 @@ export const horaire = (e) => jour(e.schedule_date) + ' · ' + (heure(e.from_tim
 export const nomSalle = (id, choix) => (id ? (choix?.rooms || []).find((r) => r.room === id)?.room_name || id : '—');
 export const nomSurveillant = (id, choix) => (id ? (choix?.instructors || []).find((i) => i.instructor === id)?.instructor_name || id : '—');
 
-/** L'épreuve à l'écran : sa lecture, et ce que seule la LISTE rend (la publication de la séance liée). */
+/** L'épreuve à l'écran. L'état de sa séance vient de sa lecture ; la liste ne montre pas toujours l'épreuve ouverte (un autre semestre). */
 export const epreuveComplete = (detail, ligne) => (detail ? {
   has_linked_schedule: ligne?.has_linked_schedule ?? ('source_course_schedule' in detail ? !!detail.source_course_schedule : undefined),
-  custom_planning_status: ligne?.custom_planning_status,
-  ...detail, student_count: (detail.students || []).length,
+  ...detail,
+  custom_planning_status: detail.linked_schedule?.custom_planning_status ?? ligne?.custom_planning_status,
+  student_count: (detail.students || []).length,
 } : null);
 
 /** Une valeur en place que la liste n'offre plus (un enseignant parti) reste choisie : elle ne s'efface pas seule. */

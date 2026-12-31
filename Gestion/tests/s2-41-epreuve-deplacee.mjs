@@ -9,14 +9,14 @@ const vrai = await import('../src/api/planning.js');
 const PREVU = { linked: true, schedule: 'S-1', moved: true, published: true, conflicts: [], days_ahead: 20, min_days: 7, short_notice: false,
   from: 'le 20/01/2028, de 8 h 00 à 10 h 00, Amphi A', to: 'le 24/01/2028, de 8 h 00 à 10 h 00, Amphi A', recipients: 32 };
 
-async function ecran({ prevu = {}, seance = {}, refus = null } = {}) {
+async function ecran({ prevu = {}, seance = {}, refus = null, liste = true, query = {} } = {}) {
   const epreuve = { name: 'EX-1', course: 'Algo', course_name: 'Algorithmique', exam_type: 'EXM', exam_modality: 'Écrit', program: 'LIS', schedule_date: '2028-01-20',
     from_time: '8:00:00', to_time: '10:00:00', room: 'R1', examiner: null, source_course_schedule: 'S-1', custom_planning_status: 'Publié' };
   const liee = { name: 'S-1', schedule_date: '2028-01-20', from_time: '8:00:00', to_time: '10:00:00', room: 'R1', room_name: 'Amphi A', in_step: true, last_move: null, ...seance };
   const envois = [];
   const vu = { ...PREVU, ...prevu };
   const e = await jouerEcran('views/ExamView.vue', {
-    'planning.js': { ...vrai, listExamSchedules: async () => [{ ...epreuve, student_count: 0, has_linked_schedule: true }], getExamSchedule: async () => ({ ...epreuve, students: [], linked_schedule: { ...liee } }),
+    'planning.js': { ...vrai, listExamSchedules: async () => (liste ? [{ ...epreuve, student_count: 0, has_linked_schedule: true }] : []), getExamSchedule: async () => ({ ...epreuve, students: [], linked_schedule: { ...liee } }),
       listExamOptions: async () => ({ courses: [], rooms: [{ room: 'R1', room_name: 'Amphi A' }, { room: 'R2', room_name: 'Amphi B' }], instructors: [] }),
       checkExamMove: async ({ values }) => { envois.push(['voir', values]); return vu; },
       updateExamSchedule: async ({ values, ...plus }) => {
@@ -25,7 +25,7 @@ async function ecran({ prevu = {}, seance = {}, refus = null } = {}) {
         return { schedule: { name: 'S-1', moved: vu.moved, published: vu.published, notified: vu.published ? vu.recipients : 0 } }; } },
     'groups.js': { listGroups: async () => [], getGroup: async () => ({ students: [] }) },
     'useSession.js': { useSession: () => ({ can: () => true }) },
-    'vue-router': { useRoute: () => ({ query: {} }) },
+    'vue-router': { useRoute: () => ({ query }) },
     'useAcademicContext.js': { useAcademicContext: () => ({ params: Vue.ref({ academic_year: 'A', term: 'T' }), term: Vue.ref({ id: 'T' }) }) },
     'useProgramScope.js': { useProgramScope: () => ({ program: Vue.ref('LIS'), options: Vue.ref([{ name: 'LIS' }]), loaded: Vue.ref(true), label: Vue.ref('LIS'), load: async () => {} }) },
   });
@@ -101,4 +101,15 @@ test('au planning, la séance d’une épreuve ne change ni de date, ni d’heur
   assert.match(await montre({ lienEpreuve: '#/planning/examens?epreuve=EX-1' }), /Séance de l’épreuve.*se changent sur l’épreuve.*Ouvrir l’épreuve/s);
   assert.match(await montre(), /Le responsable de formation, l’Education Manager ou le Program Manager/);
   assert.doesNotMatch(await montre({ initial: { ...initial, exam_schedule: null } }), /Séance de l’épreuve/);
+});
+
+test('ouverte depuis le planning, une épreuve d’un autre semestre se montre dans son état : publiée, pas en brouillon', async () => {
+  const { e } = await ecran({ liste: false, query: { epreuve: 'EX-1' }, seance: { custom_planning_status: 'Modifié',
+    last_move: { text: 'Épreuve déplacée : A → B. Personnes prévenues : 32.', by_label: 'Une responsable', at: '2028-01-10 09:00:00' } } });
+  assert.deepEqual([e.lire('exam')?.name, e.lire('exam')?.custom_planning_status], ['EX-1', 'Modifié']);
+  const texte = await texteRendu('views/ExamView.vue', e.l);
+  assert.match(texte, /Séance modifiée depuis sa publication/);
+  assert.match(texte, /Un déplacement les prévient ; un autre changement, non/);
+  assert.match(texte, /Personnes prévenues : 32\. Par Une responsable, le 10\/01\/2028/);
+  assert.doesNotMatch(texte, /En brouillon/);
 });

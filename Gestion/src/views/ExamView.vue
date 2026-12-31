@@ -160,8 +160,8 @@
              class="border-t border-ln-gray-200 bg-ln-warning-bg px-4 py-3 text-caption leading-relaxed text-[var(--ln-warning-ink)]">
             <b class="font-semibold">Séance modifiée depuis sa publication.</b>{{ ' ' }}
             <!-- S2 — MANDAT-41, lot 3 : un déplacement prévient les inscrits ; un autre changement (l'enseignant) se lit au planning. -->
-            <template v-if="exam.linked_schedule?.last_move">{{ exam.linked_schedule.last_move.text }} Par {{ exam.linked_schedule.last_move.by_label }}, le {{ jour(exam.linked_schedule.last_move.at) }}.</template>
-            <template v-else>Les étudiants de son groupe voient la séance modifiée dans leur emploi du temps ; ils n’ont pas reçu d’avis.</template>
+            Les étudiants de son groupe la lisent dans leur emploi du temps, telle qu’elle est maintenant. Un déplacement les prévient ; un autre changement, non.
+            <span v-if="exam.linked_schedule?.last_move" class="mt-1 block" data-epreuve="dernier-deplacement">{{ exam.linked_schedule.last_move.text }} Par {{ exam.linked_schedule.last_move.by_label }}, le {{ jour(exam.linked_schedule.last_move.at) }}.</span>
           </p>
           <p v-else-if="published"
              class="border-t border-ln-gray-200 bg-ln-success-bg px-4 py-3 text-caption leading-relaxed text-[#0B5341]">
@@ -184,7 +184,7 @@
           <p v-else
              class="border-t border-ln-gray-200 bg-ln-gray-50 px-4 py-3 text-caption leading-relaxed text-ln-gray-600">
             <b class="font-semibold text-ln-gray-900">En brouillon — personne n'est convoqué.</b>
-            La liste se compose librement. Le préavis de sept jours ouvrables s'appliquera
+            La liste se compose librement. Le préavis de sept jours s'appliquera
             <b class="font-semibold text-ln-gray-900">à la publication</b>, et il vaut pour les quatre
             types d'épreuve — écrit, pratique, mixte, autre : le type est une information au registre,
             pas un régime.
@@ -825,7 +825,8 @@ onMounted(async () => { await scope.load().catch(() => {}); reload(); });
 watch([params, scope.program], () => { selectedId.value = null; populateOpen.value = false; fermerActes(); reload(); });
 // S2 — MANDAT-41, lot 3 : le planning renvoie à l'épreuve d'une séance (`?epreuve=`) ; elle s'ouvre, une fois.
 let demandee = String(useRoute()?.query?.epreuve || '');
-watch(exams, (e) => { if (e.length && !selectedId.value) { selectedId.value = demandee || e[0].name; demandee = ''; } });
+// Demandée, elle s'ouvre même si la liste du semestre affiché ne la porte pas.
+watch(exams, (e) => { if (!selectedId.value && (demandee || e.length)) { selectedId.value = demandee || e[0].name; demandee = ''; } });
 watch(selectedId, () => {
   sansEffet.value = '';
   fermerActes();
