@@ -6,6 +6,7 @@ import { AlertCircle, ArrowLeft, CheckCircle2, FileText, WifiOff } from 'lucide-
 import BlockError from '@/components/ui/BlockError.vue';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import { ETATS, STATUTS, ditTotaux, imageDuCarre, useAppel } from './appel.js';
+import { telechargement } from './format.js';
 
 const { seances, appel, compte, loading, error, busy, message, lireLesSeances, lireLAppel, ouvrir, marquer, terminer, produire, fermer } = useAppel();
 const route = useRoute();
@@ -82,7 +83,7 @@ const premier = 'inline-flex items-center justify-center rounded-md bg-ln-blue-8
           <p v-else-if="s.etat === 'passee'" class="text-sm text-ln-gray-600">L’heure est passée : l’appel se fait sur la <RouterLink to="/attendance-paper" class="font-semibold text-ln-blue-800 underline">feuille papier</RouterLink>.</p>
           <p v-else-if="s.etat === 'annulee'" class="text-sm text-ln-gray-600">Cette séance est annulée.</p>
           <template v-else-if="s.etat === 'terminee'">
-            <a v-if="appel.feuille" :href="appel.feuille.file_url" target="_blank" rel="noopener" :class="second"><FileText class="h-4 w-4" aria-hidden="true" />Ouvrir la feuille de présence ({{ appel.feuille.version_label }})</a>
+            <a v-if="appel.feuille" :href="telechargement(appel.feuille.file_url)" download :class="second"><FileText class="h-4 w-4" aria-hidden="true" />Télécharger la feuille de présence ({{ appel.feuille.version_label }})</a>
             <button v-else type="button" :class="premier" :disabled="busy" @click="produire(choisie)">Produire la feuille de présence</button>
           </template>
           <div v-if="appel.carre" class="flex flex-col items-center gap-3 sm:flex-row sm:items-center sm:gap-8">

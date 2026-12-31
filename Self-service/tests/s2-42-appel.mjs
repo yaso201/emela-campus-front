@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { findStaticRoute, routeAdmits } from '../src/router/routes.js';
 import { avantRelecture, compter, ditTotaux, imageDuCarre, ETATS } from '../src/components/attendance/appel.js';
+import { telechargement } from '../src/components/attendance/format.js';
 
 const lire = (p) => readFileSync(new URL('../src/' + p, import.meta.url), 'utf8');
 const ecran = lire('components/attendance/AppelSeance.vue');
@@ -49,7 +50,13 @@ test('terminer se confirme et dit combien seront absents ; seule une présence m
 
 test('terminée, la séance a sa feuille : produite une fois, puis ouverte', () => {
   assert.match(usage, /attendance_pdf\.generate_attendance_pdf'/);
-  assert.match(ecran, /<a v-if="appel\.feuille" :href="appel\.feuille\.file_url"[\s\S]{0,260}<button v-else type="button"[^>]*@click="produire\(choisie\)"/);
+  assert.match(ecran, /<a v-if="appel\.feuille" :href="telechargement\(appel\.feuille\.file_url\)"[\s\S]{0,260}<button v-else type="button"[^>]*@click="produire\(choisie\)"/);
+});
+
+test('un fichier privé se télécharge par l’API : l’adresse directe renvoie l’enseignant à l’accueil', () => {
+  assert.equal(telechargement('/private/files/a b.pdf'), '/api/method/download_file?file_url=%2Fprivate%2Ffiles%2Fa%20b.pdf');
+  for (const autre of ['https://exemple.test/x.pdf', '/files/x.pdf', '', null]) assert.equal(telechargement(autre), null);
+  assert.doesNotMatch(lire('pages/AttendancePdfPage.vue'), /:href="row\.file_url"/);
 });
 
 test('chaque état d’une séance a son nom', () => {

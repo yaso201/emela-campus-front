@@ -7,6 +7,7 @@ import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
 import { callAttendanceApi } from '@/components/attendance/api.js';
+import { telechargement } from '@/components/attendance/format.js';
 
 const filters = reactive({
   pdf_document_id: '',
@@ -324,11 +325,11 @@ function formatDate(value) {
                   </button>
                   <a
                     v-if="row.file_url"
-                    :href="row.file_url"
+                    :href="telechargement(row.file_url)"
                     target="_blank"
                     rel="noopener noreferrer"
                     class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-gray-700 hover:border-ln-gray-500 focus:outline-none focus:ring-2 focus:ring-ln-gray-300"
-                    aria-label="Ouvrir le PDF"
+                    aria-label="Télécharger le PDF"
                   >
                     <Download class="h-4 w-4" />
                   </a>
@@ -365,7 +366,7 @@ function formatDate(value) {
             <button type="button" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-success" :disabled="!!verifying" aria-label="Vérifier le hash" @click="verifyPdf(row)">
               <ShieldCheck class="h-4 w-4" />
             </button>
-            <a v-if="row.file_url" :href="row.file_url" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-gray-700" aria-label="Ouvrir le PDF">
+            <a v-if="row.file_url" :href="telechargement(row.file_url)" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-gray-700" aria-label="Télécharger le PDF">
               <Download class="h-4 w-4" />
             </a>
           </div>
