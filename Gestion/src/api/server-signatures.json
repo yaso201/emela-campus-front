@@ -294,6 +294,11 @@
  "portal_app.api.academic.deliberation_mgmt.start_deliberation": [
   "name"
  ],
+ "portal_app.api.academic.deliberation_mgmt.withdraw_decision": [
+  "deliberation",
+  "student",
+  "reason"
+ ],
  "portal_app.api.academic.discipline.appeal_suspension": [
   "name",
   "appeal_grounds"

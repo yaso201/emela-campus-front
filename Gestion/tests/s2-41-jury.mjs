@@ -201,7 +201,7 @@ const tableau = async (lectures) => {
     'useSession.js': { useSession: () => ({ can: () => true, person: Vue.ref({ email: 'dir' }) }) },
     'useAcademicContext.js': { useAcademicContext: () => ({ params: Vue.ref({ academic_year: 'A', term: 'T' }), terms: Vue.ref([]), term: Vue.ref(null) }) },
     'vue-router': { useRoute: () => ({ path: '/deliberation', query }), useRouter: () => ({ push() {}, replace() {} }) },
-    'grades.js': { ...api, getDeliberationDashboard: ({ name }) => lectures.jury(name) },
+    'grades.js': { ...api, getDeliberationDashboard: ({ name }) => lectures.jury(name), ...lectures.actes },
     'deliberation.js': { ...await import('../src/api/deliberation.js'), listDeliberationRoster: async ({ deliberation }) => lectures.etudiants(deliberation) } });
   await calme();
   return { ...e, aller: async (n) => { query.deliberation = n; await calme(); } };
@@ -280,4 +280,44 @@ test('diplomation : un acte parti garde son dossier jusqu’à sa réponse ; la 
   assert.equal(lire('selectedId'), 'G2');
   assert.match(ACTES.reopen_after_adjournment.texte({ minutes: null }), /n’a pas de procès-verbal/);
   assert.match(ACTES.reopen_after_adjournment.texte({ minutes: { name: 'P' } }), /distinct du premier/);
+});
+
+// ─── Lot 13 : le jury et le dossier de l'étudiant ───────────────────────────────────────────────────────────────────────────
+
+const { deliberationRowToView } = await import('../src/api/deliberation.js');
+const ligneDuJury = (x) => deliberationRowToView(etudiant({ new_academic_status: x.decision === null ? null : 'ACT', open_statuses: ['ACT', 'RED'], departed: false,
+  decision_blocked: null, ...x }));
+
+test('un étudiant parti n’attend plus de décision ; celle qui bloque la clôture se nomme et se retire, avec un motif', async () => {
+  const envois = [];
+  let refus = 'Dites pourquoi.';
+  let items = [ligneDuJury({ student: 'E1', student_name: 'Ama K.', departed: true, decision_blocked: 'Le dossier de Ama K. est « Démissionnaire » : son statut ne change plus.' }),
+    ligneDuJury({ student: 'E2', student_name: 'Bio S.', decision: null, departed: true, academic_status_label: 'Démissionnaire' }),
+    ligneDuJury({ student: 'E3', student_name: 'Codjo T.', decision: null })];
+  const { l, lire } = await tableau({ jury: async (name) => dash({ name }), etudiants: () => ({ count: items.length, items }),
+    actes: { withdrawDecision: async (q) => { envois.push(q); if (refus) throw new Error(refus); return {}; } } });
+  const vu = () => texteRendu('views/DeliberationView.vue', l);
+  let page = await vu();
+  assert.match(page, /Démissionnaire.*ne change plus\. Retirez-la/);
+  assert.match(page, /1 étudiant sur 3\s+attend encore une décision/, 'l’étudiant parti n’est pas compté');
+  assert.equal(page.match(/Suivre/g).length, 1, 'un étudiant parti ne reprend pas son cursus par le jury');
+  assert.equal(page.match(/Se prononcer…/g).length, 1, 'son semestre, lui, se délibère : son relevé en dépend');
+  l.ouvrirRetrait(items[0]);
+  await l.retirer('Parti');
+  assert.deepEqual([lire('retraitError'), lire('retrait').student], ['Dites pourquoi.', 'E1'], 'un refus garde la fenêtre');
+  refus = '';
+  items = [ligneDuJury({ ...items[0], decision: null, new_academic_status: null, decision_blocked: null, academic_status_label: 'Démissionnaire' }), ...items.slice(1)];
+  await l.retirer('Parti');
+  assert.deepEqual([lire('retrait'), envois.at(-1)], [null, { deliberation: 'A', student: 'E1', reason: 'Parti' }]);
+  page = await vu();
+  assert.doesNotMatch(page, /Retirez-la/);
+});
+
+test('instruire : seuls les statuts que le dossier admet se proposent ; un congé dit pourquoi', async () => {
+  const forme = async (row) => { const e = await jouerEcran('views/notes/DecisionForm.vue', {}, { row }); return { statuts: e.lire('statuts'), vu: await texteRendu('views/notes/DecisionForm.vue', { ...e.l, row }) }; };
+  assert.deepEqual((await forme(ligneDuJury({}))).statuts, ['ACT', 'RED']);
+  const conge = await forme(ligneDuJury({ academic_status: 'COA', open_statuses: ['COA'] }));
+  assert.deepEqual(conge.statuts, ['COA']);
+  assert.match(conge.vu, /à sa réactivation, pas au jury/);
+  assert.match((await forme(ligneDuJury({ departed: true, academic_status: 'DEM', open_statuses: ['DEM'] }))).vu, /ne change plus.*relevé en dépend/);
 });

@@ -225,6 +225,9 @@ export const startDeliberation = (p) => call(DL + 'start_deliberation', p);
  */
 export const addDecision = (p) => call(DL + 'add_decision', p);
 
+/** 🟢 `withdraw_decision(deliberation, student, reason)`. ÉCRITURE, instruction, tant que le jury n'est pas clos (S2 — MANDAT-41, lot 13). */
+export const withdrawDecision = (p) => call(DL + 'withdraw_decision', p);
+
 /**
  * Décision de jury sur une UNITÉ.
  * 🟢 `:56` — `apply_jury_ue_decision(deliberation, ue_result, kind, basis)`.
