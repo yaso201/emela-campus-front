@@ -96,6 +96,8 @@ export const getAttendanceSummary = (p) => call('attendance_app.lanem_attendance
 
 /* ─── Notifications en échec [GA] — `portal_app.api.messaging.notifications_admin` ─── */
 export const listFailedNotifications = (limit) => call('portal_app.api.messaging.notifications_admin.list_failed_notifications', { limit });
+/** S2 — MANDAT-41 (Q-41-14) : les rappels envoyés par les tâches de nuit ; `query` : un nom ou un matricule. */
+export const listSentReminders = (query) => call('portal_app.api.messaging.rappels.list_sent_reminders', { query: query || null });
 export const replayNotification = (name) => call('portal_app.api.messaging.notifications_admin.replay_notification', { log_name: name });
 
 /* ─── Codes des filières [lecture : read:structure · comparer : GA, DE] — `portal_app.api.academic.structure_reconciliation` ─── */

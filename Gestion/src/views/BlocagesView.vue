@@ -44,15 +44,20 @@
           <form v-if="saisie" class="mt-5 rounded-md-ln border border-ln-blue-900 p-4" @submit.prevent="lever">
             <h4 class="text-[14px] font-semibold text-ln-gray-900">Lever par dérogation</h4>
             <p id="blocage-effet" class="mt-1 text-body-sm text-ln-gray-700">
-              {{ effetMoodle(ligne) }} Les frais restent dus : si la gestion signale encore le retard, le blocage revient.
+              {{ effetMoodle(ligne) }} Les frais restent dus. Jusqu’à la date choisie, un nouvel envoi de la gestion ne bloque plus ; après elle,
+              le blocage revient si le retard court encore.
             </p>
+            <label for="blocage-fin" class="mt-3 block text-caption font-semibold text-ln-gray-700">Jusqu’au — obligatoire, un an au plus</label>
+            <input id="blocage-fin" ref="champ" v-model="fin" type="date" :min="limites.min" :max="limites.max" :disabled="busy"
+                   aria-describedby="blocage-effet blocage-fin-erreur" class="mt-1 block h-10 rounded-sm-ln border border-ln-gray-300 px-3 text-body-sm text-ln-gray-900" />
+            <p id="blocage-fin-erreur" class="mt-1 text-caption text-ln-error" aria-live="polite">{{ fin ? erreurDate(fin) : '' }}</p>
             <label for="blocage-motif" class="mt-3 block text-caption font-semibold text-ln-gray-700">Motif — obligatoire, envoyé à l’étudiant</label>
-            <textarea id="blocage-motif" ref="champ" v-model="motif" rows="3" :disabled="busy" aria-describedby="blocage-effet"
+            <textarea id="blocage-motif" v-model="motif" rows="3" :disabled="busy" aria-describedby="blocage-effet"
                       class="mt-1 w-full rounded-sm-ln border border-ln-gray-300 p-3 text-body-sm text-ln-gray-900" />
             <StateBanner v-if="refus" class="mt-3" variant="error" lead="Levée refusée." :text="refus" />
             <div class="mt-3 flex flex-wrap justify-end gap-2">
               <button type="button" class="ln-btn-secondary" :disabled="busy" @click="fermer">Annuler</button>
-              <button type="submit" class="ln-btn-primary" :disabled="busy || !motif.trim()">{{ busy ? 'Envoi…' : verbe }}</button>
+              <button type="submit" class="ln-btn-primary" :disabled="busy || !motif.trim() || !!erreurDate(fin)">{{ busy ? 'Envoi…' : verbe }}</button>
             </div>
           </form>
           <template #actions>
@@ -61,6 +66,40 @@
         </ObjectPanel>
       </div>
     </div>
+
+    <!-- S2 — MANDAT-42, lot 7 (DEC-394, Q-40-23) : les dérogations qui courent, sous les étudiants bloqués, ou seules. -->
+    <section v-if="etat !== 'loading' && etat !== 'error' && derogations.length" class="mt-6" aria-labelledby="derogations-titre">
+      <h2 id="derogations-titre" class="text-h3 text-ln-gray-900">Dérogations en cours</h2>
+      <p class="mt-1 text-body-sm text-ln-gray-500">Jusqu’à leur date, un envoi de la gestion ne bloque pas ces étudiants.</p>
+      <ul class="mt-3 divide-y divide-ln-gray-100 rounded-md-ln border border-ln-gray-200 bg-white">
+        <li v-for="d in derogations" :key="d.student" class="px-4 py-3">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-body-sm font-semibold text-ln-gray-900">{{ d.student_name }}
+                <span class="font-normal text-ln-gray-500">· {{ d.student }}</span></p>
+              <p class="text-body-sm text-ln-gray-700">Jusqu’au {{ jour(d.until) }}<template v-if="d.reason"> · {{ d.reason }}</template></p>
+              <p class="text-caption text-ln-gray-500">{{ [d.program_label, d.by && 'accordée par ' + d.by, d.on && 'le ' + jour(d.on)].filter(Boolean).join(' · ') }}</p>
+            </div>
+            <button v-if="derogation !== d.student" type="button" class="ln-btn-secondary" :disabled="busy"
+                    :aria-label="'Changer la date de la dérogation de ' + d.student_name" @click="ouvrirDerogation(d)">Changer la date…</button>
+          </div>
+          <form v-if="derogation === d.student" class="mt-3 rounded-md-ln border border-ln-blue-900 p-4" @submit.prevent="changer(d)">
+            <label for="derogation-fin" class="block text-caption font-semibold text-ln-gray-700">Nouvelle date de fin — un an au plus</label>
+            <input id="derogation-fin" v-model="fin" type="date" :min="limites.min" :max="limites.max" :disabled="busy" aria-describedby="derogation-fin-erreur"
+                   class="mt-1 block h-10 rounded-sm-ln border border-ln-gray-300 px-3 text-body-sm text-ln-gray-900" />
+            <p id="derogation-fin-erreur" class="mt-1 text-caption text-ln-error" aria-live="polite">{{ fin ? erreurDate(fin) : '' }}</p>
+            <label for="derogation-motif" class="mt-3 block text-caption font-semibold text-ln-gray-700">Motif — obligatoire, envoyé à l’étudiant</label>
+            <textarea id="derogation-motif" v-model="motif" rows="2" :disabled="busy"
+                      class="mt-1 w-full rounded-sm-ln border border-ln-gray-300 p-3 text-body-sm text-ln-gray-900" />
+            <StateBanner v-if="refus" class="mt-3" variant="error" lead="Date inchangée." :text="refus" />
+            <div class="mt-3 flex flex-wrap justify-end gap-2">
+              <button type="button" class="ln-btn-secondary" :disabled="busy" @click="fermer">Annuler</button>
+              <button type="submit" class="ln-btn-primary" :disabled="busy || !motif.trim() || !!erreurDate(fin)">{{ busy ? 'Envoi…' : 'Changer la date' }}</button>
+            </div>
+          </form>
+        </li>
+      </ul>
+    </section>
   </div>
 </template>
 
@@ -75,7 +114,7 @@ import BlockState from '../components/internal/BlockState.vue';
 import { useActe } from '../composables/useActe.js';
 import { useResource } from '../composables/useResource.js';
 import { liftFinancialBlocks, listFinancialBlocks } from '../api/blocages.js';
-import { effetMoodle, filtrer, jour, montant, resultat } from './blocages/blocages.js';
+import { bornes, dateChangee, effetMoodle, erreurDate, filtrer, jour, montant, resultat } from './blocages/blocages.js';
 
 const RIEN = { phrase: '', suite: '' };
 const lecture = useResource(listFinancialBlocks, { isEmpty: (d) => !d?.students?.length });
@@ -83,10 +122,14 @@ const { busy, jouer } = useActe();
 const etat = computed(() => (lecture.state.value === 'denied' ? 'loading' : lecture.state.value));
 const data = computed(() => lecture.data.value || { count: 0, students: [] });
 const lignes = computed(() => data.value.students);
+const derogations = computed(() => data.value.derogations || []);
 const mots = ref('');
 const choisi = ref(null);
 const saisie = ref(false);
 const motif = ref('');
+const fin = ref('');
+const derogation = ref(null);
+const limites = bornes();
 const refus = ref('');
 const fait = ref(RIEN);
 const annonce = ref(null);
@@ -108,27 +151,40 @@ async function lire() {
   await lecture.load();
   if (!ligne.value) choisi.value = lignes.value[0]?.student || null;
 }
-function fermer() { saisie.value = false; motif.value = ''; refus.value = ''; }
+function fermer() { saisie.value = false; derogation.value = null; motif.value = ''; fin.value = ''; refus.value = ''; }
 async function choisir(etudiant) {
   if (busy.value) return;
   choisi.value = etudiant; fermer(); fait.value = RIEN;
   await nextTick();
   panneau.value?.scrollIntoView?.({ block: 'nearest' });
 }
-async function ouvrir() { saisie.value = true; fait.value = RIEN; await nextTick(); champ.value?.focus?.(); }
+async function ouvrir() { fermer(); saisie.value = true; fait.value = RIEN; await nextTick(); champ.value?.focus?.(); }
 async function lever() {
-  if (!motif.value.trim()) return;
+  if (!motif.value.trim() || erreurDate(fin.value)) return;
   refus.value = '';
   const l = ligne.value;
   try {
     await jouer(async () => {
-      const out = await liftFinancialBlocks({ student_id: l.student, reason: motif.value.trim() });
+      const out = await liftFinancialBlocks({ student_id: l.student, reason: motif.value.trim(), until: fin.value });
       fait.value = resultat(l, out);
       fermer();
     }, lire);
     await nextTick();
     if (fait.value.phrase) annonce.value?.scrollIntoView?.({ block: 'nearest' });
   } catch (err) { refus.value = err.message || 'Le blocage tient toujours.'; }
+}
+function ouvrirDerogation(d) { fermer(); fait.value = RIEN; derogation.value = d.student; fin.value = d.until; }
+async function changer(d) {
+  if (!motif.value.trim() || erreurDate(fin.value)) return;
+  refus.value = '';
+  try {
+    await jouer(async () => {
+      fait.value = dateChangee(d, await liftFinancialBlocks({ student_id: d.student, reason: motif.value.trim(), until: fin.value }));
+      fermer();
+    }, lire);
+    await nextTick();
+    if (fait.value.phrase) annonce.value?.scrollIntoView?.({ block: 'nearest' });
+  } catch (err) { refus.value = err.message || 'La date n’a pas changé.'; }
 }
 onMounted(lire);
 </script>

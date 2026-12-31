@@ -92,7 +92,7 @@ export const NAV = [
       { key: 'socle-departements', label: 'Départements', path: '/administration/departements', icon: IconCog, view: 'DepartementsView', need: 'write:charpente', grappe: 11, hidden: true, hint: 'Départements : création, rattachement, activité.' },
       { key: 'socle-enseignants', label: 'Enseignants', path: '/administration/enseignants', icon: IconCog, view: 'EnseignantsView', need: 'write:charpente', grappe: 11, hidden: true, hint: 'Enseignants : création, modification, désactivation.' },
       { key: 'socle-etablissement', label: 'Fiche de l’établissement', path: '/administration/etablissement', icon: IconCog, view: 'EtablissementView', need: 'write:charpente', grappe: 11, hidden: true, hint: 'Établissement : coordonnées et références administratives.' },
-      { key: 'socle-notifications', label: 'Notifications en échec', path: '/administration/notifications', icon: IconCog, view: 'NotificationsView', need: 'write:charpente', grappe: 11, hidden: true, hint: 'Courriels et SMS qui n’ont pas pu partir : renvoyer.' },
+      { key: 'socle-notifications', label: 'Notifications', path: '/administration/notifications', icon: IconCog, view: 'NotificationsView', need: 'write:charpente', grappe: 11, hidden: true, hint: 'Courriels et SMS qui n’ont pas pu partir : renvoyer. Rappels envoyés la nuit : relire.' },
       { key: 'presences', label: 'Présences', path: '/presences/seances', icon: IconCalendar, view: 'SeancesPresenceView', need: 'assign:replacement', grappe: 5, hint: 'Séances de présence : l’appel, et le remplaçant d’un absent.' },
       { key: 'justificatifs', label: 'Justificatifs', path: '/presences/justificatifs', icon: IconDoc, view: 'JustificatifsView', need: 'decide:absences', grappe: 5, hint: 'Justificatifs d’absence : décider, déposer pour un étudiant.' },
       { key: 'seuils', label: 'Seuils d’absence', path: '/presences/seuils', icon: IconDoc, view: 'SeuilsView', need: 'decide:absences', grappe: 5, hint: 'Revues du seuil de congés, et assiduité d’un étudiant.' },
@@ -110,12 +110,18 @@ export const NAV = [
       { key: 'admin', label: 'Administration', path: '/administration', icon: IconCog, view: 'RolesView', need: 'grant_role', grappe: 11 },
       // S1 — MANDAT-39 : les comptes du personnel, à l'administration des accès seule.
       { key: 'socle-personnel', label: 'Personnel', path: '/administration/personnel', icon: IconCog, view: 'PersonnelView', need: 'grant_role', grappe: 11, hint: 'Comptes du personnel : création, profil, désactivation.' },
+      // S2 — MANDAT-42, lot 7 (DEC-394, Q-39-8) : « c'est la même personne », à l'administration des accès.
+      { key: 'fiches-a-relier', label: 'Fiches à relier', path: '/administration/fiches-a-relier', icon: IconUsers, view: 'MemePersonneView', need: 'grant_role', grappe: 11, hint: 'Une même adresse sur plusieurs fiches : dire si c’est la même personne.' },
       // S2 — MANDAT-42, lot 1 (DEC-397) : la supervision des intégrations, à l'administration technique (garde System Manager).
       { key: 'integrations', label: 'Intégrations', path: '/administration/integrations', icon: IconShare, view: 'SupervisionView', need: 'grant_role', grappe: 11, hint: 'Ce qui circule avec Moodle, les boîtiers et la gestion : état, échecs, relance.' },
       // Lot 6 (D28) : les systèmes autorisés, leur clé, les accès aux boîtiers sans réseau.
       { key: 'acces-systemes', label: 'Accès des systèmes', path: '/administration/acces-systemes', icon: IconLock, view: 'AccesSystemesView', need: 'grant_role', grappe: 11, hint: 'Les systèmes autorisés et leur clé, les accès aux boîtiers sans réseau.' },
+      // Lot 7 (D19) : les tuiles que l'établissement ajoute à l'accueil de l'espace.
+      { key: 'services-portail', label: 'Services du portail', path: '/administration/services-portail', icon: IconCog, view: 'ServicesPortailView', need: 'grant_role', grappe: 11, hint: 'Les tuiles de l’accueil des étudiants et des enseignants.' },
       // Lot 2 (DEC-391) : la scolarité relie chaque fiche à son compte, et invite.
       { key: 'comptes-etudiants', label: 'Comptes étudiants', path: '/administration/comptes-etudiants', icon: IconUsers, view: 'ComptesEtudiantsView', need: 'write:charpente', grappe: 11, hint: 'Fiches sans compte, invitations, comptes jamais ouverts.' },
+      // Lot 7 (DEC-394, C-10) : l'étudiant qui n'a pas de candidature.
+      { key: 'hors-admission', label: 'Étudiants hors admission', path: '/administration/etudiants-hors-admission', icon: IconUsers, view: 'HorsAdmissionView', need: 'write:charpente', grappe: 11, hint: 'Créer un étudiant sans candidature, sous un motif.' },
       // Lot 3 (DEC-390) : le doute d'un vérificateur, à qui émet les pièces.
       { key: 'verifications', label: 'Vérifications', path: '/verifications', icon: IconDoc, view: 'VerificationsView', need: 'emit:documents', grappe: 9, hint: 'Un tiers doute d’une pièce : la comparer au registre, répondre.' },
       // fin S2 — MANDAT-42

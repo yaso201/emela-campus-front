@@ -22,7 +22,7 @@
               </span>
               <span class="flex flex-col items-start gap-1 sm:items-end">
                 <StatusPill :status="etat(f).ton" :label="etat(f).texte" />
-                <span class="text-caption text-ln-gray-600">{{ f.dernier_passage ? 'Dernier passage : ' + moment(f.dernier_passage) : 'Jamais passé' }}</span>
+                <span class="text-caption text-ln-gray-600">{{ quand(f) }}</span>
               </span>
             </button>
           </h3>
@@ -83,7 +83,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { StateBanner, StatusPill } from '../../components/index.js';
 import BlockState from '../../components/internal/BlockState.vue';
-import { bilan, compte, etat, familles, gesteDuFlux, issue, jour, moment, tonPassage } from './supervision.js';
+import { bilan, compte, etat, familles, gesteDuFlux, issue, jour, moment, quand, tonPassage } from './supervision.js';
 import { useResource } from '../../composables/useResource.js';
 import { useActe } from '../../composables/useActe.js';
 import { getSupervision, getSupervisionFlux, relancerFlux } from '../../api/supervision.js';
