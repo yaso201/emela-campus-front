@@ -493,13 +493,13 @@ async function requalifier(name) {
   try { await jouer(async () => { openSession('edit', await getSchedule({ name })); }); }
   catch (e) { actError.value = e.message || 'La séance ne se lit pas.'; }
 }
-async function submitSession(values) {
+async function submitSession(values, confirmation = {}) {
   sessionError.value = '';
   const { mode, initial } = sessionForm.value;
   try {
     await jouer(async () => {
-      if (mode === 'create') await createSchedule({ values });
-      else if (mode === 'edit') await updateSchedule({ name: initial.name, values });
+      if (mode === 'create') await createSchedule({ values, ...confirmation });
+      else if (mode === 'edit') await updateSchedule({ name: initial.name, values, ...confirmation });
       else await assignScheduleInstructor({ schedules: [initial.name], instructor: values.instructor });
       sessionForm.value = null;
       // Une séance posée dans une autre semaine se montre là où elle est.

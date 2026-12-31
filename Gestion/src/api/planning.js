@@ -88,17 +88,18 @@ export const listSchedules = async (p) => {
 export const getSchedule = (p) => call(PLAN + 'get_schedule', p).then(provenance);
 
 /**
- * Alloué contre planifié, par type de séance, pour un module.
- * 🟢 `planning_mgmt.py:50` — `get_module_planning_summary(course)`.
+ * Placé, prévu, reste, par type de séance et par groupe, pour un module (S2 — MANDAT-41, lot 2 ; DEC-389).
+ * 🟢 `planning_mgmt.get_module_planning_summary(course, student_group, academic_year, exclude)`.
  *
- * Rend `{ heures_totales, by_type: [{ session_type, allocated_hours,
- * planned_hours, … }], group_plans }` — « mêmes définitions que la validation
- * V1-CRS-09, fonctions importées de l'override : zéro duplication de règle ».
+ * L'allocation est celle d'UN étudiant : elle plafonne chaque groupe. Rend `{ by_type, service: { expected_hours,
+ * planned_hours }, group_plans }`. Une ligne de `by_type` : par étudiant, `allocated_hours`, `planned_hours`,
+ * `remaining_hours` (du groupe demandé, sinon du groupe le plus avancé) ; pour les enseignants, `service_expected_hours`,
+ * `service_planned_hours` ; `expected_groups` (le plan), `served_groups` ; `groups: [{ student_group, student_group_name,
+ * group_type, placed_hours, allocated_hours, remaining_hours }]`. `group` n'est là que si `student_group` est donné : sa
+ * part, plus `type_accepted` (oui, non, null quand le groupe n'a pas de type), `accepted_types` et `extra` (au-delà du
+ * plan). `exclude` retire la séance qu'on modifie.
  *
- * ⚠️ Un type d'activité sans allocation est ABSENT de `by_type` (`if allocated is
- * None: continue`) — pas rendu à zéro. C'est la règle du lot 6 côté serveur :
- * zéro heure prévue n'est pas un manque. L'écran ne doit donc pas compléter la
- * liste par les types qu'il connaît.
+ * ⚠️ Un module sans aucune allocation rend `by_type` vide : il n'a pas de plafond.
  */
 export const getModulePlanningSummary = (p) =>
   call(PLAN + 'get_module_planning_summary', p);
@@ -155,7 +156,8 @@ export const listTpRequalificationCandidates = (p) =>
 
 /**
  * Créer une séance.
- * 🟢 `planning_mgmt.py:70` — `create_schedule(values)`.
+ * 🟢 `planning_mgmt.py:70` — `create_schedule(values, confirm_extra_group)` ; `confirm_extra_group` : le groupe est au-delà
+ * du plan de groupes, et c'est voulu (DEC-389, R6).
  *
  * Rend `{ name, custom_status, custom_planning_status, instructor,
  * instructor_source }`.
@@ -168,7 +170,7 @@ export const createSchedule = (p) => call(PLAN + 'create_schedule', p);
 
 /**
  * Modifier une séance.
- * 🟢 `planning_mgmt.py:76` — `update_schedule(name, values)`.
+ * 🟢 `planning_mgmt.py:76` — `update_schedule(name, values, confirm_extra_group)`.
  *
  * ⚠️ « L'édition d'une séance PUBLIÉE repasse Modifié avec trace — machine du
  * contrôleur. » Le front ne pose pas ce statut : il le LIT dans la réponse. Une
