@@ -4,10 +4,14 @@
       <p class="mb-2 text-caption text-ln-gray-500">
         À traiter · <b class="font-semibold text-ln-gray-900">Demandes de documents</b>
       </p>
-      <h1 class="text-h1 tracking-tight text-ln-gray-900">Demandes de documents</h1>
+      <div class="flex flex-wrap items-center gap-3">
+        <h1 class="mr-auto text-h1 tracking-tight text-ln-gray-900">Demandes de documents</h1>
+        <button v-if="can('emit:documents')" type="button" class="ln-btn-secondary" @click="fenetre = true">Documents d’un étudiant…</button>
+      </div>
       <p class="mt-1 text-body-sm text-ln-gray-500">{{ subtitle }}</p>
     </header>
 
+    <DocumentsEtudiant v-if="fenetre" @cancel="fermerFenetre" />
     <StateBanner v-if="done" variant="success" lead="Acte enregistré." :text="done" />
     <StateBanner v-if="actError" variant="warning" lead="Acte refusé." :text="actError" />
 
@@ -203,6 +207,7 @@ import { computed, onMounted, ref } from 'vue';
 import { ActionBar, ObjectPanel, ReasonStep, StateBanner, StatusPill, WorkQueue }
   from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
+import DocumentsEtudiant from './documents/DocumentsEtudiant.vue';
 import RevocationPiece from './documents/RevocationPiece.vue';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
@@ -219,6 +224,9 @@ const actError = ref('');
 const busy = ref(false);
 const selectedId = ref(null);
 const refusing = ref(false);
+const fenetre = ref(false); // S1 — MANDAT-40, lot 31
+// Une pièce de la file a pu être révoquée dans la fenêtre : la file se relit à sa fermeture.
+function fermerFenetre() { fenetre.value = false; reload(); }
 
 const data = computed(() => res.data.value || {});
 const catalogue = computed(() => data.value.catalogue || []);

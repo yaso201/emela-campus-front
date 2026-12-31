@@ -67,3 +67,13 @@ export const refuseDocumentRequest = (p) =>
  *  jamais sur un diplôme ni une attestation de réussite (Art. 47). */
 export const revokeDocument = (p) =>
   call('portal_app.api.academic.academic_documents.revoke_document', { document_uuid: p.document_uuid, reason: p.reason });
+
+// S1 — MANDAT-40, lot 31 (T4-05).
+/** 🟢 `academic_documents.get_my_documents(student_id)`. Les documents officiels d'un étudiant ; la scolarité lit ceux de tous. */
+export const listStudentDocuments = (p) =>
+  call('portal_app.api.academic.academic_documents.get_my_documents', { student_id: p.student_id });
+
+/** 🟢 `academic_documents.issue_document(student_id, document_type)`. ÉCRITURE. L'attestation de scolarité ; une pièce valable de la
+ *  même année est rendue telle quelle (`already_exists`). */
+export const issueCertificate = (p) =>
+  call('portal_app.api.academic.academic_documents.issue_document', { student_id: p.student_id, document_type: 'attestation_scolarite' });
