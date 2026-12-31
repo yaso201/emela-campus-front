@@ -8,6 +8,7 @@ import { useProfileStore } from '@/stores/profile';
 import { useAuth } from '@/composables/useAuth';
 import { useFrappeCall } from '@/composables/useFrappeCall';
 import Card from '@/components/ui/Card.vue';
+import RattachementEtudiant from '@/components/compte/RattachementEtudiant.vue'; // S2 — MANDAT-42
 import {
   AlertCircle,
   ExternalLink as ExternalLinkIcon,
@@ -96,6 +97,9 @@ const matricule = computed(() => profile.matricule);
         </div>
       </div>
     </Card>
+
+    <!-- S2 — MANDAT-42, lot 2 (DEC-391) : un compte sans dossier s'y relie. -->
+    <RattachementEtudiant v-if="profile.profile === 'generic'" />
 
     <!-- Section Comptes liés — UI-INST-V1: conditionnel sur compte Moodle actif (DEC-079) -->
     <Card v-if="hasMoodleAccount" title="Comptes liés" padding="md">
