@@ -100,9 +100,10 @@ async function save() {
     <Card title="Langue" padding="md">
       <div class="flex items-center gap-3 mb-4">
         <Globe class="w-5 h-5 text-ln-gray-500" />
-        <span class="text-sm text-ln-gray-600">Langue d'affichage</span>
+        <label for="langue" class="text-sm text-ln-gray-600">Langue d'affichage</label>
       </div>
       <select
+        id="langue"
         v-model="language"
         @change="save"
         class="w-full border border-ln-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 focus:border-ln-blue-600 min-h-[44px]"

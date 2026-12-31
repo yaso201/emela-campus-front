@@ -111,7 +111,6 @@ const matricule = computed(() => profile.matricule);
           target="_blank"
           rel="noopener noreferrer"
           class="flex items-center justify-between p-3 bg-ln-gray-50 rounded-lg hover:bg-ln-blue-50 transition-colors focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 min-h-[44px]"
-          aria-label="Ouvrir Moodle — espace de cours en ligne"
         >
           <div class="flex items-center gap-3">
             <div class="w-8 h-8 rounded-md bg-ln-blue-100 flex items-center justify-center">
