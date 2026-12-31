@@ -14,6 +14,9 @@
           <button type="button" class="ln-btn-secondary" aria-label="Semaine précédente" :disabled="busy" @click="semaine(-7)">‹</button>
           <button type="button" class="ln-btn-secondary" :disabled="busy || lundi === lundiCourant" @click="allerA(lundiCourant)">Cette semaine</button>
           <button type="button" class="ln-btn-secondary" aria-label="Semaine suivante" :disabled="busy" @click="semaine(7)">›</button>
+          <!-- S1 — MANDAT-40, lot 68 : de la rentrée à la semaine d'examens, il fallait vingt clics. -->
+          <input type="date" class="rounded-md-ln border border-ln-gray-300 px-2 py-1.5 text-body-sm" aria-label="Aller à la semaine du"
+                 title="Aller à la semaine du…" :value="lundi" :disabled="busy" @change="allerAuJour($event.target.value)" />
         </div>
         <button v-if="can('write:planning')" type="button" class="ln-btn-secondary" @click="openSession('create')">
           + Nouvelle séance
@@ -192,7 +195,7 @@
                 {{ jour(e.schedule_date) }} · {{ hm(e.from_time) }} – {{ hm(e.to_time) }} · {{ e.room_name || e.room }}
               </p>
               <p class="mt-1.5 flex flex-wrap items-center gap-2">
-                <StatusPill :status="publishTone(e)" :label="e.custom_planning_status" />
+                <StatusPill :status="publishTone(e)" :label="e.custom_planning_status || 'Aucune séance liée'" />
                 <span class="text-caption text-ln-gray-600">{{ plural(e.student_count, 'candidat') }} inscrit{{ e.student_count > 1 ? 's' : '' }}</span>
               </p>
               <!-- ⚠️ Inscrire n'est pas convoquer : la convocation naît de la
@@ -353,6 +356,8 @@ const lundiCourant = lundiDe(aujourdhui());
 const lundi = ref(lundiParDefaut(term.value));
 function allerA(l) { lundi.value = l; selectedId.value = null; closePublish(); return reload(); }
 function semaine(n) { allerA(decaler(lundi.value, n)); }
+/** Une date effacée, ou une année en cours de frappe (« 0002 »), ne déplace rien. */
+function allerAuJour(jour) { if (/^2\d{3}-/.test(jour) && lundiDe(jour) !== lundi.value) return allerA(lundiDe(jour)); }
 
 const weekRes = useResource(listSchedules, { isEmpty: (d) => !d?.length });
 const examsRes = useResource(listExamSchedules, { isEmpty: (d) => !d?.length });
@@ -514,7 +519,7 @@ async function publishOneWithDerogation() {
       const line = (out?.lines || [])[0];
       if (line && line.status !== 'ok') { actError.value = line.reason || 'Publication refusée.'; return; }
       derogateOne.value = false; overrideReason.value = '';
-    }, reload);
+    }, relirePublication);
   } catch (e) { actError.value = e.message || 'Dérogation refusée.'; }
 }
 
@@ -637,6 +642,9 @@ function loadExams() {
   if (!contextePret()) return undefined;
   return examsRes.load({ ...params.value, program: program.value });
 }
+/** S1 — MANDAT-40, lot 68 : l'état d'une épreuve est celui de sa séance ; publiée, elle se disait encore « Brouillon ». */
+function relirePublication() { return Promise.all([reload(), loadExams()]); }
+watch(report, (r) => { if (r) loadExams(); });   // le rapport d'une publication de semaine, avec ou sans dérogation
 
 onMounted(async () => {
   await loadProgram();
