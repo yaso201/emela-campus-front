@@ -16,10 +16,8 @@
  *   — LE CONSTAT EST RECALCULÉ AU MOMENT DE L'ACTE. Un constat affiché la veille
  *     n'engage pas la décision du lendemain.
  *
- * ⚠️ ET LE RENDU DES PARCHEMINS EST DIFFÉRÉ (`D-TEMPLATE-DIPLOME-01`) : l'acte au
- * registre et le NUMÉRO font foi. L'écran d'émission montre le numéro et le code de
- * vérification — pas un PDF. Promettre un document téléchargeable serait promettre
- * ce qui n'existe pas.
+ * S2 — MANDAT-41, lot 11 : l'attestation de réussite et le diplôme ont leur forme. Le serveur
+ * rend `document_uuid` à qui peut ouvrir la pièce ; une pièce émise avant n'a que son numéro.
  */
 import { call } from './client.js';
 
@@ -86,5 +84,6 @@ export const reopenAfterAdjournment = (p) => call(GR + 'reopen_after_adjournment
 /** 🟢 `graduation.award_felicitations(name)` — la présidence du jury. ÉCRITURE. Un acte du jury (Art. 49.1), jamais un seuil atteint. */
 export const awardFelicitations = (p) => call(GR + 'award_felicitations', { name: p.name });
 
-/** 🟢 `graduation.issue_graduation_document(name, doc_type)` — Direction, Director. ÉCRITURE. L'attestation, puis le diplôme ; un numéro n'est jamais réattribué. */
-export const issueGraduationDocument = (p) => call(GR + 'issue_graduation_document', { name: p.name, doc_type: p.doc_type });
+/** 🟢 `graduation.issue_graduation_document(name, doc_type, signatory, on_behalf_of)` — Direction, Director. ÉCRITURE. L'attestation, puis le diplôme ; un numéro n'est jamais réattribué. */
+export const issueGraduationDocument = (p) => call(GR + 'issue_graduation_document',
+  { name: p.name, doc_type: p.doc_type, signatory: p.signatory, on_behalf_of: p.on_behalf_of });

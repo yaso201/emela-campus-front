@@ -50,16 +50,16 @@ export const ACTES = {
     fait: (d, r) => 'Procès-verbal ' + r.document_number + ' établi pour ' + r.dossiers + (r.dossiers > 1 ? ' dossiers.' : ' dossier.') },
   issue_graduation_document: {
     label: (d) => 'Émettre ' + prochainDocument(d).nom,
-    texte: () => 'Un numéro est pris au registre. Il ne se réattribue jamais. L’étudiant est prévenu.',
-    jouer: (d) => issueGraduationDocument({ name: d.name, doc_type: prochainDocument(d).type }),
-    fait: (d, r) => 'Document émis au registre sous le numéro ' + r.issued + '.' },
+    texte: () => 'La pièce prend un numéro, qui ne se réattribue jamais. L’étudiant est prévenu et la trouve dans sa page Documents.',
+    jouer: (d, v) => issueGraduationDocument({ name: d.name, doc_type: prochainDocument(d).type, signatory: v.signature.signatory, on_behalf_of: v.signature.on_behalf_of }),
+    fait: (d, r) => 'Document ' + r.document_number + ' émis' + (r.specimen ? ', en spécimen sans valeur' : '') + '. L’étudiant en est averti.' },
   // S2 — MANDAT-41, lot 6 (DEC-394, Q-40-22) : l'écran demande laquelle des pièces en vigueur, et pourquoi.
   revoke_graduation_document: {
     label: (d, v) => { const p = v?.piece && enVigueur(d).find((x) => x.type === v.piece); return p ? 'Révoquer : ' + p.kind.toLowerCase() : 'Révoquer un document'; },
     texte: () => 'Le document reste au registre et sa vérification publique le dira révoqué. La décision du jury et le statut de l’étudiant ne changent pas. '
       + 'Vous pourrez l’émettre de nouveau, sous un autre numéro.',
     jouer: (d, v) => revokeGraduationDocument({ name: d.name, doc_type: v.piece, reason: v.motif.trim() }),
-    fait: (d, r) => 'Le document ' + r.revoked + ' est révoqué. L’étudiant en est averti.' },
+    fait: (d, r) => 'Le document ' + ((d.documents || []).find((p) => p.registry === r.revoked)?.number || r.revoked) + ' est révoqué. L’étudiant en est averti.' },
   award_felicitations: {
     label: () => 'Attribuer les félicitations',
     texte: (d) => 'La moyenne ' + (d.annual_average >= 18 ? 'atteint' : 'n’atteint pas') + ' 18. Le système ne sait pas si le parcours est sans '
@@ -81,6 +81,7 @@ export function manque(acte, d, v, issues) {
   if (acte === 'open_graduation_jury' || acte === 'reopen_after_adjournment') return v.manque;
   if (acte === 'issue_graduation_minutes') return v.seance && !v.bloque ? manqueALaSeance(d.jury.members, v.seance) : v.bloque || 'La séance se lit encore.';
   if (acte === 'revoke_graduation_document') return !v.piece ? 'Choisissez le document.' : v.motif.trim() ? '' : 'Le motif est obligatoire.';
+  if (acte === 'issue_graduation_document') return v.signature?.pret ? '' : 'Dites qui signe la pièce.';   // S2 — MANDAT-41, lot 11 (DEC-395)
   if (acte !== 'decide_graduation') return '';
   const issue = issues.find((o) => o.decision === v.decision);
   if (!issue) return 'Choisissez la décision du jury.';

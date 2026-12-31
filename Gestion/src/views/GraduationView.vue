@@ -159,9 +159,6 @@
             </p>
           </div>
 
-          <!-- ⚠️ AUCUN PDF. Le rendu des parchemins est différé : l'acte au registre
-               et le NUMÉRO font foi. Promettre un téléchargement serait promettre ce
-               qui n'existe pas. -->
           <div class="mt-5 overflow-hidden rounded-md-ln border border-ln-gray-200">
             <header class="border-b border-ln-gray-200 bg-ln-gray-50 px-4 py-2.5">
               <h4 class="text-[14px] font-semibold text-ln-gray-900">Émission</h4>
@@ -177,11 +174,12 @@
                   <span class="block text-caption font-normal text-ln-gray-500">Délai : {{ d.due }}</span>
                 </span>
                 <span v-if="d.registry" class="text-caption text-ln-gray-700">
-                  Registre <b class="font-mono text-[11.5px] font-semibold text-ln-gray-900">{{ d.registry }}</b>
+                  {{ d.number ? 'N°' : 'Registre' }} <b class="font-mono text-[11.5px] font-semibold text-ln-gray-900">{{ d.number || d.registry }}</b>
                   · code <b class="font-mono text-[11.5px] font-semibold text-ln-gray-900">{{ d.code }}</b>
-                  <span class="block text-ln-gray-500">Émis le {{ fr(d.issued_on, true) }}</span>
+                  <span class="block text-ln-gray-500">Émis le {{ fr(d.issued_on, true) }}{{ d.specimen ? ', en spécimen sans valeur' : '' }}</span>
                   <!-- S2 — MANDAT-41, lot 6 (Q-40-22) -->
                   <span v-if="d.revoked_on" class="block max-w-[420px] break-words font-semibold text-ln-error">Révoqué le {{ fr(d.revoked_on, true) }} : {{ d.revocation_reason }}</span>
+                  <a v-if="d.document_uuid" :href="lienPdf(d.document_uuid)" target="_blank" rel="noopener" class="font-semibold text-ln-blue-600 underline">Ouvrir le PDF<span class="sr-only"> : {{ d.kind.toLowerCase() }}</span></a>
                 </span>
                 <span v-else class="text-caption text-ln-gray-500">Non émis</span>
               </li>
@@ -190,10 +188,8 @@
               Rien à émettre : l'émission suit une décision « Diplômé ».
             </p>
             <p class="border-t border-ln-gray-200 bg-ln-gray-50 px-4 py-3 text-caption leading-relaxed text-ln-gray-600">
-              Le rendu des parchemins est différé : <b class="font-semibold text-ln-gray-900">l'acte
-              au registre et le numéro font foi</b>. Cet écran montre le numéro et le code de
-              vérification — pas un document téléchargeable. Un numéro de registre n'est jamais
-              réattribué.
+              Un numéro ne se réattribue jamais : une pièce révoquée garde le sien, celle qui la remplace en prend un autre.
+              <template v-if="dossier.documents.some((d) => d.registry && !d.number)">Une pièce sans PDF date d'avant sa mise en forme : son numéro au registre fait foi.</template>
             </p>
           </div>
 
@@ -236,9 +232,8 @@
  *   — LE CONSTAT EST RECALCULÉ AU MOMENT DE L'ACTE, et l'écran le dit : le constat
  *     affiché n'engage pas la décision du lendemain.
  *
- * ⚠️ ET AUCUN PDF. Le rendu des parchemins est différé (`D-TEMPLATE-DIPLOME-01`) :
- * l'acte au registre et le numéro font foi. Un bouton « télécharger le diplôme »
- * aurait promis ce qui n'existe pas.
+ * S2 — MANDAT-41, lot 11 : l'attestation et le diplôme s'ouvrent en PDF, pour qui peut les lire
+ * (`document_uuid`, rendu par le serveur). Une pièce émise avant garde son seul numéro.
  *
  * 🟢 MANDAT-16 (X5, D-FRONT-DIPLOMATION-LECTURE-01) : la lecture est branchée — elle
  * rend ce que le dossier garde, et l'adaptateur (`api/graduation.js`) range.
@@ -255,6 +250,7 @@ import OuvrirDossier from './diplomation/OuvrirDossier.vue';
 import ActeDiplomation from './diplomation/ActeDiplomation.vue';
 import RepresentantDuJury from '../components/jury/RepresentantDuJury.vue';
 import { lienProcesVerbal } from '../api/jury.js';
+import { lienPdf } from '../api/documents.js';
 import { ACTES } from './diplomation/actes.js';
 
 const { params } = useAcademicContext();

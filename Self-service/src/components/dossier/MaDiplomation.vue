@@ -1,6 +1,6 @@
 <script setup>
 // MaDiplomation — la décision du jury et les documents du diplôme (S1, MANDAT-40, lot 19, T4-30). Sans décision, la section
-// n'existe pas. Le numéro au registre et le code font foi : le parchemin ne se télécharge pas encore (D-TEMPLATE-DIPLOME-01).
+// n'existe pas. S2 — MANDAT-41, lot 11 : chaque pièce s'ouvre en PDF ; celle d'avant garde son seul numéro au registre.
 import { computed, onMounted, ref } from 'vue';
 import { callApi, formatDate } from '@/composables/useDemarche';
 import { lireDiplomation } from './diplomation.js';
@@ -35,9 +35,11 @@ const dossiers = computed(() => lignes.value.map(lireDiplomation));
         <li v-for="doc in d.documents" :key="doc.nom" class="rounded-md bg-ln-gray-50 p-3 text-sm">
           <p class="font-semibold text-ln-gray-900">{{ doc.nom }}</p>
           <template v-if="doc.numero">
-            <p class="text-ln-gray-700">Registre <span class="font-mono text-xs">{{ doc.numero }}</span>, le {{ formatDate(doc.le) }}</p>
+            <p class="text-ln-gray-700">N° <span class="font-mono text-xs">{{ doc.numero }}</span>, le {{ formatDate(doc.le) }}</p>
+            <p v-if="doc.specimen" class="text-ln-gray-700">Spécimen sans valeur.</p>
             <p v-if="doc.revoqueeLe" class="mt-1 break-words text-ln-error"><span class="font-semibold">Révoqué le {{ formatDate(doc.revoqueeLe) }}.</span> {{ doc.motif }}</p>
             <p v-else-if="doc.code" class="text-ln-gray-700">Code de vérification <span class="font-mono text-xs">{{ doc.code }}</span></p>
+            <a v-if="doc.pdf" :href="doc.pdf" target="_blank" rel="noopener" class="inline-flex min-h-[44px] items-center font-semibold text-ln-blue-800 hover:underline">Ouvrir le PDF<span class="sr-only"> : {{ doc.nom }}</span></a>
           </template>
           <p v-else class="text-ln-gray-600">Pas encore émis. Vous serez prévenu.</p>
         </li>
