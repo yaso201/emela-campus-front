@@ -1169,6 +1169,7 @@
   "academic_year"
  ],
  "portal_app.api.academic.structure.list_academic_years": [],
+ "portal_app.api.academic.structure.list_evaluation_questionnaires": [],
  "portal_app.api.academic.structure.list_group_plans": [
   "program",
   "academic_year"
@@ -1212,6 +1213,11 @@
   "academic_term",
   "reason",
   "items"
+ ],
+ "portal_app.api.academic.structure.save_evaluation_questionnaire": [
+  "name",
+  "values",
+  "modified"
  ],
  "portal_app.api.academic.structure.save_internship_config": [
   "program",
@@ -1292,6 +1298,11 @@
  "portal_app.api.academic.structure.update_ue": [
   "ue",
   "values",
+  "modified"
+ ],
+ "portal_app.api.academic.structure.use_evaluation_questionnaire": [
+  "name",
+  "is_active",
   "modified"
  ],
  "portal_app.api.academic.structure.validate_maquette": [
