@@ -93,6 +93,7 @@
         </div>
 
         <h4 class="mb-2 text-micro font-bold uppercase tracking-wider text-ln-gray-500">Membres du groupe</h4>
+        <StateBanner v-if="partis" variant="warning" class="mb-3" lead="Encore dans le groupe." :text="partis" />
         <DenseTable :state="detailState === 'denied' ? 'loading' : detailState" :row-height="40"
                     :skeleton-widths="[56, 240, 140, 110]" max-height="360px"
                     :state-title="detailState === 'error' ? 'Lecture impossible' : 'Groupe vide'"
@@ -114,6 +115,8 @@
               <td :class="bodyTd" class="!text-left font-mono text-[11.5px] text-ln-gray-500">{{ s.student }}</td>
               <td :class="bodyTd" class="!text-left">
                 <StatusPill :status="s.active ? 'valide' : 'brouillon'" :label="s.active ? 'Actif' : 'Désactivé'" />
+                <!-- S1, lot 70 : « Actif » dit la place dans le groupe ; un démissionnaire s'y lisait actif, sans rien d'autre. -->
+                <StatusPill v-if="statutADire(s)" class="ml-1.5" :status="SORTIES.has(s.academic_status) ? 'suspendue' : 'brouillon'" :label="statutADire(s)" />
               </td>
               <td :class="bodyTd">
                 <!-- « Retirer du groupe » désactive (l'étudiant RESTE membre, historique) —
@@ -275,6 +278,7 @@
                    chaque candidat s'affichait « Désactivé » en branché. L'écran dit d'où vient l'éligibilité. -->
               <StatusPill class="ml-auto" :status="s.eligible_via === 'shared' ? 'propose' : 'valide'"
                           :label="s.eligible_via === 'shared' ? 'Tronc commun' : 'Inscrit à la filière'" />
+              <StatusPill v-if="statutADire(s)" :status="SORTIES.has(s.academic_status) ? 'suspendue' : 'brouillon'" :label="statutADire(s)" />
               <StatusPill v-if="memberIds.has(s.student)" status="propose" label="Déjà membre" />
               <StatusPill v-else-if="desactives.has(s.student)" status="brouillon" label="Désactivé ici" />
             </label>
@@ -381,6 +385,16 @@ const eligible = computed(() => eligibleRes.data.value || []);
 // S1 — MANDAT-40, lot 66 : les membres ACTIFS. Un désactivé comptait comme « Déjà membre » : retiré par erreur, il ne
 // revenait par aucun geste, alors que `add_students_to_group` le réactive.
 const memberIds = computed(() => new Set(members.value.filter((s) => s.active).map((s) => s.student)));
+/* S1 — MANDAT-40, lot 70 : `get_group` et `list_group_candidates` rendent le statut académique (MANDAT-26, D3) ; aucun
+ * écran ne le montrait. Une sortie (démission, exclusion, diplôme) ne retire personne de son groupe : c'est un geste. */
+const SORTIES = new Set(['DEM', 'EXC', 'DIP']);
+const statutADire = (s) => (s.academic_status && s.academic_status !== 'ACT' ? s.academic_status_label || s.academic_status : '');
+const partis = computed(() => {
+  const l = members.value.filter((s) => s.active && SORTIES.has(s.academic_status));
+  if (!l.length) return '';
+  return l.map((s) => `${s.student_name} (${statutADire(s)})`).join(', ')
+    + (l.length > 1 ? ' ont quitté la formation : retirez-les pour qu’ils ne comptent plus dans l’effectif.' : ' a quitté la formation : « Retirer » pour ne plus compter cette personne dans l’effectif.');
+});
 const desactives = computed(() => new Set(members.value.filter((s) => !s.active).map((s) => s.student)));
 
 const selected = computed(() => groups.value.find((g) => g.name === selectedId.value) || null);
