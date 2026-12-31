@@ -1437,6 +1437,14 @@
   "value"
  ],
  "portal_app.api.identity.session_context.get_session_context": [],
+ "portal_app.api.integrations.supervision.get_supervision": [],
+ "portal_app.api.integrations.supervision.get_supervision_flux": [
+  "cle"
+ ],
+ "portal_app.api.integrations.supervision.relancer_flux": [
+  "cle",
+  "reference"
+ ],
  "portal_app.api.messaging.notifications_admin.list_failed_notifications": [
   "limit"
  ],

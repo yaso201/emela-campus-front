@@ -51,6 +51,7 @@ import * as PERIMETRES from './socle-perimetres.js'; // S1 — MANDAT-39 (lot 24
 import { detailDesRoles } from './socle-roles.js'; // S1 — MANDAT-39 (lot 18)
 import * as EPREUVES from './exams.js'; // S1 — MANDAT-39
 import * as MOYENNES from './grades.js'; // S1 — MANDAT-39
+import * as SUPERVISION from './supervision.js'; // S2 — MANDAT-42, lot 1
 
 
 const LATENCY = 260;
@@ -291,6 +292,11 @@ const HANDLERS = {
   // ─── S1 — MANDAT-39 · lot 24 ───
   [SO + 'list_attendance_scopes']: () => PERIMETRES.listAttendanceScopes(),
   [SO + 'update_attendance_scope']: (p) => PERIMETRES.updateAttendanceScope(p),
+  // ─── S2 — MANDAT-42 ───
+  'portal_app.api.integrations.supervision.get_supervision': () => SUPERVISION.getSupervision(),
+  'portal_app.api.integrations.supervision.get_supervision_flux': (p) => SUPERVISION.getSupervisionFlux(p),
+  'portal_app.api.integrations.supervision.relancer_flux': (p) => SUPERVISION.relancerFlux(p),
+  // ─── fin S2 — MANDAT-42 ───
   // AN-09 (M3) : fermeture de session — cœur Frappe, no-op en simulacre.
   logout: (p) => ({}),
   // ─── MANDAT-14 (L4-C) · lectures neuves ─────────────────────────────────
