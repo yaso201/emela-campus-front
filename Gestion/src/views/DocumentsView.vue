@@ -258,7 +258,7 @@ const request = computed(() =>
   (data.value.items || []).find((r) => r.name === selectedId.value) || null);
 
 const subtitle = computed(() => {
-  if (state.value !== 'ready') return 'Chargement de la file';
+  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement de la file' : '';
   const c = data.value.counts || {};
   return [
     data.value.pending + ' en attente sur ' + data.value.count,

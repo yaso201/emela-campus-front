@@ -298,7 +298,7 @@ const queueItems = computed(() => programs.value.map((p) => ({
 })));
 
 const subtitle = computed(() => {
-  if (listState.value !== 'ready') return 'Chargement du catalogue';
+  if (listState.value !== 'ready') return listState.value === 'loading' ? 'Chargement du catalogue' : '';
   const n = all.value.filter((p) => !p.custom_catalogue_only).length;
   const c = all.value.length - n;
   return n + (n > 1 ? ' filières' : ' filière')

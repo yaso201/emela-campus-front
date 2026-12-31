@@ -72,10 +72,14 @@
                    `v-show`, donc présent au DOM et à l'arbre d'accessibilité). -->
               <!-- MANDAT-33 (lot E, Q-33-10) : la liste reste à l'écran pendant sa relecture ; ses boutons sont tenus
                    par le drapeau de l'acte, jusqu'à la ligne relue (l'avertissement d'un étudiant déjà averti). -->
-              <button v-for="a in row.acts.filter((x) => x !== 'avertissement' || can('hold:council'))" :key="a"
+              <button v-for="a in row.acts.filter((x) => x !== 'convocation' && (x !== 'avertissement' || can('hold:council')))" :key="a"
                       type="button" :disabled="busy"
                       class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 bg-white px-2.5 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                       @click="doAct(row, a)">{{ ACTS[a] }}</button>
+              <!-- Règlement des études, 9.2 : au-delà de quinze séances, le conseil de DISCIPLINE. Le dossier s'ouvre par le
+                   formulaire de « Dossiers », prérempli ; rien ne part d'ici. -->
+              <router-link v-if="row.acts.includes('convocation') && can('instruct:dossiers')" class="text-caption font-semibold"
+                           :to="{ path: '/dossiers', query: { ouvrir: row.student, nature: 'discipline', motif: 'Absentéisme excessif' } }">{{ ACTS.convocation }}</router-link>
             </span>
           </li>
         </ul>
@@ -90,8 +94,7 @@
         <b class="font-semibold text-ln-gray-900">toutes séances confondues</b>, sur le semestre.
         Un justificatif accepté retire la séance du compte et peut faire repasser un étudiant sous le
         seuil. Un avertissement déjà prononcé, lui,
-        <b class="font-semibold text-ln-gray-900">subsiste</b>. Le nombre de modules concernés est
-        affiché pour la lecture ; il n'entre dans aucun seuil.
+        <b class="font-semibold text-ln-gray-900">subsiste</b>.
       </p>
     </template>
 
@@ -162,7 +165,7 @@ import { enClair } from './structure/dates.js';
 /** Le libellé de chaque acte dérivé. Une seule table, ici. */
 const ACTS = {
   avertissement: 'Prononcer l’avertissement…',
-  convocation: 'Retenir pour la séance',
+  convocation: 'Ouvrir un dossier disciplinaire…',
   seance: 'Ouvrir la séance',
   preconisation: 'Voir la préconisation',
 };
@@ -196,7 +199,7 @@ const blocks = computed(() => data.value.blocks || []);
 
 const subtitle = computed(() => {
   if (sansSemestre.value) return 'Aucun semestre choisi';
-  if (state.value !== 'ready') return 'Chargement des signaux';
+  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement des signaux' : '';
   const first = blocks.value.find((b) => b.level === 1);
   const second = blocks.value.find((b) => b.level === 2);
   const due = (second?.items || []).filter((r) => !r.first_pronounced).length;
@@ -213,14 +216,6 @@ function doAct(row, key) {
   if (key === 'seance' || key === 'preconisation') {
     pending.value = ACTS[key] + ' pour ' + row.student_name + ' mène à un écran de la grappe 8 '
       + 'dont la lecture n’est pas tranchée. Rien n’a été modifié.';
-    return;
-  }
-  if (key === 'convocation') {
-    // « Retenir pour la séance » = inclusion à la CRÉATION de la séance (arbitrage A1) :
-    // il n'existe pas d'acte unitaire de rétention au serveur. Depuis l'écran des
-    // candidats, « Préparer la séance » matérialise la rétention.
-    pending.value = 'Retenir pour la séance se fait à la préparation de la séance (écran des '
-      + 'candidats) : il n’existe pas d’acte unitaire de rétention. Rien n’a été modifié ici.';
     return;
   }
   // avertissement → pronounce_absence_warning (add_preconisation, kind imposé) — DE.

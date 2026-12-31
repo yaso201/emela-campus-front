@@ -422,7 +422,7 @@ const subtitle = computed(() => {
   // Recette du lot 6 : un registre vide ou illisible ne se dit pas « Chargement » (un sous-titre par état).
   if (listState.value === 'empty') return 'Aucune épreuve au registre';
   if (listState.value === 'error') return 'Lecture impossible';
-  if (listState.value !== 'ready') return 'Chargement des épreuves';
+  if (listState.value !== 'ready') return listState.value === 'loading' ? 'Chargement des épreuves' : '';
   const e = exam.value;
   if (!e) return plural(exams.value.length, 'épreuve') + ' au registre';
   return [e.course_name, horaire(e), e.room && nomSalle(e.room, choixDe(e)),
