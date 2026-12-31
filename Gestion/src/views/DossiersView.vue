@@ -388,7 +388,8 @@ watch(() => [detailOf.value?.detail?.target_program, params.value?.academic_year
   } catch { if (mine === targetSeq) targetTerms.value = []; }
 }, { immediate: true });
 const choices = computed(() => ({
-  years: years.value.map((y) => ({ value: y.id, label: y.label })),
+  // S1, lot 60 : l'année d'accueil d'une réorientation inscrit l'étudiant ; une année close ne reçoit plus d'inscription.
+  years: years.value.filter((y) => !y.closed).map((y) => ({ value: y.id, label: y.label })),
   terms: terms.value.map((t) => ({ value: t.id, label: t.label })),
   levels: levels.value,
   target_terms: targetTerms.value,
