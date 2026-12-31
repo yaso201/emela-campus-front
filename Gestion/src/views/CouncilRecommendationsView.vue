@@ -34,8 +34,8 @@
     </StateBanner>
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                :title="sansSemestre ? 'Aucun semestre choisi' : 'Aucune préconisation sur cette année'"
-                :message="sansSemestre ? 'Choisissez le semestre dans le bandeau du contexte : les préconisations se lisent par semestre.' : 'Aucune séance n’a rendu de préconisation. Le jury lira une colonne vide, et c’est une information exacte.'"
+                :title="state === 'error' ? 'Lecture impossible' : sansSemestre ? 'Aucun semestre choisi' : 'Aucune préconisation sur cette année'"
+                :message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : sansSemestre ? 'Choisissez le semestre dans le bandeau du contexte : les préconisations se lisent par semestre.' : 'Aucune séance n’a rendu de préconisation. Le jury lira une colonne vide, et c’est une information exacte.'"
                 :rows="4" :row-height="72" :skeleton-widths="[260, 180, 'auto']"
                 @retry="reload" />
 
@@ -316,7 +316,7 @@ const items = computed(() => data.value.items || []);
 const complete = computed(() => !!verdict.value && appreciation.value.trim().length > 0);
 
 const subtitle = computed(() => {
-  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement des préconisations' : '';
+  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement des préconisations' : state.value === 'error' ? 'Lecture impossible' : '';
   return [
     data.value.count + ' préconisations',
     data.value.missing_findings + ' contrats sans constat',

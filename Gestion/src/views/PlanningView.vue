@@ -40,8 +40,8 @@
         <TimeGrid :days="week.days" :hours="week.hours" :slot-height="44"
                   :items="gridItems" :legend="legend" :selected-id="selectedId"
                   :state="gridState" :expected-count="expected"
-                  state-title="Aucune séance cette semaine"
-                  :state-message="emptyMessage"
+                  :state-title="gridState === 'error' ? 'Lecture impossible' : 'Aucune séance cette semaine'"
+                  :state-message="gridState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : emptyMessage"
                   @select="selectedId = $event" @retry="reload" />
 
         <p class="mt-3 text-caption leading-relaxed text-ln-gray-500">
@@ -182,7 +182,7 @@
             </div>
           </header>
           <BlockState v-if="examsState !== 'ready'" :state="examsState === 'denied' ? 'loading' : examsState"
-                      title="Aucune épreuve programmée" :rows="2" :row-height="52" class="m-4"
+                      :title="examsState === 'error' ? 'Lecture impossible' : 'Aucune épreuve programmée'" :rows="2" :row-height="52" class="m-4"
                       @retry="loadExams" />
           <div v-else>
             <article v-for="e in exams" :key="e.name"

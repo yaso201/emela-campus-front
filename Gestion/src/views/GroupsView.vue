@@ -47,8 +47,8 @@
       <WorkQueue title="Groupes de la filière" :items="queueItems" :selected-id="selectedId"
                  :total="queueItems.length"
                  :state="groupsState === 'denied' ? 'loading' : groupsState"
-                 state-title="Aucun groupe"
-                 state-message="Cette filière n'a pas encore de groupe. Un groupe se crée par promotion, par sous-groupe ou par module."
+                 :state-title="groupsState === 'error' ? 'Lecture impossible' : 'Aucun groupe'"
+                 :state-message="groupsState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Cette filière n’a pas encore de groupe. Un groupe se crée par promotion, par sous-groupe ou par module.'"
                  @select="selectedId = $event" @retry="loadGroups" />
 
       <section v-if="selected">
@@ -95,8 +95,8 @@
         <h4 class="mb-2 text-micro font-bold uppercase tracking-wider text-ln-gray-500">Membres du groupe</h4>
         <DenseTable :state="detailState === 'denied' ? 'loading' : detailState" :row-height="40"
                     :skeleton-widths="[56, 240, 140, 110]" max-height="360px"
-                    state-title="Groupe vide"
-                    state-message="Aucun étudiant n'est rattaché à ce groupe. Le peuplement se fait depuis les inscriptions au programme."
+                    :state-title="detailState === 'error' ? 'Lecture impossible' : 'Groupe vide'"
+                    :state-message="detailState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucun étudiant n’est rattaché à ce groupe. Le peuplement se fait depuis les inscriptions au programme.'"
                     @retry="loadDetail">
           <template #head>
             <tr>
@@ -210,7 +210,7 @@
             <button type="button" class="ln-btn-secondary" @click="assignOpen = false">Fermer</button>
           </header>
           <BlockState v-if="assignableRes.state.value !== 'ready'" :state="assignableRes.state.value === 'denied' ? 'loading' : assignableRes.state.value"
-                      title="Aucun enseignant actif" message="Aucun enseignant actif n'est enregistré."
+                      :title="assignableRes.state.value === 'error' ? 'Lecture impossible' : 'Aucun enseignant actif'" :message="assignableRes.state.value === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucun enseignant actif n’est enregistré.'"
                       :rows="4" :skeleton-widths="[220, 90, 160]" :row-height="36" class="m-4"
                       @retry="loadAssignable" />
           <ul v-else class="px-4 py-2">
@@ -248,8 +248,8 @@
             </button>
           </header>
           <BlockState v-if="eligibleState !== 'ready'" :state="eligibleState === 'denied' ? 'loading' : eligibleState"
-                      title="Aucun étudiant éligible"
-                      message="Aucune inscription au programme ne correspond à cette année et à ce découpage. Ce n'est pas une erreur : la liste est vide."
+                      :title="eligibleState === 'error' ? 'Lecture impossible' : 'Aucun étudiant éligible'"
+                      :message="eligibleState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucune inscription au programme ne correspond à cette année et à ce découpage. Ce n’est pas une erreur : la liste est vide.'"
                       :rows="4" :skeleton-widths="[240, 140, 110]" :row-height="36" class="m-4"
                       @retry="loadEligible" />
           <div v-else class="px-4 py-3">

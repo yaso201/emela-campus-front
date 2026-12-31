@@ -21,8 +21,8 @@
     </StateBanner>
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                title="Aucun signal"
-                message="Aucun écart entre la maquette, la répartition et le planning. Ce n'est pas un écran vide : c'est une liste vide."
+                :title="state === 'error' ? 'Lecture impossible' : 'Aucun signal'"
+                :message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucun écart entre la maquette, la répartition et le planning. Ce n’est pas un écran vide : c’est une liste vide.'"
                 :rows="6" :skeleton-widths="[210, 260, 140, 120]" :row-height="42"
                 @retry="reload">
       <!-- Cet écran EST la page : son erreur doit offrir une sortie. Les trois
@@ -109,7 +109,7 @@ const pending = ref('');
 const families = computed(() => res.data.value?.families || []);
 const total = computed(() => families.value.reduce((n, f) => n + (f.items?.length || 0), 0));
 const subtitle = computed(() =>
-  state.value === 'empty' ? 'Aucun signal' : state.value !== 'ready' ? 'Calcul des signaux'
+  state.value === 'empty' ? 'Aucun signal' : state.value === 'error' ? 'Lecture impossible' : state.value !== 'ready' ? 'Calcul des signaux'
     // Le serveur ne borne à la filière que la couverture ; le dépassement concerne un enseignant, toutes filières.
     : total.value + (total.value > 1 ? ' signaux' : ' signal') + ' · couverture ' + (programLabel.value ? 'de ' + programLabel.value : 'de votre périmètre')
       + ', dépassements et planning de toutes les filières · aucun ne suspend une action');

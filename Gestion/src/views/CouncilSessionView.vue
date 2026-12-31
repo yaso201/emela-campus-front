@@ -19,8 +19,8 @@
     </StateBanner>
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                :title="sansSemestre ? 'Aucun semestre choisi' : 'Aucune séance'"
-                :message="sansSemestre ? 'Choisissez le semestre dans le bandeau du contexte : une séance du conseil appartient à un semestre.' : 'Aucune séance n’est préparée pour ce semestre. La préparation se fait depuis la liste des candidats.'"
+                :title="state === 'error' ? 'Lecture impossible' : sansSemestre ? 'Aucun semestre choisi' : 'Aucune séance'"
+                :message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : sansSemestre ? 'Choisissez le semestre dans le bandeau du contexte : une séance du conseil appartient à un semestre.' : 'Aucune séance n’est préparée pour ce semestre. La préparation se fait depuis la liste des candidats.'"
                 :rows="5" :row-height="56" :skeleton-widths="[180, 240, 120]"
                 @retry="reload" />
 
@@ -262,7 +262,7 @@ const counts = computed(() => {
     unjustified: rows.filter((p) => p === 'absent_non_justifie').length };
 });
 const subtitle = computed(() => {
-  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement de la séance' : '';
+  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement de la séance' : state.value === 'error' ? 'Lecture impossible' : '';
   const d = data.value;
   return [
     d.convoked ? nb(d.convoked, 'étudiant convoqué', 'étudiants convoqués') : nb(d.agenda.length, 'étudiant', 'étudiants') + ' à convoquer',

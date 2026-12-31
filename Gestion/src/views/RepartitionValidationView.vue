@@ -31,8 +31,8 @@
       <WorkQueue title="Répartitions proposées" :items="queueItems" :selected-id="selectedId"
                  :total="queueItems.length"
                  :state="queueState === 'denied' ? 'loading' : queueState"
-                 state-title="Aucune répartition proposée"
-                 state-message="Les responsables de formation n'ont encore rien soumis pour cette année."
+                 :state-title="queueState === 'error' ? 'Lecture impossible' : 'Aucune répartition proposée'"
+                 :state-message="queueState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Les responsables de formation n’ont encore rien soumis pour cette année.'"
                  @select="choisir" @retry="loadQueue" />
 
       <section>
@@ -44,7 +44,7 @@
         <DenseTable :state="etatDetail" :row-height="36"
                     :expected-count="current.line_count" expected-label="lignes"
                     :skeleton-widths="[32, 196, 150, 66, 96, 132]" max-height="412px"
-                    :state-title="sansProposition || fileEnErreur ? 'Aucune proposition ouverte' : 'Aucune ligne dans cette proposition'"
+                    :state-title="fileEnErreur ? 'Lecture impossible' : sansProposition ? 'Aucune proposition ouverte' : 'Aucune ligne dans cette proposition'"
                     :state-message="fileEnErreur ? 'La file des répartitions n’a pas pu être lue (à gauche) : rien n’est ouvert ici.'
                       : sansProposition ? 'Les lignes d’une répartition proposée s’affichent ici, une fois la proposition choisie dans la file.' : undefined"
                     @retry="loadDetail">

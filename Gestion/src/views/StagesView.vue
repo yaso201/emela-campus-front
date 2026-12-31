@@ -16,7 +16,7 @@
     <StateBanner v-if="data.count > stages.length && etat === 'ready'" variant="warning" lead="Liste incomplète."
                  :text="stages.length + ' stages sont affichés, sur ' + data.count + '.'" />
 
-    <BlockState v-if="etat !== 'ready'" :state="etat" :title="clos ? 'Aucun stage clos' : 'Aucun stage en cours'"
+    <BlockState v-if="etat !== 'ready'" :state="etat" :title="etat === 'error' ? 'Lecture impossible' : clos ? 'Aucun stage clos' : 'Aucun stage en cours'"
                 :message="etat === 'error' ? lecture.error.value?.message : (clos ? 'Un stage noté, refusé ou annulé se retrouve ici.' : 'L’étudiant déclare son stage depuis son espace.')"
                 :rows="4" :row-height="56" :skeleton-widths="[180, 240, 120]" @retry="lire" />
 

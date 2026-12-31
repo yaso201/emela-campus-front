@@ -24,8 +24,8 @@
     </StateBanner>
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                title="Aucun dossier de diplomation"
-                message="Aucun dossier n’a été instruit sur cette année. L’instruction appartient au responsable de la scolarité et au gestionnaire académique."
+                :title="state === 'error' ? 'Lecture impossible' : 'Aucun dossier de diplomation'"
+                :message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucun dossier n’a été instruit sur cette année. L’instruction appartient au responsable de la scolarité et au gestionnaire académique.'"
                 :rows="4" :row-height="56" :skeleton-widths="[180, 240, 120]"
                 @retry="reload" />
 

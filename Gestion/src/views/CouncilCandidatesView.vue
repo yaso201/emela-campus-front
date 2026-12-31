@@ -39,8 +39,8 @@
     </StateBanner>
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                :title="sansSemestre ? 'Aucun semestre choisi' : 'Aucun candidat sur ce semestre'"
-                :message="sansSemestre ? 'Choisissez le semestre dans le bandeau du contexte : les candidats au conseil se lisent par semestre.' : 'Aucun étudiant ne relève d’un des trois critères. Ce n’est pas une erreur — c’est un semestre sans signal, et la séance peut ne pas se tenir.'"
+                :title="state === 'error' ? 'Lecture impossible' : sansSemestre ? 'Aucun semestre choisi' : 'Aucun candidat sur ce semestre'"
+                :message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : sansSemestre ? 'Choisissez le semestre dans le bandeau du contexte : les candidats au conseil se lisent par semestre.' : 'Aucun étudiant ne relève d’un des trois critères. Ce n’est pas une erreur — c’est un semestre sans signal, et la séance peut ne pas se tenir.'"
                 :rows="6" :row-height="52" :skeleton-widths="[34, 186, 132, 126, 132, 'auto']"
                 @retry="reload" />
 
@@ -243,7 +243,7 @@ const anterieur = computed(() => withRetained.value.some((r) => r.previous_counc
 const retainedCount = computed(() => withRetained.value.filter((r) => r.retained).length);
 
 const subtitle = computed(() => {
-  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement des candidats' : '';
+  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement des candidats' : state.value === 'error' ? 'Lecture impossible' : '';
   const d = data.value;
   const n = d.count + ' étudiant' + (d.count > 1 ? 's relèvent' : ' relève') + ' d’au moins un critère'
     + (d.enrolled !== null && d.enrolled !== undefined ? ' sur ' + d.enrolled + ' inscrits' : '');

@@ -25,8 +25,8 @@
     <DenseTable :state="state === 'denied' ? 'loading' : state" :row-height="36"
                 :expected-count="data.line_count" expected-label="lignes"
                 :skeleton-widths="[240, 150, 70, 78, 186, 86, 160]" max-height="none"
-                state-title="Aucun réalisé à ce jour"
-                state-message="Aucune séance tenue n'a encore été enregistrée pour cette filière."
+                :state-title="state === 'error' ? 'Lecture impossible' : 'Aucun réalisé à ce jour'"
+                :state-message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucune séance tenue n’a encore été enregistrée pour cette filière.'"
                 @retry="reload">
       <template #head>
         <tr>
@@ -125,7 +125,7 @@ const lines = computed(() => data.value.lines || []);
 const subtitle = computed(() => {
   const d = data.value;
   if (state.value === 'empty') return 'Aucune ligne validée pour cette filière';
-  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement du réalisé' : '';
+  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement du réalisé' : state.value === 'error' ? 'Lecture impossible' : '';
   return [d.planned_hours + ' h prévues', d.done_hours + ' h réalisées',
     d.computed_at_label ? 'arrêté au ' + d.computed_at_label : 'sans millésime — chiffre non opposable',
   ].join(' · ');

@@ -87,8 +87,8 @@
         <DenseTable :state="planState === 'denied' ? 'loading' : planState" :row-height="36"
                     :expected-count="plan.count" expected-label="lignes"
                     :skeleton-widths="[216, 150, 118, 74, 150, 44]" max-height="720px"
-                    state-title="Aucune ligne de service"
-                    state-message="La répartition de cette filière n'a pas commencé. Chaque ligne nomme un module, un type d'activité, un groupe et un volume."
+                    :state-title="planState === 'error' ? 'Lecture impossible' : 'Aucune ligne de service'"
+                    :state-message="planState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'La répartition de cette filière n’a pas commencé. Chaque ligne nomme un module, un type d’activité, un groupe et un volume.'"
                     @retry="loadAll">
           <template #empty-action>
             <button v-if="can('write:service') && plan.can_carry_over && planDuContexte" type="button" class="ln-btn-secondary"

@@ -61,7 +61,7 @@
       </div>
     </form>
 
-    <BlockState v-else-if="etat !== 'ready'" class="mt-4" :state="etat" title="Aucun questionnaire"
+    <BlockState v-else-if="etat !== 'ready'" class="mt-4" :state="etat" :title="etat === 'error' ? 'Lecture impossible' : 'Aucun questionnaire'"
                 :message="etat === 'error' ? lecture.error.value?.message : lu.can_create ? 'Rédigez le premier, puis mettez-le en service.' : 'Le responsable qualité rédige le premier.'"
                 :rows="3" :row-height="56" :skeleton-widths="[220, 160, 120]" @retry="lecture.load" />
 

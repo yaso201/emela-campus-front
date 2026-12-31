@@ -16,8 +16,8 @@
     <StateBanner v-if="actError" variant="warning" lead="Acte refusé." :text="actError" />
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                title="Aucune demande en attente"
-                message="Aucun étudiant n’attend de document. C’est l’état normal d’une file traitée — et il n’y a rien à préparer d’avance."
+                :title="state === 'error' ? 'Lecture impossible' : 'Aucune demande en attente'"
+                :message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucun étudiant n’attend de document. C’est l’état normal d’une file traitée — et il n’y a rien à préparer d’avance.'"
                 :rows="5" :row-height="56" :skeleton-widths="[180, 240, 120]"
                 @retry="reload" />
 
@@ -258,7 +258,7 @@ const request = computed(() =>
   (data.value.items || []).find((r) => r.name === selectedId.value) || null);
 
 const subtitle = computed(() => {
-  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement de la file' : '';
+  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement de la file' : state.value === 'error' ? 'Lecture impossible' : '';
   const c = data.value.counts || {};
   return [
     data.value.pending + ' en attente sur ' + data.value.count,

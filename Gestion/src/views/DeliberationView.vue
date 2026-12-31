@@ -48,8 +48,8 @@
         Choisissez un jury ci-dessous pour lire ses résultats et ses décisions.
       </StateBanner>
       <section class="overflow-hidden rounded-md-ln border border-ln-gray-200" aria-label="Choisir une délibération">
-        <BlockState v-if="listState !== 'ready'" :state="listState" title="Aucune délibération"
-                    message="Aucun jury n'existe pour ce contexte. Les délibérations se créent à l'instruction, par le responsable de la scolarité."
+        <BlockState v-if="listState !== 'ready'" :state="listState" :title="listState === 'error' ? 'Lecture impossible' : 'Aucune délibération'"
+                    :message="listState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucun jury n’existe pour ce contexte. Les délibérations se créent à l’instruction, par le responsable de la scolarité.'"
                     :rows="4" :row-height="40" @retry="loadList" />
         <table v-else class="w-full text-body-sm">
           <thead>
@@ -89,8 +89,8 @@
     </StateBanner>
 
     <BlockState v-if="tableState !== 'ready'" :state="tableState === 'denied' ? 'loading' : tableState"
-                title="Aucun étudiant à délibérer"
-                message="Ce jury n'a pas encore d'étudiant instruit. La liste se construit à l'instruction, par le responsable de la scolarité."
+                :title="tableState === 'error' ? 'Lecture impossible' : 'Aucun étudiant à délibérer'"
+                :message="tableState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Ce jury n’a pas encore d’étudiant instruit. La liste se construit à l’instruction, par le responsable de la scolarité.'"
                 :rows="8" :row-height="44" class="mb-4" @retry="reload" />
 
     <template v-else>

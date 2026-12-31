@@ -119,8 +119,8 @@
       <WorkQueue title="Épreuves de la filière" :items="queueItems" :selected-id="selectedId"
                  :total="queueItems.length"
                  :state="listState === 'denied' ? 'loading' : listState"
-                 state-title="Aucune épreuve programmée"
-                 state-message="Aucune épreuve n'est inscrite au registre pour cette filière et ce semestre."
+                 :state-title="listState === 'error' ? 'Lecture impossible' : 'Aucune épreuve programmée'"
+                 :state-message="listState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucune épreuve n’est inscrite au registre pour cette filière et ce semestre.'"
                  @select="selectedId = $event" @retry="reload" />
 
       <section v-if="exam">
@@ -179,8 +179,8 @@
         <DenseTable :state="candidatesState" :row-height="40"
                     :expected-count="exam.student_count" expected-label="candidats"
                     :skeleton-widths="[220, 160, 'auto']" max-height="320px"
-                    state-title="Aucun candidat inscrit"
-                    state-message="La liste est vide. Elle se compose à la main, ou depuis un groupe d'étudiants."
+                    :state-title="candidatesState === 'error' ? 'Lecture impossible' : 'Aucun candidat inscrit'"
+                    :state-message="candidatesState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'La liste est vide. Elle se compose à la main, ou depuis un groupe d’étudiants.'"
                     @retry="reload">
           <template #head>
             <tr>

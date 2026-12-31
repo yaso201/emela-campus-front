@@ -67,8 +67,8 @@
       <WorkQueue :title="closedMode ? 'Dossiers clos' : 'Dossiers ouverts'" :items="queueItems" :selected-id="selectedId"
                  :total="queueItems.length"
                  :state="listState === 'denied' ? 'loading' : listState"
-                 state-title="Aucun dossier"
-                 state-message="Aucun dossier ouvert pour ce filtre. Ce n'est pas un écran vide : c'est une file vide."
+                 :state-title="listState === 'error' ? 'Lecture impossible' : 'Aucun dossier'"
+                 :state-message="listState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucun dossier ouvert pour ce filtre. Ce n’est pas un écran vide : c’est une file vide.'"
                  @select="selectedId = $event" @retry="reload" />
 
       <section v-if="current">
