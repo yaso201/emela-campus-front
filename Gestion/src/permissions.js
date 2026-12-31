@@ -90,9 +90,13 @@ export const PERMISSIONS = [
   'decide:absences',
   // Lot 19 : comparer les codes des filières (garde RUN_ROLES de structure_reconciliation).
   'run:reconciliation',
+  // Lot 23 : lire l'état des clés des boîtiers de présence (garde INFRA_READ_ROLES).
+  'read:attendance_infra',
 
   // S1 — MANDAT-40 (lot 32) : lever un blocage financier, et lire ceux qui sont actifs (garde ROLES_DE_LA_DEROGATION).
   'lift:financial_block',
+  // S1 — MANDAT-40 (lot 35) : lire les documents obligatoires (EM, Quality Manager, Director) ; les actes viennent du serveur.
+  'read:mandatory_documents',
 ];
 
 /** Pour une recherche en temps constant, dans l'audit comme à l'exécution. */

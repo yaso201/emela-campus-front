@@ -70,6 +70,8 @@ export const NAV = [
       { key: 'council-preconisations', label: 'Préconisations', path: '/conseil/preconisations', icon: IconLife, view: 'CouncilRecommendationsView', need: 'read:council', grappe: 8, hidden: true },
       { key: 'council-absences', label: 'Seuils d’absence', path: '/conseil/absences', icon: IconLife, view: 'CouncilAbsenceView', need: 'read:council', grappe: 8, hidden: true, hint: 'Seuils d’absence franchis, signaux et avertissements.' },
       { key: 'documents', label: 'Documents', path: '/documents', icon: IconDoc, view: 'DocumentsView', need: 'emit:documents', grappe: 9, hint: 'Demandes de documents officiels : émission, refus motivé.' },
+      // S1 — MANDAT-40, lot 35 : la scolarité rédige, le Director approuve, la qualité relit.
+      { key: 'obligatoires', label: 'Documents obligatoires', path: '/documents/obligatoires', icon: IconDoc, view: 'ObligatoiresView', need: 'read:mandatory_documents', grappe: 9, hint: 'Règlement et chartes que chacun valide avant d’entrer au portail.' },
       // S1 — MANDAT-40, lot 26 : l'instruction de la scolarité (EM). Le serveur nomme les actes du lecteur, stage par stage.
       { key: 'stages', label: 'Stages', path: '/stages', icon: IconDoc, view: 'StagesView', need: 'instruct:dossiers', grappe: 9, hint: 'Stages : entreprise, soutenance, évaluation, note.' },
       // S1 — MANDAT-40, lot 32 : la comptabilité et le Director, seuls.
@@ -85,6 +87,8 @@ export const NAV = [
       { key: 'presences', label: 'Présences', path: '/presences/seances', icon: IconCalendar, view: 'SeancesPresenceView', need: 'assign:replacement', grappe: 5, hint: 'Séances de présence : l’appel, et le remplaçant d’un absent.' },
       { key: 'justificatifs', label: 'Justificatifs', path: '/presences/justificatifs', icon: IconDoc, view: 'JustificatifsView', need: 'decide:absences', grappe: 5, hint: 'Justificatifs d’absence : décider, déposer pour un étudiant.' },
       { key: 'seuils', label: 'Seuils d’absence', path: '/presences/seuils', icon: IconDoc, view: 'SeuilsView', need: 'decide:absences', grappe: 5, hint: 'Revues du seuil de congés, et assiduité d’un étudiant.' },
+      // Lot 23 : la responsable de la scolarité et le directeur (garde INFRA_READ_ROLES).
+      { key: 'boitiers', label: 'Clés des boîtiers', path: '/presences/boitiers', icon: IconCog, view: 'BoitiersView', need: 'read:attendance_infra', grappe: 5, hint: 'Les clés des boîtiers de présence : à jour, ou à renouveler.' },
       // fin S1 — MANDAT-39
     ],
   },

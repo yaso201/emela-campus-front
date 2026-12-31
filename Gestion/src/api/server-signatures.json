@@ -1,4 +1,9 @@
 {
+ "attendance_app.lanem_attendance.api.attendance_infra.get_attendance_infra_readiness": [],
+ "attendance_app.lanem_attendance.api.attendance_infra.rotate_attendance_api_client_token": [
+  "client_code",
+  "reason"
+ ],
  "attendance_app.lanem_attendance.api.attendance_replacement.assign_replacement_teacher": [
   "attendance_session",
   "replacement_instructor",
@@ -1131,6 +1136,9 @@
  "portal_app.api.academic.structure.get_internship_config": [
   "program"
  ],
+ "portal_app.api.academic.structure.get_mandatory_document": [
+  "name"
+ ],
  "portal_app.api.academic.structure.get_maquette_validation_status": [
   "program",
   "academic_term"
@@ -1165,6 +1173,7 @@
   "program",
   "academic_year"
  ],
+ "portal_app.api.academic.structure.list_mandatory_documents": [],
  "portal_app.api.academic.structure.list_moodle_spaces": [
   "program"
  ],
@@ -1181,6 +1190,12 @@
  "portal_app.api.academic.structure.list_structure_options": [],
  "portal_app.api.academic.structure.list_ue_module_catalogue": [
   "ue"
+ ],
+ "portal_app.api.academic.structure.move_mandatory_document": [
+  "name",
+  "status",
+  "modified",
+  "reason"
  ],
  "portal_app.api.academic.structure.propose_maquette": [
   "program",
@@ -1200,6 +1215,11 @@
  ],
  "portal_app.api.academic.structure.save_internship_config": [
   "program",
+  "values",
+  "modified"
+ ],
+ "portal_app.api.academic.structure.save_mandatory_document": [
+  "name",
   "values",
   "modified"
  ],

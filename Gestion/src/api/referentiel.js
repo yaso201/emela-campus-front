@@ -27,3 +27,13 @@ export const createPathChoice = (p) => call(ST + 'create_path_choice',
   { student: p.student, program: p.program, options: p.options, notes: p.notes });
 export const updatePathChoice = (p) => call(ST + 'update_path_choice',
   { choice: p.choice, options: p.options, notes: p.notes, modified: p.modified });
+
+// S1 — MANDAT-40, lot 35 — les documents obligatoires (`Mandatory Document`), sous la clé `read:mandatory_documents`.
+/** 🟢 `structure.list_mandatory_documents()` : `{can_create, documents: [{…, acts, can_edit, active_questions, validations}]}`. */
+export const listMandatoryDocuments = () => call(ST + 'list_mandatory_documents', {});
+/** 🟢 `structure.get_mandatory_document(name)` : son texte, et le motif du dernier renvoi. */
+export const getMandatoryDocument = (p) => call(ST + 'get_mandatory_document', { name: p.name });
+/** 🟢 `structure.save_mandatory_document(name, values, modified)`. ÉCRITURE. Crée un brouillon, ou modifie celui qui est nommé. */
+export const saveMandatoryDocument = (p) => call(ST + 'save_mandatory_document', { name: p.name, values: p.values, modified: p.modified });
+/** 🟢 `structure.move_mandatory_document(name, status, modified, reason)`. ÉCRITURE. Le motif accompagne un renvoi. */
+export const moveMandatoryDocument = (p) => call(ST + 'move_mandatory_document', { name: p.name, status: p.status, modified: p.modified, reason: p.reason });

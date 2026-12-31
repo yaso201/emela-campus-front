@@ -33,6 +33,7 @@ import ReferentielView from './views/referentiel/ReferentielView.vue'; // S1 —
 import PlansView from './views/structure/PlansView.vue'; // S1 — MANDAT-40, lot 11
 import MoodleView from './views/structure/MoodleView.vue'; // S1 — MANDAT-40, lot 22
 import StagesView from './views/StagesView.vue'; // S1 — MANDAT-40, lot 26
+import ObligatoiresView from './views/referentiel/ObligatoiresView.vue'; // S1 — MANDAT-40, lot 35
 import BlocagesView from './views/BlocagesView.vue'; // S1 — MANDAT-40, lot 32
 // S1 — MANDAT-39 : le socle de l'école.
 import SallesView from './views/administration/SallesView.vue';
@@ -45,6 +46,7 @@ import JustificatifsView from './views/administration/JustificatifsView.vue';
 import SeuilsView from './views/administration/SeuilsView.vue';
 import NotificationsView from './views/administration/NotificationsView.vue';
 import CodesFilieresView from './views/administration/CodesFilieresView.vue';
+import BoitiersView from './views/administration/BoitiersView.vue';
 
 /**
  * Le routeur DÉRIVE de la navigation déclarée : ajouter un écran, c'est ajouter
@@ -64,9 +66,9 @@ const VIEWS = {
   DossiersView, AwaitingDeciderView,
   CouncilCandidatesView, CouncilSessionView, CouncilRecommendationsView, CouncilAbsenceView,
   DocumentsView, ClosureView, GraduationView, RolesView,
-  ReferentielView, MoodleView, StagesView, BlocagesView, PlansView, // S1 — MANDAT-40
+  ReferentielView, MoodleView, StagesView, BlocagesView, ObligatoiresView, PlansView, // S1 — MANDAT-40
   // S1 — MANDAT-39 (la virgule sépare ce commentaire des noms, pour le lecteur de la carte),
-  SallesView, DepartementsView, PersonnelView, EnseignantsView, EtablissementView, SeancesPresenceView, JustificatifsView, SeuilsView, NotificationsView, CodesFilieresView,
+  SallesView, DepartementsView, PersonnelView, EnseignantsView, EtablissementView, SeancesPresenceView, JustificatifsView, SeuilsView, NotificationsView, CodesFilieresView, BoitiersView,
 };
 
 const routes = NAV_ITEMS.map((item) => {
