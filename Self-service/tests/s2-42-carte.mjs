@@ -22,3 +22,10 @@ test('attente, refus, photo absente ou perdue, carré absent : chaque cas a sa p
   for (const bout of [/v-if="carte\.loading"/, /v-else-if="carte\.error"/, /@error="sansPhoto = true"/, /Votre photo manque/, /n’est pas disponible pour l’instant/]) assert.match(vue, bout);
   assert.doesNotMatch(vue, /v-html/); // le SVG du serveur est une image, jamais du HTML
 });
+
+test('chaque tuile que le serveur nomme a son image', () => {
+  const table = lire('components/blocks/ServicesBlock.vue').match(/const iconComponents = \{([\s\S]*?)\n\};/)[1];
+  for (const nom of ['calendar-plus-o', 'qrcode', 'id-card-o', 'folder-open-o', 'exclamation-triangle', 'check-square-o', 'bell-o', 'line-chart', 'book', 'calendar']) {
+    assert.match(table, new RegExp(`\\b${nom.replace(/-/g, '_')}:`), nom);
+  }
+});
