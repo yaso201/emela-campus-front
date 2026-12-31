@@ -42,7 +42,7 @@ test('l’épreuve montrée porte la publication que seule la liste rend, et le 
   const e = E.epreuveComplete({ ...EPREUVE, students: [{}, {}] }, { name: 'EX-1', has_linked_schedule: true, custom_planning_status: 'Publié', student_count: 9 });
   assert.deepEqual([e.custom_planning_status, e.has_linked_schedule, e.student_count], ['Publié', true, 2]);
   assert.equal(E.epreuveComplete(null, {}), null);
-  assert.match(E.avertissementSeance(e), /modifiez-la aussi au planning/);
+  assert.match(E.avertissementSeance(e), /elle suit\. Si elle est publiée, les inscrits sont prévenus/);
   assert.equal(E.horaire({ schedule_date: '2026-09-24', from_time: '8:00:00', to_time: '10:30:00' }), '24/09/2026 · 08:00 – 10:30');
   assert.equal(E.nomSalle(null, CHOIX), '—');
   assert.equal(E.nomSalle('S-9', undefined), 'S-9');

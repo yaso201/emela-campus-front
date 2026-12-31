@@ -181,7 +181,7 @@
           <header class="flex items-center gap-3 border-b border-ln-gray-200 bg-ln-gray-50 px-4 py-3">
             <div>
               <h3 class="text-[14px] font-semibold text-ln-gray-900">Épreuves de la filière</h3>
-              <p class="mt-0.5 text-caption text-ln-gray-500">Le préavis de sept jours ouvrables ne concerne qu'elles.</p>
+              <p class="mt-0.5 text-caption text-ln-gray-500">Le préavis de sept jours ne concerne qu'elles.</p>
             </div>
           </header>
           <BlockState v-if="examsState !== 'ready'" :state="examsState === 'denied' ? 'loading' : examsState"
@@ -215,7 +215,8 @@
 
     <SessionForm v-if="sessionForm" :mode="sessionForm.mode" :initial="sessionForm.initial"
                  :program="program" :program-label="programLabel" :context="params" :term="term" :slot="sessionForm.slot"
-                 :error="sessionError" :error-type="sessionErrorType" :busy="busy" @cancel="sessionForm = null" @submit="submitSession" />
+                 :error="sessionError" :error-type="sessionErrorType" :busy="busy"
+                 :lien-epreuve="can('write:exams') && sessionForm.initial?.exam_schedule ? '#/planning/examens?epreuve=' + encodeURIComponent(sessionForm.initial.exam_schedule) : ''" @cancel="sessionForm = null" @submit="submitSession" />
 
     <!-- Annuler une séance — motif EXIGÉ À L'ÉCRAN (règle d'interface, pas serveur :
          le motif est facultatif côté serveur ; l'écran l'impose pour l'annulation). -->

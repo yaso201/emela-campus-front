@@ -466,6 +466,10 @@
   "exam_schedule",
   "students"
  ],
+ "portal_app.api.academic.exam_mgmt.check_exam_move": [
+  "name",
+  "values"
+ ],
  "portal_app.api.academic.exam_mgmt.create_exam_schedule": [
   "values"
  ],
@@ -491,7 +495,8 @@
  ],
  "portal_app.api.academic.exam_mgmt.update_exam_schedule": [
   "name",
-  "values"
+  "values",
+  "confirm_short_notice"
  ],
  "portal_app.api.academic.grade_control.decide_modification": [
   "name",

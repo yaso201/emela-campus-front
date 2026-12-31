@@ -12,11 +12,12 @@ export const horaire = (e) => jour(e.schedule_date) + ' · ' + (heure(e.from_tim
 export const nomSalle = (id, choix) => (id ? (choix?.rooms || []).find((r) => r.room === id)?.room_name || id : '—');
 export const nomSurveillant = (id, choix) => (id ? (choix?.instructors || []).find((i) => i.instructor === id)?.instructor_name || id : '—');
 
-/** L'épreuve à l'écran : sa lecture, et ce que seule la LISTE rend (la publication de la séance liée). */
+/** L'épreuve à l'écran. L'état de sa séance vient de sa lecture ; la liste ne montre pas toujours l'épreuve ouverte (un autre semestre). */
 export const epreuveComplete = (detail, ligne) => (detail ? {
   has_linked_schedule: ligne?.has_linked_schedule ?? ('source_course_schedule' in detail ? !!detail.source_course_schedule : undefined),
-  custom_planning_status: ligne?.custom_planning_status,
-  ...detail, student_count: (detail.students || []).length,
+  ...detail,
+  custom_planning_status: detail.linked_schedule?.custom_planning_status ?? ligne?.custom_planning_status,
+  student_count: (detail.students || []).length,
 } : null);
 
 /** Une valeur en place que la liste n'offre plus (un enseignant parti) reste choisie : elle ne s'efface pas seule. */
@@ -43,10 +44,24 @@ export function champsCalendrier(e, choix, types, modalites) {
 /** Ce que ces champs valent aujourd'hui, à la forme du formulaire : c'est à elle que la saisie se compare. */
 export const calendrierEnPlace = (e) => ({ ...e, schedule_date: String(e.schedule_date || '').slice(0, 10), from_time: heure(e.from_time), to_time: heure(e.to_time) });
 
-/** Le registre et la séance du planning sont deux objets : changer l'un ne déplace pas l'autre. */
+/** S2 — MANDAT-41, lot 3 (DEC-393) : ce qui déplace l'épreuve, donc sa séance quand elle en a une. */
+const PLACE = ['schedule_date', 'from_time', 'to_time', 'room'];
+export const deplace = (values) => PLACE.some((c) => c in (values || {}));
 export const avertissementSeance = (e) => (e.has_linked_schedule
-  ? 'Cette épreuve est liée à une séance du planning, et c’est la séance que les étudiants voient : modifiez-la aussi au planning.'
+  ? 'La date, les heures et la salle sont aussi celles de la séance du planning : elle suit. Si elle est publiée, les inscrits sont prévenus.'
   : 'Seul le registre des épreuves change : personne n’est prévenu.');
+/** Une liaison d'avant la règle : l'épreuve et sa séance ne sont pas au même endroit. */
+export const ecartSeance = (e) => {
+  const s = e?.linked_schedule;
+  return s && !s.in_step ? 'L’épreuve est inscrite au ' + horaire(e) + ', sa séance au ' + horaire(s) + (s.room_name ? ', ' + s.room_name : '') + '. Les étudiants lisent la séance.' : '';
+};
+/** Ce qu'a fait l'enregistrement, lu dans la réponse du serveur. */
+export const phraseDeplacement = (schedule) => {
+  if (!schedule?.moved) return '';
+  if (!schedule.published) return ' La séance suit ; elle n’est pas publiée, personne n’est prévenu.';
+  const n = schedule.notified;
+  return ' La séance suit. ' + (n ? n + (n > 1 ? ' personnes sont prévenues.' : ' personne est prévenue.') : 'Personne n’a été prévenu.');
+};
 
 /** Ce que le serveur a fait de chaque étudiant choisi. */
 export function phraseInscription(out, nom = (s) => s) {
