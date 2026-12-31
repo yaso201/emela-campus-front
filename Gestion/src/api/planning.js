@@ -275,8 +275,13 @@ export const createExamSchedule = (p) => call(EXAM + 'create_exam_schedule', p);
  */
 export const listExamOptions = (p) => call(PLAN + 'list_exam_options', { program: p && p.program });
 
-/** 🟢 `exam_mgmt.py:48` — `update_exam_schedule(name, values)`. ÉCRITURE. */
+/**
+ * `exam_mgmt.update_exam_schedule(name, values, confirm_short_notice)`. ÉCRITURE. S2 — MANDAT-41 (DEC-393) : une épreuve liée
+ * emmène sa séance ; `schedule` dit si elle a bougé et combien de personnes sont prévenues. À moins d'une semaine, `confirm_short_notice`.
+ */
 export const updateExamSchedule = (p) => call(EXAM + 'update_exam_schedule', p);
+/** `exam_mgmt.check_exam_move(name, values)` — ce que le même envoi ferait, sans rien écrire : conflits, préavis, personnes prévenues. */
+export const checkExamMove = (p) => call(EXAM + 'check_exam_move', p);
 
 /**
  * Inscrire des candidats à une épreuve.

@@ -67,7 +67,7 @@ test('les épreuves, le prévu-réalisé et les signaux se lisent pour la filiè
     const lus = [];
     const p = portee();
     const vrai = await import('../src/api/' + api);
-    await jouerEcran('views/' + vue + '.vue', { [api]: { ...vrai, [nom]: async (q) => { lus.push(q.program); return null; } },
+    await jouerEcran('views/' + vue + '.vue', { [api]: { ...vrai, [nom]: async (q) => { lus.push(q.program); return null; } }, 'vue-router': { useRoute: () => ({ query: {} }) },
       'useSession.js': session, 'useAcademicContext.js': contexte().module, 'useProgramScope.js': p.module });
     p.program.value = 'LRC'; await calme();
     assert.deepEqual(lus, ['LIS', 'LRC'], vue + ' ne lit pas la filière choisie');
@@ -77,7 +77,7 @@ test('les épreuves, le prévu-réalisé et les signaux se lisent pour la filiè
 
 test('une portée sans aucune filière se lit quand même : l\'écran dit « aucune », il n\'attend pas pour toujours', async () => {
   const lus = [];
-  await jouerEcran('views/ExamView.vue', { 'planning.js': { ...await import('../src/api/planning.js'), listExamSchedules: async (q) => { lus.push(q); return []; } },
+  await jouerEcran('views/ExamView.vue', { 'vue-router': { useRoute: () => ({ query: {} }) }, 'planning.js': { ...await import('../src/api/planning.js'), listExamSchedules: async (q) => { lus.push(q); return []; } },
     'useSession.js': session, 'useAcademicContext.js': contexte().module, 'useProgramScope.js': portee(null, []).module });
   assert.equal(lus.length, 1);
   assert.equal('program' in lus[0], false);
@@ -153,7 +153,7 @@ test('sans semestre, les écrans lus par semestre le disent, ne lisent rien et n
 test('une épreuve sur un module partagé est rangée sous la filière qui le porte : l\'écran le dit, et la liste y va', async () => {
   const creer = async (rendue, filieres) => {
     const p = portee('LRC', filieres);
-    const e = await jouerEcran('views/ExamView.vue', { 'planning.js': { ...await import('../src/api/planning.js'),
+    const e = await jouerEcran('views/ExamView.vue', { 'vue-router': { useRoute: () => ({ query: {} }) }, 'planning.js': { ...await import('../src/api/planning.js'),
       listExamSchedules: async (q) => (q.program === 'LIS' ? [{ name: 'EX-0' }, { name: 'EX-1' }] : [{ name: 'EX-9' }]),
       getExamSchedule: async ({ name }) => ({ name }),
       listExamOptions: async () => ({ courses: [{ course: 'Algo', module_code: 'ALG' }], rooms: [], instructors: [] }),
