@@ -38,7 +38,7 @@ export function ditCree(r) {
   const suite = [`Matricule ${r.student}. Inscription en ${ou} : ${r.courses} module${s(r.courses)}.`];
   if (!r.has_account) suite.push('Son compte n’est pas créé : la fiche attend dans « Comptes étudiants ».');
   else suite.push(r.invited ? `L’invitation est partie à ${r.email}.` : 'L’invitation n’est pas partie : renvoyez-la depuis « Comptes étudiants ».');
-  if (r.incomplet?.length) suite.push('À reprendre dans « Inscriptions », onglet « Reprises » : ' + r.incomplet.join(' ; ') + '.');
+  if (r.incomplet?.length) suite.push('À reprendre dans « Inscriptions », onglet « À reprendre » : ' + r.incomplet.join(' ; ') + '.');
   const net = r.has_account && r.invited && !r.incomplet?.length;
   return { variant: net ? 'success' : 'warning', lead: r.student_name + ' est créé.', text: suite.join(' ') };
 }

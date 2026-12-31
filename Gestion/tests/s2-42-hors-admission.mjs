@@ -111,5 +111,5 @@ test('ce qui reste à faire après la création se dit', () => {
   assert.match(H.ditCree({ ...r, invited: false }).text, /n’est pas partie/);
   assert.match(H.ditCree({ ...r, has_account: false, invited: null }).text, /« Comptes étudiants »/);
   const partiel = H.ditCree({ ...r, incomplet: ['Inscription pédagogique : essai'] });
-  assert.deepEqual([partiel.variant, /onglet « Reprises »/.test(partiel.text)], ['warning', true]);
+  assert.deepEqual([partiel.variant, /onglet « À reprendre »/.test(partiel.text)], ['warning', true]);
 });
