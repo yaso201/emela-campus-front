@@ -111,6 +111,8 @@ export const NAV = [
       { key: 'fiches-a-relier', label: 'Fiches à relier', path: '/administration/fiches-a-relier', icon: IconUsers, view: 'MemePersonneView', need: 'grant_role', grappe: 11, hint: 'Une même adresse sur plusieurs fiches : dire si c’est la même personne.' },
       // S2 — MANDAT-42, lot 1 (DEC-397) : la supervision des intégrations, à l'administration technique (garde System Manager).
       { key: 'integrations', label: 'Intégrations', path: '/administration/integrations', icon: IconShare, view: 'SupervisionView', need: 'grant_role', grappe: 11, hint: 'Ce qui circule avec Moodle, les boîtiers et la gestion : état, échecs, relance.' },
+      // Lot 6 (D28) : les systèmes autorisés, leur clé, les accès aux boîtiers sans réseau.
+      { key: 'acces-systemes', label: 'Accès des systèmes', path: '/administration/acces-systemes', icon: IconLock, view: 'AccesSystemesView', need: 'grant_role', grappe: 11, hint: 'Les systèmes autorisés et leur clé, les accès aux boîtiers sans réseau.' },
       // Lot 2 (DEC-391) : la scolarité relie chaque fiche à son compte, et invite.
       { key: 'comptes-etudiants', label: 'Comptes étudiants', path: '/administration/comptes-etudiants', icon: IconUsers, view: 'ComptesEtudiantsView', need: 'write:charpente', grappe: 11, hint: 'Fiches sans compte, invitations, comptes jamais ouverts.' },
       // Lot 3 (DEC-390) : le doute d'un vérificateur, à qui émet les pièces.
