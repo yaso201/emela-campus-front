@@ -47,6 +47,7 @@ import SeuilsView from './views/administration/SeuilsView.vue';
 import NotificationsView from './views/administration/NotificationsView.vue';
 import CodesFilieresView from './views/administration/CodesFilieresView.vue';
 import BoitiersView from './views/administration/BoitiersView.vue';
+import PerimetresView from './views/administration/PerimetresView.vue';
 
 /**
  * Le routeur DÉRIVE de la navigation déclarée : ajouter un écran, c'est ajouter
@@ -68,7 +69,7 @@ const VIEWS = {
   DocumentsView, ClosureView, GraduationView, RolesView,
   ReferentielView, MoodleView, StagesView, BlocagesView, ObligatoiresView, PlansView, // S1 — MANDAT-40
   // S1 — MANDAT-39 (la virgule sépare ce commentaire des noms, pour le lecteur de la carte),
-  SallesView, DepartementsView, PersonnelView, EnseignantsView, EtablissementView, SeancesPresenceView, JustificatifsView, SeuilsView, NotificationsView, CodesFilieresView, BoitiersView,
+  SallesView, DepartementsView, PersonnelView, EnseignantsView, EtablissementView, SeancesPresenceView, JustificatifsView, SeuilsView, NotificationsView, CodesFilieresView, BoitiersView, PerimetresView,
 };
 
 const routes = NAV_ITEMS.map((item) => {
