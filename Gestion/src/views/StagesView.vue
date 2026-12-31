@@ -33,6 +33,10 @@
               <dd class="break-words text-body-sm text-ln-gray-900">{{ f.valeur }}</dd>
             </div>
           </dl>
+          <section v-if="releves.length" class="mt-4" aria-label="Présences dans l’entreprise">
+            <h3 class="text-caption text-ln-gray-500">Présences dans l’entreprise</h3>
+            <p v-for="r in releves" :key="r.mois" class="text-body-sm text-ln-gray-900"><b class="inline-block font-semibold first-letter:uppercase">{{ r.mois }}</b> : {{ r.texte }}</p>
+          </section>
           <p v-if="pieces.length" class="mt-4 flex flex-wrap gap-4 text-body-sm">
             <a v-for="p in pieces" :key="p.url" :href="p.url" target="_blank" rel="noopener" class="font-semibold text-ln-blue-600 underline">{{ p.label }}</a>
           </p>
@@ -57,7 +61,7 @@ import BlockState from '../components/internal/BlockState.vue';
 import { useResource } from '../composables/useResource.js';
 import { listInternships } from '../api/stages.js';
 import ActeStage from './stages/ActeStage.vue';
-import { ACTES, attente, jour, note } from './stages/actes.js';
+import { ACTES, attente, jour, note, releve } from './stages/actes.js';
 
 const ONGLETS = [{ clos: false, label: 'En cours' }, { clos: true, label: 'Clos' }];
 const lecture = useResource(listInternships, { isEmpty: (d) => !d?.internships?.length });
@@ -103,6 +107,7 @@ const faits = computed(() => {
     ['Motif', s.rejection_reason || s.cancellation_reason],
   ].filter(([, v]) => v).map(([label, valeur]) => ({ label, valeur }));
 });
+const releves = computed(() => (stage.value.monthly_reports || []).map(releve));
 const pieces = computed(() => [['Convention (PDF)', stage.value.convention_url], ['Rapport (PDF)', stage.value.report_url]]
   .filter(([, url]) => url).map(([label, url]) => ({ label, url })));
 const actions = computed(() => (acte.value ? [] : stage.value.acts.filter((k) => ACTES[k]).map((k, i) => ({

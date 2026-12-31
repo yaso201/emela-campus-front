@@ -711,10 +711,6 @@
   "student_group",
   "limit"
  ],
- "portal_app.api.academic.module_grade.propose_module_average": [
-  "course",
-  "student_group"
- ],
  "portal_app.api.academic.module_grade.record_retake_grade": [
   "ue_result",
   "course",
@@ -725,6 +721,9 @@
   "mhc_module",
   "decision",
   "comment"
+ ],
+ "portal_app.api.messaging.rappels.list_sent_reminders": [
+  "query"
  ],
  "portal_app.api.academic.module_grade.validate_module_average": [
   "course",

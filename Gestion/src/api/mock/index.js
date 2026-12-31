@@ -285,6 +285,7 @@ const HANDLERS = {
   'attendance_app.lanem_attendance.api.attendance_summary.get_attendance_summary': (p) => ABSENCES.getAttendanceSummary(p),
   // ─── S1 — MANDAT-39 · lot 17 ───
   'portal_app.api.messaging.notifications_admin.list_failed_notifications': () => ENVOIS.listFailedNotifications(),
+  'portal_app.api.messaging.rappels.list_sent_reminders': (p) => ENVOIS.listSentReminders(p), // S2 — MANDAT-41
   'portal_app.api.messaging.notifications_admin.replay_notification': (p) => ENVOIS.replayNotification(p),
   // ─── S1 — MANDAT-39 · lot 22 ───
   [GC + 'receive_submission']: (p) => ({ name: p && p.name, status: 'Reçue' }),
