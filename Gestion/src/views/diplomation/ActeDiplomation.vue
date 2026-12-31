@@ -40,12 +40,16 @@
       </div>
     </template>
 
+    <!-- S2 — MANDAT-41, lot 11 (DEC-395) : la pièce porte le nom de qui la signe. -->
+    <ChoixSignataire v-if="acte === 'issue_graduation_document'" id="diplomation-signataire" class="mt-3" :document-type="prochainDocument(dossier).type" :busy="occupe"
+                     @choix="v.signature = $event" />
+
     <template v-if="acte === 'revoke_graduation_document'">
       <fieldset class="mt-3">
         <legend class="text-caption font-semibold text-ln-gray-700">Document à révoquer</legend>
         <label v-for="p in enVigueur(dossier)" :key="p.registry" class="mt-2 flex items-start gap-2 text-body-sm text-ln-gray-900">
           <input v-model="v.piece" type="radio" name="diplomation-piece" :value="p.type" class="mt-1 accent-ln-blue-900" />
-          <span>{{ p.kind }}<span class="block text-caption text-ln-gray-600">Registre {{ p.registry }}, émis le {{ enClair(p.issued_on) }}</span></span>
+          <span>{{ p.kind }}<span class="block text-caption text-ln-gray-600">N° {{ p.number || p.registry }}, émis le {{ enClair(p.issued_on) }}</span></span>
         </label>
       </fieldset>
       <label for="diplomation-revocation" class="mt-3 block text-caption font-semibold text-ln-gray-700">Motif, que l’étudiant lira — obligatoire</label>
@@ -70,7 +74,8 @@ import { seanceVierge } from '../../components/jury/sieges.js';
 import { useResource } from '../../composables/useResource.js';
 import { getGraduationSession } from '../../api/jury.js';
 import { enClair } from '../structure/dates.js';
-import { ACTES, COMPOSE, enVigueur, manque, motifDu } from './actes.js';
+import ChoixSignataire from '../documents/ChoixSignataire.vue';
+import { ACTES, COMPOSE, enVigueur, manque, motifDu, prochainDocument } from './actes.js';
 
 /** Props : `acte` — la clé rendue par le serveur ; `dossier` — la ligne lue ; `issues` — les trois décisions du serveur. */
 const props = defineProps({
@@ -81,7 +86,7 @@ const props = defineProps({
 /** Événements : `fermer` ; `occupe(oui)` — l'acte est parti, ou refusé ; `fait(phrase)` — l'acte est enregistré. */
 const emit = defineEmits(['fermer', 'fait', 'occupe']);
 const def = computed(() => ACTES[props.acte]);
-const v = reactive({ rangs: [], manque: 'Les sièges se lisent encore.', decision: '', motif: '', delai: '', seance: null, bloque: '', piece: '' });
+const v = reactive({ rangs: [], manque: 'Les sièges se lisent encore.', decision: '', motif: '', delai: '', seance: null, bloque: '', piece: '', signature: null });
 // S2 — MANDAT-41, lot 5 : le procès-verbal réunit la séance ; l'écran montre lesquels avant de l'établir.
 const lecture = useResource(getGraduationSession, { isEmpty: (d) => !d?.dossiers?.length, localDenial: true });
 const seance = computed(() => lecture.data.value || {});

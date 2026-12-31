@@ -3,6 +3,7 @@
 import { denied } from '../client.js';
 import { graduationDossiers, mentionOf } from './fixtures-fin-de-cycle.js';
 import { PERSONNES } from './jury.js';
+import { signature } from './signataires.js';
 
 let lignes = null;
 const base = () => { lignes = lignes || structuredClone(graduationDossiers({}).dossiers); return lignes; };
@@ -101,9 +102,12 @@ export const ecrire = {
   issue_graduation_document(p) {
     const d = trouver(p.name);
     const i = p.doc_type === 'diplome' ? 1 : 0;
-    d.documents[i] = { ...d.documents[i], registry: 'ADOC-2027-000' + (60 + i + (d.documents[i].registry ? 10 : 0)), code: 'K7R2M9XA', issued_on: AUJOURDHUI, revoked_on: null, revocation_reason: null };
+    const refait = d.documents[i].registry ? 10 : 0;
+    d.documents[i] = { ...d.documents[i], registry: 'ADOC-2027-000' + (60 + i + refait), code: 'K7R2M9XA', issued_on: AUJOURDHUI, revoked_on: null, revocation_reason: null,
+      number: (i ? 'DL' : 'AR') + '-2627-S000' + (33 + refait), specimen: true, document_uuid: 'simulacre-' + p.doc_type };
     if (i) statut(d, 'Émis', 'Diplômé · diplôme émis');
-    return { name: d.name, issued: d.documents[i].registry, type: p.doc_type, status: d.status };
+    return { name: d.name, issued: d.documents[i].registry, type: p.doc_type, status: d.status, document_number: d.documents[i].number, specimen: true, document_uuid: d.documents[i].document_uuid,
+      ...signature(p) };
   },  // S2 — MANDAT-41, lot 6 (Q-40-22).
   revoke_graduation_document(p, roles) {
     exiger(roles, ['Direction', 'Director'], 'Art. 47 — un diplôme se révoque par qui l’émet : la Direction ou le directeur.');

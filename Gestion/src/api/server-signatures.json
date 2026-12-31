@@ -568,7 +568,9 @@
  ],
  "portal_app.api.academic.graduation.issue_graduation_document": [
   "name",
-  "doc_type"
+  "doc_type",
+  "signatory",
+  "on_behalf_of"
  ],
  "portal_app.api.academic.graduation.list_graduation_dossiers": [
   "status",
