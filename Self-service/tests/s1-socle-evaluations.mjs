@@ -18,10 +18,10 @@ test('une échelle : la moyenne sur son maximum, chaque note, même à zéro', (
 });
 
 test('une question à choix : jamais de moyenne, les options par nombre', () => {
-  const q = lireQuestion(ligne({ question_type: 'Choix multiple', mean_score: 0, distribution: { TD: 2, Projet: 6 } }));
+  const q = lireQuestion(ligne({ question_type: 'Choix multiple', mean_score: 0, response_count: 8, distribution: { TD: 2, Projet: 6 } }));
   assert.equal(q.moyenne, '');
   assert.equal(q.plusieurs, true);
-  assert.deepEqual(q.parts.map((p) => [p.libelle, p.nombre, p.largeur]), [['Projet', 6, 100], ['TD', 2, 33]]);
+  assert.deepEqual(q.parts.map((p) => [p.libelle, p.nombre, p.largeur]), [['Projet', 6, 75], ['TD', 2, 25]]);
 });
 
 test('les campagnes : la plus récente d’abord ; peu de réponses se dit ; un vide ou un JSON cassé ne casse rien', () => {

@@ -33,7 +33,8 @@ export function lireQuestion(r) {
   } else {
     parts = lus.map(([libelle, nombre]) => ({ libelle, nombre })).sort((a, b) => b.nombre - a.nombre || a.libelle.localeCompare(b.libelle, 'fr'));
   }
-  const base = Math.max(1, ...parts.map((p) => p.nombre));
+  // La barre dit la part des répondants : 3 sur 6 en remplit la moitié.
+  const base = Math.max(1, r.response_count || 0, ...parts.map((p) => p.nombre));
   return {
     cle: r.name,
     intitule: r.question_text || 'Question retirée du questionnaire',
