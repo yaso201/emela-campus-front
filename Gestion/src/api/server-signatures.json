@@ -955,11 +955,6 @@
   "instructor",
   "academic_year"
  ],
- "portal_app.api.academic.service_allocation.get_suggested_instructor": [
-  "course",
-  "student_group",
-  "activity_type"
- ],
  "portal_app.api.academic.service_allocation.list_service_lines": [
   "academic_year",
   "program",
@@ -1190,10 +1185,6 @@
   "shortname",
   "modified"
  ],
- "portal_app.api.academic.structure.list_academic_terms": [
-  "academic_year"
- ],
- "portal_app.api.academic.structure.list_academic_years": [],
  "portal_app.api.academic.structure.list_evaluation_questionnaires": [],
  "portal_app.api.academic.structure.list_group_plans": [
   "program",
