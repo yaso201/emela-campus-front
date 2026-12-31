@@ -27,16 +27,18 @@
                 @retry="lire">
       <template #head>
         <tr>
-          <th :class="headTh" class="!text-left">Module</th>
+          <th :class="[headTh, stuckTh]" class="!text-left">Module</th>
           <th :class="headTh">Effectif</th>
           <th v-for="t in types" :key="t.key" :class="headTh">{{ t.label }}</th>
+          <th :class="headTh">Service</th>
           <th :class="headTh" class="!text-left">État</th>
-          <th v-if="ecrit" :class="headTh"><span class="sr-only">Actes</span></th>
+          <th :class="headTh"><span class="sr-only">Actes</span></th>
         </tr>
       </template>
       <template #body>
-        <tr v-for="l in lignes" :key="l.key">
-          <td :class="bodyTd" class="!text-left">
+        <template v-for="l in lignes" :key="l.key">
+        <tr>
+          <td :class="[bodyTd, stuckTd]" class="!whitespace-normal py-1.5 !text-left">
             <span class="font-mono text-[11.5px] text-ln-gray-500">{{ l.m.module_code }}</span> {{ l.m.course_name }}
             <span class="block text-caption text-ln-gray-500">{{ l.m.ue_name }}</span>
           </td>
@@ -51,19 +53,47 @@
             </template>
             <span v-else class="text-ln-gray-400">—</span>
           </td>
+          <td :class="bodyTd">
+            <template v-if="l.m.service?.expected_hours">
+              <b class="font-semibold">{{ h(l.m.service.expected_hours) }}</b>
+              <span class="block text-caption text-ln-gray-500">{{ h(l.m.service.planned_hours) }} placées</span>
+            </template>
+            <span v-else class="text-ln-gray-400">—</span>
+          </td>
           <td :class="bodyTd" class="!text-left">
             <span class="flex flex-wrap gap-1.5"><StatusPill v-for="p in pastilles(l)" :key="p.label" v-bind="p" /></span>
           </td>
-          <td v-if="ecrit" :class="bodyTd">
+          <td :class="bodyTd">
             <span class="inline-flex gap-1.5">
-              <button v-if="l.plan?.outdated" type="button" :class="petit" :disabled="busy" :aria-label="'Recalculer le plan de ' + l.m.course_name" @click="recalculer(l)">Recalculer</button>
-              <button type="button" :class="petit" :disabled="busy" :aria-label="(l.plan ? 'Modifier' : 'Créer') + ' le plan de ' + l.m.course_name" @click="ouvrir(l)">{{ l.plan ? 'Modifier…' : 'Créer le plan…' }}</button>
+              <button v-if="l.m.tracking?.length" type="button" :class="petit" :aria-expanded="ouvert === l.key" :aria-label="'Suivi des groupes de ' + l.m.course_name" @click="ouvert = ouvert === l.key ? '' : l.key">{{ ouvert === l.key ? 'Fermer' : 'Groupes' }}</button>
+              <button v-if="ecrit && l.plan?.outdated" type="button" :class="petit" :disabled="busy" :aria-label="'Recalculer le plan de ' + l.m.course_name" @click="recalculer(l)">Recalculer</button>
+              <button v-if="ecrit" type="button" :class="petit" :disabled="busy" :aria-label="(l.plan ? 'Modifier' : 'Créer') + ' le plan de ' + l.m.course_name" @click="ouvrir(l)">{{ l.plan ? 'Modifier…' : 'Créer le plan…' }}</button>
             </span>
           </td>
         </tr>
+        <!-- S2 — MANDAT-41, lot 2 (DEC-389, R7) : placé, prévu, reste, par groupe. -->
+        <tr v-if="ouvert === l.key">
+          <td :colspan="types.length + 5" class="border-b border-ln-gray-200 bg-ln-gray-50 px-4 py-3">
+            <div class="sticky left-4 flex w-fit max-w-[calc(100vw-7rem)] flex-wrap items-start gap-x-8 gap-y-4" data-plans="suivi">
+              <section v-for="t in l.m.tracking" :key="t.session_type" class="min-w-[17rem]">
+                <h3 class="text-body-sm font-semibold text-ln-gray-900">{{ t.session_type }} · {{ h(t.allocated_hours) }} par étudiant</h3>
+                <p class="mb-1.5 text-caption text-ln-gray-500">{{ servis(t) }}</p>
+                <ul class="text-body-sm tabular-nums text-ln-gray-900">
+                  <li v-for="g in t.groups" :key="g.student_group" class="flex justify-between gap-4 border-t border-ln-gray-200 py-1">
+                    <span>{{ g.student_group_name }}<span v-if="!g.group_type" class="text-caption text-ln-warning"> · sans type</span></span>
+                    <span class="whitespace-nowrap text-ln-gray-700">placé {{ h(g.placed_hours) }} · prévu {{ h(g.allocated_hours) }} · <b class="font-semibold" :class="g.remaining_hours ? 'text-ln-gray-900' : 'text-ln-gray-500'">reste {{ h(g.remaining_hours) }}</b></span>
+                  </li>
+                  <li v-if="!t.groups.length" class="border-t border-ln-gray-200 py-1 text-ln-gray-500">Aucun groupe n’a encore de séance.</li>
+                </ul>
+              </section>
+            </div>
+          </td>
+        </tr>
+        </template>
       </template>
       <template #legend>
         <span>Groupes = effectif ÷ capacité du type. Les capacités et les volumes sont ceux de la fiche du module ; le TA prend la capacité du TD.</span>
+        <span>Service = heures par étudiant × groupes : ce que les enseignants du module donnent dans l’année.</span>
       </template>
     </DenseTable>
 
@@ -81,7 +111,7 @@
  * (`can_write`) : aucune clé de la matrice ne dit exactement ces rôles, et une clé voisine montrerait un bouton refusé.
  */
 import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue';
-import { DenseTable, StateBanner, StatusPill, bodyTd, headTh } from '../../components/index.js';
+import { DenseTable, StateBanner, StatusPill, bodyTd, headTh, stuckTd, stuckTh } from '../../components/index.js';
 import ProgramPicker from '../planning/ProgramPicker.vue';
 import CharpenteForm from './CharpenteForm.vue';
 import StructureTabs from './StructureTabs.vue';
@@ -111,6 +141,10 @@ const types = computed(() => TYPES.filter((t) => lignes.value.some((l) => prevu(
 const sansPlan = computed(() => modules.value.filter((m) => !m.plans.length).length);
 const depasses = computed(() => lignes.value.filter((l) => l.plan?.outdated).length);
 
+// S2 — MANDAT-41, lot 2 : le suivi d'un module à la fois.
+const ouvert = ref('');
+const h = (n) => String(Math.round(n * 100) / 100).replace('.', ',') + ' h';
+const servis = (t) => (t.expected_groups ? pluriel(t.served_groups, 'groupe') + ' sur ' + t.expected_groups + (t.served_groups > 1 ? ' ont' : ' a') + ' des séances' : pluriel(t.served_groups, 'groupe') + ', sans nombre attendu');
 const pluriel = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
 const inscrits = (n) => pluriel(n, 'inscrit');
 function pastilles({ m, plan }) {

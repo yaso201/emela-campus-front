@@ -14,7 +14,9 @@ async function controles(seance = {}, { conflits = {}, journee = {}, module = {}
   const e = await jouerEcran('views/planning/SessionChecks.vue', { 'planning.js': {
     checkScheduleConflicts: async (p) => { partis.push(['conflits', p]); if (panne) throw new Error('muet'); return { conflicts: conflits }; },
     getInstructorDayLoad: async (p) => { partis.push(['journee', p]); return { instructor: p.instructor, day: p.day, hours: 0, sessions: [], sessions_out_of_scope: 0, ...journee }; },
-    getModulePlanningSummary: async (p) => { partis.push(['module', p]); return { by_type: [{ session_type: 'TD', allocated_hours: 20, planned_hours: 19, remaining_hours: 1 }], ...module }; },
+// S2 — MANDAT-41 (DEC-389) : le serveur rend la part du groupe, la séance modifiée déjà retirée.
+    getModulePlanningSummary: async (p) => { partis.push(['module', p]); return { by_type: [{ session_type: 'TD', allocated_hours: 20, expected_groups: 3,
+      group: { student_group: 'L1-A', student_group_name: 'L1-A', group_type: 'TD', allocated_hours: 20, placed_hours: 17, remaining_hours: 3, type_accepted: true, accepted_types: ['TD'], extra: false } }], ...module }; },
   } }, props);
   await attendre();
   return { ...e, partis };
@@ -33,12 +35,13 @@ test('la séance modifiée ne compte ni dans la journée, ni dans les heures du 
   assert.equal(e.partis.find(([k]) => k === 'conflits')[1].exclude, 'CS-9');
   const [journee, module] = e.lire('faits');
   assert.equal(journee.text, 'Awa Bio le 05/10/2026 : 3 h en 2 séances ; 5 h avec celle-ci.');
-  assert.deepEqual([module.text, module.alerte], ['TD du module, tous groupes confondus : 17 h planifiées sur 20 h ; reste 3 h.', false]);
+  assert.deepEqual(e.partis.find(([k]) => k === 'module')[1], { course: 'Algo', student_group: 'L1-A', exclude: 'CS-9' });
+  assert.deepEqual([module.text, module.alerte], ['TD de « L1-A » : placé 17 h, prévu 20 h, reste 3 h.', false]);
 });
 
 test('un dépassement s’annonce ; un type sans allocation ne dit rien', async () => {
-  const e = await controles();
-  assert.match(e.lire('faits')[1].text, /reste 1 h\. Le serveur refusera/);
+  const e = await controles({ to_time: '14:00' });
+  assert.match(e.lire('faits')[2].text, /demande 4 h : c’est plus que ce qui reste au groupe/);
   const ds = await controles({ custom_session_type: 'DS' });
   assert.deepEqual(ds.lire('faits').map((f) => f.cle), ['journee']);
 });

@@ -90,6 +90,7 @@ export async function call(method, params = {}, { signal } = {}) {
     throw Object.assign(new Error(serverText(payload) || 'Erreur serveur'), {
       code: res.status === 403 ? 'PERMISSION_DENIED' : payload.code || 'SERVER_ERROR',
       details: payload.details || null,
+      type: payload.exc_type || null,   // S2, MANDAT-41 : le nom de l'erreur, pour un refus qui se confirme
       status: res.status,
     });
   }
@@ -121,6 +122,7 @@ export async function uploadFile(file, { isPrivate = true } = {}) {
     throw Object.assign(new Error(serverText(payload) || 'Erreur serveur'), {
       code: res.status === 403 ? 'PERMISSION_DENIED' : payload.code || 'SERVER_ERROR',
       details: payload.details || null,
+      type: payload.exc_type || null,   // S2, MANDAT-41 : le nom de l'erreur, pour un refus qui se confirme
       status: res.status,
     });
   }
