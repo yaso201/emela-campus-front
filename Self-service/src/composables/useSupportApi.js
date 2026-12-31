@@ -161,7 +161,7 @@ async function loadServices() {
   isLoading.value = true;
   error.value = null;
   try {
-    const res = await callApi('get_service_directory', {}, { method: 'GET' });
+    const res = await callApi('get_available_services', {}, { method: 'GET' });
     services.value = Array.isArray(res) ? res : (res?.services || []);
   } catch (e) {
     error.value = e?.message || String(e);
@@ -193,7 +193,7 @@ async function loadDetail(requestName) {
   currentRequest.value = null;
   try {
     const res = await callApi(
-      'get_request_detail',
+      'get_support_request_detail',
       { request_name: requestName },
       { method: 'GET' },
     );
@@ -348,7 +348,7 @@ export function useSupportApi() {
     rateRequest,
     resetForm,
     mapRequestStatus,
-    getServiceDirectory: () => callApi('get_service_directory', {}, { method: 'GET' }),
+    getServiceDirectory: () => callApi('get_available_services', {}, { method: 'GET' }),
     getMyRequests: async (status = null) => {
       const res = await callApi(
         'get_my_support_requests',
@@ -358,7 +358,7 @@ export function useSupportApi() {
       return Array.isArray(res?.requests) ? res.requests : [];
     },
     getRequestDetail: (requestName) =>
-      callApi('get_request_detail', { request_name: requestName }, { method: 'GET' }),
+      callApi('get_support_request_detail', { request_name: requestName }, { method: 'GET' }),
     createRequest: async ({
       targetService,
       subject,
