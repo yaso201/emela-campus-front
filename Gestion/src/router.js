@@ -74,7 +74,8 @@ const VIEWS = {
   // S1 — MANDAT-39 (la virgule sépare ce commentaire des noms, pour le lecteur de la carte),
   SallesView, DepartementsView, PersonnelView, EnseignantsView, EtablissementView, SeancesPresenceView, JustificatifsView, SeuilsView, NotificationsView, CodesFilieresView, BoitiersView, PerimetresView,
   SupervisionView, // S2 — MANDAT-42
-  SignatairesView, // S2 — MANDAT-41
+  // S2 — MANDAT-41 (la virgule sépare ce commentaire des noms, pour le lecteur de la carte),
+  SignatairesView,
 };
 
 const routes = NAV_ITEMS.map((item) => {
