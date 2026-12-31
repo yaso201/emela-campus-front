@@ -1349,6 +1349,12 @@
   "academic_year",
   "reason"
  ],
+ "portal_app.api.finance.financial_blocking.list_financial_blocks": [],
+ "portal_app.api.finance.financial_blocking.manual_unblock": [
+  "student_id",
+  "reason",
+  "actor"
+ ],
  "portal_app.api.identity.role_administration.add_role": [
   "target_user",
   "role",

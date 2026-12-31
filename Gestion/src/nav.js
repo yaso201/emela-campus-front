@@ -72,6 +72,8 @@ export const NAV = [
       { key: 'documents', label: 'Documents', path: '/documents', icon: IconDoc, view: 'DocumentsView', need: 'emit:documents', grappe: 9, hint: 'Demandes de documents officiels : émission, refus motivé.' },
       // S1 — MANDAT-40, lot 26 : l'instruction de la scolarité (EM). Le serveur nomme les actes du lecteur, stage par stage.
       { key: 'stages', label: 'Stages', path: '/stages', icon: IconDoc, view: 'StagesView', need: 'instruct:dossiers', grappe: 9, hint: 'Stages : entreprise, soutenance, évaluation, note.' },
+      // S1 — MANDAT-40, lot 32 : la comptabilité et le Director, seuls.
+      { key: 'blocages', label: 'Blocages financiers', path: '/blocages', icon: IconLock, view: 'BlocagesView', need: 'lift:financial_block', grappe: 9, hint: 'Étudiants bloqués pour leurs frais : lever par dérogation.' },
       { key: 'graduation', label: 'Diplomation', path: '/diplomation', icon: IconAward, view: 'GraduationView', need: 'read:graduation', grappe: 10, hint: 'Dossiers de diplomation : jury, mentions, émission.' },
       // S1 — MANDAT-39 : le socle de l'école, une entrée de barre et ses onglets (SocleTabs). La garde serveur admet le
       // seul porteur de `write:charpente` (GA), en lecture comme en écriture.

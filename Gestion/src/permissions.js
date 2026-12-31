@@ -92,6 +92,9 @@ export const PERMISSIONS = [
   'run:reconciliation',
   // Lot 23 : lire l'état des clés des boîtiers de présence (garde INFRA_READ_ROLES).
   'read:attendance_infra',
+
+  // S1 — MANDAT-40 (lot 32) : lever un blocage financier, et lire ceux qui sont actifs (garde ROLES_DE_LA_DEROGATION).
+  'lift:financial_block',
 ];
 
 /** Pour une recherche en temps constant, dans l'audit comme à l'exécution. */

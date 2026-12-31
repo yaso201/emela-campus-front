@@ -31,6 +31,7 @@ import * as S1 from './structure-s1.js';
 import * as S1I from './structure-inscriptions.js';
 import { lireStages, poserStages } from './stages.js';
 import * as STG from './stages-suivi.js'; // S1 — MANDAT-40, lot 26
+import { leverBlocages, listerBlocages } from './blocages.js'; // S1 — MANDAT-40, lot 32
 import { serviceRealized } from './charge.js';
 import { arreterEspace, listerEspaces, relierEspace } from './moodle.js';
 import * as DIP from './diplomation.js';
@@ -277,6 +278,8 @@ const HANDLERS = {
   // ─── S1 — MANDAT-39 · lot 17 ───
   'portal_app.api.messaging.notifications_admin.list_failed_notifications': () => ENVOIS.listFailedNotifications(),
   'portal_app.api.messaging.notifications_admin.replay_notification': (p) => ENVOIS.replayNotification(p),
+  // ─── S1 — MANDAT-39 · lot 22 ───
+  [GC + 'receive_submission']: (p) => ({ name: p && p.name, status: 'Reçue' }),
   // ─── S1 — MANDAT-39 · lot 19 ───
   'portal_app.api.academic.structure_reconciliation.get_reconciliation_reports': (p) => CODES.getReconciliationReports(p),
   'portal_app.api.academic.structure_reconciliation.run_reconciliation': () => CODES.runReconciliation(),
@@ -580,6 +583,9 @@ const HANDLERS = {
   // ─── Grappe 10 · diplomation ────────────────────────────────────────────
   // 🟢 RF-G-01 — chemins réels confrontés et posés (graduation.py, mêmes noms).
   // S1 — MANDAT-40, lot 19 : la liste a sa mémoire, les actes l'écrivent (`?as=direction` pour ceux du jury).
+  // S1 — MANDAT-40, lot 32 : les blocages financiers.
+  'portal_app.api.finance.financial_blocking.list_financial_blocks': () => listerBlocages(),
+  'portal_app.api.finance.financial_blocking.manual_unblock': (p) => leverBlocages(p),
   // S1 — MANDAT-40, lot 26 : les stages.
   'internship_app.api.suivi.list_internships': (p) => STG.lister(p, readerRoles()),
   'internship_app.api.suivi.resend_company_link': (p) => STG.renvoyer(p, readerRoles()),
