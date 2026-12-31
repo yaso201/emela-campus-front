@@ -1,8 +1,9 @@
 <template>
-  <!-- S2 — MANDAT-41, lot 6 (DEC-394) : le serveur propose le retrait d'un étudiant parti ; la scolarité le confirme, un à un. -->
+  <!-- S2 — MANDAT-41, lot 6 (DEC-394) : le serveur propose le retrait d'un étudiant parti ; la scolarité le confirme, un à un.
+       Lot 16 : le réorienté accepté aussi, pour les seuls groupes de sa filière d'origine. -->
   <section v-if="partis.length || erreur || fait" class="mb-4 overflow-hidden rounded-md-ln border border-ln-gray-200" aria-labelledby="partis-titre">
     <header class="border-b border-ln-gray-200 bg-ln-gray-50 px-4 py-3">
-      <h2 id="partis-titre" class="text-[14px] font-semibold text-ln-gray-900">Étudiants partis, encore dans un groupe</h2>
+      <h2 id="partis-titre" class="text-[14px] font-semibold text-ln-gray-900">Étudiants partis ou réorientés, encore dans leur ancien groupe</h2>
       <p class="mt-0.5 text-caption text-ln-gray-600">Toutes filières. Le retrait libère la place ; les présences et les notes passées restent.</p>
     </header>
     <div ref="annonce" class="scroll-mt-24" role="status" aria-live="polite"><StateBanner v-if="fait" class="mx-4 mt-3" variant="success" lead="Retiré." :text="fait" compact /></div>

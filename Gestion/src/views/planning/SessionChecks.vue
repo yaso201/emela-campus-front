@@ -83,6 +83,8 @@ watch(() => verdict.value.bloque + '|' + verdict.value.supplement, () => emit('v
 const faits = computed(() => {
   const s = props.seance;
   const out = [];
+  const fete = lus.value.conflits?.holiday;      // S2 — MANDAT-41, lot 16 : le calendrier le sait ; rien n'interdit la séance
+  if (fete) out.push({ cle: 'ferie', alerte: true, text: 'Le ' + jour(s.schedule_date) + ' est férié : ' + fete + '.' });
   const j = lus.value.journee;
   if (j) {
     const sienne = (j.sessions || []).find((x) => x.name === props.exclude);

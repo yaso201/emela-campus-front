@@ -47,7 +47,8 @@ export const transmettre = (p, roles) => agir(p, roles, 'transfer', { status: 'T
 /** Les étudiants partis encore membres d'un groupe (`groups.list_departed_members`). */
 const partis = [{ student: 'E2024-0312', student_name: 'Rachad Alao', status: 'DEM', status_label: 'Démissionnaire', since: '2026-09-02',
   groups: [{ name: 'G-L2-GL', label: 'L2-GL Promotion 2026', program: 'L2-GL' }, { name: 'G-TD1', label: 'TD 1 Algèbre', program: 'L2-GL' }] },
-{ student: 'E2023-0044', student_name: 'Sena Essai', status: 'EXC', status_label: 'Exclu', since: '2026-08-28', groups: [{ name: 'G-L3-RT', label: 'L3-RT Promotion 2026', program: 'L3-RT' }] }];
+{ student: 'E2023-0044', student_name: 'Sena Essai', status: 'EXC', status_label: 'Exclu', since: '2026-08-28', groups: [{ name: 'G-L3-RT', label: 'L3-RT Promotion 2026', program: 'L3-RT' }] },
+{ student: 'E2025-0107', student_name: 'Amina Fictive', status: 'REO', status_label: 'Réorienté en « Réseaux et systèmes »', since: '2026-09-10', groups: [{ name: 'G-L2-GL', label: 'L2-GL Promotion 2026', program: 'L2-GL' }] }];
 export const listerPartis = (p) => ({ items: p.__empty ? [] : partis });
 export function retirerParti(p) {
   const i = partis.findIndex((x) => x.student === p.student);

@@ -14,9 +14,12 @@
       </div>
     </header>
 
-    <StateBanner v-if="ecart" variant="warning" lead="À vérifier." :text="ecart" />
-    <StateBanner v-if="done" variant="success" lead="Enregistré." :text="done" />
-    <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
+    <!-- S2 — MANDAT-41, lot 16 : un férié s'ajoute au bas de la page ; ce que l'acte a fait vient sous les yeux. -->
+    <div ref="annonces" class="scroll-mt-28" aria-live="polite">
+      <StateBanner v-if="ecart" variant="warning" lead="À vérifier." :text="ecart" />
+      <StateBanner v-if="done" variant="success" lead="Enregistré." :text="done" />
+      <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
+    </div>
 
     <CharpenteForm v-if="form === 'year'" name="cal-year" title="Ouvrir une année académique"
                    subtitle="Le nom de l'année se déduit de ses dates (2027-2028). Une année ne chevauche jamais une autre (RUN-05)."
@@ -32,7 +35,7 @@
                    :subtitle="'Un férié retire un jour ouvré : il décale les délais de droit qui se comptent en jours ouvrés. Dates de l’année : du ' + shortDate(selected?.year_start_date) + ' au ' + shortDate(selected?.year_end_date) + '.'"
                    :fields="HOLIDAY_FIELDS" confirm-label="Ajouter le férié" :error="formError" :busy="busy"
                    footnote="Les fêtes mobiles (Pâques, Tabaski…) se saisissent chaque année."
-                   @cancel="close" @submit="submit(addHoliday, { ...$event, year: selected.name })" />
+                   @cancel="close" @submit="submit(addHoliday, { ...$event, year: selected.name }, seancesDuFerie)" />
 
     <!-- S1 — MANDAT-40 (B-5) : les dates d'une année, d'un semestre. Le nom désigne l'objet partout : il se lit. -->
     <CharpenteForm v-if="editing" :key="editing.key" :name="editing.key" :title="editing.title" :subtitle="editing.subtitle"
@@ -189,7 +192,7 @@
  * Choix laissés à la MOA (note de maquette) : (a) les fériés portés par l'année ; (b) l'année courante désignée
  * ici ou par la seule clôture ; (d) le numéro `S<n>` imposé au nom du semestre.
  */
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { WorkQueue, DenseTable, StatusPill, StateBanner, ReasonStep, headTh, bodyTd } from '../components/index.js';
 import CharpenteForm from './structure/CharpenteForm.vue';
 import StructureTabs from './structure/StructureTabs.vue';
@@ -381,13 +384,23 @@ async function submitEdit(values) {
 // MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture ; les fenêtres de
 // motif le reçoivent (`:busy`) — avant, un double clic sur « Retirer le férié » ou « Désigner » rejouait l'acte.
 const { jouer } = useActe(busy);
-async function submit(act, payload) {
+const annonces = ref(null);
+watch(() => done.value + ecart.value + actError.value, async (dit) => { if (dit) { await nextTick(); annonces.value?.scrollIntoView?.({ block: 'nearest' }); } });
+
+/** S2 — MANDAT-41, lot 16 : le férié ne déplace rien ; les séances déjà posées ce jour-là se disent. */
+function seancesDuFerie(rendu, { holiday_date: jour }) {
+  const n = rendu?.sessions_that_day || 0;
+  if (n) ecart.value = (n > 1 ? n + ' séances restent posées' : 'Une séance reste posée') + ' le ' + longDate(jour) + '. Déplacez-' + (n > 1 ? 'les ou annulez-les' : 'la ou annulez-la') + ' au planning si le cours n’a pas lieu.';
+}
+async function submit(act, payload, suite) {
   formError.value = '';
+  ecart.value = '';
   try {
     await jouer(async () => {
-      await act(payload);
+      const rendu = await act(payload);
       form.value = '';
       done.value = 'La modification est enregistrée.';
+      suite?.(rendu, payload);
     }, load);
   } catch (e) { formError.value = e.message || 'Refusé.'; }
 }

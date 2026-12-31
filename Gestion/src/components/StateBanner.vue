@@ -1,5 +1,5 @@
 <template>
-  <div class="flex items-start gap-3 rounded-md-ln border text-body-sm leading-relaxed" :class="[tone.wrap, compact ? 'mb-2 px-3 py-2' : 'mb-4 px-4 py-3']" :role="variant === 'error' ? 'alert' : 'note'">
+  <div ref="racine" class="scroll-mt-28 flex items-start gap-3 rounded-md-ln border text-body-sm leading-relaxed" :class="[tone.wrap, compact ? 'mb-2 px-3 py-2' : 'mb-4 px-4 py-3']" :role="variant === 'error' ? 'alert' : 'note'">
     <svg class="mt-px h-4 w-4 flex-shrink-0" :class="tone.icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <template v-if="variant === 'info'"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 7.6v.2" /></template>
       <template v-else-if="variant === 'success'"><circle cx="12" cy="12" r="9" /><path d="m8.5 12.2 2.4 2.4 4.6-5" /></template>
@@ -25,8 +25,12 @@
  * confirmation (success). Le vert compte autant que le rouge — sans lui, on ne
  * sait pas si la vérification a tourné. Amendement du composant 10, pas un
  * seizième composant.
+ *
+ * S2 — MANDAT-41, lot 16 : le succès et l'échec d'un acte viennent sous les yeux (`useSousLesYeux`), sauf en forme compacte, qui vit au
+ * milieu d'une saisie.
  */
 import { computed } from 'vue';
+import { useSousLesYeux } from '../composables/useSousLesYeux.js';
 
 const props = defineProps({
   variant: { type: String, default: 'info' },
@@ -34,6 +38,8 @@ const props = defineProps({
   text: { type: String, default: '' },
   compact: { type: Boolean, default: false },
 });
+
+const racine = useSousLesYeux(() => !props.compact && ['success', 'error'].includes(props.variant));
 
 const TONES = {
   info:    { wrap: 'border-ln-blue-200 bg-ln-blue-100/60 text-ln-gray-700', icon: 'text-ln-blue-700', lead: 'text-ln-blue-900' },
