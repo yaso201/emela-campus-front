@@ -86,3 +86,22 @@ test('un refus se dit, une lecture en échec aussi, et la page reste', async () 
   assert.equal(e.lire('ouvert'), '');
   assert.equal((await jouer({ getSupervision: async () => { throw new Error('Refusé.'); } })).lire('state'), 'error');
 });
+
+test('lot 6 : un outil fermé n’est pas une panne ; il a son nom de geste, et sa liste à part', async () => {
+  const outil = { domaine: 'D29', etat: 'jamais', relance: 'operation', geste: 'Poser le jeu d’essai', en_place: 0, ferme: 'Réservé aux sites d’essai.', libelle: 'X' };
+  assert.deepEqual(S.etat(outil), { ton: 'brouillon', texte: 'Fermé sur ce site' });
+  assert.equal(S.gesteDuFlux(outil), '');
+  assert.equal(S.gesteDuFlux({ ...outil, ferme: null }), 'Poser le jeu d’essai');
+  assert.equal(S.compte({ ...outil, en_place: 6 }), '6 fiches en place.');
+  assert.equal(S.bilan([outil]).ok, true);
+  assert.deepEqual(S.familles([outil, { domaine: 'D28' }]).map((g) => g.cle), ['interfaces', 'outils']);
+  const e = await jouer();
+  e.l.ouvrir('outil-diplomes'); await calme();
+  const lu = await texteRendu(VUE, e.l);
+  assert.match(lu, /Outils d’installation et d’essai · 2/);
+  assert.match(lu, /PORTAL_P6_SEED_ENABLED/);
+  assert.doesNotMatch(lu, /Poser le jeu d’essai/);
+  e.l.ouvrir('outil-reprise'); await calme();
+  await e.l.relancer('outil-reprise'); await calme();
+  assert.equal(e.lire('message').lead, 'Reprise lancée.');
+});
