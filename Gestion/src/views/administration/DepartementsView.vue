@@ -21,8 +21,8 @@
                    footnote="Un département utilisé ne se supprime pas : il se désactive."
                    @cancel="close" @submit="submit" />
 
-    <DenseTable :state="state === 'denied' ? 'loading' : state" :row-height="44" state-title="Aucun département"
-                state-message="Les enseignants se rattachent à un département créé ici."
+    <DenseTable :state="state === 'denied' ? 'loading' : state" :row-height="44" :state-title="state === 'error' ? 'Lecture impossible' : 'Aucun département'"
+                :state-message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Les enseignants se rattachent à un département créé ici.'"
                 :skeleton-widths="[240, 200, 90, 180]" @retry="load({})">
       <template #head>
         <tr>

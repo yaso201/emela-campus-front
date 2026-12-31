@@ -27,8 +27,8 @@
               :state="gridState"
               :partial="shown === 'partial' ? partialMessage : ''"
               :expected-count="11"
-              state-title="Aucune séance cette semaine"
-              state-message="La répartition est validée, mais rien n'a encore été planifié pour cette semaine."
+              :state-title="gridState === 'error' ? 'Lecture impossible' : 'Aucune séance cette semaine'"
+              :state-message="gridState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'La répartition est validée, mais rien n’a encore été planifié pour cette semaine.'"
               @select="selectedId = $event" @retry="reload" />
 
     <p class="mt-4 max-w-3xl text-caption leading-relaxed text-ln-gray-500">

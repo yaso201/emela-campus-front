@@ -17,8 +17,8 @@
                   text="La personne est déconnectée et ne peut plus entrer. Son profil est gardé : réactiver le compte le lui rend."
                   confirm-label="Désactiver le compte" :busy="busy" :error="formError" @cancel="aFermer = null" @confirm="basculer(aFermer)" />
 
-    <DenseTable :state="state === 'denied' ? 'loading' : state" :row-height="56" state-title="Aucun compte du personnel"
-                state-message="Créez le compte de chaque personne qui travaille dans Gestion, avec son profil."
+    <DenseTable :state="state === 'denied' ? 'loading' : state" :row-height="56" :state-title="state === 'error' ? 'Lecture impossible' : 'Aucun compte du personnel'"
+                :state-message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Créez le compte de chaque personne qui travaille dans Gestion, avec son profil.'"
                 :skeleton-widths="[240, 160, 160, 220]" @retry="load({})">
       <template #head>
         <tr>
