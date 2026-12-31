@@ -2,26 +2,31 @@
 // change la ligne, et la relecture le montre. Les règles copiées ici sont celles que l'écran doit savoir afficher en refus.
 import { denied } from '../client.js';
 import { graduationDossiers, mentionOf } from './fixtures-fin-de-cycle.js';
+import { PERSONNES } from './jury.js';
 
 let lignes = null;
 const base = () => { lignes = lignes || structuredClone(graduationDossiers({}).dossiers); return lignes; };
 const AUJOURDHUI = '2027-07-29';
 const refus = (m) => { throw Object.assign(new Error(m), { status: 417 }); };
-const trouver = (name) => base().find((d) => d.name === name) || refus('Dossier de diplomation introuvable : ' + name + '.');
+export const trouver = (name) => base().find((d) => d.name === name) || refus('Dossier de diplomation introuvable : ' + name + '.');
 const exiger = (roles, permis, m) => { if (!roles.some((r) => permis.includes(r))) throw denied(m); };
 const INSTRUCTION = ['Education Manager', 'Gestionnaire académique'];
 
 function actes(d, roles) {
-  const preside = roles.includes('Direction');
+  // S2 — MANDAT-41, lot 5 (DEC-392) : le directeur préside ; son représentant n'agit qu'une fois le jury ouvert.
+  const directeur = roles.includes('Director');
+  const preside = directeur || (!!d.representative && roles.includes('Directeur des Études'));
   const examen = d.status === 'Brouillon' ? d.program.startsWith('L') && !d.atteste
     : (d.conditions || []).some((c) => c.label.startsWith('Examens nationaux') && !c.met);
   return [
     d.status === 'Brouillon' && roles.includes('Education Manager') && 'present_eligibility',
-    d.status === 'Présenté' && preside && 'open_graduation_jury',
+    d.status === 'Présenté' && directeur && 'open_graduation_jury',
     d.status === 'En jury' && preside && 'decide_graduation',
-    d.status === 'Ajourné' && preside && 'reopen_after_adjournment',
-    d.status === 'Diplômé' && preside && 'issue_graduation_document',
-    ['Diplômé', 'Émis'].includes(d.status) && preside && !d.felicitations && 'award_felicitations',
+    d.status === 'En jury' && directeur && 'designate_representative',
+    d.status === 'Ajourné' && directeur && 'reopen_after_adjournment',
+    d.decision && preside && !d.minutes && 'issue_graduation_minutes',
+    d.status === 'Diplômé' && roles.some((r) => ['Direction', 'Director'].includes(r)) && 'issue_graduation_document',
+    ['Diplômé', 'Émis'].includes(d.status) && preside && !d.felicitations && !d.minutes && 'award_felicitations',
     examen && !['Diplômé', 'Émis', 'Non-attribué'].includes(d.status) && roles.some((r) => INSTRUCTION.includes(r)) && 'attest_national_exam',
   ].filter(Boolean);
 }
@@ -65,9 +70,10 @@ export const ecrire = {
     const membres = JSON.parse(p.jury_members);
     if (membres.length < 3) refus('Art. 46 — le jury n’est pas complet.');
     statut(d, 'En jury', 'Au jury · ' + (d.eligible ? 'éligible' : 'non éligible'),
-      { jury: { opened: true, members: membres.map((m) => ({ seat: m.seat, user: m.member_user, person: m.member_user })) } });
+      { jury: { opened: true, members: membres.map((m) => ({ seat: m.seat, user: m.member_user, person: PERSONNES[m.member_user] || m.member_user })) } });
     return { name: d.name, status: d.status };
   },
+  representer(p, r) { trouver(p.name).representative = r.representative ? { user: r.representative, person: r.representative_name, quality: r.quality } : null; return r; },
   decide_graduation(p) {
     const d = trouver(p.name);
     if (p.adjournment_deadline && p.adjournment_deadline < AUJOURDHUI) refus('Le délai du complément est déjà passé : choisissez une date à venir.');
@@ -81,7 +87,7 @@ export const ecrire = {
   },
   reopen_after_adjournment(p) {
     const d = trouver(p.name);
-    statut(d, 'En jury', 'Au jury · ' + (d.eligible ? 'éligible' : 'non éligible'), { decision: null });
+    statut(d, 'En jury', 'Au jury · ' + (d.eligible ? 'éligible' : 'non éligible'), { decision: null, minutes: null, representative: null });
     return { name: d.name, status: d.status };
   },
   award_felicitations(p) {

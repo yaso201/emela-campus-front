@@ -69,18 +69,18 @@ export const presentEligibility = (p) => call(GR + 'present_eligibility', { name
 
 /* ─── Jury et décision ─────────────────────────────────────────────────── */
 
-/** 🟢 `graduation.open_graduation_jury(name, jury_members)` — Direction. ÉCRITURE. `[{ seat, member_user }]` ; la composition (Art. 46) se vérifie au serveur. */
+/** 🟢 `graduation.open_graduation_jury(name, jury_members)` — Director, qui préside (DEC-392). ÉCRITURE. `[{ seat, member_user }]` ; la composition (Art. 46) se vérifie au serveur. */
 export const openGraduationJury = (p) => call(GR + 'open_graduation_jury', { name: p.name, jury_members: JSON.stringify(p.jury_members) });
 
-/** 🟢 `graduation.decide_graduation(name, decision, decision_reason, adjournment_deadline)` — Direction, souverain. ÉCRITURE. Le constat est recalculé à l'acte. */
+/** 🟢 `graduation.decide_graduation(name, decision, decision_reason, adjournment_deadline)` — le président du jury ou son représentant. ÉCRITURE. Le constat est recalculé à l'acte. */
 export const decideGraduation = (p) => call(GR + 'decide_graduation',
   { name: p.name, decision: p.decision, decision_reason: p.decision_reason, adjournment_deadline: p.adjournment_deadline });
 
-/** 🟢 `graduation.reopen_after_adjournment(name)` — Direction. ÉCRITURE. Le dossier ajourné revient devant le jury. */
-export const reopenAfterAdjournment = (p) => call(GR + 'reopen_after_adjournment', { name: p.name });
+/** 🟢 `graduation.reopen_after_adjournment(name, jury_members)` — Director. ÉCRITURE. Le dossier ajourné revient devant un jury, que l'on recompose. */
+export const reopenAfterAdjournment = (p) => call(GR + 'reopen_after_adjournment', { name: p.name, jury_members: JSON.stringify(p.jury_members) });
 
-/** 🟢 `graduation.award_felicitations(name)` — Direction. ÉCRITURE. Un acte du jury (Art. 49.1), jamais un seuil atteint. */
+/** 🟢 `graduation.award_felicitations(name)` — la présidence du jury. ÉCRITURE. Un acte du jury (Art. 49.1), jamais un seuil atteint. */
 export const awardFelicitations = (p) => call(GR + 'award_felicitations', { name: p.name });
 
-/** 🟢 `graduation.issue_graduation_document(name, doc_type)` — Direction. ÉCRITURE. L'attestation, puis le diplôme ; un numéro n'est jamais réattribué. */
+/** 🟢 `graduation.issue_graduation_document(name, doc_type)` — Direction, Director. ÉCRITURE. L'attestation, puis le diplôme ; un numéro n'est jamais réattribué. */
 export const issueGraduationDocument = (p) => call(GR + 'issue_graduation_document', { name: p.name, doc_type: p.doc_type });

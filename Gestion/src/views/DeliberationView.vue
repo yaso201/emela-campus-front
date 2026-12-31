@@ -24,11 +24,12 @@
                   :class="t.key === tab ? 'bg-ln-blue-900 font-semibold text-white' : 'text-ln-gray-700'"
                   @click="tab = t.key">{{ t.label }}</button>
         </span>
-        <!-- S1, MANDAT-40, lot 50 : « Exporter » ne faisait rien. Le procès-verbal est le fichier que la clôture fige. -->
-        <a v-if="dash.pv_attachment" :href="dash.pv_attachment" target="_blank" rel="noopener" class="ln-btn-secondary">Procès-verbal</a>
-        <!-- C-6 (MANDAT-10) : rendu seulement avec une délibération choisie — sans sujet, le geste n'avait
-             aucun effet (bouton qui feignait). -->
-        <button v-if="can('close:deliberation') && subject && enCours" type="button" class="ln-btn-primary" :disabled="busy" @click="closeOpen = true">
+        <!-- S1, MANDAT-40, lot 50 : « Exporter » ne faisait rien. Le procès-verbal est le fichier que la clôture fige. S2 — MANDAT-41, lot 5 :
+             le procès-verbal officiel, dès qu'il est établi. -->
+        <a v-if="dash.minutes" :href="lienProcesVerbal(dash.minutes.name)" target="_blank" rel="noopener" class="ln-btn-secondary">Procès-verbal</a>
+        <a v-else-if="dash.pv_attachment" :href="dash.pv_attachment" target="_blank" rel="noopener" class="ln-btn-secondary">Procès-verbal</a>
+        <!-- S2 — MANDAT-41, lot 5 (DEC-392) : la clôture revient à la présidence de CE jury. Le serveur le dit (`can_close`). -->
+        <button v-if="dash.can_close" type="button" class="ln-btn-primary" :disabled="busy" @click="closeOpen = true">
           Clore la délibération…
         </button>
       </div>
@@ -81,6 +82,7 @@
     </template>
 
     <template v-else>
+    <JuryDeLaDeliberation v-if="dash.jury" :key="dash.name" :dash="dash" :relire="reloadAll" />
     <StateBanner variant="info" lead="Colonne « Conseil pédagogique ».">
       Elle porte ce que janvier a produit pour chaque étudiant : les préconisations rendues, le constat
       du contrat de remédiation, et l'absence non justifiée à la convocation. Elle est
@@ -356,55 +358,7 @@
       </div>
     </aside>
 
-    <!-- La clôture, et son maker-checker -->
-    <div v-if="closeOpen" class="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/30 p-6">
-      <section class="w-full max-w-2xl overflow-hidden rounded-lg-ln border border-ln-gray-300 bg-white shadow-elevated"
-               role="dialog" aria-modal="true" aria-label="Clore la délibération">
-        <header class="border-b border-ln-gray-200 px-5 py-4">
-          <h3 class="text-h3 text-ln-gray-900">Clore la délibération</h3>
-          <p class="mt-1 text-body-sm leading-relaxed text-ln-gray-500">
-            La clôture propage les résultats aux dossiers des étudiants et
-            <b class="font-semibold">gèle le procès-verbal</b>. Elle n'est pas réversible depuis cette
-            interface.
-          </p>
-        </header>
-        <div class="px-5 py-4">
-          <p class="mb-3 text-body-sm font-semibold text-ln-gray-900">Trois conditions, vérifiées au serveur</p>
-          <ul class="flex flex-col gap-2">
-            <li v-for="c in CLOSE_CONDITIONS" :key="c" class="flex items-start gap-2.5 text-caption leading-relaxed text-ln-gray-700">
-              <span class="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-ln-gray-400"></span>{{ c }}
-            </li>
-          </ul>
-          <p class="mt-4 rounded-sm-ln bg-ln-gray-50 p-3 text-caption leading-relaxed text-ln-gray-600">
-            La première condition — <b class="font-semibold text-ln-gray-900">ne pas être celui qui a
-            instruit</b> — ne peut pas être vérifiée par cet écran. Si le serveur refuse, ce n'est pas une
-            erreur : c'est le maker-checker qui fonctionne, et l'écran le dira dans ces mots.
-          </p>
-          <!-- ⚠️ La dérogation d'assiduité est exigée À LA CLÔTURE, pas à
-               l'instruction — deux moments distincts. -->
-          <div v-if="attendanceCases.length" class="mt-4 rounded-md-ln border border-ln-warning bg-ln-warning-bg p-4">
-            <p class="text-body-sm font-semibold text-[var(--ln-warning-ink)]">
-              {{ plural(attendanceCases.length, 'passage') }} en dépassement d'absences
-            </p>
-            <p class="mt-1 text-caption leading-relaxed text-[var(--ln-warning-ink)]">
-              {{ attendanceCases.map((r) => r.student_name).join(', ') }} —
-              un motif de dérogation est exigé à la clôture pour chacun. Le jury reste souverain
-              (Art. 31.2) : le dépassement ne refuse pas le passage, il refuse un passage sans motif.
-            </p>
-            <div class="mt-3 min-h-[56px] rounded-sm-ln border border-ln-gray-300 bg-white p-2.5 text-body-sm text-ln-gray-400">
-              Ce qui justifie le passage malgré le dépassement…
-            </div>
-          </div>
-        </div>
-        <footer class="flex items-center gap-3 border-t border-ln-gray-200 bg-ln-gray-50 px-5 py-3">
-          <span class="text-caption text-ln-gray-500">{{ instructed }} décisions seront propagées.</span>
-          <span class="ml-auto flex gap-2">
-            <button type="button" class="ln-btn-secondary" @click="closeOpen = false">Annuler</button>
-            <button type="button" class="ln-btn-primary" :disabled="busy" @click="runClose">Clore</button>
-          </span>
-        </footer>
-      </section>
-    </div>
+    <ClotureDeliberation v-if="closeOpen" :dash="dash" :rows="rows" @fermer="closeOpen = false" @clos="apresCloture" />
 
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" class="mt-4" />
 
@@ -458,14 +412,17 @@ import { useResource } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
 import { enClair } from './structure/dates.js';
 import {
-  getDeliberationDashboard, createDeliberation, addJuryMember, startDeliberation,
-  addDecision, applyJuryUeDecision, closeDeliberation,
+  getDeliberationDashboard, createDeliberation, startDeliberation,
+  addDecision, applyJuryUeDecision,
 } from '../api/grades.js';
 import { listDeliberationRoster, listDeliberations } from '../api/deliberation.js';
 import { listStructureOptions, getStructureTree } from '../api/structure.js';
 import DecisionForm from './notes/DecisionForm.vue';
 import DeliberationOpenPanel from './notes/DeliberationOpenPanel.vue';
 import CohortResultsPanel from './notes/CohortResultsPanel.vue';
+import JuryDeLaDeliberation from './notes/JuryDeLaDeliberation.vue';
+import ClotureDeliberation from './notes/ClotureDeliberation.vue';
+import { lienProcesVerbal } from '../api/jury.js';
 // P16 : « 28 juin 2027 », « 1er juillet 2027 » ; jamais « 2027-06-28 ».
 const jourFr = (iso) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00')
   .toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ') : '—');
@@ -508,12 +465,6 @@ const semestres = computed(() => [...new Set(['previous_semester_result', 'semes
 const TABS = computed(() => [{ key: 'synth', label: 'Synthèse annuelle' },
   ...semestres.value.map((t) => ({ key: t, label: termLabel(t).replace(/^Semestre /, 'S') }))]);
 
-const CLOSE_CONDITIONS = [
-  'Vous n’êtes pas la personne qui a instruit cette délibération.',
-  'Vous portez le rôle de directeur des études ou de la direction.',
-  'Le jury est enregistré, avec son président et ses membres.',
-];
-
 const dash = computed(() => dashRes.data.value || {});
 // Lot 50 : le serveur refuse tout acte sur un jury clos ; l'écran le dit, et ne les propose plus.
 const clos = computed(() => dash.value.status === 'Clôturée');
@@ -543,9 +494,6 @@ const shownUes = computed(() => {
   }
   return [...codes].sort();
 });
-
-const attendanceCases = computed(() =>
-  rows.value.filter((r) => r.attendance_exceeded && r.decision === 'Passage'));
 
 /* ─── Le bloc épinglé ───────────────────────────────────────────────── */
 /**
@@ -760,19 +708,11 @@ async function submitUeDecision() {
   } catch (e) { actError.value = e.message || 'Décision refusée.'; }
 }
 
-// Clôture — gèle le PV (annonce dans la modale ; conditions au serveur).
-async function runClose() {
-  actError.value = '';
-  const name = subject.value;
-  try {
-    await jouer(async () => {
-      await closeDeliberation({ name });
-      closeOpen.value = false;
-    }, reloadAll);
-  } catch (e) { closeOpen.value = false; actError.value = e.message || 'Clôture refusée.'; }
-}
+// Clôture (`ClotureDeliberation`) : l'écran se relit avant de fermer la fenêtre, le jury clos se voit.
+async function apresCloture() { await reloadAll(); closeOpen.value = false; }
 
-// Ouverture (create → add_jury_member → start) — arbitrage 2.
+// Ouverture (create → start). S2 — MANDAT-41, lot 5 : le jury part entier ; une création reprise après un refus n'en laisse pas un second.
+let cree = null;
 const openPanelShown = ref(false);
 const openError = ref('');
 const openPrograms = ref([]);
@@ -791,20 +731,15 @@ async function submitOpen({ program, academic_level, deliberation_date, presiden
   openError.value = '';
   try {
     await jouer(async () => {
-      // create AVEC le président et tous les membres sauf le dernier ; le dernier
-      // passe par add_jury_member — les DEUX actes sont ainsi exercés.
-      const head = members.slice(0, -1);
-      const tail = members[members.length - 1];
-      const d = await createDeliberation({
-        program, academic_level,
-        academic_year: params.value.academic_year, academic_term: params.value.term,
-        deliberation_date, president,
-        jury_members: JSON.stringify(head),
-      });
-      if (tail) await addJuryMember({ deliberation: d.name, member_role: tail.member_role, user: tail.user });
-      await startDeliberation({ name: d.name });
+      const envoi = { program, academic_level, academic_year: params.value.academic_year, academic_term: params.value.term,
+        deliberation_date, president, jury_members: JSON.stringify(members) };
+      const clef = JSON.stringify(envoi);
+      if (cree?.clef !== clef) cree = { clef, name: (await createDeliberation(envoi)).name };
+      await startDeliberation({ name: cree.name });
+      const { name } = cree;
+      cree = null;
       openPanelShown.value = false;
-      openDeliberation(d.name);
+      openDeliberation(name);
     });
   } catch (e) { openError.value = e.message || 'Ouverture refusée.'; }
 }

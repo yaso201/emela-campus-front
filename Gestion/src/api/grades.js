@@ -212,9 +212,6 @@ export const getDeliberationDashboard = (p) =>
 /** 🟢 `:22` — `create_deliberation(...)`. ÉCRITURE, instruction EM. */
 export const createDeliberation = (p) => call(DL + 'create_deliberation', p);
 
-/** 🟢 `:32` — `add_jury_member(deliberation, member_role, user)`. ÉCRITURE. */
-export const addJuryMember = (p) => call(DL + 'add_jury_member', p);
-
 /** 🟢 `:38` — `start_deliberation(name)`. ÉCRITURE. */
 export const startDeliberation = (p) => call(DL + 'start_deliberation', p);
 
@@ -241,16 +238,14 @@ export const addDecision = (p) => call(DL + 'add_decision', p);
 export const applyJuryUeDecision = (p) => call(DL + 'apply_jury_ue_decision', p);
 
 /**
- * CLORE — l'acte gardé par le maker-checker.
- * 🟢 `:68` — `close_deliberation(name)`.
+ * CLORE — l'acte de la présidence du jury (DEC-392).
+ * 🟢 `close_deliberation(name, attendance, session_start, session_end, session_location, observations, derogations)`.
  *
- * ⚠️ Trois conditions AU CONTRÔLEUR : (a) ≠ créateur, (b) Directeur des Études ou
- * Direction, (c) jury enregistré. La première ne peut pas être évaluée au front —
- * l'écran affiche le bouton selon `close:deliberation` et laisse le serveur
- * refuser. Un refus de droit ici n'est pas une erreur : c'est le maker-checker qui
- * fonctionne, et l'écran doit le dire dans ces mots.
+ * ⚠️ AU CONTRÔLEUR : le président de CE jury ou son représentant, jamais le créateur ; jury complet ; chacun a sa présence. L'écran lit
+ * `can_close`, il ne le déduit pas d'un rôle.
  *
- * ⚠️ La clôture propage les résultats et **gèle le procès-verbal**
- * (`pv_attachment`). Elle n'est pas réversible depuis l'interface.
+ * ⚠️ La clôture porte les décisions aux dossiers et établit le procès-verbal. Elle n'est pas réversible depuis l'interface.
  */
-export const closeDeliberation = (p) => call(DL + 'close_deliberation', p);
+export const closeDeliberation = (p) => call(DL + 'close_deliberation',
+  { name: p.name, attendance: JSON.stringify(p.attendance), session_start: p.session_start, session_end: p.session_end,
+    session_location: p.session_location, observations: p.observations, derogations: JSON.stringify(p.derogations || {}) });

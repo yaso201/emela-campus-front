@@ -294,11 +294,6 @@ export function deliberationDashboard(params = {}) {
     program: 'L2 Génie logiciel',
     academic_year: YEAR,
     academic_term: 'T-2',
-    jury_members: [
-      { member_role: 'Président', user: 'S. Kouassi' },
-      { member_role: 'Membre', user: 'A. Hounsou' },
-      { member_role: 'Membre', user: 'E. Mensah' },
-    ],
     rows: instructed.map((s) => ({ ...juryRow(s), undecided: !s.decision })),
   };
 }

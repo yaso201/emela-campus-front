@@ -231,11 +231,6 @@
   "decision_reason",
   "attendance_derogation_reason"
  ],
- "portal_app.api.academic.deliberation_mgmt.add_jury_member": [
-  "deliberation",
-  "member_role",
-  "user"
- ],
  "portal_app.api.academic.deliberation_mgmt.apply_jury_ue_decision": [
   "deliberation",
   "ue_result",
@@ -243,7 +238,13 @@
   "basis"
  ],
  "portal_app.api.academic.deliberation_mgmt.close_deliberation": [
-  "name"
+  "name",
+  "attendance",
+  "session_start",
+  "session_end",
+  "session_location",
+  "observations",
+  "derogations"
  ],
  "portal_app.api.academic.deliberation_mgmt.compute_semester_results": [
   "academic_level",
@@ -570,13 +571,18 @@
  ],
  "portal_app.api.academic.graduation.open_graduation_jury": [
   "name",
-  "jury_members"
+  "jury_members",
+  "representative",
+  "representative_quality"
  ],
  "portal_app.api.academic.graduation.present_eligibility": [
   "name"
  ],
  "portal_app.api.academic.graduation.reopen_after_adjournment": [
-  "name"
+  "name",
+  "jury_members",
+  "representative",
+  "representative_quality"
  ],
  "portal_app.api.academic.groups.add_students_to_group": [
   "group",
@@ -665,6 +671,37 @@
  ],
  "portal_app.api.academic.instructor_api.search_instructors": [
   "query"
+ ],
+ "portal_app.api.academic.jury.designate_representative": [
+  "kind",
+  "name",
+  "representative",
+  "quality"
+ ],
+ "portal_app.api.academic.jury.get_graduation_session": [
+  "name"
+ ],
+ "portal_app.api.academic.jury.get_jury_minutes_pdf": [
+  "name"
+ ],
+ "portal_app.api.academic.jury.get_jury_options": [
+  "kind",
+  "program"
+ ],
+ "portal_app.api.academic.jury.issue_deliberation_minutes": [
+  "deliberation"
+ ],
+ "portal_app.api.academic.jury.issue_graduation_minutes": [
+  "name",
+  "attendance",
+  "session_start",
+  "session_end",
+  "session_location",
+  "observations"
+ ],
+ "portal_app.api.academic.jury.set_jury": [
+  "deliberation",
+  "jury_members"
  ],
  "portal_app.api.academic.leave_return.cancel_leave_return_request": [
   "name"

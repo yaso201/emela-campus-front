@@ -62,8 +62,14 @@
             </li>
           </ul>
           <p v-else-if="dossier" class="px-4 py-3 text-caption leading-relaxed text-ln-gray-500">
-            La Direction compose le jury en l'ouvrant, après la présentation de l'éligibilité.
+            Le directeur compose le jury en l'ouvrant, après la présentation de l'éligibilité.
           </p>
+          <!-- S2 — MANDAT-41, lot 5 (DEC-392) : le représentant du président, et le procès-verbal de la séance. -->
+          <p v-if="dossier?.representative" class="px-4 pb-3 text-caption leading-relaxed text-ln-gray-700">
+            <b class="font-semibold">{{ dossier.representative.person }}</b>, {{ dossier.representative.quality }}, représente le président pour ce jury.</p>
+          <p v-if="dossier?.minutes" class="px-4 pb-3 text-caption leading-relaxed text-ln-gray-700">
+            Procès-verbal <b class="font-mono font-semibold">{{ dossier.minutes.document_number }}</b>{{ dossier.minutes.specimen ? ' (spécimen sans valeur)' : '' }}.
+            <a :href="lienProcesVerbal(dossier.minutes.name)" target="_blank" rel="noopener" class="font-semibold text-ln-blue-600 underline">Ouvrir le PDF</a></p>
           <p class="border-t border-ln-gray-200 bg-ln-gray-50 px-4 py-3 text-caption leading-relaxed text-ln-gray-600">
             Article 46 — le jury comprend au minimum {{ data.jury_rule }} La conformité est vérifiée
             au serveur : cet écran la lit, il ne la recompte pas.
@@ -185,12 +191,14 @@
             </p>
           </div>
 
-          <ActeDiplomation v-if="acte" :key="dossier.name + acte" :acte="acte" :dossier="dossier" :issues="data.outcomes"
+          <RepresentantDuJury v-if="acte === 'designate_representative'" :key="dossier.name" class="mt-5" kind="graduation" :name="dossier.name" :program="dossier.program"
+                              :president="president" :actuel="dossier.representative" @fermer="acte = null" @fait="fait" />
+          <ActeDiplomation v-else-if="acte" :key="dossier.name + acte" :acte="acte" :dossier="dossier" :issues="data.outcomes"
                            @fermer="acte = null" @fait="fait" />
 
           <template #actions>
             <ActionBar :actions="actions"
-                       attribution="Décision <b>souveraine</b> de la Direction. L'instruction appartient au responsable de la scolarité."
+                       attribution="Décision <b>souveraine</b> du jury, enregistrée par son président ou son représentant. L'instruction appartient au responsable de la scolarité."
                        :hint="hint" @act="ouvrirActe" />
             <p v-if="!actions.length && !acte" class="border-t border-ln-gray-200 px-4 py-3 text-caption text-ln-gray-500">{{ attente }}</p>
           </template>
@@ -238,6 +246,8 @@ import { useResource } from '../composables/useResource.js';
 import { listGraduationDossiers } from '../api/graduation.js';
 import OuvrirDossier from './diplomation/OuvrirDossier.vue';
 import ActeDiplomation from './diplomation/ActeDiplomation.vue';
+import RepresentantDuJury from '../components/jury/RepresentantDuJury.vue';
+import { lienProcesVerbal } from '../api/jury.js';
 import { ACTES } from './diplomation/actes.js';
 
 const { params } = useAcademicContext();
@@ -262,6 +272,7 @@ const queueItems = computed(() => (data.value.items || []).map((r) => ({
 const dossier = computed(() =>
   (data.value.items || []).find((r) => r.name === selectedId.value) || null);
 const jury = computed(() => (dossier.value && dossier.value.jury) || { opened: false, members: [] });
+const president = computed(() => jury.value.members.find((m) => m.seat.startsWith('Présidence'))?.user || '');
 
 // Le premier dossier de la file est choisi à l'arrivée — l'ancien nom codé en dur
 // (« DIP-2027-0044 ») n'existe qu'au simulacre.
@@ -293,13 +304,14 @@ const panelSubtitle = computed(() => {
 function decimal(v) { return v == null ? '—' : Number(v).toFixed(2).replace('.', ','); }
 
 // Les actes que le serveur ouvre à CE lecteur sur ce dossier ; un acte ouvert remplace la barre.
-const actions = computed(() => (!dossier.value || acte.value ? [] : (dossier.value.available_acts || []).filter((k) => ACTES[k])
-  .map((k, i) => ({ key: k, label: ACTES[k].label(dossier.value) + '…', kind: i === 0 ? 'primary' : 'secondary' }))));
+const actions = computed(() => (!dossier.value || acte.value ? [] : (dossier.value.available_acts || []).filter((k) => ACTES[k] || k === 'designate_representative')
+  .map((k, i) => ({ key: k, label: (ACTES[k] ? ACTES[k].label(dossier.value) : dossier.value.representative ? 'Changer de représentant' : 'Désigner un représentant') + '…',
+    kind: i === 0 ? 'primary' : 'secondary' }))));
 
 /** Sans acte pour ce lecteur : qui le dossier attend. */
 const ATTENTE = {
-  Brouillon: 'Le responsable de la scolarité présente l’éligibilité.', 'Présenté': 'La Direction ouvre le jury.',
-  'En jury': 'Le jury décide ; la Direction enregistre.', 'Ajourné': 'L’étudiant apporte son complément, puis la Direction rouvre le dossier.',
+  Brouillon: 'Le responsable de la scolarité présente l’éligibilité.', 'Présenté': 'Le directeur ouvre le jury, qu’il préside.',
+  'En jury': 'Le jury décide ; son président, ou son représentant, enregistre.', 'Ajourné': 'L’étudiant apporte son complément, puis le directeur rouvre le dossier.',
   'Diplômé': 'La Direction émet les documents.', 'Non-attribué': 'La décision est définitive ; le recours de l’article 53 reste ouvert.',
   'Émis': 'Les deux documents sont émis.',
 };
@@ -309,7 +321,7 @@ const hint = computed(() => {
   const d = dossier.value;
   if (!d) return '';
   if (d.status === 'Brouillon' || d.status === 'Présenté') {
-    return 'Le dossier n’est pas encore au jury : l’instruction présente l’éligibilité, puis la Direction '
+    return 'Le dossier n’est pas encore au jury : l’instruction présente l’éligibilité, puis le directeur '
       + 'ouvre le jury en le composant.';
   }
   if (d.decision === 'Non-attribué') {

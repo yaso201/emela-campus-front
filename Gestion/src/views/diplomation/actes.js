@@ -4,8 +4,10 @@ import {
   attestNationalExam, awardFelicitations, decideGraduation, issueGraduationDocument, openGraduationJury,
   presentEligibility, reopenAfterAdjournment,
 } from '../../api/graduation.js';
+import { issueGraduationMinutes } from '../../api/jury.js';
+import { enSeance, manqueALaSeance } from '../../components/jury/sieges.js';
 
-export const SIEGES = ["Présidence (directeur de l'institution)", 'Directeur des Études', 'Responsable de formation'];
+const membres = (v) => v.rangs.map((r) => ({ seat: r.seat, member_user: r.user }));
 
 /** Le document à émettre : l'attestation d'abord, le diplôme ensuite (Art. 47). */
 export const prochainDocument = (d) => (!(d.documents || [])[0]?.registry
@@ -17,24 +19,31 @@ export const ACTES = {
     texte: (d) => 'Le serveur calcule les conditions de l’article 45 et garde ce constat. Il sera recalculé quand le jury décidera.'
       + (d.available_acts.includes('attest_national_exam')
         ? ' L’attestation d’examens nationaux n’est pas saisie : le dossier sera présenté non éligible sur ce point.' : ''),
-    jouer: (d) => presentEligibility({ name: d.name }), fait: () => 'Éligibilité présentée. La Direction peut ouvrir le jury.' },
+    jouer: (d) => presentEligibility({ name: d.name }), fait: () => 'Éligibilité présentée. Le directeur peut ouvrir le jury.' },
   attest_national_exam: {
     label: () => 'Attester les examens nationaux',
     texte: () => 'Vous attestez que l’étudiant a réussi les examens nationaux. Votre nom et la date du jour sont gardés au dossier.',
     jouer: (d) => attestNationalExam({ name: d.name }), fait: () => 'Examens nationaux attestés.' },
   open_graduation_jury: {
-    label: () => 'Ouvrir le jury', texte: () => 'La composition s’écrit à l’ouverture et ne se change plus ensuite.',
-    jouer: (d, v) => openGraduationJury({ name: d.name, jury_members: v.sieges.map((s) => ({ seat: s.seat, member_user: s.user })) }),
+    label: () => 'Ouvrir le jury', texte: () => 'Vous présidez ce jury. Sa composition s’écrit à l’ouverture et ne se change plus ensuite.',
+    jouer: (d, v) => openGraduationJury({ name: d.name, jury_members: membres(v) }),
     fait: () => 'Jury ouvert. Il peut décider.' },
   decide_graduation: {
     label: () => 'Enregistrer la décision',
-    texte: () => 'Le constat est recalculé à l’enregistrement. La décision est notifiée à l’étudiant.',
+    texte: (d) => 'Le constat est recalculé à l’enregistrement. La décision est notifiée à l’étudiant.'
+      + (d.representative ? ' ' + d.representative.person + ' peut l’enregistrer aussi, au nom du président.' : ''),
     jouer: (d, v) => decideGraduation({ name: d.name, decision: v.decision, decision_reason: v.motif.trim() || null,
       adjournment_deadline: v.delai || null }),
     fait: (d, r) => 'Décision enregistrée : ' + r.status + (r.mention ? ', mention ' + r.mention : '') + '.' },
   reopen_after_adjournment: {
-    label: () => 'Rouvrir devant le jury', texte: () => 'Le constat est refait et le dossier revient devant le même jury.',
-    jouer: (d) => reopenAfterAdjournment({ name: d.name }), fait: () => 'Dossier de nouveau au jury.' },
+    label: () => 'Rouvrir devant le jury',
+    texte: () => 'Le constat est refait et le dossier revient au jury. C’est une séance neuve : vérifiez qui siège. Son procès-verbal sera distinct du premier.',
+    jouer: (d, v) => reopenAfterAdjournment({ name: d.name, jury_members: membres(v) }), fait: () => 'Dossier de nouveau au jury.' },
+  issue_graduation_minutes: {
+    label: () => 'Établir le procès-verbal',
+    texte: () => 'Il réunit les dossiers décidés le même jour par le même jury. Ensuite, les félicitations ne s’ajoutent plus.',
+    jouer: (d, v) => issueGraduationMinutes({ name: d.name, ...enSeance(v.seance) }),
+    fait: (d, r) => 'Procès-verbal ' + r.document_number + ' établi pour ' + r.dossiers + (r.dossiers > 1 ? ' dossiers.' : ' dossier.') },
   issue_graduation_document: {
     label: (d) => 'Émettre ' + prochainDocument(d).nom,
     texte: () => 'Un numéro est pris au registre. Il ne se réattribue jamais. L’étudiant est prévenu.',
@@ -50,9 +59,13 @@ export const ACTES = {
 /** Le motif est dû si l'issue l'exige, ou pour diplômer un dossier non éligible (indulgence, Art. 46). */
 export const motifDu = (issue, d) => !!issue && (issue.needs_reason || (issue.decision === 'Diplômé' && !d.eligible));
 
+/** Les deux actes qui composent un jury. */
+export const COMPOSE = ['open_graduation_jury', 'reopen_after_adjournment'];
+
 /** Ce qui manque avant d'enregistrer, en une phrase ; vide si l'acte peut partir. */
 export function manque(acte, d, v, issues) {
-  if (acte === 'open_graduation_jury') return v.sieges.every((s) => s.user) ? '' : 'Chaque siège doit être tenu.';
+  if (acte === 'open_graduation_jury' || acte === 'reopen_after_adjournment') return v.manque;
+  if (acte === 'issue_graduation_minutes') return v.seance && !v.bloque ? manqueALaSeance(d.jury.members, v.seance) : v.bloque || 'La séance se lit encore.';
   if (acte !== 'decide_graduation') return '';
   const issue = issues.find((o) => o.decision === v.decision);
   if (!issue) return 'Choisissez la décision du jury.';
