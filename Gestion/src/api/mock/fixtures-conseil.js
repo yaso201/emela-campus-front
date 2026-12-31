@@ -26,7 +26,7 @@ export const CRITERIA = [
   { key: 'floor', label: 'UE < 6', title: 'Unité sous 6/20',
     rule: 'Une unité d’enseignement sous 6/20.' },
   { key: 'absence', label: 'absences', title: 'Seuil d’absence',
-    rule: 'Dix séances ou plus sur le semestre, toutes activités confondues. '
+    rule: 'Plus de dix séances non excusées sur le semestre, toutes activités confondues. '
       + 'Le nombre de modules concernés est une information, jamais un seuil.' },
 ];
 
@@ -331,13 +331,13 @@ const THRESHOLD_ROWS = [
 export function absenceThresholds(params = {}) {
   const blocks = [
     { key: 'first', level: 1, threshold: 10, tone: 'warning',
-      title: 'Premier seuil — dix séances ou plus',
+      title: 'Premier seuil — plus de dix séances',
       verb: 'Un avertissement d’absences à prononcer',
       note: 'Prononcé, il devient une préconisation et rejoint le dossier ; il sera '
         + 'transmis au jury. Rien ne se déclenche seul.' },
     { key: 'second', level: 2, threshold: 15, tone: 'error',
-      title: 'Second seuil — quinze séances ou plus',
-      verb: 'Une convocation devant le conseil pédagogique à envisager',
+      title: 'Second seuil — plus de quinze séances',
+      verb: 'Une convocation devant le conseil de discipline à envisager',
       note: 'Envisager, non convoquer : la décision de convoquer appartient au directeur '
         + 'des études. Franchir le second seuil n’efface pas le premier.' },
   ];

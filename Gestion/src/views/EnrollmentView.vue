@@ -484,7 +484,7 @@ const subtitle = computed(() => {
   if (tab.value === 'replay') return 'Journaux échoués ou partiels — la reprise ne duplique rien';
   if (tab.value === 'orphans') return 'Retraits de module à reporter dans Moodle';
   return report.value ? 'Journal ' + report.value.log_name + ' · cascade en ' + (report.value.lines || []).length + ' étapes'
-    : 'Chargement du rapport';
+    : reportShownState.value === 'loading' ? 'Chargement du rapport' : 'La cascade d’une inscription, étape par étape';
 });
 
 function notBuilt(what) { pending.value = what + " — cet acte n'est pas encore branché au serveur. Rien n'a été enregistré."; }

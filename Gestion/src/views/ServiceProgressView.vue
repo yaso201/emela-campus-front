@@ -125,7 +125,7 @@ const lines = computed(() => data.value.lines || []);
 const subtitle = computed(() => {
   const d = data.value;
   if (state.value === 'empty') return 'Aucune ligne validée pour cette filière';
-  if (state.value !== 'ready') return 'Chargement du réalisé';
+  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement du réalisé' : '';
   return [d.planned_hours + ' h prévues', d.done_hours + ' h réalisées',
     d.computed_at_label ? 'arrêté au ' + d.computed_at_label : 'sans millésime — chiffre non opposable',
   ].join(' · ');

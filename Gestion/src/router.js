@@ -34,6 +34,7 @@ import PlansView from './views/structure/PlansView.vue'; // S1 — MANDAT-40, lo
 import MoodleView from './views/structure/MoodleView.vue'; // S1 — MANDAT-40, lot 22
 import StagesView from './views/StagesView.vue'; // S1 — MANDAT-40, lot 26
 import ObligatoiresView from './views/referentiel/ObligatoiresView.vue'; // S1 — MANDAT-40, lot 35
+import QuestionnairesView from './views/referentiel/QuestionnairesView.vue'; // S1 — MANDAT-40, lot 48
 import BlocagesView from './views/BlocagesView.vue'; // S1 — MANDAT-40, lot 32
 // S1 — MANDAT-39 : le socle de l'école.
 import SallesView from './views/administration/SallesView.vue';
@@ -67,7 +68,7 @@ const VIEWS = {
   DossiersView, AwaitingDeciderView,
   CouncilCandidatesView, CouncilSessionView, CouncilRecommendationsView, CouncilAbsenceView,
   DocumentsView, ClosureView, GraduationView, RolesView,
-  ReferentielView, MoodleView, StagesView, BlocagesView, ObligatoiresView, PlansView, // S1 — MANDAT-40
+  ReferentielView, MoodleView, StagesView, BlocagesView, ObligatoiresView, QuestionnairesView, PlansView, // S1 — MANDAT-40
   // S1 — MANDAT-39 (la virgule sépare ce commentaire des noms, pour le lecteur de la carte),
   SallesView, DepartementsView, PersonnelView, EnseignantsView, EtablissementView, SeancesPresenceView, JustificatifsView, SeuilsView, NotificationsView, CodesFilieresView, BoitiersView, PerimetresView,
 };

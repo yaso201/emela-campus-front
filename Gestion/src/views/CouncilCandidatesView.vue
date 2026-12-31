@@ -73,7 +73,7 @@
               <th :class="headTh">Unité la plus basse<sup class="text-ln-gray-400">°</sup></th>
               <th :class="headTh">Absences (séances)</th>
               <th :class="headTh" class="!text-left">Critères constatés</th>
-              <th :class="headTh" class="!text-left">Conseil antérieur</th>
+              <th v-if="anterieur" :class="headTh" class="!text-left">Conseil antérieur</th>
             </tr>
           </thead>
           <tbody>
@@ -95,15 +95,15 @@
                 <span class="block font-mono text-[11.5px] text-ln-gray-500">{{ row.student }}</span>
               </td>
               <td :class="bodyTd">
-                {{ row.credits_missing }} / {{ row.credits_total }}<sup class="text-ln-gray-400">°</sup>
+                {{ row.credits_missing ?? '—' }}{{ row.credits_total ? ' / ' + row.credits_total : '' }}<sup class="text-ln-gray-400">°</sup>
               </td>
               <td :class="bodyTd">
                 {{ decimal(row.lowest_ue) }}<sup class="text-ln-gray-400">°</sup>
                 <span class="block text-caption text-ln-gray-500">{{ row.lowest_ue_code }}</span>
               </td>
               <td :class="bodyTd">
-                {{ row.absences }}
-                <span class="text-caption text-ln-gray-500">/ {{ row.absence_modules }} mod.</span>
+                {{ row.absences ?? '—' }}
+                <span v-if="row.absence_modules != null" class="text-caption text-ln-gray-500">/ {{ row.absence_modules }} mod.</span>
               </td>
               <td :class="bodyTd" class="!text-left">
                 <span class="flex flex-wrap gap-1">
@@ -114,7 +114,7 @@
                   </span>
                 </span>
               </td>
-              <td :class="bodyTd" class="!text-left text-caption text-ln-gray-500">
+              <td v-if="anterieur" :class="bodyTd" class="!text-left text-caption text-ln-gray-500">
                 {{ row.previous_council || '—' }}
               </td>
             </tr>
@@ -235,12 +235,15 @@ const sessionDate = ref('');
 const data = computed(() => res.data.value || { criteria: [] });
 const withRetained = computed(() => (data.value.items || []).map(
   (r) => ({ ...r, retained: retainedSet.value.has(r.student) })));
-const items = computed(() => (filter.value === 'retained'
-  ? withRetained.value.filter((r) => r.retained) : withRetained.value));
+// Le serveur rend la liste entière, chaque ligne avec ses critères : le filtre se fait ici. Il partait au serveur, qui
+// l'ignore — la puce s'allumait et rien ne se filtrait.
+const items = computed(() => (filter.value ? withRetained.value.filter((r) => r[filter.value]) : withRetained.value));
+// Une colonne que la lecture ne porte sur aucune ligne ne se montre pas : « — » y dirait « aucun conseil », sans le savoir.
+const anterieur = computed(() => withRetained.value.some((r) => r.previous_council));
 const retainedCount = computed(() => withRetained.value.filter((r) => r.retained).length);
 
 const subtitle = computed(() => {
-  if (state.value !== 'ready') return 'Chargement des candidats';
+  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement des candidats' : '';
   const d = data.value;
   const n = d.count + ' étudiant' + (d.count > 1 ? 's relèvent' : ' relève') + ' d’au moins un critère'
     + (d.enrolled !== null && d.enrolled !== undefined ? ' sur ' + d.enrolled + ' inscrits' : '');
@@ -263,7 +266,6 @@ function chipClass(key) {
 
 function setFilter(key) {
   filter.value = filter.value === key ? null : key;
-  reload();
 }
 
 /**
@@ -283,7 +285,7 @@ function toggleRetained(row) {
 async function submitPrepare() {
   // MANDAT-33 : les retenus de la liste du CONTEXTE, avec son semestre — jamais ceux d'une liste d'avant.
   if (!listeDuContexte.value) return;
-  const retained = items.value.filter((r) => r.retained);
+  const retained = withRetained.value.filter((r) => r.retained);
   if (!retained.length || !sessionDate.value) return;
   actError.value = '';
   const envoi = { academic_term: params.value.term, session_date: sessionDate.value, prefill_candidates: false };
@@ -312,12 +314,10 @@ function exportList() {
     + 'reconstituer le fichier au navigateur produirait un document sans millésime.';
 }
 
-// Le filtre « Retenus » est CLIENT (la rétention l'est) ; les critères sont serveur.
 function reload() {
   // MANDAT-33 (D-GESTION-APPEL-SANS-CONTEXTE-01) : la garde vit ICI — l'observateur du contexte partait sans semestre.
   if (!params.value.term) return undefined;
-  const crit = filter.value === 'retained' ? null : filter.value;
-  return res.load({ ...params.value, criterion: crit });
+  return res.load({ ...params.value });
 }
 // Le contexte arrive APRÈS le mount en mode serveur (stabilisation §5) :
 // même patron que le planning — on ne part pas sans le semestre, et on

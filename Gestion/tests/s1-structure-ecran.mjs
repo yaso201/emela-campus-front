@@ -4,6 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileScript, parse } from '@vue/compiler-sfc';
 import * as Vue from 'vue';
+import * as VueComplet from 'vue/dist/vue.cjs.js';
+import { renderToString } from 'vue/server-renderer';
 
 globalThis.location = globalThis.location || { search: '', href: 'http://gestion.test/' };
 export const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
@@ -53,3 +55,15 @@ const rendu = () => ({
   insert() {}, remove() {}, patchProp() {}, createElement: () => ({}), createText: () => ({}), createComment: () => ({}),
   setText() {}, setElementText() {}, parentNode: () => null, nextSibling: () => null,
 });
+
+/** Le texte que montre l'écran : ses vraies liaisons (`jouerEcran`) dans son vrai gabarit. Un composant enfant ne rend que ses emplacements. */
+export async function texteRendu(rel, liaisons) {
+  const { content } = parse(readFileSync(path.join(racine, rel), 'utf8')).descriptor.template;
+  const app = VueComplet.createSSRApp({ template: content, setup: () => ({ ...liaisons }) });
+  for (const [, nom] of content.matchAll(/<([A-Z]\w+)/g)) {
+    if (!app.component(nom)) app.component(nom, { inheritAttrs: false, render() { return Object.values(this.$slots).map((s) => s({})); } });
+  }
+  app.component('router-link', { inheritAttrs: false, render() { return this.$slots.default?.(); } });
+  app.config.warnHandler = () => {};
+  return (await renderToString(app)).replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+}

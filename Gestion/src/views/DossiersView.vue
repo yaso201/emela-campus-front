@@ -329,7 +329,7 @@ const NOTES = {
 };
 
 const subtitle = computed(() => {
-  if (listState.value !== 'ready') return 'Chargement des dossiers';
+  if (listState.value !== 'ready') return listState.value === 'loading' ? 'Chargement des dossiers' : '';
   const c = current.value;
   if (!c) return plural(items.value.length, 'dossier') + ' ouvert' + (items.value.length > 1 ? 's' : '')
     + ' · six procédures';

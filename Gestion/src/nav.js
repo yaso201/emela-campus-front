@@ -72,6 +72,8 @@ export const NAV = [
       { key: 'documents', label: 'Documents', path: '/documents', icon: IconDoc, view: 'DocumentsView', need: 'emit:documents', grappe: 9, hint: 'Demandes de documents officiels : émission, refus motivé.' },
       // S1 — MANDAT-40, lot 35 : la scolarité rédige, le Director approuve, la qualité relit.
       { key: 'obligatoires', label: 'Documents obligatoires', path: '/documents/obligatoires', icon: IconDoc, view: 'ObligatoiresView', need: 'read:mandatory_documents', grappe: 9, hint: 'Règlement et chartes que chacun valide avant d’entrer au portail.' },
+      // S1 — MANDAT-40, lot 48 : la qualité rédige, la scolarité choisit lequel sert. Sans lui, aucune évaluation ne s'ouvre.
+      { key: 'questionnaires', label: 'Questionnaires d’évaluation', path: '/evaluations/questionnaires', icon: IconDoc, view: 'QuestionnairesView', need: 'read:questionnaires', grappe: 9, hint: 'Les questions posées aux étudiants sur chaque enseignement.' },
       // S1 — MANDAT-40, lot 26 : l'instruction de la scolarité (EM). Le serveur nomme les actes du lecteur, stage par stage.
       { key: 'stages', label: 'Stages', path: '/stages', icon: IconDoc, view: 'StagesView', need: 'instruct:dossiers', grappe: 9, hint: 'Stages : entreprise, soutenance, évaluation, note.' },
       // S1 — MANDAT-40, lot 32 : la comptabilité et le Director, seuls.

@@ -131,13 +131,14 @@ const GROUNDS = {
   ],
 };
 
-const kind = ref(new URLSearchParams(location.search).get('nature') || 'abandon');
+// Le lien d'un autre écran arrive dans le fragment (`#/dossiers?ouvrir=…&nature=discipline&motif=…`) ou dans l'adresse.
+const lien = (cle) => new URLSearchParams(location.search).get(cle) || new URLSearchParams((location.hash || '').split('?')[1] || '').get(cle) || '';
+const kind = ref(KINDS.some((k) => k.key === lien('nature')) ? lien('nature') : 'abandon');
 const term = ref(props.termId);
 // MANDAT-14 (C7) : un étudiant désigné depuis la recherche du bandeau (`?ouvrir=`) arrive prérempli.
-const initialStudent = new URLSearchParams(location.search).get('ouvrir')
-  || new URLSearchParams((location.hash.split('?')[1]) || '').get('ouvrir') || '';
+const initialStudent = lien('ouvrir');
 const student = ref(initialStudent);
-const ground = ref('');
+const ground = ref(GROUNDS[kind.value].includes(lien('motif')) ? lien('motif') : '');
 const details = ref('');
 const candidates = ref([]);
 const candidatesState = ref('idle');

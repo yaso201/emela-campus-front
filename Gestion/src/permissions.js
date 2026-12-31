@@ -99,6 +99,8 @@ export const PERMISSIONS = [
   'lift:financial_block',
   // S1 — MANDAT-40 (lot 35) : lire les documents obligatoires (EM, Quality Manager, Director) ; les actes viennent du serveur.
   'read:mandatory_documents',
+  // S1 — MANDAT-40 (lot 48) : lire les questionnaires d'évaluation et choisir lequel sert (EM, Quality Manager) ; la rédaction vient du serveur.
+  'read:questionnaires',
 ];
 
 /** Pour une recherche en temps constant, dans l'audit comme à l'exécution. */
