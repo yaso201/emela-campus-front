@@ -2,7 +2,7 @@
 const COORDONNEES = [
   { key: 'phone_no', label: 'Téléphone', type: 'tel', placeholder: '+229 01 00 00 00 00' },
   { key: 'email', label: 'Adresse électronique', type: 'email' },
-  { key: 'website', label: 'Site web', type: 'url', placeholder: 'https://…' },
+  { key: 'website', label: 'Site web', type: 'url' },
   { key: 'tax_id', label: 'Identifiant fiscal (IFU)' },
   { key: 'registration_details', label: 'Agrément et registre du commerce' },
   { key: 'date_of_establishment', label: 'Date de création', type: 'date' },
