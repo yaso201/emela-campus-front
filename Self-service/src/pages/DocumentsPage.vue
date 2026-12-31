@@ -16,6 +16,7 @@ import EmptyState from '@/components/ui/EmptyState.vue';
 import { useRoute, useRouter } from 'vue-router';
 import MesDemandesDocuments from '@/components/documents/MesDemandesDocuments.vue';
 import MaDiplomation from '@/components/dossier/MaDiplomation.vue';
+import SuiviPedagogique from '@/components/dossier/SuiviPedagogique.vue';
 
 const profile = useProfileStore();
 const route = useRoute();
@@ -323,6 +324,8 @@ const showProfileGuard = computed(() => !profile.isLoading && !profile.isGuest &
       <div v-else class="flex flex-col gap-6">
         <!-- S1 — MANDAT-40, lot 19 : la décision du jury et les numéros du diplôme ; rien sans décision. -->
         <MaDiplomation />
+        <!-- S1 — MANDAT-40, lot 27 : les avertissements et le contrat de remédiation ; rien sans écrit. -->
+        <SuiviPedagogique />
 
         <!-- Loading API -->
         <div v-if="libraryResource.loading" class="grid gap-4">
