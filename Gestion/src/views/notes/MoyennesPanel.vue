@@ -112,7 +112,7 @@
 
 <script setup>
 /**
- * S1 — MANDAT-39, lot 7. `propose_module_average` calcule, `validate_module_average` écrit (DEC-299) : le motif est dû
+ * S1 — MANDAT-39, lot 7. `get_module_averages` propose, `validate_module_average` écrit (DEC-299) : le motif est dû
  * dès que la moyenne s'écarte de la proposition ou que celle-ci est incomplète. Le lot part entier ou pas du tout : le
  * serveur annule tout au premier refus. La validation vise le module LU (`detail.dataParams`), jamais la sélection vivante.
  */

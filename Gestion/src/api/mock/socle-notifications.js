@@ -13,3 +13,18 @@ export function replayNotification(p) {
   if (!l.tenace) ECHECS.splice(ECHECS.indexOf(l), 1);
   return { log: l.name, replayed: l.source_name, attempts: l.attempt_count, status: l.tenace ? 'Rejeté' : 'Traité avec succès' };
 }
+
+/** S2 — MANDAT-41 (Q-41-14) : les rappels des tâches de nuit, aux formes de `rappels.list_sent_reminders`. */
+const jours = (n) => ilYA(n * 24).slice(0, 10);
+const RAPPELS = [
+  { name: 'AEN-3', kind: 'acces', student: 'ETU-2024-00031', student_name: 'Awa Sossa', stage: 60, sent_on: jours(1), outcome: 'notifié' },
+  { name: 'AEN-2', kind: 'acces', student: 'ETU-2024-00031', student_name: 'Awa Sossa', stage: 90, sent_on: jours(1), outcome: 'rattrapé sans envoi' },
+  { name: 'ANL-7', kind: 'fin-conge', student: 'ETU-2025-00012', student_name: 'Koffi Dossou', stage: 'J-10', sent_on: jours(3), outcome: 'notifié' },
+  { name: 'ANL-6', kind: 'preavis-demission', student: 'ETU-2025-00040', student_name: 'Mariam Bio', stage: 'J-3', sent_on: jours(8), outcome: 'notifié' },
+  { name: 'ANL-5', kind: 'suspension-echue-moodle', student: 'ETU-2025-00018', student_name: 'Jules Agossou', stage: 'detection', sent_on: jours(12), outcome: 'notifié' },
+  { name: 'AEN-1', kind: 'acces', student: 'ETU-2023-00007', student_name: 'Reine Gnonlonfin', stage: 30, sent_on: jours(20), outcome: 'sans destinataire' },
+];
+export const listSentReminders = (p) => {
+  const q = String(p?.query || '').trim().toLowerCase();
+  return { items: RAPPELS.filter((r) => !q || (r.student + ' ' + r.student_name).toLowerCase().includes(q)).map((r) => ({ ...r })), truncated: false };
+};

@@ -128,9 +128,6 @@ export const setModuleDeadline = (p) => call(GC + 'set_module_deadline', p);
 
 /* ─── Moyennes de module ─────────────────────────────────────────────────── */
 
-/** 🟢 `module_grade.py:21` — `propose_module_average(course, student_group)`. ÉCRITURE. */
-export const proposeModuleAverage = (p) => call(MG + 'propose_module_average', p);
-
 /**
  * 🟢 `:27` — `validate_module_average(course, student_group, decisions)`.
  * ÉCRITURE. `decisions` porte les ajustements ligne à ligne.
