@@ -12,10 +12,19 @@ let lignes = [
   etudiant(43, 'Koffi Dossou', 125000, [bloc(43, 12, 2)], { moodle_closed: false }),
   etudiant(44, 'Mariam Bio', 480000, [bloc(44, 7, 3)], { academic_status: 'COA', academic_status_label: 'Congé académique', moodle_kept_closed_by: 'status' }),
 ];
-export const listerBlocages = () => ({ count: lignes.length, students: lignes });
-export function leverBlocages({ student_id, reason }) {
+const dans = (jours) => new Date(Date.now() + jours * 86400000).toISOString().slice(0, 10);
+let derogations = [{ student: 'ETU-2027-0045', student_name: 'Yao Agossou', program_label: 'Licence Génie civil', until: dans(12),
+  reason: 'Échéancier signé', by: 'Comptabilité', on: le(18).slice(0, 10) }];
+export const listerBlocages = () => ({ count: lignes.length, students: lignes, derogations });
+export function leverBlocages({ student_id, reason, until }) {
   if (!(reason || '').trim()) refuser("Une dérogation se motive : l'étudiant reçoit ce motif.");
+  if (!until) refuser('Une dérogation a une date de fin : choisissez-la.');
+  if (until <= dans(0)) refuser("La date de fin doit être après aujourd'hui.");
+  if (until > dans(366)) refuser('Une dérogation dure un an au plus.');
   const x = lignes.find((l) => l.student === student_id);
+  const qui = x || derogations.find((d) => d.student === student_id);
   lignes = lignes.filter((l) => l.student !== student_id);
-  return { status: 'unblocked', student_id, blocks_resolved: x ? x.blocks.length : 0, notified: true, moodle_status: x?.moodle_kept_closed_by ? 'kept_closed' : 'reactivated' };
+  derogations = [...derogations.filter((d) => d.student !== student_id), { student: student_id, student_name: qui.student_name,
+    program_label: qui.program_label, until, reason: reason.trim(), by: 'Comptabilité', on: dans(0) }].sort((a, b) => a.until.localeCompare(b.until));
+  return { status: 'unblocked', student_id, blocks_resolved: x ? x.blocks.length : 0, notified: true, until, moodle_status: x?.moodle_kept_closed_by ? 'kept_closed' : 'reactivated' };
 }

@@ -1459,7 +1459,8 @@
  "portal_app.api.finance.financial_blocking.manual_unblock": [
   "student_id",
   "reason",
-  "actor"
+  "actor",
+  "until"
  ],
  "portal_app.api.identity.role_administration.add_role": [
   "target_user",

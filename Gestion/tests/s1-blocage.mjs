@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calme, jouerEcran } from './s1-structure-ecran.mjs';
-import { effetMoodle, filtrer, montant, resultat } from '../src/views/blocages/blocages.js';
+import { bornes, dateChangee, effetMoodle, erreurDate, filtrer, montant, resultat } from '../src/views/blocages/blocages.js';
 import { NAV_ITEMS } from '../src/nav.js';
 import { sessionAs } from '../src/api/mock/fixtures.js';
 
@@ -37,28 +37,29 @@ test('chercher sans accents ; un montant absent ne se lit pas zéro', () => {
   assert.match(montant(350000), /^350.000 F CFA$/);
 });
 
-async function ecran(lever) {
+const FIN = bornes().max; // S2 — MANDAT-42, lot 7 : une dérogation a une date de fin (DEC-394)
+async function ecran(lever, derogations = []) {
   let restants = [ligne(1), ligne(2)];
   const partis = [];
-  const api = { listFinancialBlocks: async () => ({ count: restants.length, students: restants }),
+  const api = { listFinancialBlocks: async () => ({ count: restants.length, students: restants, derogations }),
     liftFinancialBlocks: async (p) => { partis.push(p); const out = await lever(p); restants = restants.filter((l) => l.student !== p.student_id); return out; } };
-  return { ...(await jouerEcran('views/BlocagesView.vue', { 'blocages.js': { ...api, effetMoodle, filtrer, montant, resultat, jour: String } })), partis };
+  return { ...(await jouerEcran('views/BlocagesView.vue', { 'blocages.js': { ...api, bornes, dateChangee, effetMoodle, erreurDate, filtrer, montant, resultat, jour: String } })), partis };
 }
 
 test('sans motif rien ne part ; levé, l’étudiant quitte la liste et le suivant se présente', async () => {
   const { l, lire, partis } = await ecran(async () => ({ blocks_resolved: 1, moodle_status: 'reactivated' }));
   assert.equal(lire('ligne').student, 'ETU-1');
-  await l.ouvrir(); l.motif.value = '   '; await l.lever();
+  await l.ouvrir(); l.fin.value = FIN; l.motif.value = '   '; await l.lever();
   assert.deepEqual(partis, []);
   l.motif.value = ' Échéancier signé '; await l.lever(); await calme();
-  assert.deepEqual(partis, [{ student_id: 'ETU-1', reason: 'Échéancier signé' }]);
+  assert.deepEqual(partis, [{ student_id: 'ETU-1', reason: 'Échéancier signé', until: FIN }]);
   assert.deepEqual([lire('lignes').map((x) => x.student), lire('ligne').student, lire('saisie'), lire('motif')], [['ETU-2'], 'ETU-2', false, '']);
   assert.match(lire('fait').phrase, /Awa Sossa est levé/);
 });
 
 test('un refus se dit et garde le motif ; un autre étudiant l’efface', async () => {
   const { l, lire } = await ecran(async () => { throw new Error('Droits insuffisants'); });
-  await l.ouvrir(); l.motif.value = 'Échéancier'; await l.lever();
+  await l.ouvrir(); l.fin.value = FIN; l.motif.value = 'Échéancier'; await l.lever();
   assert.deepEqual([lire('refus'), lire('motif'), lire('saisie'), lire('fait').phrase], ['Droits insuffisants', 'Échéancier', true, '']);
   await l.choisir('ETU-2');
   assert.deepEqual([lire('refus'), lire('motif'), lire('saisie')], ['', '', false]);
