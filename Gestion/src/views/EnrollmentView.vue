@@ -41,7 +41,7 @@
            BADGE AVEC, qui est la raison d'être de cet onglet. -->
       <BlockState v-if="reportShownState !== 'ready'"
                   :state="reportShownState === 'denied' ? 'loading' : reportShownState"
-                  title="Aucune inscription à afficher"
+                  :title="reportShownState === 'error' ? 'Lecture impossible' : 'Aucune inscription à afficher'"
                   :message="shownLog
                     ? 'Ce journal d’inscription n’a pas pu être lu.'
                     : 'Aucune inscription en échec : la file des reprises est vide. Cet onglet s’ouvre sur le dernier journal qu’elle désigne.'"

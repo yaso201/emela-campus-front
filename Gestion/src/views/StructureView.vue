@@ -35,8 +35,8 @@
     <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[352px_1fr]">
       <TreeEditor :nodes="nodes" :selected-id="selectedId" :add-actions="addActions"
                   :state="treeState === 'denied' ? 'loading' : treeState"
-                  state-title="Aucune structure pour cette année"
-                  state-message="La maquette de cette filière n'a pas encore été créée. Elle se crée unité par unité."
+                  :state-title="treeState === 'error' ? 'Lecture impossible' : 'Aucune structure pour cette année'"
+                  :state-message="treeState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'La maquette de cette filière n’a pas encore été créée. Elle se crée unité par unité.'"
                   max-height="560px"
                   @select="select" @toggle="toggle" @add="add" @expand-all="expandAll" @retry="loadTree" />
 
@@ -109,8 +109,8 @@
                  squelette pendant la lecture (jamais la liste de l'unité d'avant, dont les boutons auraient composé
                  un module d'ailleurs), le vide nommé, l'erreur et « Réessayer ». -->
             <BlockState v-if="catalogueState !== 'ready'" :state="catalogueState === 'denied' ? 'loading' : catalogueState"
-                        :rows="3" class="m-4" title="Aucun module rattaché à cette unité"
-                        message="Un module se compose dans l'unité qui le porte : créez-le d'abord (+ Créer un module), ou vérifiez son rattachement."
+                        :rows="3" class="m-4" :title="catalogueState === 'error' ? 'Lecture impossible' : 'Aucun module rattaché à cette unité'"
+                        :message="catalogueState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Un module se compose dans l’unité qui le porte : créez-le d’abord (+ Créer un module), ou vérifiez son rattachement.'"
                         @retry="catalogueRes.load({ ue: selectedUeId })" />
             <ul v-else class="px-4 py-2">
               <li v-for="m in catalogue" :key="m.course" class="flex flex-wrap items-center gap-3 border-b border-ln-gray-100 py-2 text-caption last:border-0">
@@ -135,7 +135,7 @@
           </div>
           <DenseTable :state="detailState === 'denied' ? 'loading' : detailState" :row-height="44"
                       :skeleton-widths="[220, 56, 56, 56, 64]" max-height="none"
-                      state-title="Aucun module" state-message="Cette unité n'a pas encore de module.">
+                      :state-title="detailState === 'error' ? 'Lecture impossible' : 'Aucun module'" :state-message="detailState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Cette unité n’a pas encore de module.'">
             <template #head>
               <tr>
                 <th :class="headTh" class="!text-left">Module</th>
@@ -186,8 +186,8 @@
             Mutualisation — filières partenaires
           </h4>
           <DenseTable :state="partnersState" :row-height="44" :skeleton-widths="[240, 240, 96]" max-height="none"
-                      state-title="Unité non mutualisée"
-                      state-message="Cette unité n'est servie que par cette filière. Une modification de volume n'engage personne d'autre.">
+                      :state-title="partnersState === 'error' ? 'Lecture impossible' : 'Unité non mutualisée'"
+                      :state-message="partnersState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Cette unité n’est servie que par cette filière. Une modification de volume n’engage personne d’autre.'">
             <template #head>
               <tr>
                 <th :class="headTh" class="!text-left">Filière</th>

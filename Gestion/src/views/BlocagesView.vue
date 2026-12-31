@@ -13,7 +13,7 @@
     <StateBanner v-if="etat === 'ready' && data.count > lignes.length" variant="warning" lead="Liste incomplète."
                  :text="lignes.length + ' étudiants sont affichés, sur ' + data.count + ' : les blocages les plus anciens.'" />
 
-    <BlockState v-if="etat !== 'ready'" :state="etat" title="Aucun blocage financier"
+    <BlockState v-if="etat !== 'ready'" :state="etat" :title="etat === 'error' ? 'Lecture impossible' : 'Aucun blocage financier'"
                 :message="etat === 'error' ? lecture.error.value?.message : 'Aucun étudiant n’est bloqué pour ses frais.'"
                 :rows="4" :row-height="56" :skeleton-widths="[180, 240, 120]" @retry="lire" />
 

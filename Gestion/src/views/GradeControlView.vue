@@ -80,8 +80,8 @@
       <WorkQueue title="Soumissions en attente" :items="queueItems" :selected-id="selectedId"
                  :total="queueItems.length"
                  :state="queueState === 'denied' ? 'loading' : queueState"
-                 state-title="Aucune soumission à contrôler"
-                 state-message="Les enseignants n'ont rien soumis, ou tout a été intégré. Ce n'est pas un écran vide : c'est une file vide."
+                 :state-title="queueState === 'error' ? 'Lecture impossible' : 'Aucune soumission à contrôler'"
+                 :state-message="queueState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Les enseignants n’ont rien soumis, ou tout a été intégré. Ce n’est pas un écran vide : c’est une file vide.'"
                  @select="selectedId = $event" @retry="reload" />
 
       <section v-if="current">
@@ -108,8 +108,8 @@
         <DenseTable :state="detailState === 'denied' ? 'loading' : detailState" :row-height="40"
                     :expected-count="current.student_count" expected-label="notes"
                     :skeleton-widths="[186, 74, 150, 'auto']" max-height="380px"
-                    state-title="Aucune note dans cette soumission"
-                    state-message="La soumission existe mais ne porte aucune ligne. L'enseignant l'a peut-être envoyée par erreur."
+                    :state-title="detailState === 'error' ? 'Lecture impossible' : 'Aucune note dans cette soumission'"
+                    :state-message="detailState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'La soumission existe mais ne porte aucune ligne. L’enseignant l’a peut-être envoyée par erreur.'"
                     @retry="reload">
           <template #head>
             <tr>

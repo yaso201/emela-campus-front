@@ -48,8 +48,8 @@
 
     <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[352px_minmax(0,1fr)]">
       <WorkQueue title="Filières" :items="queueItems" :selected-id="selectedId" :total="queueItems.length"
-                 :state="listState === 'denied' ? 'loading' : listState" state-title="Aucune filière"
-                 state-message="Le catalogue est vide. Une filière se crée ici ; ses niveaux et ses parcours s'y ajoutent ensuite."
+                 :state="listState === 'denied' ? 'loading' : listState" :state-title="listState === 'error' ? 'Lecture impossible' : 'Aucune filière'"
+                 :state-message="listState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Le catalogue est vide. Une filière se crée ici ; ses niveaux et ses parcours s’y ajoutent ensuite.'"
                  @select="selectedId = $event" @retry="loadList" />
 
       <section v-if="program" class="min-w-0">
@@ -87,10 +87,10 @@
           <button v-if="maquetteWritable" type="button" class="ln-btn-secondary ml-auto" @click="open('level')">+ Ajouter un niveau</button>
         </div>
         <DenseTable :state="detailRows('levels')" :row-height="40" max-height="280px"
-                    state-title="Aucun niveau"
-                    :state-message="maquetteWritable
+                    :state-title="detailRows('levels') === 'error' ? 'Lecture impossible' : 'Aucun niveau'"
+                    :state-message="detailRows('levels') === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : (maquetteWritable
                       ? 'Sans niveau, la filière n’accueille ni inscription ni maquette.'
-                      : 'Sans niveau, la filière n’accueille ni inscription ni maquette. Ses niveaux sont ajoutés par son responsable de formation ou par le responsable de la scolarité.'">
+                      : 'Sans niveau, la filière n’accueille ni inscription ni maquette. Ses niveaux sont ajoutés par son responsable de formation ou par le responsable de la scolarité.')">
           <template #head>
             <tr>
               <th :class="headTh" class="!text-left">Code</th>
@@ -124,8 +124,8 @@
                   @click="openParcours">+ Créer un parcours</button>
         </div>
         <DenseTable :state="detailRows('parcours')" :row-height="40" max-height="280px"
-                    state-title="Aucun parcours"
-                    state-message="Un parcours (majeure, mineure, option) regroupe des unités au choix ; la filière peut s'en passer.">
+                    :state-title="detailRows('parcours') === 'error' ? 'Lecture impossible' : 'Aucun parcours'"
+                    :state-message="detailRows('parcours') === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Un parcours (majeure, mineure, option) regroupe des unités au choix ; la filière peut s’en passer.'">
           <template #head>
             <tr>
               <th :class="headTh" class="!text-left">Code</th>
@@ -163,9 +163,9 @@
                   @click="editMhc(null)">+ Créer une MHC</button>
         </div>
         <DenseTable :state="detailRows('mhc_modules')" :row-height="48" max-height="280px"
-                    state-title="Aucune matière hors crédit"
-                    :state-message="levels.length ? 'Une MHC (langue, certification, présence) ne donne pas de crédit ; obligatoire, elle bloque la validation du semestre.'
-                      : 'Une MHC se rattache à un niveau : ajoutez d’abord un niveau à la filière.'">
+                    :state-title="detailRows('mhc_modules') === 'error' ? 'Lecture impossible' : 'Aucune matière hors crédit'"
+                    :state-message="detailRows('mhc_modules') === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : (levels.length ? 'Une MHC (langue, certification, présence) ne donne pas de crédit ; obligatoire, elle bloque la validation du semestre.'
+                      : 'Une MHC se rattache à un niveau : ajoutez d’abord un niveau à la filière.')">
           <template #head>
             <tr>
               <th :class="headTh" class="!text-left">Code</th>

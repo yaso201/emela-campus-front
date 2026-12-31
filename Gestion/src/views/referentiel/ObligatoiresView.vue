@@ -12,7 +12,7 @@
     <div ref="annonce" class="scroll-mt-24">
       <StateBanner v-if="fait" variant="success" lead="Enregistré." :text="fait" />
     </div>
-    <BlockState v-if="etat !== 'ready'" :state="etat" title="Aucun document obligatoire"
+    <BlockState v-if="etat !== 'ready'" :state="etat" :title="etat === 'error' ? 'Lecture impossible' : 'Aucun document obligatoire'"
                 :message="etat === 'error' ? lecture.error.value?.message : 'Le portail s’ouvre à tous sans rien à valider.'"
                 :rows="3" :row-height="56" :skeleton-widths="[220, 160, 120]" @retry="lire" />
 

@@ -30,8 +30,8 @@
 
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                title="Personne n’est dotée"
-                message="Aucune personne ne porte de rôle de gestion. C’est l’état d’un établissement qui n’a pas encore été configuré — et non un état stable."
+                :title="state === 'error' ? 'Lecture impossible' : 'Personne n’est dotée'"
+                :message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucune personne ne porte de rôle de gestion. C’est l’état d’un établissement qui n’a pas encore été configuré — et non un état stable.'"
                 :rows="5" :row-height="56" :skeleton-widths="[186, 150, 'auto', 220, 110]"
                 @retry="reload" />
 

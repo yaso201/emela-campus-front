@@ -20,8 +20,8 @@
       <WorkQueue title="À traiter" :items="items" :selected-id="selectedId" :total="items.length"
                  :state="state === 'denied' ? 'loading' : state"
                  :expected-count="expected"
-                 state-title="Rien ne vous attend"
-                 state-message="Aucun objet de vos domaines n'attend de geste. Ce n'est pas un écran vide : c'est une file vide."
+                 :state-title="state === 'error' ? 'Lecture impossible' : 'Rien ne vous attend'"
+                 :state-message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucun objet de vos domaines n’attend de geste. Ce n’est pas un écran vide : c’est une file vide.'"
                  @select="select" @retry="reload" />
 
       <section v-if="selected" class="overflow-hidden rounded-md-ln border border-ln-gray-200">

@@ -31,8 +31,8 @@
       <WorkQueue title="Répartitions proposées" :items="queueItems" :selected-id="selectedId"
                  :total="queueItems.length"
                  :state="queueState === 'denied' ? 'loading' : queueState"
-                 state-title="Aucune répartition proposée"
-                 state-message="Les responsables de formation n'ont encore rien soumis pour cette année."
+                 :state-title="queueState === 'error' ? 'Lecture impossible' : 'Aucune répartition proposée'"
+                 :state-message="queueState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Les responsables de formation n’ont encore rien soumis pour cette année.'"
                  @select="choisir" @retry="loadQueue" />
 
       <section>

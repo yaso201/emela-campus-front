@@ -25,8 +25,8 @@
     <DenseTable :state="state === 'denied' ? 'loading' : state" :row-height="36"
                 :expected-count="data.line_count" expected-label="lignes"
                 :skeleton-widths="[240, 150, 70, 78, 186, 86, 160]" max-height="none"
-                state-title="Aucun réalisé à ce jour"
-                state-message="Aucune séance tenue n'a encore été enregistrée pour cette filière."
+                :state-title="state === 'error' ? 'Lecture impossible' : 'Aucun réalisé à ce jour'"
+                :state-message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucune séance tenue n’a encore été enregistrée pour cette filière.'"
                 @retry="reload">
       <template #head>
         <tr>
