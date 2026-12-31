@@ -35,7 +35,7 @@ import { arreterEspace, listerEspaces, relierEspace } from './moodle.js';
 import * as DIP from './diplomation.js';
 import { mutualisation } from './mutualisation.js';
 import { rouvrirAcces, suspensionsActives, suspensionsARouvrir } from './suspensions.js';
-import { avecPieces, revoquerPiece } from './documents.js';
+import { avecPieces, delivrer, documentsDe, revoquerPiece } from './documents.js';
 import * as S1R from './referentiel.js';
 import * as S1P from './structure-plans.js';
 import * as SOCLE from './socle.js'; // S1 — MANDAT-39
@@ -566,6 +566,8 @@ const HANDLERS = {
   // `verification_code: null` avant l'acte, et ce n'est pas un oubli.
   'portal_app.api.academic.document_requests.list_document_requests': (p) => avecPieces(Z.documentRequests(p)),
   'portal_app.api.academic.academic_documents.revoke_document': (p) => revoquerPiece(p),
+  'portal_app.api.academic.academic_documents.get_my_documents': (p) => documentsDe(p),
+  'portal_app.api.academic.academic_documents.issue_document': (p) => delivrer(p),
   get_document_request: (p) => Z.documentRequest(p),
   // MANDAT-16 (G-E6) : la forme du serveur.
   'portal_app.api.academic.year_closure.get_year_status': (p) => R.yearStatus(p),
