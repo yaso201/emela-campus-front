@@ -7,6 +7,7 @@
 import { computed, ref, watch } from 'vue';
 import DOMPurify from 'dompurify';
 import { useFrappeCall } from '@/composables/useFrappeCall';
+import { formatDate } from '@/composables/useDemarche';
 import { useProfileStore } from '@/stores/profile';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import BlockError from '@/components/ui/BlockError.vue';
@@ -222,11 +223,6 @@ function sourceLabel(src) {
   return map[src] || src;
 }
 
-function documentTypeLabel(dt) {
-  if (!dt) return '';
-  return dt.replace(/_/g, ' ');
-}
-
 function categoryIndicatorClass(cat) {
   const map = {
     a_valider: 'bg-ln-warning',
@@ -253,10 +249,8 @@ function mapStatusForBadge(status) {
   return map[s] || 'neutral';
 }
 
-function formatDate(d) {
-  if (!d) return '';
-  return d;
-}
+// S1 — MANDAT-40, lot 39 : une pièce révoquée ou remplacée garde son code, mais n'est plus « Vérifiée ».
+const horsUsage = (item) => item.source === 'academic' && item.category === 'archives';
 
 function formatAmount(amount, currency) {
   if (amount == null) return '';
@@ -455,13 +449,6 @@ const showProfileGuard = computed(() => !profile.isLoading && !profile.isGuest &
                     <span class="text-[11px] text-ln-gray-500">{{ categoryLabel(item.category) }}</span>
                     <span class="text-[11px] text-ln-gray-500">·</span>
                     <span class="text-[11px] text-ln-gray-500">{{ sourceLabel(item.source) }}</span>
-                    <span v-if="item.document_type" class="text-[11px] text-ln-gray-500">·</span>
-                    <span
-                      v-if="item.document_type"
-                      class="text-[11px] text-ln-gray-500 capitalize"
-                    >
-                      {{ documentTypeLabel(item.document_type) }}
-                    </span>
                   </div>
                 </div>
                 <div
@@ -481,7 +468,8 @@ const showProfileGuard = computed(() => !profile.isLoading && !profile.isGuest &
                 <span v-if="item.verification_code" class="font-mono text-ln-gray-500">
                   Code : {{ item.verification_code }}
                 </span>
-                <span v-if="item.verified" class="text-ln-success font-medium"> Vérifié </span>
+                <span v-if="horsUsage(item)" class="text-ln-error font-medium"> Cette pièce n’est plus valable. </span>
+                <span v-else-if="item.verified" class="text-ln-success font-medium"> Vérifié </span>
               </div>
 
               <!-- Warnings item -->
