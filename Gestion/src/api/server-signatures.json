@@ -244,7 +244,8 @@
   "session_end",
   "session_location",
   "observations",
-  "derogations"
+  "derogations",
+  "session_date"
  ],
  "portal_app.api.academic.deliberation_mgmt.compute_semester_results": [
   "academic_level",

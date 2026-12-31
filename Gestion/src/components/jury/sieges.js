@@ -1,5 +1,7 @@
 // S2 — MANDAT-41, lot 5 : composer un jury, la part qui se calcule. Les sièges et les personnes viennent du serveur (`get_jury_options`).
 
+import { aujourdhui } from '../../views/planning/semaine.js';
+
 export const PRESENCES = ['Présent(e)', 'Excusé(e)', 'Absent(e)'];
 
 /** Les lignes à remplir : celles du jury s'il existe, puis chaque siège exigé que personne n'occupe. */
@@ -29,6 +31,8 @@ export function manqueAuJury(sieges, rangs) {
 export function manqueALaSeance(membres, v) {
   const sans = membres.find((m) => !v.presences[m.user]);
   if (sans) return 'Dites si ' + sans.person + ' siégeait.';
+  if (v.jour === '') return 'Donnez la date de la séance.';
+  if (v.jour && v.jour > aujourdhui()) return 'Une séance à venir ne se clôt pas : donnez la date où le jury s’est réuni.';
   if (v.debut && v.fin && v.fin <= v.debut) return 'La séance se lève après son ouverture.';
   return '';
 }

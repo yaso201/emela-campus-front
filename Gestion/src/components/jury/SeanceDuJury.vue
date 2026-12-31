@@ -11,6 +11,9 @@
       <label v-for="p in PRESENCES" :key="p" class="flex items-center gap-1.5 text-caption text-ln-gray-700">
         <input v-model="v.presences[m.user]" type="radio" :name="'presence-' + m.user" :value="p" class="accent-ln-blue-900" /> {{ p }}</label>
     </fieldset>
+    <!-- Le jury de diplôme n'a pas de date à donner : c'est celle des décisions. -->
+    <label v-if="v.jour !== undefined" class="mt-4 block text-caption font-semibold text-ln-gray-700">Date de la séance
+      <input v-model="v.jour" type="date" :max="aujourdhui()" class="mt-1 block h-10 w-full rounded-sm-ln border border-ln-gray-300 px-2 text-body-sm font-normal sm:w-1/3" /></label>
     <div class="mt-4 grid gap-3 sm:grid-cols-3">
       <label class="text-caption font-semibold text-ln-gray-700">Séance ouverte à
         <input v-model="v.debut" type="time" class="mt-1 block h-10 w-full rounded-sm-ln border border-ln-gray-300 px-2 text-body-sm font-normal" /></label>
@@ -25,6 +28,7 @@
 </template>
 
 <script setup>
+import { aujourdhui } from '../../views/planning/semaine.js';
 import { PRESENCES } from './sieges.js';
 
 /** Props : `membres` — `[{ user, person, seat }]` ; `v` — la séance (`seanceVierge`), modifiée ici. */

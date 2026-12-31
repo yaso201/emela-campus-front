@@ -13,7 +13,7 @@
           Vous signez <b class="font-semibold">par délégation</b> du président, {{ jury.president?.person }}. Le procès-verbal le dira.</p>
         <p v-if="sansDecision.length" class="mb-4 rounded-sm-ln bg-ln-warning-bg p-3 text-caption leading-relaxed text-[var(--ln-warning-ink)]">
           <b class="font-semibold">{{ sansDecision.length }} {{ sansDecision.length > 1 ? 'étudiants sont' : 'étudiant est' }} sans décision</b> :
-          {{ sansDecision.map((r) => r.student_name).join(', ') }}. Le procès-verbal les nommera. Un jury clos ne se rouvre pas.</p>
+          {{ sansDecision.map((r) => r.student_name).join(', ') }}. Le procès-verbal {{ sansDecision.length > 1 ? 'les' : 'le' }} nommera. Un jury clos ne se rouvre pas.</p>
         <SeanceDuJury :membres="jury.members" :v="v" />
         <div v-for="r in sansDerogation" :key="r.student" class="mt-4 rounded-md-ln border border-ln-warning bg-ln-warning-bg p-4">
           <label class="block text-body-sm font-semibold text-[var(--ln-warning-ink)]">{{ r.student_name }} passe malgré ses absences : le motif est obligatoire (Art. 9.2)
@@ -53,6 +53,7 @@ const jury = computed(() => props.dash.jury);
 const delegation = computed(() => !!jury.value.representative && jury.value.representative.user === person.value.email);
 const v = reactive(seanceVierge(props.dash.session?.location));
 v.observations = props.dash.session?.observations || '';
+v.jour = props.dash.session?.date || '';
 const derogations = reactive({});
 const sansDecision = computed(() => props.rows.filter((r) => !r.decision));
 const decides = computed(() => props.rows.length - sansDecision.value.length);
@@ -66,7 +67,7 @@ async function clore() {
   occupe.value = true;
   erreur.value = '';
   try {
-    await closeDeliberation({ name: props.dash.name, ...enSeance(v),
+    await closeDeliberation({ name: props.dash.name, session_date: v.jour, ...enSeance(v),
       derogations: Object.fromEntries(sansDerogation.value.map((r) => [r.student, derogations[r.student].trim()])) });
     emit('clos');
   } catch (e) {

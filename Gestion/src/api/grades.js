@@ -239,7 +239,7 @@ export const applyJuryUeDecision = (p) => call(DL + 'apply_jury_ue_decision', p)
 
 /**
  * CLORE — l'acte de la présidence du jury (DEC-392).
- * 🟢 `close_deliberation(name, attendance, session_start, session_end, session_location, observations, derogations)`.
+ * 🟢 `close_deliberation(name, attendance, session_start, session_end, session_location, observations, derogations, session_date)`.
  *
  * ⚠️ AU CONTRÔLEUR : le président de CE jury ou son représentant, jamais le créateur ; jury complet ; chacun a sa présence. L'écran lit
  * `can_close`, il ne le déduit pas d'un rôle.
@@ -248,4 +248,4 @@ export const applyJuryUeDecision = (p) => call(DL + 'apply_jury_ue_decision', p)
  */
 export const closeDeliberation = (p) => call(DL + 'close_deliberation',
   { name: p.name, attendance: JSON.stringify(p.attendance), session_start: p.session_start, session_end: p.session_end,
-    session_location: p.session_location, observations: p.observations, derogations: JSON.stringify(p.derogations || {}) });
+    session_date: p.session_date, session_location: p.session_location, observations: p.observations, derogations: JSON.stringify(p.derogations || {}) });

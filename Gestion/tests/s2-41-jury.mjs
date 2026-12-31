@@ -15,7 +15,7 @@ const SIEGES = [{ seat: 'Président', required: true, single: true, people: [p('
 const JURY = { members: [{ seat: 'Président', user: 'dir', person: 'R. Dossou' }, { seat: 'Directeur des Études', user: 'de', person: 'É. Gbaguidi' }],
   missing: [], article: 'Art. 31.3', president: { user: 'dir', person: 'R. Dossou' }, representative: null, presides: true, can_designate: true };
 const dash = (x = {}) => ({ name: 'D', program: 'LIS', status: 'En cours', jury: JURY, can_close: true, can_compose: false, minutes: null, minutes_blocked: null,
-  can_issue_minutes: false, session: { date: '2027-07-28', location: null, observations: null }, ...x });
+  can_issue_minutes: false, session: { date: '2026-12-01', location: null, observations: null }, ...x });
 
 test('composer : chaque siège exigé a sa ligne, une personne ne siège qu’une fois, et l’écran nomme le siège vide', () => {
   const rangs = rangsDeDepart(SIEGES, [{ seat: 'Directeur des Études', user: 'de', person: 'É. Gbaguidi' }]);
@@ -119,9 +119,19 @@ test('clore : ni sans présences, ni sans le motif d’un passage malgré les ab
   assert.match(texte, /Awa D\./);
   l.derogations.E1 = ' Hospitalisation ';
   await l.clore();
-  assert.deepEqual(envois[0].derogations, { E1: 'Hospitalisation' });
+  assert.deepEqual([envois[0].derogations, envois[0].session_date], [{ E1: 'Hospitalisation' }, '2026-12-01']);
   assert.deepEqual(envois[0].attendance, { dir: 'Présent(e)', de: 'Présent(e)' });
   assert.equal(clos.length, 1);
+});
+
+test('une séance à venir ne se clôt pas : la date où le jury s’est réuni se donne', async () => {
+  const { l, lire } = await cloture([etudiant()], {}, dash({ session: { date: '2999-01-29' } }));
+  Object.assign(l.v.presences, { dir: 'Présent(e)', de: 'Présent(e)' });
+  assert.match(lire('reste'), /séance à venir/);
+  l.v.jour = '';
+  assert.match(lire('reste'), /date de la séance/);
+  l.v.jour = '2026-12-02';
+  assert.equal(lire('reste'), '');
 });
 
 test('un refus de clôture garde la saisie ; le représentant lit qu’il signe par délégation', async () => {

@@ -254,18 +254,12 @@
         <span><b class="font-semibold text-ln-gray-900">Moyenne annuelle</b> — indicative, jamais bloquante.</span>
       </div>
 
-      <!-- ⚠️ Ce que le point d'entrée ne rend pas, dit à l'écran. -->
+      <!-- S2 — MANDAT-41, lot 5 : ce bandeau disait encore que la lecture des étudiants sans décision « n'existe pas côté serveur » : elle existe. -->
       <p v-if="missingRoster" class="mt-4 flex items-start gap-3 rounded-md-ln border border-dashed border-ln-warning bg-ln-warning-bg p-4 text-caption leading-relaxed text-[var(--ln-warning-ink)]">
         <svg class="mt-0.5 h-4 w-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.5 20h19z" /><path d="M12 10v4.5M12 17.4v.2" /></svg>
-        <span>
-          <b class="font-semibold">{{ instructed }} {{ instructed >= 2 ? 'décisions instruites' : 'décision instruite' }}
-            sur {{ total }} {{ total >= 2 ? 'étudiants' : 'étudiant' }}.</b>
-          Le tableau du jury est alimenté par les décisions <b class="font-semibold">déjà instruites</b> :
-          {{ total - instructed >= 2 ? 'les ' + (total - instructed) + ' autres étudiants n’y figureraient pas.'
-            : 'l’autre étudiant n’y figurerait pas.' }} Ils sont affichés ici depuis
-          une lecture <b class="font-semibold">qui n'existe pas encore côté serveur</b> — sans elle, cet écran
-          liste ce qui est fait au lieu de ce qui reste à décider, ce qui est l'inverse de son usage.
-        </span>
+        <span><b class="font-semibold">{{ total - instructed }} {{ total - instructed >= 2 ? 'étudiants' : 'étudiant' }} sur {{ total }}
+          {{ clos ? (total - instructed >= 2 ? 'n’ont pas eu' : 'n’a pas eu') + ' de décision.' : (total - instructed >= 2 ? 'attendent' : 'attend') + ' encore une décision.' }}</b>
+          {{ clos ? 'Le procès-verbal les nomme.' : 'La clôture reste possible sans elle : le procès-verbal nomme alors chaque étudiant sans décision.' }}</span>
       </p>
     </template>
 

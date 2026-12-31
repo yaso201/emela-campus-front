@@ -15,7 +15,7 @@
       <template v-if="personne">
         <label for="jury-qualite" class="mt-3 block text-caption font-semibold text-ln-gray-700">Sa qualité, telle qu'elle s'imprime</label>
         <input id="jury-qualite" v-model="qualite" type="text" maxlength="140" class="mt-1 h-10 w-full rounded-sm-ln border border-ln-gray-300 px-2 text-body-sm" />
-        <p class="mt-1 text-caption text-ln-gray-500">Sur le procès-verbal : « Pour le Directeur, président du jury, et par délégation, {{ qualite || '…' }} ».</p>
+        <p class="mt-1 text-caption text-ln-gray-500">Sur le procès-verbal : « Pour le Directeur, président du jury, et par délégation, {{ qualite || '…' }}, représentant désigné pour ce jury ».</p>
       </template>
     </template>
     <p v-if="erreur" class="mt-3 rounded-sm-ln bg-ln-error-bg p-3 text-caption text-ln-error" role="alert">{{ erreur }}</p>
