@@ -169,7 +169,7 @@ function s18Dossier(p = {}) {
     return { ...closed, domain: closed.kind, status: closed.status, decider_role: closed.decider_role, machine: {},
       detail: { decision_reason: closed.decision_reason, decision_on: closed.last_change_on, [field]: closed.decided_by },
       detail_labels: { [field]: closed.decided_by_name || closed.decided_by },
-      available_acts: [], blocked_acts: [], waiting_for_roles: [] };
+      available_acts: [], blocked_acts: [], waiting_for_roles: [], waiting_note: null };
   }
   const item = (D.dossiers({}).items || []).find((i) => i.name === p.name);
   if (!item) throw Object.assign(new Error('Dossier introuvable : ' + p.name + '.'), { status: 404 });
@@ -184,6 +184,7 @@ function s18Dossier(p = {}) {
       ({ act, method: 'portal_app.api.academic.' + method, outcomes, requires_reason })),
     blocked_acts: mine.filter((a) => a.blocked).map(({ act, blocked }) => ({ act, reason: blocked })),
     waiting_for_roles: [...new Set(spec.acts.filter((a) => !a.blocked).flatMap((a) => a.roles))],
+    waiting_note: null,
   };
 }
 

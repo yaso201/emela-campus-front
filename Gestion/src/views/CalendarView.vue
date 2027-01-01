@@ -122,7 +122,7 @@
             </tr>
           </template>
           <template #legend>
-            <span>Jours ouvrés, fériés déduits ; « — » : aucun calendrier ne couvre ces dates.</span>
+            <span>Jours ouvrés, fériés déduits ; « non calculé » : aucun calendrier de jours fériés ne couvre ces dates.</span>
           </template>
         </DenseTable>
 
@@ -150,7 +150,7 @@
         </p>
         <DenseTable :state="selected.holidays.length ? 'ready' : 'empty'" :row-height="40" max-height="360px"
                     state-title="Aucun jour férié"
-                    :state-message="selected.closed ? 'Les fériés de cette année close ne sont pas conservés à part.' : 'Aucun férié n’est saisi : tous les jours de semaine compteraient comme ouvrés.'">
+                    :state-message="selected.closed ? 'Les fériés de cette année close ne sont pas conservés à part.' : 'Aucun férié n’est saisi : les délais en jours ouvrables de cette année (démission, mise en demeure, appel) sont refusés tant qu’il en manque.'">
           <template #head>
             <tr>
               <th :class="headTh" class="!text-left">Date</th>

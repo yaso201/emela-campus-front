@@ -22,8 +22,9 @@
             <span v-for="(item, i) in row.value" :key="i" class="block">{{ item }}</span>
           </template>
           <template v-else>
-            {{ row.shown }}
-            <span v-if="row.shown !== row.value" class="ml-1 font-mono text-[11px] text-ln-gray-500">{{ row.value }}</span>
+            <!-- S2 — MANDAT-41, lot 32 : une réponse complétée garde ses lignes ; à côté d'un nom, l'adresse du compte n'apprend rien. -->
+            <span class="whitespace-pre-line">{{ row.shown }}</span>
+            <span v-if="row.shown !== row.value && !String(row.value).includes('@')" class="ml-1 font-mono text-[11px] text-ln-gray-500">{{ row.value }}</span>
           </template>
         </dd>
       </div>
@@ -95,6 +96,10 @@ const show = (key, v) => {
   if (key === 'council_members') return v.map((m) => m.seat + ' — ' + (m.member_user_label || m.member_user));
   // S1 — MANDAT-40, lot 16 : le constat de mutualisation est rangé en JSON ; il s'écrit unité par unité.
   if (key === 'mutualization_detail') return constat(v);
+  // S2 — MANDAT-41, lot 32 : les deux relevés figés au constat d'abandon s'affichaient tels qu'ils sont rangés, en JSON.
+  if (key === 'snapshot_attendance') return fige(v, presences);
+  if (key === 'snapshot_evaluations') return fige(v, evaluations);
+  if (key === 'deposit_channel') return { 'Self-service': 'Espace de l’étudiant', 'Lettre (saisie GA)': 'Lettre remise à la scolarité' }[v] || v;
   if (key === 'recognized_credits') return v.map((c) => c.source_label + ' · ' + credits(c.credits_recognized) + ' ECTS · ' + c.basis);
   if (Array.isArray(v)) return v;
   if (BOOLEAN.has(key)) return v ? 'Oui' : 'Non';
@@ -107,6 +112,31 @@ function constat(v) {
   if (!c?.ues?.length) return c?.note || v;
   return [...c.ues].sort((a, b) => Number(b.shared) - Number(a.shared))
     .map((u) => (u.label || u.ue) + ' · ' + credits(u.ects) + ' ECTS · ' + (u.shared ? 'en commun' : 'origine seule'));
+}
+/** S2 — MANDAT-41, lot 32 : un relevé figé en JSON, ligne par ligne ; un texte écrit à la main passe tel quel. */
+function fige(v, lire) {
+  let releve;
+  try { releve = JSON.parse(v); } catch { return v; }
+  return releve?.as_of ? lire(releve) : 'Aucun relevé';
+}
+const pluriel = (n, un, deux) => n + ' ' + (n >= 2 ? deux : un);
+function seances(r) {
+  if (!r?.total_sessions) return 'aucune présence relevée';
+  return pluriel(r.total_sessions, 'séance relevée', 'séances relevées') + ' : ' + [
+    pluriel(r.present_count || 0, 'présence', 'présences'),
+    pluriel(r.absent_count || 0, 'absence non justifiée', 'absences non justifiées'),
+    pluriel(r.leave_count || 0, 'absence justifiée', 'absences justifiées')].join(', ');
+}
+function presences(r) {
+  const semaines = (r.weekly || []).filter((s) => s?.total_sessions);
+  return ['Semestre, au ' + frDate(r.as_of) + ' : ' + seances(r.term),
+    ...(semaines.length ? semaines.map((s) => 'Du ' + frDate(s.start_date) + ' au ' + frDate(s.end_date) + ' : ' + seances(s))
+      : ['Les quatre dernières semaines : aucune présence relevée'])];
+}
+function evaluations(r) {
+  const n = r.integrated_grade_lines_in_term || 0;
+  return ['Au ' + frDate(r.as_of) + ' : ' + (n ? pluriel(n, 'note enregistrée', 'notes enregistrées') : 'aucune note enregistrée') + ' sur le semestre',
+    'Un 0/20 saisi pour une absence compte comme une note.'];
 }
 /** Une date (ou date-heure) ISO rendue par le serveur s'écrit à la française ; le reste passe tel quel. */
 function frDate(v) {

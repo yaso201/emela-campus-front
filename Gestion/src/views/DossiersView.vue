@@ -115,7 +115,7 @@
               <!-- S2 — MANDAT-41, lot 29 : la clé referme le formulaire quand l'acte est enregistré ou le dossier changé. Il gardait ses
                    valeurs : un second clic ajoutait deux fois le même membre, ou les mêmes crédits. -->
               <ActsPanel v-if="!reorientationSeule" :key="detailOf.name + '·' + faits" :available="detailOf.available_acts" :blocked="detailOf.blocked_acts"
-                         :waiting-roles="detailOf.waiting_for_roles" :busy="busy" :choices="choices" @act="onAct" />
+                         :waiting-roles="detailOf.waiting_for_roles" :waiting-note="detailOf.waiting_note || ''" :busy="busy" :choices="choices" @act="onAct" />
             </template>
             <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
           </div>
