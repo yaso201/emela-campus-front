@@ -41,7 +41,7 @@
  * Les deux lectures et le geste sont ceux du serveur (`discipline.py`), réservés au personnel de la discipline : un lecteur
  * refusé ne voit pas le panneau, et la page reste. D'où ce chargement à part — `useResource` ferait du refus celui de la page.
  */
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { StateBanner } from '../../components/index.js';
 import { isDenied } from '../../api/client.js';
 import { listActiveSuspensions, listSuspensionsNeedingReactivation } from '../../api/dossiers-read.js';
@@ -49,6 +49,9 @@ import { reactivateMoodleAfterExpiry } from '../../api/dossiers.js';
 import { ligneActive, ligneFermee } from './suspensions.js';
 
 const emit = defineEmits(['ouvrir']);
+// S2 — MANDAT-41, lot 30 : un acte posé sur la page (appel jugé, suspension levée) change ces lignes ; elles restaient celles d'avant.
+const props = defineProps({ acteEnCours: { type: Boolean, default: false } });
+watch(() => props.acteEnCours, (v) => { if (!v) lire(); });
 const lues = ref({ actives: [], fermes: [] });
 const erreur = ref('');
 const message = ref(null);

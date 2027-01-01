@@ -33,7 +33,7 @@
     <OpenDossierForm v-if="openForm" :terms="terms" :term-id="termId" :busy="busy" :error="openError"
                      @cancel="openForm = false" @submit="onOpen" />
 
-    <SuspensionsPanel v-if="!reorientationSeule" @ouvrir="(n) => { numero = n; openByNumber(); }" />
+    <SuspensionsPanel v-if="!reorientationSeule" :acte-en-cours="busy" @ouvrir="(n) => { numero = n; openByNumber(); }" />
 
     <div v-if="!reorientationSeule" class="mb-3 flex flex-wrap items-center gap-2">
       <button v-for="f in filters" :key="f.key" type="button"
