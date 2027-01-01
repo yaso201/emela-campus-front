@@ -22,6 +22,7 @@ export function lireSeance(e, rang = 0) {
     libelle: e.late ? 'Présent, en retard' : etat.libelle,
     note: etat.note || '',
     aJustifier: e.to_justify === true,
+    aContester: e.contestable_session || '',
     absence: ['absent', 'leave', 'to_review'].includes(e.consolidated_status),
     mois: e.date ? mois(e.date) : 'Sans date',
   };
@@ -36,6 +37,13 @@ export function parMois(historique, { absences = false } = {}) {
     groupes.at(-1).seances.push(s);
   }
   return groupes;
+}
+
+/** S2 — MANDAT-42, lot 27 : les absences que l'étudiant peut contester, sans celles dont une demande attend déjà sa réponse. */
+export function seancesAContester(historique, demandes = []) {
+  const enCours = new Set(demandes.filter((d) => !['Approved', 'Rejected'].includes(d.status)).map((d) => d.attendance_session));
+  return (historique?.entries || []).map(lireSeance).filter((s) => s.aContester && !enCours.has(s.aContester))
+    .map((s) => ({ seance: s.aContester, libelle: `${s.module} · ${s.quand}` }));
 }
 
 /** Le décompte, en phrases courtes ; un compte nul ne se dit pas, sauf présences et absences. */
