@@ -34,7 +34,9 @@ export const FILE_DOMAINES = {
 /** S2 — MANDAT-41, lot 8 : les écrans qui savent maintenant ouvrir l'objet lui-même, et ce qu'ils lisent à l'adresse. */
 const OUVRE = { releves: 'numero', notes: 'numero', modifications_note: 'numero', diplomation: 'numero', deliberations: 'deliberation' };
 const AVEC = { modifications_note: { onglet: 'demandes' } };
-export function adresseDe({ domain, name }) {
+export function adresseDe({ domain, name, id = '' }) {
+  // Lot 31 : un jury dont les reliquats restent à enregistrer ouvre l'enregistrement, sur ce jury.
+  if (domain === 'reliquats' && id.startsWith('Deliberation ')) return { jury: name };
   const cle = FILE_DOMAINES[domain].query || OUVRE[domain];
   return { ...AVEC[domain], ...(cle ? { [cle]: name } : {}) };
 }

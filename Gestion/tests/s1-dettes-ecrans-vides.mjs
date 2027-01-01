@@ -40,10 +40,10 @@ test('un jury clos se dit clos, donne son procès-verbal, et ne propose plus d�
   const clos = await jury('Clôturée', '/private/files/pv.md');
   assert.match(clos.sous, /^Délibération close/);
   assert.match(clos.vu, /Procès-verbal/);
-  assert.doesNotMatch(clos.vu, /Clore la délibération…|Suivre|Autre…/);
+  assert.doesNotMatch(clos.vu, /Clore la délibération…|Instruire…/);
   const ouvert = await jury('En cours');
   assert.match(ouvert.vu, /Clore la délibération…/);
-  assert.match(ouvert.vu, /Suivre/);
+  assert.match(ouvert.vu, /Instruire…/);
   assert.doesNotMatch(ouvert.vu, /Procès-verbal|Exporter/);
 });
 

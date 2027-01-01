@@ -74,15 +74,14 @@ import { DECISIONS, STATUTS, direLesAbsences, enMots, statutPropose } from './de
 
 const props = defineProps({
   row: { type: Object, required: true },     // la ligne du tableau (student, semester_result, attendance_exceeded…)
-  initial: { type: Object, default: null },  // pré-remplissage (« Suivre ») — jamais un défaut inventé
   error: { type: String, default: '' },
   busy: { type: Boolean, default: false },
 });
 const emit = defineEmits(['cancel', 'submit']);
 
 const form = reactive({
-  decision: props.initial?.decision || '',
-  new_academic_status: props.initial?.new_academic_status || '',
+  decision: '',
+  new_academic_status: '',
   decision_reason: '',
   attendance_derogation_reason: '',
 });

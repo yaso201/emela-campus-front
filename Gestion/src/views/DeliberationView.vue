@@ -250,16 +250,12 @@
                 <!-- S2 — MANDAT-41, lot 13 : un étudiant parti n'attend plus rien, mais son relevé dépend du jury ; une décision instruite se retire
                      avant la clôture. -->
                 <span v-else-if="!r.decision && r.departed" class="text-caption text-ln-gray-500">{{ r.academic_status_label }}
-                  <button v-if="can('deliberate') && enCours" type="button" :disabled="busy" @click="openDecision(r, false)"
+                  <button v-if="can('deliberate') && enCours" type="button" :disabled="busy" @click="openDecision(r)"
                           class="mt-0.5 block font-semibold text-ln-blue-600 underline disabled:text-ln-gray-400">Se prononcer…</button></span>
                 <span v-else-if="!r.decision && can('deliberate') && enCours" class="flex gap-1.5">
-                  <!-- « Suivre » pré-remplit depuis la PROPOSITION serveur si elle existe ;
-                       sans proposition, les deux boutons ouvrent le même formulaire vide
-                       (jamais un défaut inventé). -->
+                  <!-- S2 — MANDAT-41, lot 31 : le serveur ne propose aucune décision. « Suivre » et « Autre… » ouvraient le même formulaire vide. -->
                   <button type="button" class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
-                          :disabled="busy" @click="openDecision(r, true)">Suivre</button>
-                  <button type="button" class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
-                          :disabled="busy" @click="openDecision(r, false)">Autre…</button>
+                          :disabled="busy" @click="openDecision(r)">Instruire…</button>
                 </span>
                 <button v-if="r.decision && can('deliberate') && enCours" type="button" :disabled="busy" @click="ouvrirRetrait(r)"
                         class="mt-0.5 block text-caption font-semibold underline disabled:text-ln-gray-400" :class="r.decision_blocked ? 'text-ln-error' : 'text-ln-blue-600'">Retirer</button>
@@ -377,7 +373,7 @@
 
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" class="mt-4" />
 
-    <DecisionForm v-if="decisionRow" :row="decisionRow" :initial="decisionInitial"
+    <DecisionForm v-if="decisionRow" :row="decisionRow"
                   :error="decisionError" :busy="busy"
                   @cancel="decisionRow = null" @submit="submitDecision" />
     <RetirerDecision v-if="retrait" :row="retrait" :error="retraitError" :busy="busy" @cancel="retrait = null" @submit="retirer" />
@@ -687,22 +683,15 @@ function openUe(r, code) {
 const actError = ref('');
 const busy = ref(false);
 // MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture du tableau et du
-// procès-verbal ; « Clore… », « Suivre » et « Autre… » en dépendent.
+// procès-verbal ; « Clore… » et « Instruire… » en dépendent.
 const { jouer } = useActe(busy);
 
 // Instruction d'une décision (DecisionForm)
 const decisionRow = ref(null);
-const decisionInitial = ref(null);
 const decisionError = ref('');
-function openDecision(r, follow) {
+function openDecision(r) {
   actError.value = ''; decisionError.value = '';
   decisionRow.value = r;
-  // « Suivre » = la PROPOSITION serveur si elle existe (r.decision = proposition
-  // instruite ? non — r.decision absent ici) ; proposition = r.proposed_decision
-  // si le serveur la rend, sinon formulaire vierge (jamais un défaut inventé).
-  decisionInitial.value = follow && r.proposed_decision
-    ? { decision: r.proposed_decision, new_academic_status: r.proposed_status || '' }
-    : null;
 }
 async function submitDecision(payload) {
   decisionError.value = '';

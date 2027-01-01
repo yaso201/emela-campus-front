@@ -96,7 +96,7 @@
                 <span class="block font-mono text-caption text-ln-gray-500">{{ r.student }}</span></td>
               <td :class="bodyTd" class="!whitespace-normal !text-left">{{ r.origin_label }}</td>
               <td :class="bodyTd" class="!whitespace-normal !text-left">{{ r.target_label }}
-                <span class="block text-caption text-ln-gray-500">{{ [r.academic_year, r.academic_term].filter(Boolean).join(' · ') }}</span></td>
+                <span class="block text-caption text-ln-gray-500">{{ r.academic_term || r.academic_year }}</span></td>
               <td :class="bodyTd" class="!text-left">{{ jour(r.decided_on) || '—' }}</td>
               <td :class="bodyTd"><button type="button" :class="petit" :disabled="busy" :aria-label="'Constater la rentrée de ' + r.student_name"
                                           @click="constater(r)">Constater la rentrée</button></td>
