@@ -276,6 +276,7 @@
                      @change="togglePick(s.student, $event.target.checked)" />
               <span class="text-ln-gray-900">{{ s.student_name }}</span>
               <span class="font-mono text-[11px] text-ln-gray-500">{{ s.student }}</span>
+              <span v-if="s.academic_level_label || s.academic_level" class="text-ln-gray-600">{{ s.academic_level_label || s.academic_level }}</span>
               <!-- MANDAT-10 : un candidat n'a pas d'état « actif » (`list_group_candidates` rend `eligible_via`) —
                    chaque candidat s'affichait « Désactivé » en branché. L'écran dit d'où vient l'éligibilité. -->
               <StatusPill class="ml-auto" :status="s.eligible_via === 'shared' ? 'propose' : 'valide'"
