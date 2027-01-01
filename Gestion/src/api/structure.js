@@ -114,7 +114,7 @@ function adaptTree(d) {
         level: 2,
         parent: term.name,
         label: ue.name + (ue.ue_name ? ' ' + ue.ue_name : ''),   // FORMES : name + ue_name serveur → libellé d'affichage
-        metric: String(ue.ects_credits ?? ''),     // FORMES : ects_credits serveur → metric d'arbre
+        metric: String(ue.ects_credits ?? '').replace('.', ','),     // FORMES : ects_credits serveur → metric d'arbre
         status,
       });
       for (const m of ue.modules || []) {

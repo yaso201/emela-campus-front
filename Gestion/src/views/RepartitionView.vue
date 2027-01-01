@@ -114,7 +114,7 @@
                   {{ ue.code }}
                 </td>
                 <td colspan="5" class="h-[30px] border-b border-ln-blue-200 bg-ln-blue-50 px-3 text-[11.5px] font-bold uppercase tracking-wide text-ln-blue-900">
-                  {{ ue.label }}<template v-if="ue.ects"> · {{ ue.ects }} ECTS</template>
+                  {{ ue.label }}<template v-if="ue.ects"> · {{ credits(ue.ects) }} ECTS</template>
                   <span v-if="ue.shared" class="normal-case tracking-normal text-ln-blue-700">— mutualisée avec {{ ue.shared }} filières</span>
                 </td>
               </tr>
@@ -260,6 +260,7 @@ import ActivityTag from './repartition/ActivityTag.vue';
 import CoveragePanel from './repartition/CoveragePanel.vue';
 import ServiceLineForm from './repartition/ServiceLineForm.vue';
 import ProgramPicker from './planning/ProgramPicker.vue';
+import { credits } from './notes/credits.js';
 import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useProgramScope } from '../composables/useProgramScope.js';

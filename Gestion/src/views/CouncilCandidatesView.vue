@@ -95,7 +95,7 @@
                 <span class="block font-mono text-[11.5px] text-ln-gray-500">{{ row.student }}</span>
               </td>
               <td :class="bodyTd">
-                {{ row.credits_missing ?? '—' }}{{ row.credits_total ? ' / ' + row.credits_total : '' }}<sup class="text-ln-gray-400">°</sup>
+                {{ credits(row.credits_missing) }}{{ row.credits_total ? ' / ' + credits(row.credits_total) : '' }}<sup class="text-ln-gray-400">°</sup>
               </td>
               <td :class="bodyTd">
                 {{ decimal(row.lowest_ue) }}<sup class="text-ln-gray-400">°</sup>
@@ -204,6 +204,7 @@ import { useResource, memeContexte } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
 import { listCouncilCandidates, prepareCouncilSession, examineCouncilStudent } from '../api/council.js';
 import { enClair } from './structure/dates.js';
+import { credits } from './notes/credits.js';
 
 const { can } = useSession();
 const { params } = useAcademicContext();

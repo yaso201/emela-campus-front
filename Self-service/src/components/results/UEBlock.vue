@@ -5,6 +5,7 @@ import StatusBadge from '@/components/ui/StatusBadge.vue';
 import GradeEctsBadge from './GradeEctsBadge.vue';
 import ModulesTable from './ModulesTable.vue';
 import UECalculation from './UECalculation.vue';
+import { calculDeLUe, credits } from '@/components/results/credits.js';
 import { noteSur20 } from '@/components/results/note.js';
 
 const props = defineProps({
@@ -51,7 +52,7 @@ const ueLabelForBadge = computed(() => {
               size="sm"
             />
             <span class="text-xs text-ln-gray-500">
-              {{ ue.ects_earned ?? '—' }} / {{ ue.ects_possible ?? '—' }} ECTS
+              {{ credits(ue.ects_earned) }} / {{ credits(ue.ects_possible) }} ECTS
             </span>
             <span v-if="ue.is_after_retake" class="text-[11px] text-ln-warning font-medium">
               Après rattrapage
@@ -107,7 +108,7 @@ const ueLabelForBadge = computed(() => {
         :modules="ue.modules"
         :ue="ue"
       />
-      <UECalculation :formula="ue.calculation_formula" />
+      <UECalculation :formula="calculDeLUe(ue.modules, ue.ue_average)" />
     </div>
 
     <!-- Empty modules fallback -->

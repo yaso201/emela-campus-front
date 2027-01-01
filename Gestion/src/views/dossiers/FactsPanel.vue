@@ -33,6 +33,7 @@
 
 <script setup>
 import { computed } from 'vue';
+import { credits } from '../notes/credits.js';
 
 /**
  * Props :
@@ -91,7 +92,7 @@ const show = (key, v) => {
   if (key === 'council_members') return v.map((m) => m.seat + ' — ' + (m.member_user_label || m.member_user));
   // S1 — MANDAT-40, lot 16 : le constat de mutualisation est rangé en JSON ; il s'écrit unité par unité.
   if (key === 'mutualization_detail') return constat(v);
-  if (key === 'recognized_credits') return v.map((c) => c.source_label + ' · ' + c.credits_recognized + ' ECTS · ' + c.basis);
+  if (key === 'recognized_credits') return v.map((c) => c.source_label + ' · ' + credits(c.credits_recognized) + ' ECTS · ' + c.basis);
   if (Array.isArray(v)) return v;
   if (BOOLEAN.has(key)) return v ? 'Oui' : 'Non';
   return frDate(v);
@@ -102,7 +103,7 @@ function constat(v) {
   try { c = typeof v === 'string' ? JSON.parse(v) : v; } catch { return v; }
   if (!c?.ues?.length) return c?.note || v;
   return [...c.ues].sort((a, b) => Number(b.shared) - Number(a.shared))
-    .map((u) => (u.label || u.ue) + ' · ' + u.ects + ' ECTS · ' + (u.shared ? 'en commun' : 'origine seule'));
+    .map((u) => (u.label || u.ue) + ' · ' + credits(u.ects) + ' ECTS · ' + (u.shared ? 'en commun' : 'origine seule'));
 }
 /** Une date (ou date-heure) ISO rendue par le serveur s'écrit à la française ; le reste passe tel quel. */
 function frDate(v) {

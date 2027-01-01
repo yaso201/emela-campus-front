@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
 import UEBlock from './UEBlock.vue';
 import MHCList from './MHCList.vue';
+import { credits } from '@/components/results/credits.js';
 import { decisionDuJury, noteSur20 } from '@/components/results/note.js';
 
 const props = defineProps({
@@ -59,11 +60,11 @@ const decisionStatus = computed(() => {
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-xs text-ln-gray-500">
           <span>
             ECTS validés :
-            <span class="font-medium text-ln-gray-700">{{ semester.total_ects_earned ?? '—' }} / {{ semester.total_ects_possible ?? '—' }}</span>
+            <span class="font-medium text-ln-gray-700">{{ credits(semester.total_ects_earned) }} / {{ credits(semester.total_ects_possible) }}</span>
           </span>
           <span>
             Depuis le début du programme :
-            <span class="font-medium text-ln-gray-700">{{ semester.cumulative_ects ?? '—' }} ECTS</span>
+            <span class="font-medium text-ln-gray-700">{{ credits(semester.cumulative_ects) }} ECTS</span>
           </span>
         </div>
       </div>

@@ -1,6 +1,7 @@
 <script setup>
 // ModulesTable — table détaillée des modules d'une UE (Art. 19, 23)
 import ModuleStatusBadge from './ModuleStatusBadge.vue';
+import { credits } from '@/components/results/credits.js';
 import { etatDuModule, noteSur20 } from '@/components/results/note.js';
 
 const props = defineProps({
@@ -57,7 +58,7 @@ const props = defineProps({
             </div>
           </td>
           <td class="px-3 py-2.5 border-b border-ln-gray-100 text-right text-sm text-ln-gray-700 whitespace-nowrap">
-            {{ mod.coefficient !== null && mod.coefficient !== undefined ? mod.coefficient : '—' }}
+            {{ credits(mod.coefficient) }}
           </td>
           <td class="px-3 py-2.5 border-b border-ln-gray-100 text-right text-sm text-ln-gray-700 whitespace-nowrap font-medium">
             {{ noteSur20(mod.module_average) }}

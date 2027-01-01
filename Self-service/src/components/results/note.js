@@ -15,5 +15,3 @@ export function etatDuModule(mod, ue = {}) {
   if (ue.is_compensated) return { ton: 'validated', mot: 'Compensé' };
   return ue.is_validated ? { ton: 'unknown', mot: 'Sous 12/20' } : { ton: 'failed_compensable', mot: 'Non validé' };
 }
-/** Le calcul rendu par le serveur, avec nos virgules : « (12,8×9 + 14,2×9) / 18 = 13,50 /20 ». */
-export const calculEnClair = (formule) => String(formule || '').replace(/(\d)\.(\d)/g, '$1,$2');

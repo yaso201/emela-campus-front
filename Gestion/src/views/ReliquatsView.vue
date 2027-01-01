@@ -99,7 +99,7 @@
                       </label>
                     </td>
                     <td class="py-2 pr-3">{{ note(d.ue_average) }}</td>
-                    <td class="py-2 pr-3">{{ d.ects_credits }}</td>
+                    <td class="py-2 pr-3">{{ credits(d.ects_credits) }}</td>
                     <td class="py-2 pr-3">
                       <select v-if="d.prescribed" disabled class="rounded-md-ln border border-ln-gray-300 px-2 py-1 text-body-sm">
                         <option>{{ d.route }}</option>
@@ -163,7 +163,7 @@
               <dd class="text-caption text-ln-gray-600">{{ r.deliberation_label }}</dd></div>
             <div><dt class="text-caption text-ln-gray-500">UE en dette ({{ r.academic_year }})</dt>
               <dd class="text-body-sm font-semibold text-ln-gray-900">{{ r.ue_label }} — note réelle {{ note(r.ue_average) }}</dd>
-              <dd class="text-caption text-ln-gray-600">{{ r.ects_credits }} crédits · {{ r.program_label }}</dd></div>
+              <dd class="text-caption text-ln-gray-600">{{ credits(r.ects_credits) }} crédits · {{ r.program_label }}</dd></div>
             <div><dt class="text-caption text-ln-gray-500">Voie</dt>
               <dd class="text-body-sm font-semibold text-ln-gray-900">{{ r.route }}</dd>
               <dd v-if="r.condition_text" class="text-caption text-ln-gray-600">{{ r.condition_text }}</dd>
@@ -236,7 +236,7 @@
           <p v-if="r.effect && r.effect.is_validated" class="text-body-sm text-ln-gray-900">
             Valider le résultat saisi par <b class="font-semibold">{{ r.entered_by_name }}</b> : l’UE <b class="font-semibold">{{ r.ue_label }}</b>
             de {{ r.academic_year }} passera <b class="font-semibold">validée {{ PAR_VOIE[r.route] }}</b> — grade {{ r.effect.ects_grade }},
-            {{ r.effect.ects_earned }} crédits acquis, {{ r.route === 'Session supplémentaire'
+            {{ credits(r.effect.ects_earned) }} crédits acquis, {{ r.route === 'Session supplémentaire'
               ? 'moyenne de l’UE ' + note(r.effect.kept_average) + ' (la meilleure des deux notes de chaque module, Art. 29.1)'
               : 'la note réelle ' + note(r.effect.kept_average) + ' conservée (Art. 25.3)' }}.
             Le relevé de {{ r.academic_year }} le dira, avec la date et ce reliquat. Le jury n’est pas rouvert.
@@ -305,6 +305,7 @@ import { useResource } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
 import { useSession } from '../composables/useSession.js';
 import { useFiche } from '../composables/useFiche.js';
+import { credits } from './notes/credits.js';
 import {
   getDebt, listDebtCandidates, listDebtDeliberations, listDebts, prescribeDebt, withdrawDebt, recordDebtResult,
   validateDebtResult, returnDebtResult, pronounceDebtConsequence, uploadEvidence,
