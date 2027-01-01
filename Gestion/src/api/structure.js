@@ -234,6 +234,11 @@ export const getModuleForm = (course) => call(ST + 'get_module', { course }).the
   volumes: Object.fromEntries((m.custom_hour_allocation || []).map((h) => [(h.activity_type || '').toLowerCase(), h.hours])),
   modified: m.modified,
 }));
+/** S2 — MANDAT-42, lot 32 : les poids des épreuves d'un module, et la version lue. 🟢 `get_module(course)`. */
+export const getModuleWeights = (course) => call(ST + 'get_module', { course }).then((m) => ({
+  modified: m.modified,
+  weights: (m.custom_evaluation_modalities || []).map((w) => ({ type: w.evaluation_type, poids: w.weight_percent })),
+}));
 /** 🟢 `get_ue_shared_programs(ue)` [lecture staff] : `{ue, is_mutualized, programs: [{program, responsables: [{user, full_name}]}]}`,
  * filières partenaires ACTIVES seules. S1 — MANDAT-40, lot 20. */
 export const getUeSharedPrograms = (ue) => call(ST + 'get_ue_shared_programs', { ue });
