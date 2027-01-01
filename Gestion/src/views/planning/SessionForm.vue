@@ -92,6 +92,7 @@
               La ligne de service validée propose <b class="font-semibold text-ln-gray-700">{{ noms[suggested] || suggested }}</b> pour ce
               module et ce type. En choisir un autre n'est jamais refusé : l'écart est enregistré.
             </template>
+            <template v-else-if="estEpreuve(form.custom_session_type)">Choisissez qui la surveille : une épreuve n'a pas de ligne de service.</template>
             <template v-else-if="form.course && form.custom_session_type">
               <b class="font-semibold text-ln-gray-700">Aucune ligne de service</b> ne propose d'enseignant pour ce module
               et ce type : choisissez-en un. Une séance sans enseignant est refusée par le serveur.
@@ -120,7 +121,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { StateBanner } from '../../components/index.js';
-import { listScheduleOptions } from '../../api/planning.js';
+import { estEpreuve, listScheduleOptions } from '../../api/planning.js';
 import { listGroups } from '../../api/groups.js';
 import SessionChecks from './SessionChecks.vue';
 import { heure } from '../notes/epreuve.js';

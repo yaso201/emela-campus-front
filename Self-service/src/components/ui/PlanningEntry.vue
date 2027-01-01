@@ -1,5 +1,5 @@
 <script setup>
-// PlanningEntry — entrée de planning avec 3 états visuels
+// PlanningEntry — entrée de planning avec 4 états visuels (S2 — MANDAT-41, E-41-18 : « En cours » se disait « Passé »)
 // Réf visuelle : specs-interfaces/mela_component_library_reference.html §PlanningEntry
 // Refactor C-002 : prop session unique, calcul interne du state
 import { computed } from 'vue';
@@ -29,6 +29,7 @@ const state = computed(() => {
 const barColor = computed(() => {
   const map = {
     upcoming: 'bg-ln-blue-900',
+    current: 'bg-ln-blue-600',
     past: 'bg-ln-gray-300',
     cancelled: 'bg-ln-error',
   };
@@ -40,6 +41,7 @@ const titleClass = computed(() => (state.value === 'cancelled' ? 'line-through' 
 
 const badgeConfig = computed(() => {
   if (state.value === 'upcoming') return { status: 'open', label: 'À venir' };
+  if (state.value === 'current') return { status: 'in-review', label: 'En cours' };
   if (state.value === 'cancelled') return { status: 'failed', label: 'Annulé' };
   return null;
 });

@@ -107,6 +107,8 @@
                   un enseignant choisi gagne toujours. L'écart est enregistré, il n'est pas contesté.
                 </p>
               </template>
+              <!-- S2 — MANDAT-41, lot 22 : la répartition porte les cours, jamais les épreuves ; rien ne manque. -->
+              <p v-else-if="detail.is_exam" class="mt-1.5 text-caption leading-snug text-ln-gray-500">Choisi au planning : une épreuve n'a pas de ligne de service.</p>
               <p v-else class="mt-1.5 text-caption leading-snug text-ln-gray-500">
                 <b class="font-semibold text-ln-gray-700">Aucune ligne de service</b> sur ce module et ce
                 type d'activité : personne n'a été contourné. Ce n'est pas un signal — c'est un manque de

@@ -115,7 +115,7 @@
                   {{ ue.code }}
                 </td>
                 <td colspan="5" class="h-[30px] border-b border-ln-blue-200 bg-ln-blue-50 px-3 text-[11.5px] font-bold uppercase tracking-wide text-ln-blue-900">
-                  {{ ue.label }} · {{ ue.ects }} ECTS
+                  {{ ue.label }}<template v-if="ue.ects"> · {{ ue.ects }} ECTS</template>
                   <span v-if="ue.shared" class="normal-case tracking-normal text-ln-blue-700">— mutualisée avec {{ ue.shared }} filières</span>
                 </td>
               </tr>
