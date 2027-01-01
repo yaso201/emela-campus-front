@@ -359,7 +359,7 @@ function notBuilt(what) {
 }
 
 function reload() {
-  if (!can('control:grades')) return undefined; // Q-39-16 : qui ne décide que des demandes ne lit pas les dépôts.
+  if (!can('control:grades') && onglets.value.length) return undefined; // Q-39-16 : qui ne décide que des demandes ne lit pas les dépôts.
   // include_attendance=1 : le croisement est l'objet même de cet écran.
   return res.load({ ...params.value, include_attendance: 1 });
 }
