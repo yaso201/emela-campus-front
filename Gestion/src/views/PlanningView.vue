@@ -200,12 +200,13 @@
                 {{ jour(e.schedule_date) }} · {{ hm(e.from_time) }} – {{ hm(e.to_time) }} · {{ e.room_name || e.room }}
               </p>
               <p class="mt-1.5 flex flex-wrap items-center gap-2">
-                <StatusPill :status="publishTone(e)" :label="e.custom_planning_status || 'Aucune séance liée'" />
+                <StatusPill v-if="e.custom_status === 'Annulé'" status="annulee" label="Annulée" />
+                <StatusPill v-else :status="publishTone(e)" :label="e.custom_planning_status || 'Aucune séance liée'" />
                 <span class="text-caption text-ln-gray-600">{{ plural(e.student_count, 'candidat') }} inscrit{{ e.student_count > 1 ? 's' : '' }}</span>
               </p>
               <!-- ⚠️ Inscrire n'est pas convoquer : la convocation naît de la
                    publication, pas de la composition de la liste. -->
-              <p v-if="e.custom_planning_status !== 'Publié'"
+              <p v-if="!auPortail(e) && e.custom_status !== 'Annulé'"
                  class="mt-1.5 text-caption leading-snug text-ln-gray-500">
                 La liste des candidats se compose avant publication. <b class="font-semibold text-ln-gray-700">Inscrire
                 ne convoque personne</b> — c'est la publication de l'épreuve qui vaut convocation.
@@ -422,8 +423,10 @@ const expected = computed(() => weekRes.expected.value);
 // Le refus n'est pas un état de composant : la coquille rend le refus expliqué.
 const gridState = computed(() => (gridStateRaw.value === 'denied' ? 'loading' : gridStateRaw.value));
 
+// S2 — MANDAT-41, lot 42 : une séance annulée avant d'être publiée n'a personne à prévenir ; « Publier la semaine » l'emportait.
+const aPublier = (s) => s.custom_planning_status === 'Brouillon' && s.custom_status !== 'Annulé';
 const draftCount = computed(() =>
-  sessions.value.filter((s) => s.custom_planning_status === 'Brouillon').length);
+  sessions.value.filter(aPublier).length);
 
 const subtitle = computed(() => {
   if (gridStateRaw.value === 'empty') return [programLabel.value, 'aucune séance cette semaine'].filter(Boolean).join(' · ');
@@ -600,7 +603,7 @@ async function runPublish() {
   // MANDAT-33 : seulement les brouillons de la semaine du CONTEXTE (jamais ceux d'une semaine montrée avant).
   if (!semaineDuContexte.value) return;
   const names = sessions.value
-    .filter((s) => s.custom_planning_status === 'Brouillon')
+    .filter(aPublier)
     .map((s) => s.name);
   try {
     await jouer(async () => { report.value = rapportLisible(await publishSchedules({ schedules: names })); }, reload);
@@ -632,7 +635,7 @@ async function submitCancel({ reason, detail }) {
     await jouer(async () => {
       await setScheduleStatus({ name, status: 'Annulé', reason: motif });
       cancelOpen.value = false;
-    }, reload);
+    }, relirePublication);
   } catch (e) { cancelOpen.value = false; actError.value = e.message || 'Annulation refusée.'; }
 }
 
