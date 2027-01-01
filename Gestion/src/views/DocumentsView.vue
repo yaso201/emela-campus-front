@@ -85,7 +85,7 @@
             </div>
             <div>
               <dt class="text-caption text-ln-gray-500">{{ (request.programs || []).length > 1 ? 'Programmes' : 'Programme' }} de la période</dt>
-              <dd class="text-body-sm font-semibold text-ln-gray-900">{{ request.program_label }}</dd>
+              <dd class="text-body-sm font-semibold text-ln-gray-900">{{ request.program_label || 'pas encore de résultat' }}</dd>
             </div>
             <div class="basis-full">
               <dt class="text-caption text-ln-gray-500">Éligibilité, recalculée en file</dt>
@@ -251,7 +251,7 @@ const pastille = (r) => (r.status === 'Émise' ? etatDe(r.issued_status || 'Acti
 const queueItems = computed(() => (data.value.items || []).map((r) => ({
   id: r.name,
   title: r.student_name,
-  subtitle: r.doc_label + ' · ' + periode(r) + ' · ' + r.program_label,
+  subtitle: [r.doc_label, periode(r), r.program_label].filter(Boolean).join(' · '),
   status: pastille(r),
   statusLabel: r.status === 'Demandée' && !r.issuable ? 'En attente — non émettable' : r.status_label,
   due: 'demandée le ' + fr(r.requested_on),
