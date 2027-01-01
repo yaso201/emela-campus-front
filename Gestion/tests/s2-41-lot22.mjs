@@ -49,3 +49,14 @@ test('aucun texte affiché ne parle du serveur ni de la fabrication de l’écra
   });
   assert.deepEqual(fautifs, []);
 });
+
+test('le jury lit les absences de chaque étudiant, et leur dépassement (DEC-292, C4)', async () => {
+  const { direLesAbsences } = await import('../src/views/notes/decisions.js');
+  const a = (total_sessions, passage_absence_percent, attendance_exceeded) => direLesAbsences({ attendance_exceeded, attendance: { total_sessions, passage_absence_percent, passage_threshold_percent: 20 } });
+  assert.equal(a(24, 12.5, 0), 'Absences : 12,5 % sur 24 séances');
+  assert.equal(a(24, 25, 1), 'Absences : 25 % (seuil de 20 % dépassé)');
+  assert.equal(a(0, 0, 0), '', 'sans séance comptée, rien : un zéro se lirait comme une assiduité parfaite');
+  assert.equal(direLesAbsences({}), '');
+  assert.match(src('views/DeliberationView.vue'), /v-if="direLesAbsences\(r\)"/);
+  assert.match(src('views/notes/DecisionForm.vue'), /direLesAbsences\(row\)/);
+});

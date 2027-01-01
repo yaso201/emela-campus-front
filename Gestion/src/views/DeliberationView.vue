@@ -138,7 +138,7 @@
                  collent SOUS elles, d'où le décalage explicite. -->
             <tr v-if="tab === 'synth'">
               <template v-for="n in 2" :key="'sub' + n">
-                <th :class="[headCell, headSub, headBg]" class="!min-w-[92px] !max-w-[92px] border-l border-ln-gray-200">Moyenne · crédits</th>
+                <th :class="[headCell, headSub, headBg]" class="!min-w-[92px] !max-w-[92px] !whitespace-normal !leading-tight border-l border-ln-gray-200">Moyenne · crédits</th>
                 <th :class="[headCell, headSub, headBg]" class="!min-w-[104px] !max-w-[104px] !whitespace-normal !leading-tight">Unités non acquises</th>
               </template>
             </tr>
@@ -152,6 +152,8 @@
               <td :class="[stickyStu, bodyCell, bodyPin(r)]" class="!text-left">
                 <span class="block font-semibold text-ln-gray-900">{{ r.student_name }}</span>
                 <span class="block font-mono text-[11px] text-ln-gray-500">{{ r.student }}</span>
+                <!-- S2 — MANDAT-41, lot 22 : le compteur et le drapeau que DEC-292 (C4) présente au jury ; le serveur les rendait, l'écran les taisait. -->
+                <span v-if="direLesAbsences(r)" class="block whitespace-normal text-[11px] leading-snug" :class="r.attendance_exceeded ? 'font-semibold text-ln-error' : 'text-ln-gray-500'">{{ direLesAbsences(r) }}</span>
               </td>
 
               <template v-if="tab === 'synth'">
@@ -434,7 +436,7 @@ import CohortResultsPanel from './notes/CohortResultsPanel.vue';
 import JuryDeLaDeliberation from './notes/JuryDeLaDeliberation.vue';
 import ClotureDeliberation from './notes/ClotureDeliberation.vue';
 import { lienProcesVerbal } from '../api/jury.js';
-import { DECISIONS, STATUTS, enMots } from './notes/decisions.js';
+import { DECISIONS, STATUTS, direLesAbsences, enMots } from './notes/decisions.js';
 // P16 : « 28 juin 2027 », « 1er juillet 2027 » ; jamais « 2027-06-28 ».
 const jourFr = (iso) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00')
   .toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ') : '—');
