@@ -4,6 +4,10 @@ export const DECISIONS = { APD: 'Admission de plein droit', PIN: 'Passage avec i
   RED: 'Redoublement', EXC: 'Exclusion', REO: 'Réorientation', COA: 'Congé académique' };
 export const STATUTS = { ACT: 'Actif', RED: 'Redoublant', PCO: 'Passage conditionnel', REO: 'Réorienté', COA: 'Congé académique', EXC: 'Exclu', DIP: 'Diplômé',
   DEM: 'Démissionnaire' };
+/** S2 — MANDAT-41, lot 23 : le statut qui va avec chaque décision (Art. 33 ; DEC-048). Il se propose, il ne s'impose pas : le jury reste souverain. */
+const STATUT_DE = { APD: 'ACT', PIN: 'ACT', PRE: 'ACT', PCO: 'PCO', RED: 'RED', EXC: 'EXC', REO: 'REO', COA: 'COA' };
+/** Le statut à proposer pour cette décision ; vide si ce dossier ne l'admet pas (`ouverts` : les statuts que le serveur dit possibles). */
+export const statutPropose = (decision, ouverts) => { const s = STATUT_DE[decision] || ''; return !ouverts || ouverts.includes(s) ? s : ''; };
 /** Un code que la table ne connaît pas se lit tel quel : il ne disparaît pas. */
 export const enMots = (table, code) => table[code] || code || '';
 
