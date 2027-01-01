@@ -116,7 +116,7 @@ const erreur = computed(() => res.error.value?.message || 'La lecture a échoué
 const data = computed(() => res.data.value);
 const manques = computed(() => bilanDesManques(data.value?.rows));
 const absents = computed(() => bilanDesAbsents(data.value?.without_result,
-  ['Aucune de ses moyennes n’est validée ce semestre : le calcul ne le voit pas.', 'Aucune de leurs moyennes n’est validée ce semestre : le calcul ne les voit pas.']));
+  ['Aucune de ses moyennes n’est validée ce semestre : ce dossier reste hors du calcul.', 'Aucune de leurs moyennes n’est validée ce semestre : ces dossiers restent hors du calcul.']));
 const programs = ref([]);
 const levels = ref([]);
 const program = ref('');

@@ -503,8 +503,8 @@ const sansDecision = computed(() => (clos.value ? total.value - instructed.value
 const missingRoster = computed(() => sansDecision.value > 0);
 const manques = computed(() => bilanDesManques(rows.value));
 const absents = computed(() => bilanDesAbsents(rosterDuJury.value.hors_du_tableau,
-  ['Son résultat de semestre n’est pas calculé : le jury ne peut pas se prononcer sur lui.',
-    'Leurs résultats de semestre ne sont pas calculés : le jury ne peut pas se prononcer sur eux.']));
+  ['Son résultat de semestre n’est pas calculé : le jury ne peut pas se prononcer sur ce dossier.',
+    'Leurs résultats de semestre ne sont pas calculés : le jury ne peut pas se prononcer sur ces dossiers.']));
 const bloquees = computed(() => rows.value.filter((r) => r.decision_blocked));
 
 const subtitle = computed(() => {
