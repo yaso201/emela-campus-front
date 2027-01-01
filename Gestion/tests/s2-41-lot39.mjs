@@ -58,3 +58,11 @@ test('un transfert propose d’abord les groupes du même module, avec leurs pla
     ['Même type, même module', ['ALG-TD2 · 2 membres sur 2, plein']],
     ['Autres groupes : l’étudiant perd celui-ci', ['ANA-TD1 · 1 membre sur 30', 'ALG-CM · 9 membres']]]);
 });
+
+test('les deux écrans d’un groupe disent ce que fait le serveur : un groupe plein ne reçoit plus personne', () => {
+  for (const f of ['views/groupes/GroupForm.vue', 'views/GroupsView.vue']) {
+    const gabarit = readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8').split('<script setup>')[0].replace(/<!--[\s\S]*?-->/g, '');
+    assert.doesNotMatch(gabarit, /jamais refusé|ne se refuse pas/, f);
+    assert.match(gabarit, /ne reçoit plus personne/, f);
+  }
+});

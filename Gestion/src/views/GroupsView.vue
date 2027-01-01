@@ -74,13 +74,12 @@
             <button type="button" class="ln-btn-danger" :disabled="busy" @click="disableGroup">Désactiver le groupe</button>
           </div>
         </div>
-        <!-- Un effectif au-delà de la capacité n'est pas une erreur : le serveur
-             l'accepte, et c'est parfois voulu. L'écran le signale. -->
+        <!-- S2 — MANDAT-41, lot 39 : l'écran disait qu'un dépassement « ne se refuse pas » ; le serveur n'ajoute personne à un groupe plein.
+             Un groupe déjà au-delà (une reprise) se signale, et se corrige. -->
         <StateBanner v-if="overCapacity" variant="warning"
                      :lead="'Effectif au-delà de la capacité déclarée : ' + selected.strength + ' pour ' + selected.max_strength + '.'">
-          Rien n'est bloqué — un dépassement se constate, il ne se refuse pas. Mais un rattachement
-          d'inscription peut échouer sur ce groupe : c'est la cause la plus fréquente d'un étudiant
-          inscrit sans groupe (voir <router-link :to="{ name: 'enrollment' }" class="font-semibold text-ln-blue-600">les orphelins</router-link>).
+          Ses membres y restent, mais le groupe ne reçoit plus personne : retirez des membres ou augmentez sa capacité.
+          C'est la cause la plus fréquente d'un étudiant inscrit sans groupe (voir <router-link :to="{ name: 'enrollment' }" class="font-semibold text-ln-blue-600">les orphelins</router-link>).
         </StateBanner>
 
         <div class="mb-4 flex flex-wrap items-stretch gap-6 rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 px-5 py-4">
@@ -315,7 +314,7 @@
  * Trois choses que cet écran refuse de taire :
  *   — un étudiant DÉSACTIVÉ reste membre : il a produit des présences et des
  *     notes, le masquer ferait disparaître son historique ;
- *   — un effectif au-delà de la capacité est SIGNALÉ, jamais refusé — mais il est
+ *   — un effectif au-delà de la capacité est SIGNALÉ ; un groupe plein ne reçoit plus personne — mais il est
  *     la cause la plus fréquente d'un étudiant inscrit sans groupe ;
  *   — un groupe sans enseignant le dit en ambre : les séances se planifient quand
  *     même, aucune feuille de présence n'a de titulaire.
