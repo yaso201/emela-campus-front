@@ -52,7 +52,7 @@
               </td>
               <td :class="bodyTd" class="!text-left">{{ d.instructed_by_name || d.instructed_by }}</td>
               <td :class="bodyTd" class="!text-left">
-                {{ d.decider_role }}
+                {{ nomsDesRoles(d.decider_role) }}
                 <span class="block text-caption text-ln-error">seul titulaire du rôle</span>
               </td>
               <td :class="bodyTd" class="tabular font-semibold">{{ d.waiting_days == null ? '—' : d.waiting_days + ' j' }}</td>
@@ -144,6 +144,7 @@ import BlockState from '../components/internal/BlockState.vue';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
 import { listAwaitingOtherDecider } from '../api/dossiers-read.js';
+import { nomsDesRoles } from './dossiers/roles.js';
 
 const router = useRouter();
 const { params } = useAcademicContext();

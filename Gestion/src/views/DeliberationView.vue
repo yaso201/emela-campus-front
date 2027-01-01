@@ -98,6 +98,9 @@
                  :lead="bloquees.length > 1 ? bloquees.length + ' décisions empêchent la clôture.' : 'Une décision empêche la clôture.'">
       {{ bloquees.map((r) => r.decision_blocked).join(' ') }} Retirez-{{ bloquees.length > 1 ? 'les' : 'la' }}, dans la colonne « Décision ».
     </StateBanner>
+    <!-- S2 — MANDAT-41, lot 26 : avant que le jury se prononce, ce qui manque à chacun et qui n'est pas au tableau. -->
+    <StateBanner v-if="manques" variant="warning" :lead="manques.lead" :text="manques.text" />
+    <StateBanner v-if="absents" variant="warning" :lead="absents.lead" :text="absents.text" />
     <BlockState v-if="tableState !== 'ready'" :state="tableState === 'denied' ? 'loading' : tableState"
                 :title="tableState === 'error' ? 'Lecture impossible' : 'Aucun étudiant à délibérer'"
                 :message="tableState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Ce jury n’a pas encore d’étudiant instruit. La liste se construit à l’instruction, par le responsable de la scolarité.'"
@@ -154,6 +157,7 @@
                 <span class="block font-mono text-[11px] text-ln-gray-500">{{ r.student }}</span>
                 <!-- S2 — MANDAT-41, lot 22 : le compteur et le drapeau que DEC-292 (C4) présente au jury ; le serveur les rendait, l'écran les taisait. -->
                 <span v-if="direLesAbsences(r)" class="block whitespace-normal text-[11px] leading-snug" :class="r.attendance_exceeded ? 'font-semibold text-ln-error' : 'text-ln-gray-500'">{{ direLesAbsences(r) }}</span>
+                <span v-if="direLesManques(r)" class="block whitespace-normal text-[11px] leading-snug text-[var(--ln-warning-ink)]">{{ direLesManques(r) }}</span>
               </td>
 
               <template v-if="tab === 'synth'">
@@ -437,6 +441,7 @@ import JuryDeLaDeliberation from './notes/JuryDeLaDeliberation.vue';
 import ClotureDeliberation from './notes/ClotureDeliberation.vue';
 import { lienProcesVerbal } from '../api/jury.js';
 import { credits } from './notes/credits.js';
+import { bilanDesAbsents, bilanDesManques, direLesManques } from './notes/notesManquantes.js';
 import { DECISIONS, STATUTS, direLesAbsences, enMots } from './notes/decisions.js';
 // P16 : « 28 juin 2027 », « 1er juillet 2027 » ; jamais « 2027-06-28 ».
 const jourFr = (iso) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00')
@@ -496,6 +501,10 @@ const instructed = computed(() => rows.value.filter((r) => r.decision).length);
 // S2 — MANDAT-41, lot 13 : un étudiant parti n'attend plus de décision ; le jury clos, lui, dit tous ceux qui n'en ont pas eu.
 const sansDecision = computed(() => (clos.value ? total.value - instructed.value : rows.value.filter((r) => !r.decision && !r.departed).length));
 const missingRoster = computed(() => sansDecision.value > 0);
+const manques = computed(() => bilanDesManques(rows.value));
+const absents = computed(() => bilanDesAbsents(rosterDuJury.value.hors_du_tableau,
+  ['Son résultat de semestre n’est pas calculé : le jury ne peut pas se prononcer sur ce dossier.',
+    'Leurs résultats de semestre ne sont pas calculés : le jury ne peut pas se prononcer sur ces dossiers.']));
 const bloquees = computed(() => rows.value.filter((r) => r.decision_blocked));
 
 const subtitle = computed(() => {
