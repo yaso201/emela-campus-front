@@ -33,7 +33,9 @@ const statusBadge = computed(() => {
   return STATUS_BADGES[data.value?.academic_status] || 'bg-ln-gray-100 text-ln-gray-600';
 });
 
-const warnings = computed(() => data.value?.warnings || []);
+// S2 — MANDAT-42, lot 25 : une inscription sans semestre vaut pour l'année entière (le choix par défaut du guichet) ; ce n'est pas un oubli à signaler.
+const anneeEntiere = computed(() => !!data.value?.academic_year && !data.value?.academic_term);
+const warnings = computed(() => (data.value?.warnings || []).filter((w) => !(w === 'no_academic_term' && anneeEntiere.value)));
 
 // Human-readable warning messages
 const WARNING_MESSAGES = {
@@ -83,7 +85,7 @@ function warningMessage(key) {
         <div class="text-sm font-medium text-ln-gray-900">
           {{ data.program || '—' }}
           <span v-if="data.academic_level" class="text-ln-gray-500 font-normal ml-1">
-            · {{ data.academic_level }}
+            · {{ data.academic_level_label || data.academic_level }}
           </span>
         </div>
         <span
@@ -98,6 +100,7 @@ function warningMessage(key) {
       <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ln-gray-500">
         <span v-if="data.academic_year">Année : {{ data.academic_year }}</span>
         <span v-if="data.academic_term">Semestre : {{ data.academic_term }}</span>
+        <span v-else-if="anneeEntiere">Année entière</span>
         <span v-if="data.student_group">Groupe : {{ data.student_group }}</span>
       </div>
 
