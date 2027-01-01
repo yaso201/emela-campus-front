@@ -56,7 +56,7 @@
           <p class="text-caption text-ln-gray-500">Sans heures, un type n’est pas prévu à la maquette. Le TA prend la taille des groupes de TD.</p>
         </div>
         <p class="text-caption leading-snug text-ln-gray-500">
-          Le code du module est attribué par le serveur à partir du sigle de la filière ; il ne se saisit pas.
+          Le code du module se forme à partir du sigle de la filière ; il ne se saisit pas.
         </p>
         <!-- MANDAT-33 (C2, contrat de MANDAT-35) : un module changé ailleurs depuis sa lecture (409) — la phrase du
              serveur, et « Relire », qui remplit le formulaire des valeurs et de la version relues. -->

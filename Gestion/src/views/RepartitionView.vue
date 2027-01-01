@@ -75,8 +75,7 @@
             · {{ deleteLine.group || 'Promotion' }} · {{ deleteLine.hours }} h ?
           </p>
           <p class="mt-1 text-caption leading-relaxed text-[var(--ln-warning-ink)]">
-            Elle est en brouillon : elle n'a jamais été proposée, rien n'en dépend. Une ligne proposée ou validée ne se
-            supprime pas — le serveur le refuse.
+            Elle est en brouillon : elle n'a jamais été proposée, rien n'en dépend. Une ligne proposée ou validée ne se supprime pas.
           </p>
           <div class="mt-3 flex flex-wrap gap-2">
             <button type="button" class="ln-btn-secondary" @click="deleteTarget = null">Annuler</button>

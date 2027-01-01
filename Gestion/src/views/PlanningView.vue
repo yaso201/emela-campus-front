@@ -48,9 +48,7 @@
                   @select="selectedId = $event" @retry="reload" />
 
         <p class="mt-3 text-caption leading-relaxed text-ln-gray-500">
-          La grille ne calcule ni les conflits ni les chevauchements : elle reçoit des séances placées.
-          Ce qui fait autorité reste la vérification du serveur à l'enregistrement — la vue des conflits
-          est un confort, jamais une garde.
+          Les conflits de salle, d'enseignant et de groupe sont vérifiés à l'enregistrement de chaque séance.
         </p>
         <TpARequalifier v-if="can('write:planning')" ref="requalification" :busy="busy" @ouvrir="requalifier" />
       </div>
@@ -225,7 +223,7 @@
     <div v-if="cancelOpen" class="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/30 p-6">
       <ReasonStep class="w-full max-w-xl" name="cancel-schedule"
                   title="Annuler la séance"
-                  subtitle="Annuler ne dépublie pas : la séance reste visible, marquée annulée. Le motif est exigé par cet écran — il n'est pas imposé par le serveur."
+                  subtitle="Annuler ne dépublie pas : la séance reste visible, marquée annulée. Le motif est obligatoire."
                   reason-label="Motif de l'annulation"
                   :reason-groups="cancelReasons"
                   detail-label="Précision"
@@ -349,6 +347,7 @@ import {
 import SessionForm from './planning/SessionForm.vue';
 import TpARequalifier from './planning/TpARequalifier.vue';
 import { aujourdhui, dateProposee, decaler, joursDe, lundiDe, lundiParDefaut, titreDe } from './planning/semaine.js';
+import { motifEnClair } from './motif.js';
 
 const { can } = useSession();
 const { params, term } = useAcademicContext();
@@ -614,7 +613,7 @@ async function runPublishDerogation() {
 function openCancel(s) { actError.value = ''; pending.value = ''; cancelTarget.value = s; cancelOpen.value = true; }
 async function submitCancel({ reason, detail }) {
   actError.value = '';
-  const motif = [reason, detail].filter(Boolean).join(' — ');
+  const motif = motifEnClair(cancelReasons, reason, detail);
   const name = cancelTarget.value.name;
   try {
     await jouer(async () => {

@@ -105,8 +105,7 @@
         </table>
         <p class="border-t border-ln-gray-200 bg-ln-gray-50 px-4 py-3 text-caption leading-relaxed text-ln-gray-600">
           <b class="font-semibold text-ln-gray-900">Fermé par défaut.</b> Un rôle cloisonnable sans
-          filière liée ne voit rien : le serveur ne compense pas ce vide par une portée implicite, il
-          le renvoie comme anomalie. Une liaison neutralisée par un cumul reste
+          filière liée ne voit rien : aucune filière ne lui est ouverte par défaut, et cette page le signale. Une liaison neutralisée par un cumul reste
           <b class="font-semibold text-ln-gray-900">enregistrée</b> et reprendra effet si le cumul
           cesse — d'où « annulée » plutôt que « aucune ».
         </p>
@@ -170,9 +169,8 @@
           <p class="border-t border-ln-gray-200 bg-ln-gray-50 px-4 py-3 text-caption leading-relaxed text-ln-gray-600">
             L'attribution relève de l'<b class="font-semibold text-ln-gray-900">administration
             technique</b>. Le risque administrateur n'est pas traitable au niveau applicatif : celui
-            qui détient les accès système contournerait toute garde. Le journal reste comme
-            <b class="font-semibold text-ln-gray-900">trace</b>, pas comme garde — et son écriture
-            appartient au serveur, dans la même transaction que l'acte.
+            qui détient les accès système contournerait toute garde. Le journal garde
+            la <b class="font-semibold text-ln-gray-900">trace</b> de chaque attribution ; il n'empêche rien.
           </p>
         </section>
       </div>
@@ -183,9 +181,8 @@
             Les avertissements que la dotation devra rendre
           </h3>
           <p class="mt-0.5 text-caption leading-relaxed text-ln-gray-500">
-            Rédigés au serveur et repris tels quels. Ceux marqués « accusé exigé » font de la
-            confirmation une <b class="font-semibold text-ln-gray-700">donnée</b> — elle doit voyager
-            jusqu'au serveur et y être stockée, sinon elle n'aura existé que dans un navigateur.
+            Ceux marqués « accusé exigé » se confirment ; la confirmation est
+            <b class="font-semibold text-ln-gray-700">enregistrée</b> avec l'attribution.
           </p>
         </header>
         <ul class="px-4 py-3">

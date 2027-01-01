@@ -28,7 +28,7 @@
     <!-- Revue de code MANDAT-12 (moyen 2), R3 : le serveur dit quand une procédure a atteint sa borne de lecture ;
          l'écran le répète, il ne le tait pas. -->
     <StateBanner v-if="truncated.length" variant="warning" lead="Liste peut-être incomplète."
-                 :text="'Le serveur a atteint sa borne de lecture pour : ' + truncated.join(', ') + '. Les dossiers les plus anciens de ces procédures peuvent manquer à la liste.'" />
+                 :text="'Il y a trop de dossiers pour tout montrer : ' + truncated.join(', ') + '. Les plus anciens de ces procédures peuvent manquer à la liste.'" />
     <OpenDossierForm v-if="openForm" :terms="terms" :term-id="termId" :busy="busy" :error="openError"
                      @cancel="openForm = false" @submit="onOpen" />
 
@@ -68,7 +68,7 @@
                  :total="queueItems.length"
                  :state="listState === 'denied' ? 'loading' : listState"
                  :state-title="listState === 'error' ? 'Lecture impossible' : 'Aucun dossier'"
-                 :state-message="listState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucun dossier ouvert pour ce filtre. Ce n’est pas un écran vide : c’est une file vide.'"
+                 :state-message="listState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucun dossier ouvert pour ce filtre.'"
                  @select="selectedId = $event" @retry="reload" />
 
       <section v-if="current">

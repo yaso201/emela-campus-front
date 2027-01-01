@@ -203,12 +203,6 @@ const canSubmit = computed(() => {
   });
 });
 
-function validateGrade(value) {
-  const num = parseFloat(value);
-  if (isNaN(num)) return '';
-  return Math.min(20, Math.max(0, num)).toFixed(1);
-}
-
 function _gradePayload() {
   return JSON.stringify(
     Object.entries(grades.value).map(([student_id, grade]) => ({
@@ -545,7 +539,7 @@ async function importCsv(event) {
                     type="number"
                     min="0"
                     max="20"
-                    step="0.5"
+                    step="any"
                     :disabled="fermee"
                     class="w-full text-center border border-ln-gray-200 rounded-md-ln py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 focus:border-ln-blue-500 disabled:bg-ln-gray-100 disabled:cursor-not-allowed"
                     placeholder="—"

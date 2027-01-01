@@ -87,7 +87,7 @@
                  :total="queueItems.length"
                  :state="queueState === 'denied' ? 'loading' : queueState === 'ready' && !queueItems.length ? 'empty' : queueState"
                  :state-title="queueState === 'error' ? 'Lecture impossible' : traitees ? 'Aucune soumission traitée' : 'Aucune soumission à contrôler'"
-                 :state-message="queueState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : traitees ? 'Les soumissions intégrées ou renvoyées se rangent ici.' : 'Les enseignants n’ont rien soumis, ou tout a été intégré. Ce n’est pas un écran vide : c’est une file vide.'"
+                 :state-message="queueState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : traitees ? 'Les soumissions intégrées ou renvoyées se rangent ici.' : 'Les enseignants n’ont rien soumis, ou tout est déjà traité.'"
                  @select="selectedId = $event" @retry="reload" />
       </div>
 
@@ -155,14 +155,14 @@
 
         <ReasonStep v-if="returnOpen" class="mt-4" name="grade-return"
                     title="Renvoyer la soumission"
-                    subtitle="Un seul acte : la soumission repart chez l'enseignant, qui retrouve sa saisie ouverte. La catégorie oriente son travail — elle ne change pas la nature du renvoi."
+                    subtitle="La soumission repart chez l'enseignant, qui retrouve sa saisie ouverte. La catégorie lui dit quoi reprendre."
                     reason-label="Catégorie du motif"
                     :reason-groups="returnReasons"
                     detail-label="Précision"
                     detail-hint="L'enseignant reçoit la catégorie et la précision."
                     confirm-label="Renvoyer"
                     :modal="false"
-                    footnote="Renvoyer et rejeter sont le même acte serveur : un point d'entrée, un motif obligatoire."
+                    footnote="L'enseignant est prévenu, avec ce motif."
                     @cancel="returnOpen = false" @submit="submitReturn" />
       </section>
 
@@ -207,6 +207,7 @@ import { useResource, memeContexte } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
 import { lienDirect } from '../composables/useFiche.js';
 import { enClair } from './structure/dates.js';
+import { motifEnClair } from './motif.js';
 import { listSubmissionsForControl, receiveSubmission, processSubmission, integrateSubmission, rejectSubmission } from '../api/grades.js';
 import RetakePanel from './notes/RetakePanel.vue';
 import MoyennesPanel from './notes/MoyennesPanel.vue';
@@ -362,9 +363,7 @@ async function runIntegrate() {
 async function submitReturn({ reason, detail }) {
   returnOpen.value = false;
   actError.value = ''; pending.value = '';
-  // L'enseignant lit le motif : la phrase du choix, jamais sa clé (« complement »).
-  const choix = returnReasons[0].options.find((o) => o.value === reason)?.label.split(' — ')[0] || reason;
-  const motif = [choix, detail].filter(Boolean).join(' : ');
+  const motif = motifEnClair(returnReasons, reason, detail);   // l'enseignant le lit
   const name = current.value.name;
   try { await jouer(() => rejectSubmission({ name, reason: motif }), reload); }
   catch (e) { actError.value = e.message || 'Renvoi refusé.'; }

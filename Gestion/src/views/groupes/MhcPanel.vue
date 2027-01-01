@@ -95,7 +95,7 @@
         </tbody>
       </table>
       <p v-if="data.may_be_truncated" class="border-t border-ln-gray-200 bg-ln-gray-50 px-4 py-2 text-caption text-ln-gray-600">
-        Le serveur rend 200 inscriptions au plus : filtrez par état.
+        La liste montre 200 inscriptions au plus : filtrez par état.
       </p>
     </div>
   </div>

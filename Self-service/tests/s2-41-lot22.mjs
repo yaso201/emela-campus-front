@@ -18,3 +18,11 @@ test('chaque état a sa pastille et sa couleur ; « Passé » ne se dit que du p
   for (const e of ['upcoming', 'current', 'past', 'cancelled']) assert.match(vue, new RegExp(`${e}: 'bg-`));
   assert.match(vue, /'current'\) return \{ status: 'in-review', label: 'En cours' \}/);
 });
+
+test('une note se lit à deux décimales, celles du seuil (DEC-358)', async () => {
+  const { noteSur20 } = await import('../src/components/results/note.js');
+  assert.deepEqual([11.96, 12, 0, null, '', 'x'].map(noteSur20), ['11,96 /20', '12,00 /20', '0,00 /20', '—', '—', '—']);
+  for (const f of ['components/results/SemesterBlock.vue', 'components/results/UEBlock.vue', 'components/results/ModulesTable.vue', 'pages/ResultsPage.vue']) {
+    assert.doesNotMatch(readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), /toFixed/, f);
+  }
+});

@@ -111,13 +111,13 @@
     <div v-if="returnOpen" class="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/30 p-6">
       <ReasonStep class="w-full max-w-2xl" name="service-return"
                   title="Renvoyer la répartition au responsable"
-                  subtitle="Un seul acte : la proposition repart chez le responsable de formation, qui retrouve ses lignes modifiables. La catégorie oriente son travail, elle ne change pas la nature du renvoi."
+                  subtitle="La proposition repart chez le responsable de formation, qui retrouve ses lignes modifiables. La catégorie lui dit quoi reprendre."
                   reason-label="Catégorie du motif"
                   :reason-groups="returnReasons"
                   detail-label="Précision"
                   detail-hint="Le responsable reçoit la catégorie et la précision."
                   confirm-label="Renvoyer" :busy="busy"
-                  footnote="Renvoyer et rejeter sont le même acte serveur."
+                  footnote="Le motif reste attaché à chaque ligne renvoyée."
                   @cancel="returnOpen = false" @submit="submitReturn" />
     </div>
   </div>
@@ -148,6 +148,7 @@ import { enClair } from './structure/dates.js';
 import {
   listServiceProposals, getServiceProposal, validateServicePlan, returnServicePlan,
 } from '../api/service.js';
+import { motifEnClair } from './motif.js';
 
 const { can } = useSession();
 const { params } = useAcademicContext();
@@ -271,7 +272,7 @@ function submitDerogation({ reason, detail }) {
   const d = activeDerogation.value;
   if (!d) return;
   motivated[d.module_id] = true;
-  derogationReason.value = [reason, detail].filter(Boolean).join(' — ');
+  derogationReason.value = motifEnClair(derogationReasons, reason, detail);
   // La motivation lève needs_reason à l'écran ; elle sera PERSISTÉE à la
   // validation (derogation_reason porté par l'appel).
 }
@@ -317,7 +318,7 @@ async function validateAll() {
 async function submitReturn({ reason, detail }) {
   actError.value = ''; pending.value = '';
   if (!detailPret.value) { returnOpen.value = false; return; }
-  const motif = [reason, detail].filter(Boolean).join(' — ');
+  const motif = motifEnClair(returnReasons, reason, detail);
   const names = (current.value.lines || []).map((l) => l.id);
   try {
     // Revue adversariale (lot 7) : le détail se relit aussi — les lignes renvoyées restaient affichées « À valider ».

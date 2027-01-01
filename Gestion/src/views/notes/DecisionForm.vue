@@ -10,7 +10,7 @@
         <h3 class="text-[17px] font-semibold text-ln-gray-900">Instruire la décision — {{ row.student_name || row.student }}</h3>
         <p class="mt-1 text-body-sm leading-normal text-ln-gray-500">
           La décision est <b class="font-semibold">proposée</b> au jury ; elle ne devient
-          définitive qu'à la clôture. Les codes sont ceux du serveur (Art. 30).
+          définitive qu'à la clôture. Les décisions sont celles de l'Art. 30.
         </p>
       </header>
       <div class="flex flex-col gap-4 p-5">

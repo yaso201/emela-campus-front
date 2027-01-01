@@ -3,12 +3,12 @@
     <header class="mb-4 flex flex-wrap items-start justify-between gap-5">
       <div>
         <p class="mb-2 text-caption text-ln-gray-500">
-          Notes · <b class="font-semibold text-ln-gray-900">Délibération annuelle</b>
+          Notes · <b class="font-semibold text-ln-gray-900">Délibération</b>
         </p>
-        <!-- P20 (PC1B) : sans jury choisi, la page a SON titre — elle ne reste pas sur « Jury de fin d'année — … »
-             ni sur « Chargement du jury ». -->
+        <!-- P20 (PC1B) : sans jury choisi, la page a SON titre. S2 — MANDAT-41, lot 22 : avec un jury, le titre dit SON semestre ; il annonçait
+             un « jury de fin d'année » au jury du semestre 1. -->
         <h1 v-if="!subject" class="text-h1 tracking-tight text-ln-gray-900">Avant le jury</h1>
-        <h1 v-else class="text-h1 tracking-tight text-ln-gray-900">Jury de fin d'année — {{ dash.program_label || dash.program || '…' }}</h1>
+        <h1 v-else class="text-h1 tracking-tight text-ln-gray-900">Jury{{ semestreDuJury }} — {{ dash.program_label || dash.program || '…' }}</h1>
         <p v-if="!subject" class="mt-1 text-body-sm text-ln-gray-500">
           Les résultats de semestre de la cohorte, leur calcul, et le jury à ouvrir
         </p>
@@ -264,9 +264,9 @@
       </div>
 
       <div class="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-1.5 text-caption text-ln-gray-500">
-        <span><b class="font-semibold text-ln-gray-900">Synthèse par défaut</b> — deux blocs de semestre, pas quatorze colonnes. Les onglets ouvrent le détail unité par unité.</span>
-        <span><b class="font-semibold text-ln-gray-900">Unités non acquises</b> — nommées par leur code ; un clic ouvre le panneau. Pas de survol : sur un tableau de cette densité, il déclencherait sans intention.</span>
-        <span><b class="font-semibold text-ln-gray-900">Moyenne annuelle</b> — indicative, jamais bloquante.</span>
+        <span><b class="font-semibold text-ln-gray-900">Synthèse</b> — les deux semestres côte à côte ; l'onglet d'un semestre ouvre le détail, unité par unité.</span>
+        <span><b class="font-semibold text-ln-gray-900">Unités non acquises</b> — cliquez sur un code pour lire la moyenne et les crédits de l'unité.</span>
+        <span><b class="font-semibold text-ln-gray-900">Moyenne annuelle</b> — indicative : elle ne décide de rien.</span>
       </div>
 
       <!-- S2 — MANDAT-41, lot 5 : ce bandeau disait encore que la lecture des étudiants sans décision « n'existe pas côté serveur » : elle existe. -->
@@ -579,8 +579,12 @@ function bodyPin(r) {
     : 'z-[2] bg-white group-hover:bg-ln-gray-50';
 }
 
-function fmt(v) { return v === null || v === undefined ? '—' : v.toFixed(2); }
+const virgule = (v, n) => v.toFixed(n).replace('.', ',');
+function fmt(v) { return v === null || v === undefined ? '—' : virgule(v, 2); }
 function plural(n, w) { const v = Number(n) || 0; return v + ' ' + w + (v > 1 ? 's' : ''); }
+
+/** « du semestre 1 » ; un semestre nommé autrement se dit « , Stage LIS ». */
+const semestreDuJury = computed(() => { const t = termLabel(dash.value.academic_term); return !t ? '' : /^Semestre /.test(t) ? ' du ' + t.replace('Semestre', 'semestre') : ', ' + t; });
 
 /** « 2026-2027 (S1) » se lit « Semestre 1 » ; un semestre nommé autrement garde le nom que lui donne le contexte. */
 function termLabel(t) {
@@ -593,15 +597,15 @@ function ueOf(r, code) {
 }
 function ueValue(r, code) {
   const u = ueOf(r, code);
-  return u && u.ue_average !== null ? u.ue_average.toFixed(1) : '—';
+  return u && u.ue_average !== null ? virgule(u.ue_average, 2) : '—';
 }
-/** Trois tons, trois sens — et « compensée » n'est pas « acquise ». */
+/** Trois tons : acquise, non acquise, et non acquise par une note éliminatoire. Le détail dit si elle est compensée entre ses modules. */
 function ueTone(r, code) {
   const u = ueOf(r, code);
   if (!u || u.ue_average === null) return 'text-ln-gray-400';
   if (u.has_floor_violation) return 'bg-ln-error-bg text-ln-error';
   if (u.is_validated) return 'text-ln-success';
-  if (u.is_compensated) return 'bg-ln-warning-bg text-ln-warning';
+  
   return 'text-ln-error';
 }
 function termAvg(r) {
@@ -650,9 +654,10 @@ function openUe(r, code) {
   if (!u) return;
   const rowsOut = [
     { k: 'Semestre', v: termLabel(u.academic_term) },
-    { k: 'Moyenne', v: u.ue_average === null ? 'aucune note' : u.ue_average.toFixed(2) + ' / 20' },
+    { k: 'Moyenne', v: u.ue_average === null ? 'aucune note' : virgule(u.ue_average, 2) + ' / 20' },
     { k: 'Crédits', v: u.ects_earned + ' acquis sur ' + u.ects_possible },
-    { k: 'État', v: u.is_validated ? 'Acquise' : u.is_compensated ? 'Compensée par le semestre' : 'Non acquise' },
+    // S2 — MANDAT-41, lot 22 : une unité ne se compense que par SES modules (Art. 23.1), jamais par le semestre (Art. 24.1).
+    { k: 'État', v: u.is_validated ? 'Acquise' + (u.is_compensated ? ', par compensation entre ses modules (Art. 23.1)' : '') : 'Non acquise' },
     { k: 'Décision du jury', v: u.is_jury_validated ? 'Validée par le jury' : 'aucune' },
   ];
   panel.value = {
@@ -661,9 +666,8 @@ function openUe(r, code) {
     // M3 g6 : l'identifiant du UE Result serveur — nécessaire à la décision de jury.
     ueResultId: u.name || null,
     floorNote: u.has_floor_violation
-      ? 'La moyenne est sous le plancher de 6 / 20. Le plancher EMPÊCHE la compensation : cette '
-        + 'unité ne peut pas être rattrapée par la moyenne du semestre, même si celle-ci atteint 10. '
-        + 'C’est la règle qui fait qu’un étudiant au-dessus de la moyenne peut ne pas valider.'
+      ? 'Un module de cette unité est sous 6 / 20 : c’est une note éliminatoire. L’unité ne se valide pas par la moyenne de ses modules, '
+        + 'même à 12 ou plus (Art. 23.2). Le rattrapage ou le jury en décident.'
       : null,
   };
 }

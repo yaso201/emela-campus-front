@@ -20,6 +20,8 @@ const periods = [
 const selectedPeriod = ref('month');
 const referenceDate = ref(toLocalIsoDate(new Date()));
 const hours = ref(null);
+// S2 — MANDAT-41, lot 22 : « 12 h », « 1,5 h » ; l'écran écrivait « 12.0h ».
+const heures = (n) => `${Number(n || 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} h`;
 const sessions = ref([]);
 const loading = ref(true);
 const error = ref(null);
@@ -163,8 +165,8 @@ function formatTime(timeStr) {
           <div class="flex items-center gap-3">
             <Clock class="w-8 h-8 text-ln-blue-600" />
             <div>
-              <div class="text-2xl font-bold text-ln-blue-900">{{ hours?.total_hours?.toFixed(1) ?? '0.0' }}h</div>
-              <div class="text-xs text-ln-blue-600">Total heures</div>
+              <div class="text-2xl font-bold text-ln-blue-900">{{ heures(hours?.total_hours) }}</div>
+              <div class="text-xs text-ln-blue-600">Total des heures</div>
             </div>
           </div>
         </Card>
@@ -186,9 +188,9 @@ function formatTime(timeStr) {
             </div>
             <div>
               <div class="text-2xl font-bold text-ln-gray-900">
-                {{ ((hours?.total_hours ?? 0) / (hours?.session_count || 1)).toFixed(1) }}h
+                {{ heures((hours?.total_hours ?? 0) / (hours?.session_count || 1)) }}
               </div>
-              <div class="text-xs text-ln-gray-500">Moyenne/séance</div>
+              <div class="text-xs text-ln-gray-500">En moyenne par séance</div>
             </div>
           </div>
         </Card>
@@ -215,7 +217,7 @@ function formatTime(timeStr) {
               <div class="font-medium text-ln-gray-900">
                 {{ formatTime(session.from_time) }} – {{ formatTime(session.to_time) }}
               </div>
-              <div class="text-xs text-ln-gray-500">{{ session.duration_hours }}h</div>
+              <div class="text-xs text-ln-gray-500">{{ heures(session.duration_hours) }}</div>
             </div>
           </div>
         </div>
