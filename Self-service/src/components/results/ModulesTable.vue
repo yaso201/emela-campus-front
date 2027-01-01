@@ -1,11 +1,11 @@
 <script setup>
 // ModulesTable — table détaillée des modules d'une UE (Art. 19, 23)
 import ModuleStatusBadge from './ModuleStatusBadge.vue';
-import { noteSur20 } from '@/components/results/note.js';
+import { etatDuModule, noteSur20 } from '@/components/results/note.js';
 
 const props = defineProps({
   modules: { type: Array, default: () => [] },
-  compensationFloor: { type: Number, default: 6.0 },
+  ue: { type: Object, default: () => ({}) },
 });
 </script>
 
@@ -48,7 +48,7 @@ const props = defineProps({
         >
           <td class="px-3 py-2.5 border-b border-ln-gray-100">
             <div class="text-sm font-medium text-ln-gray-900">{{ mod.module_name || '—' }}</div>
-            <div class="text-xs text-ln-gray-500 mt-0.5">{{ mod.module_code || '' }}</div>
+            <div v-if="mod.module_code && mod.module_code !== mod.module_name" class="text-xs text-ln-gray-500 mt-0.5">{{ mod.module_code }}</div>
             <div v-if="mod.is_retake_result" class="text-[11px] text-ln-blue-700 mt-0.5">
               Rattrapage
               <span v-if="mod.original_grade !== null && mod.original_grade !== undefined">
@@ -64,8 +64,8 @@ const props = defineProps({
           </td>
           <td class="px-3 py-2.5 border-b border-ln-gray-100">
             <ModuleStatusBadge
-              :status="mod.status || 'unknown'"
-              :label="mod.status_label || '—'"
+              :status="etatDuModule(mod, ue).ton"
+              :label="etatDuModule(mod, ue).mot"
               size="sm"
             />
           </td>

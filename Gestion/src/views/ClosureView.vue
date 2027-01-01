@@ -35,7 +35,7 @@
             <p v-else class="mb-4 text-body-sm text-ln-gray-700">Aucun : la clôture ordinaire est possible.</p>
             <p class="rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 px-4 py-3 text-caption leading-relaxed text-ln-gray-700">
               <b class="font-semibold text-ln-gray-900">Ce que fait la clôture.</b> Elle fige l’année : ses résultats ne s’écrivent
-              plus, et l’année suivante devient l’année courante. Tant qu’un semestre court, la clôture ordinaire est refusée ;
+              plus, et <template v-if="estCourante">l’année suivante devient l’année courante</template><template v-else>l’année courante reste {{ libelleAnnee(d.current_academic_year) }}</template>. Tant qu’un semestre court, la clôture ordinaire est refusée ;
               une clôture anticipée reste possible, avec un motif.
             </p>
           </template>
@@ -79,8 +79,9 @@
         </label>
         <p class="text-body-sm text-ln-gray-900">
           Clôturer <b class="font-semibold">{{ d.academic_year }}</b> : ses résultats ne s’écriront plus, et
-          <b class="font-semibold">{{ libelleAnnee(newCurrentYear) || 'l’année choisie' }}</b> devient l’année courante.
+          <b class="font-semibold">{{ libelleAnnee(newCurrentYear) || 'l’année choisie' }}</b> {{ verbe }} l’année courante.
         </p>
+        <p v-if="bascule" role="alert" class="mt-2 rounded-sm-ln bg-ln-warning-bg px-3 py-2 text-caption text-[var(--ln-warning-ink)]">{{ bascule }}</p>
         <p v-if="actError" role="alert" class="mt-3 rounded-sm-ln bg-ln-error-bg px-3 py-2 text-caption text-ln-error">Acte refusé. {{ actError }}</p>
         <div class="mt-3 flex flex-wrap items-center justify-end gap-2">
           <p v-if="!newCurrentYear" class="mr-auto text-caption text-ln-gray-600">Choisissez l’année qui devient courante.</p>
@@ -112,8 +113,9 @@
           <p class="text-body-sm text-ln-gray-900">
             Clôturer <b class="font-semibold">{{ d.academic_year }}</b> par anticipation : les semestres en cours s’arrêtent,
             ses résultats ne s’écriront plus, et <b class="font-semibold">{{ libelleAnnee(newCurrentYear) || 'l’année choisie' }}</b>
-            devient l’année courante. Le registre porte l’acte « Clôture anticipée » avec son motif.
+            {{ verbe }} l’année courante. Le registre porte l’acte « Clôture anticipée » avec son motif.
           </p>
+          <p v-if="bascule" role="alert" class="rounded-sm-ln bg-ln-warning-bg px-3 py-2 text-caption text-[var(--ln-warning-ink)]">{{ bascule }}</p>
         </template>
         <template #after>
           <p v-if="actError" role="alert" class="rounded-sm-ln bg-ln-error-bg px-3 py-2 text-caption text-ln-error">Acte refusé. {{ actError }}</p>
@@ -172,6 +174,12 @@ const newCurrentYear = ref('');
 
 // L'année qui devient courante se choisit parmi les AUTRES années du contexte (MANDAT-14, C10).
 const otherYears = computed(() => (years.value || []).filter((y) => y.id !== d.value.academic_year && y.label !== d.value.academic_year));
+// S2 — MANDAT-41, lot 23 (J5-3) : clore une autre année que la courante ne change pas l'année courante. Elle est connue : on la propose, et un
+// autre choix se dit, car tout le campus suivrait.
+const estCourante = computed(() => !d.value.current_academic_year || d.value.academic_year === d.value.current_academic_year);
+const verbe = computed(() => (!estCourante.value && newCurrentYear.value === d.value.current_academic_year ? 'reste' : 'devient'));
+const bascule = computed(() => (!estCourante.value && newCurrentYear.value && newCurrentYear.value !== d.value.current_academic_year
+  ? `L’année courante passerait de ${libelleAnnee(d.value.current_academic_year)} à ${libelleAnnee(newCurrentYear.value)} : tout le campus suivrait.` : ''));
 const libelleAnnee = (id) => ((years.value || []).find((y) => y.id === id) || {}).label || id;
 
 const fr = (iso, an = false) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00')
@@ -204,7 +212,7 @@ const libelleRaison = (groups, value) => (groups[0].options.find((o) => o.value 
 
 // Revue adversariale (lot 7) : l'année qui devient courante se choisit à CHAQUE ouverture — celle d'un acte précédent
 // restait choisie (et, absente des choix, laissait le bouton actif sous un sélecteur vide).
-function act(key) { done.value = ''; actError.value = ''; newCurrentYear.value = ''; mode.value = key; }
+function act(key) { done.value = ''; actError.value = ''; newCurrentYear.value = estCourante.value ? '' : d.value.current_academic_year; mode.value = key; }
 
 async function acte(fn, message) {
   done.value = ''; actError.value = '';
@@ -223,7 +231,7 @@ function cloturer() {
   if (!newCurrentYear.value || !anneeMontree.value) return;
   const annee = d.value.academic_year;
   return acte(() => closeAcademicYear({ academic_year: params.value?.academic_year, new_current_year: newCurrentYear.value }),
-    `L’année ${annee} est close ; ${libelleAnnee(newCurrentYear.value)} devient l’année courante.`);
+    `L’année ${annee} est close ; ${libelleAnnee(newCurrentYear.value)} ${verbe.value} l’année courante.`);
 }
 
 function motive(payload) {
