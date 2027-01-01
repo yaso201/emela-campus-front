@@ -101,7 +101,8 @@ function adaptTree(d) {
   let ects = 0;
   for (const term of d.terms || []) {
     // FORMES : le semestre serveur n'a que son nom — id, label et niveau 1.
-    nodes.push({ id: term.name, level: 1, label: term.name });
+    // S2 — MANDAT-42, lot 29 (A-42-66) : les crédits de CE semestre, le seul total que le plafond vise, et s'il porte des options.
+    nodes.push({ id: term.name, level: 1, label: term.name, credits: term.total_ects ?? null, options: !!(term.parcours || []).length });
     for (const ue of term.ues || []) {
       const status = UE_STATUS[ue.validation_status] || 'brouillon';
       statuses.add(status);
