@@ -78,7 +78,7 @@ const stage = computed(() => stages.value.find((s) => s.name === choisi.value) |
 const suite = computed(() => attente(stage.value));
 
 // « Annuler » reste toujours possible : ce n'est pas un geste attendu.
-const attendu = (s) => s.acts.some((a) => a !== 'cancel' && a !== 'record_report' && (a !== 'resend_link' || attente(s).echu)
+const attendu = (s) => attente(s).bloque || s.acts.some((a) => a !== 'cancel' && a !== 'record_report' && (a !== 'resend_link' || attente(s).echu)
   && (a !== 'request_evaluation' || !s.link_sent_at || attente(s).echu));
 const resume = computed(() => {
   if (etat.value === 'empty') return clos.value ? 'Aucun stage clos' : 'Aucun stage en cours';
@@ -97,7 +97,7 @@ const faits = computed(() => {
   return [
     ['Filière', s.program_label || s.program], ['Entreprise', [s.company_name, s.company_city].filter(Boolean).join(', ')],
     ['Tuteur dans l’entreprise', [s.company_supervisor_name, s.company_supervisor_email, s.company_supervisor_phone].filter(Boolean).join(' · ')],
-    ['Tuteur académique', s.academic_tutor_name], ['Période', 'du ' + jour(s.start_date) + ' au ' + jour(s.end_date)],
+    ['Tuteur académique', s.academic_tutor_name + (s.tutor_can_sign === false ? ' (pas de compte actif : ne pourra pas signer)' : '')], ['Période', 'du ' + jour(s.start_date) + ' au ' + jour(s.end_date)],
     ['Rapport remis le', s.final_report_submitted_at && jour(s.final_report_submitted_at)],
     ['Soutenance', s.defense_date && jour(s.defense_date) + (s.defense_location ? ', ' + s.defense_location : '')],
     ['Absences non justifiées', s.absence_rate_unjustified ? note(s.absence_rate_unjustified) + ' %' : ''],
