@@ -199,6 +199,7 @@ export function schedule(params = {}) {
   return {
     ...enrich(s), instructor_service_suggested: SERVICE_LINES[s.course + '|' + s.custom_session_type] || null, program: 'L2 Génie logiciel', custom_j7_override_reason: null,
     j7_derogations: J7_DEROGATIONS[s.name] || [],
+    cancellation: s.custom_status === 'Annulé' ? { at: '2026-09-11 09:20:00', by_label: 'Félicité Ahoyo', reason: 'Salle indisponible : travaux de l’amphi.' } : null,   // S2 — MANDAT-41, lot 35
     j7_publication: s.custom_planning_status === 'Publié' ? null : { needs_derogation: j7Late, min_days: 7 },
   };
 }

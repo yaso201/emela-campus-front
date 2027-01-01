@@ -65,6 +65,7 @@ const campagne = (n, statut, plus) => ({ name: 'EVAL-2026-000' + n, campaign_typ
 const note = (text, mean) => ({ text, category: 'Satisfaction', scale: 5, mean, distribution: [{ label: '3', count: 2 }, { label: '4', count: 5 }] });
 const CAMPAGNES = [
   campagne(1, 'Ouverte', { course_name: 'Sécurité des réseaux' }),
+  campagne(5, 'Ouverte', { course: 'CRS-01', course_name: 'Sécurité des réseaux', evaluation_scope: 'Enseignant', instructor_name: 'Rosine Hounkpè' }),
   campagne(2, 'Planifiée', { course_name: 'Bases de données avancées', campaign_type: 'Intermédiaire', start_date: '2027-01-12', end_date: '2027-01-26', eleves: CLASSE.map(([a, b]) => etu(a, b)) }),
   campagne(3, 'Close', { course_name: 'Administration système', start_date: '2026-11-02', end_date: '2026-11-16', eleves: CLASSE.map(([a, b]) => etu(a, b, 'Soumise')), review_comments: true, motsEtat: 'review',
     questions: [note('Les objectifs du module étaient-ils clairs ?', 3.71), { text: 'Le rythme vous convenait-il ?', category: 'Rythme', scale: null, mean: null, distribution: [{ label: 'Juste', count: 5 }, { label: 'Trop rapide', count: 2 }] }],

@@ -58,10 +58,10 @@
         <section v-if="detail" class="overflow-hidden rounded-md-ln border border-ln-gray-200">
           <header class="border-b border-ln-gray-200 px-4 py-3">
             <h3 class="text-[14px] font-semibold text-ln-gray-900">
-              {{ detail.course }} — {{ detail.course_name }}
+              {{ [...new Set([detail.course, detail.course_name])].filter(Boolean).join(' — ') }}
             </h3>
             <p class="mt-0.5 text-caption text-ln-gray-500">
-              {{ dayLabel(detail.day) }} · {{ hm(detail.from_time) }} – {{ hm(detail.to_time) }} · {{ detail.room_name || detail.room }}
+              {{ dayLabel(detail.day) }} · {{ hm(detail.from_time) }} – {{ hm(detail.to_time) }} · {{ detail.room_name || detail.room }}{{ detail.student_group ? ' · ' + shortGroup(detail.student_group) : '' }}
             </p>
           </header>
           <div class="px-4 py-3">
@@ -80,11 +80,15 @@
               </div>
             </dl>
 
-            <p v-if="detail.custom_status === 'Annulé' && detail.custom_planning_status === 'Publié'"
+            <!-- S2 — MANDAT-41, lot 35 : annuler une séance publiée la passe « Modifiée » ; l'encart ne s'affichait donc jamais. -->
+            <p v-if="annuleeVisible(detail)"
                class="mb-3 rounded-sm-ln bg-ln-warning-bg p-3 text-caption leading-snug text-[var(--ln-warning-ink)]">
               <b class="font-semibold">Annulée, et toujours publiée.</b> Les étudiants la voient, barrée :
-              retirer la séance de leur emploi du temps effacerait la trace de l'annulation. Ce sont deux
-              états distincts, portés par deux champs.
+              retirer la séance de leur emploi du temps effacerait la trace de l'annulation.
+            </p>
+            <p v-if="detail.cancellation" class="mb-3 text-caption leading-snug text-ln-gray-700">
+              Annulée le <b class="font-semibold text-ln-gray-900">{{ jour(detail.cancellation.at) }}</b> par {{ detail.cancellation.by_label }}
+              <span class="mt-0.5 block text-ln-gray-600">« {{ detail.cancellation.reason }} »</span>
             </p>
 
             <div class="border-t border-ln-gray-100 pt-3">
@@ -159,10 +163,10 @@
 
             <div v-if="can('write:planning')" class="mt-4 flex flex-wrap gap-2">
               <!-- MANDAT-12 (M2) : S-9 rend les salles, les modules, les enseignants et la disponibilité. -->
-              <button type="button" class="ln-btn-secondary" :disabled="busy" @click="openSession('edit', detail)">Modifier…</button>
+              <button v-if="detail.custom_status !== 'Annulé'" type="button" class="ln-btn-secondary" :disabled="busy" @click="openSession('edit', detail)">Modifier…</button>
               <button v-if="!['Annulé', 'Réalisé'].includes(detail.custom_status)" type="button" class="ln-btn-secondary"
                       :disabled="busy" @click="openSession('instructor', detail)">Remplacer l'enseignant…</button>
-              <button v-if="detail.custom_status !== 'Annulé'" type="button" class="ln-btn-secondary"
+              <button v-if="!['Annulé', 'Réalisé'].includes(detail.custom_status)" type="button" class="ln-btn-secondary"
                       :disabled="busy" @click="openCancel(detail)">Annuler la séance…</button>
             </div>
           </div>
@@ -228,9 +232,9 @@
                   :reason-groups="cancelReasons"
                   detail-label="Précision"
                   detail-hint="Le motif est tracé sur la séance."
-                  confirm-label="Annuler la séance"
+                  confirm-label="Annuler la séance" cancel-label="Garder la séance"
                   confirm-kind="danger" :busy="busy"
-                  footnote="Une séance annulée reste publiée — les étudiants la voient barrée, jamais disparue."
+                  :footnote="suiteDeLAnnulation(cancelTarget)"
                   @cancel="cancelOpen = false" @submit="submitCancel" />
     </div>
 
@@ -440,6 +444,12 @@ const emptyMessage = computed(() =>
   'Aucune séance n’est planifiée pour ' + (programLabel.value || 'cette filière')
   + ' sur cette semaine. Si vous attendiez des séances, vérifiez la filière : le serveur ne'
   + ' rend que celles de votre périmètre, et une semaine hors périmètre se lit comme une semaine vide.');
+
+// S2 — MANDAT-41, lot 35 : ce que les étudiants en sauront. Une épreuve annulée s'annonce ; un cours annulé se lit au planning (Q-41-21).
+const auPortail = (s) => ['Publié', 'Modifié'].includes(s?.custom_planning_status);
+const annuleeVisible = (s) => s.custom_status === 'Annulé' && auPortail(s);
+const suiteDeLAnnulation = (s) => (!auPortail(s) ? 'La séance est en brouillon : personne ne l’a encore lue.'
+  : 'Elle reste au planning des étudiants, barrée. ' + (s.is_exam ? 'Les personnes convoquées en reçoivent l’avis.' : 'Aucun avis ne leur est envoyé : prévenez-les si elle est proche.'));
 
 const TONE_BY_PLANNING = { Publié: 'published', Brouillon: 'draft', Modifié: 'modified' };
 

@@ -7,15 +7,22 @@ export const SANS_REPONSE = { Strict: 'L’étudiant est bloqué dans son espace
 const PASTILLES = { Brouillon: 'brouillon', 'Planifiée': 'propose', Ouverte: 'recue', Close: 'valide', Suspendue: 'suspendue', 'Annulée': 'annulee', 'Archivée': 'brouillon' };
 export const pastille = (statut) => PASTILLES[statut] || 'brouillon';
 
-export const enLigne = (c) => ({ id: c.name, title: c.course_name || c.course, subtitle: c.student_group + ' · ' + (TYPES[c.campaign_type] || c.campaign_type) + ' · ' + pluriel(c.response_count || 0, 'réponse', 'réponses') + ' sur ' + (c.target_count || 0),
-  status: pastille(c.status), statusLabel: c.status, due: c.status === 'Ouverte' ? 'jusqu’au ' + jour(c.end_date) : c.status === 'Planifiée' ? 'dès le ' + jour(c.start_date) : '' });
+// Lot 34 : un module tenu par plusieurs enseignants a une évaluation du module, puis une par enseignant (D03 § 6.3) ; elles se lisaient pareilles.
+export const surQui = (c) => (c.evaluation_scope === 'Enseignant' ? c.instructor_name || 'un enseignant' : c.evaluation_scope === 'Module' && !c.instructor_name ? 'le module entier' : '');
+const aujourdhui = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+/** Une campagne née après ses dates ne s'ouvre pas seule : la nuit n'ouvre que celles qui courent encore. */
+export const datesPassees = (c, ceJour = aujourdhui()) => c.status === 'Planifiée' && !!c.end_date && c.end_date < ceJour;
+export const troptard = (c) => 'Elle ne s’ouvrira pas seule.' + (c.acts?.length ? ' Ouvrez-la avec un nouveau dernier jour, ou annulez-la.' : '');
+
+export const enLigne = (c) => ({ id: c.name, title: c.course_name || c.course, subtitle: [surQui(c), c.student_group, TYPES[c.campaign_type] || c.campaign_type].filter(Boolean).join(' · ') + ' · ' + pluriel(c.response_count || 0, 'réponse', 'réponses') + ' sur ' + (c.target_count || 0),
+  status: pastille(c.status), statusLabel: c.status, due: c.status === 'Ouverte' ? 'jusqu’au ' + jour(c.end_date) : datesPassees(c) ? 'dates passées' : c.status === 'Planifiée' ? 'dès le ' + jour(c.start_date) : '' });
 
 /** Ce qu'un acte change, avant de le faire. */
-export function effet(statut, c) {
+export function effet(statut, c, ceJour = aujourdhui()) {
   const strict = c.blocking_mode === 'Strict';
   return {
     'Planifiée': 'La campagne s’ouvrira seule le ' + jour(c.start_date) + '.',
-    Ouverte: (c.status === 'Suspendue' ? 'Les étudiants peuvent de nouveau répondre.' : 'Les étudiants reçoivent l’évaluation dans leur espace, sans attendre le ' + jour(c.start_date) + '.')
+    Ouverte: (c.status === 'Suspendue' ? 'Les étudiants peuvent de nouveau répondre.' : 'Les étudiants reçoivent l’évaluation dans leur espace' + (c.start_date > ceJour ? ', sans attendre le ' + jour(c.start_date) : '') + '.')
       + (strict ? ' Chacun reste bloqué jusqu’à sa réponse, sauf dispense.' : ''),
     Suspendue: 'Plus personne ne peut répondre' + (strict ? ', et les blocages sont levés' : '') + '. Vous pourrez la rouvrir.',
     Close: 'Plus personne ne peut répondre, et les moyennes se calculent. Une campagne close ne se rouvre pas.',
@@ -67,5 +74,5 @@ export function rattrapage(rendu) {
   const fait = synced ? pluriel(synced, 'module a retrouvé sa campagne', 'modules ont retrouvé leur campagne') + '.' : 'Aucune campagne ne manquait.';
   return errors ? { ok: false, text: fait + ' ' + pluriel(errors, 'module n’a pas pu être rattrapé', 'modules n’ont pas pu être rattrapés') + ' : lisez la page « Intégrations ».' } : { ok: true, text: fait };
 }
-export const sousTitre = (c) => c.student_group + ' · ' + c.academic_term;
+export const sousTitre = (c) => [surQui(c), c.student_group, c.academic_term].filter(Boolean).join(' · ');
 export const libelleRelecture = (tous, gardes) => (gardes === tous ? 'Tout publier' : gardes ? 'Publier ' + gardes + ' et supprimer ' + (tous - gardes) : 'Tout supprimer');

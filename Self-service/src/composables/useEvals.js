@@ -33,6 +33,14 @@ async function callApi(methodName, params = {}) {
   return unwrap(response);
 }
 
+// S2 — MANDAT-41, lot 34 : un module tenu par plusieurs enseignants ouvre une évaluation du module, puis une par enseignant (D03 § 6.3).
+/** « Réseau », et de quoi parle l'évaluation : l'enseignement de quelqu'un, ou le module dans son ensemble. */
+export const sujet = (c) => (c?.subject ? c.subject.charAt(0).toUpperCase() + c.subject.slice(1) : '');
+export const moment = (c) => ({ 'Intermédiaire': 'En cours de module', Finale: 'En fin de module' }[c?.campaign_type] || '');
+/** Ce que l'étudiant ne peut pas faire tant qu'il n'a pas répondu. Le serveur dit s'il est bloqué. */
+export const consequence = (c) => (!c?.is_blocked || c.completion_status === 'Soumise' ? ''
+  : c.campaign_type === 'Finale' ? 'Sans votre réponse, vos résultats restent fermés.' : 'Sans votre réponse, l’accès à vos ressources reste limité.');
+
 export function useEvals() {
   const campaigns = ref([]);
   const error = ref(null);

@@ -78,7 +78,7 @@ test('une campagne en une ligne : le module, le groupe, les réponses, l’éch�
 
 test('chaque acte dit ce qu’il change avant de se faire', () => {
   const c = { status: 'Planifiée', start_date: '2027-01-12', blocking_mode: 'Strict' };
-  assert.match(C.effet('Ouverte', c), /sans attendre le 12 janvier 2027.*bloqué jusqu’à sa réponse/);
+  assert.match(C.effet('Ouverte', c, '2027-01-01'), /sans attendre le 12 janvier 2027.*bloqué jusqu’à sa réponse/);
   assert.doesNotMatch(C.effet('Ouverte', { ...c, blocking_mode: 'Avertissement' }), /bloqué/);
   assert.match(C.effet('Suspendue', { ...c, status: 'Ouverte' }), /blocages sont levés/);
   assert.match(C.effet('Close', c), /ne se rouvre pas/);
@@ -106,10 +106,10 @@ const campagnes = (roles, plus = {}) => jouerEcran('views/pilotage/CampagnesView
 
 test('la liste se filtre au serveur, et la synthèse n’est offerte qu’à qui la lit', async () => {
   const e = await campagnes(QM);
-  assert.equal(e.lire('file').length, 4);
+  assert.equal(e.lire('file').length, 5);
   await e.l.ouvrir('EVAL-2026-0004');
   e.l.filtres.status = 'Ouverte'; await e.l.filtrer();
-  assert.deepEqual([e.lire('file').length, e.lire('choisi')], [1, null], 'une campagne sortie du filtre se referme');
+  assert.deepEqual([e.lire('file').length, e.lire('choisi')], [2, null], 'une campagne sortie du filtre se referme');
   assert.deepEqual([EM, QM, GA, RF, DIR].map((r) => M.listCampaigns({}, r).can_read_summary), [true, true, false, false, false]);
 });
 
