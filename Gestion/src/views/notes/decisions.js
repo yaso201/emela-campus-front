@@ -1,3 +1,5 @@
+import { enClair } from '../structure/dates.js';
+
 // S2 — MANDAT-41, lot 5 : les décisions du jury et les statuts qu'elles donnent, en clair. Les codes sont ceux du serveur ; les libellés, ceux du
 // règlement (Art. 33.1 à 33.8), les mêmes que sur le procès-verbal.
 export const DECISIONS = { APD: 'Admission de plein droit', PIN: 'Passage avec indulgence', PRE: 'Passage avec reliquats', PCO: 'Passage conditionnel',
@@ -19,3 +21,6 @@ export function direLesAbsences(ligne) {
   return `Absences : ${pour(a.passage_absence_percent)} ` + (ligne.attendance_exceeded ? `(seuil de ${pour(a.passage_threshold_percent)} dépassé)`
     : `sur ${a.total_sessions} séance${a.total_sessions > 1 ? 's' : ''}`);
 }
+
+/** S2 — MANDAT-41, lot 44 : ce qu'un autre jury, déjà clos, a décidé pour ce semestre (`earlier_decision` du tableau). */
+export const dejaJuge = (d) => enMots(DECISIONS, d.decision) + (d.date ? ', jury du ' + enClair(d.date) : '');

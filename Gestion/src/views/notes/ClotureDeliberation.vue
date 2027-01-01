@@ -16,7 +16,7 @@
           Vous signez <b class="font-semibold">par délégation</b> du président, {{ jury.president?.person }}. Le procès-verbal le dira.</p>
         <p v-if="sansDecision.length" class="mb-4 rounded-sm-ln bg-ln-warning-bg p-3 text-caption leading-relaxed text-[var(--ln-warning-ink)]">
           <b class="font-semibold">{{ sansDecision.length }} {{ sansDecision.length > 1 ? 'étudiants sont' : 'étudiant est' }} sans décision</b> :
-          {{ sansDecision.map((r) => r.student_name).join(', ') }}. Le procès-verbal {{ sansDecision.length > 1 ? 'les' : 'le' }} nommera. Un jury clos ne se rouvre pas.</p>
+          {{ sansDecision.map((r) => r.student_name).join(', ') }}. Le procès-verbal {{ sansDecision.length > 1 ? 'les' : 'le' }} nommera. Un jury clos ne se rouvre pas, et {{ sansDecision.length > 1 ? 'leurs' : 'ses' }} notes de ce semestre ne se saisissent plus : s’il en manque, attendez-les.</p>
         <SeanceDuJury :membres="jury.members" :v="v" />
         <div v-for="r in sansDerogation" :key="r.student" class="mt-4 rounded-md-ln border border-ln-warning bg-ln-warning-bg p-4">
           <label class="block text-body-sm font-semibold text-[var(--ln-warning-ink)]">{{ r.student_name }} passe malgré ses absences : le motif est obligatoire (Art. 9.2)
@@ -65,8 +65,8 @@ const v = reactive(seanceVierge(props.dash.session?.location));
 v.observations = props.dash.session?.observations || '';
 v.jour = props.dash.session?.date || '';
 const derogations = reactive({});
-const sansDecision = computed(() => props.rows.filter((r) => !r.decision));
-const decides = computed(() => props.rows.length - sansDecision.value.length);
+const sansDecision = computed(() => props.rows.filter((r) => !r.decision && !r.earlier_decision)); // lot 44 : un jury clos a jugé les autres
+const decides = computed(() => props.rows.filter((r) => r.decision).length);
 const sansDerogation = computed(() => props.rows.filter((r) => r.attendance_exceeded && PASSAGES.includes(r.decision) && !r.attendance_derogation_reason));
 const reste = computed(() => manqueALaSeance(jury.value.members, v)
   || (sansDerogation.value.some((r) => !(derogations[r.student] || '').trim()) ? 'Écrivez le motif de chaque dérogation.' : ''));
