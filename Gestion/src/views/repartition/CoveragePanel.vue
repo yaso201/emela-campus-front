@@ -41,7 +41,7 @@
           pas sur le nombre de lignes : 18 h + 12 h pour 24 h de maquette, c'est un dépassement de 6 h,
           pas deux lignes en trop. Une ligne <b class="font-semibold text-ln-gray-900">sans enseignant</b> s'enregistre
           en brouillon mais <b class="font-semibold text-ln-gray-900">ne couvre rien</b> : ses heures sont dites
-          « posées sans titulaire » (F3-PROV — l'enseignant est exigé à la PROPOSITION, pas à la création).
+          « posées sans titulaire » (l'enseignant est exigé à la proposition, pas à la création).
         </span>
       </footer>
     </template>

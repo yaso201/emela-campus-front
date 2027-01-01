@@ -76,6 +76,9 @@ export function adaptPlan(plan) {
       teacher: l.instructor,                      // FORMES : instructor serveur → teacher écran
       teacher_name: l.instructor_name || l.instructor,   // lot 64 : le nom se lit, l'identifiant se transmet
       group: l.student_group,                     // FORMES : student_group (null = promotion) → group
+      // S2 — MANDAT-41, lot 36 : l'année du groupe quand elle n'est pas celle de la ligne ; le motif du dernier renvoi.
+      group_year: l.group_year || null,
+      return_reason: l.return_reason || '',
       hours: l.hours,
       activity: act(l.activity_type),
       engaged: engagedBy[l.instructor],
@@ -148,8 +151,13 @@ export const getServiceCoverage = (p) =>
  * filière (compte + somme d'heures) est un COMPTAGE de présentation, fait ici —
  * jamais une seconde construction de ligne. */
 export const listServiceProposals = async (p) => {
-  const rows = await call(SA + 'list_service_lines',
-    { academic_year: p && p.academic_year, status: 'Proposé' }) || [];
+  const annee = p && p.academic_year;
+  const rows = await call(SA + 'list_service_lines', { academic_year: annee, status: 'Proposé' }) || [];
+  // S2 — MANDAT-41, lot 36 : la répartition de l'année suivante se propose pendant l'année en cours. Rien pour l'année
+  // affichée ne veut pas dire rien du tout : l'écran nomme les années où une proposition attend.
+  const toutes = rows.length || !annee ? [] : (await call(SA + 'list_service_lines', { status: 'Proposé' }) || []);
+  const ailleurs = new Map();
+  for (const l of toutes) if (l.academic_year && l.academic_year !== annee) ailleurs.set(l.academic_year, (ailleurs.get(l.academic_year) || 0) + 1);
   const by = new Map();
   for (const l of rows) {
     const k = l.program || '—';
@@ -164,9 +172,10 @@ export const listServiceProposals = async (p) => {
     items: [...by.values()].map((g) => ({
       id: g.program,                               // FORMES : program serveur → identifiant de file
       title: g.program,
-      subtitle: g.count + ' lignes · ' + g.hours + ' h' + (g.proposed_by ? ' · ' + g.proposed_by : ''),
+      subtitle: g.count + (g.count > 1 ? ' lignes · ' : ' ligne · ') + g.hours + ' h' + (g.proposed_by ? ' · ' + g.proposed_by : ''),
       status: 'propose', statusLabel: 'Proposée',  // présentation : la file ne porte que du Proposé
     })),
+    autres_annees: [...ailleurs].sort().map(([year, count]) => ({ year, count })),
   };
 };
 
@@ -195,6 +204,7 @@ export const getServiceProposal = async (p) => {
       module_id: l.course, module_code: l.course,  // FORMES : course serveur → module_* écran (pas de libellé serveur)
       activity: act(l.activity_type),
       teacher: l.instructor_name || l.instructor,  // FORMES : le nom de l'enseignant (lot 64)
+      group: l.student_group || '', group_year: l.group_year || null,   // S2 — MANDAT-41, lot 36
       hours: l.hours,
       engaged: engagedBy[l.instructor],            // FORMES : engaged_hours du bilan serveur, joint par ligne
       over_norm: over,
@@ -432,7 +442,7 @@ function batchToReport(d, { idKey = 'line', labelKey, detailKey } = {}) {
     id: l[idKey] || l.line || l.source || l.name,
     label: (labelKey && l[labelKey]) || l[idKey] || l.line || l.source || l.name,
     status,
-    reason: status === 'ko' ? (l.message || l.reason || 'Échec non motivé') : undefined,
+    reason: status === 'ko' ? (l.message || l.motif || l.reason || 'Échec non motivé') : undefined,
     detail: detailKey ? l[detailKey] : (l.status_label || l.note || undefined),
   });
   return {
@@ -508,11 +518,11 @@ export const deleteServiceLine = (p) => call(SA + 'delete_service_line', p);
 /** 🟢 `propose_service_lines(program, academic_year)` — rapport de masse, jamais un booléen.
  * La ligne SANS enseignant échoue MOTIVÉE (rejouable) sans invalider le lot. */
 export const proposeServicePlan = (p) =>
-  call(SA + 'propose_service_lines', p).then((d) => batchToReport(d, { labelKey: 'course' }));
+  call(SA + 'propose_service_lines', p).then((d) => batchToReport(d, { labelKey: 'label' }));
 /** 🟢 `validate_service_lines(names[], derogation_reason?)` — les lignes cochées, pas « le plan ».
  * Le motif de dérogation n'est posé QUE sur les lignes qui franchissent la norme. */
 export const validateServicePlan = (p) =>
-  call(SA + 'validate_service_lines', p).then((d) => batchToReport(d, { labelKey: 'line' }));
+  call(SA + 'validate_service_lines', p).then((d) => batchToReport(d, { labelKey: 'label' }));
 /** 🟢 `return_service_line(name, return_reason)` — unitaire, motif obligatoire et persisté. */
 export const returnServicePlan = (p) => call(SA + 'return_service_line', p);
 
@@ -522,4 +532,4 @@ export const returnServicePlan = (p) => call(SA + 'return_service_line', p);
  * échec motivé ligne à ligne (cliqué C1 : motif « année cible absente » rendu).
  */
 export const carryOverServicePlan = (p) =>
-  call(SA + 'carry_over_service_lines', p).then((d) => batchToReport(d, { idKey: 'source', labelKey: 'course' }));
+  call(SA + 'carry_over_service_lines', p).then((d) => batchToReport(d, { idKey: 'source', labelKey: 'label' }));

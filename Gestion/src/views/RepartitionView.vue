@@ -47,6 +47,14 @@
                      @relire="ouvrirLigne(formError && formError.relireId, 'Version enregistrée relue : refaites votre modification.')"
                      @ouvrir="(id) => ouvrirLigne(id, 'La ligne existante est ouverte : modifiez-la plutôt que d’en ajouter une seconde.')" />
 
+    <!-- S2 — MANDAT-41, lot 36 : la reprise annuelle copie le groupe de l'année d'avant ; le planning cherche la ligne par le
+         groupe de la séance, et ne la trouve pas. -->
+    <StateBanner v-if="groupesDAvant.length" variant="warning"
+                 :lead="groupesDAvant.length > 1 ? groupesDAvant.length + ' lignes portent un groupe d’une autre année.' : '1 ligne porte un groupe d’une autre année.'">
+      Le planning de {{ plan.year_label }} ne proposera pas leur enseignant. Tant qu'une ligne est en brouillon, ouvrez-la avec
+      « Modifier » et choisissez un groupe de {{ plan.year_label }}, ou la promotion entière.
+    </StateBanner>
+
     <StateBanner variant="info" lead="Un module se partage.">
       Le cours magistral à l'un, les travaux dirigés à l'autre : plusieurs lignes par module sont la
       règle. Une heure vaut une heure — aucune conversion. La couverture se lit
@@ -136,7 +144,8 @@
                          plus à la création). L'état inventé du front a disparu. -->
                     <span v-else class="text-ln-warning">à attribuer</span>
                   </td>
-                  <td :class="bodyTd">{{ line.group || 'Promotion' }}</td>
+                  <td :class="bodyTd">{{ line.group || 'Promotion' }}
+                    <span v-if="line.group_year" class="block text-caption text-ln-warning">groupe de {{ line.group_year }}</span></td>
                   <td :class="bodyTd">{{ line.hours }} h</td>
                   <td :class="bodyTd">
                     <template v-if="line.teacher">
@@ -163,6 +172,15 @@
                               class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                               aria-label="Supprimer la ligne" :disabled="busy" @click="deleteTarget = line.id">Supprimer…</button>
                     </span>
+                  </td>
+                </tr>
+
+                <!-- S2 — MANDAT-41, lot 36 : le motif du renvoi. Il s'écrivait à l'envoi et ne se lisait nulle part : le
+                     responsable retrouvait ses lignes en brouillon sans savoir quoi reprendre. -->
+                <tr v-for="motif in renvois(mod)" :key="mod.id + motif" class="bg-ln-warning-bg">
+                  <td :class="stuckTd" class="!h-auto !bg-ln-warning-bg"></td>
+                  <td colspan="5" class="whitespace-normal border-b border-ln-gray-100 px-3 py-2 text-caption leading-relaxed text-[var(--ln-warning-ink)]">
+                    <b class="font-semibold">Renvoyé par la direction des études :</b> {{ motif }}
                   </td>
                 </tr>
 
@@ -336,13 +354,16 @@ const visibleGroups = computed(() => {
 const subtitle = computed(() => {
   const p = plan.value;
   if (planState.value !== 'ready') return { empty: 'Aucun module à répartir', error: 'Lecture impossible' }[planState.value] || 'Chargement de la répartition';
-  return [p.year_label, (p.module_count || 0) + ' modules', (p.count || 0) + ' lignes',
+  return [p.year_label, (p.module_count || 0) + (p.module_count > 1 ? ' modules' : ' module'), (p.count || 0) + (p.count > 1 ? ' lignes' : ' ligne'),
     p.covered_modules != null ? p.covered_modules + ' modules couverts sur ' + p.module_count : null,
     // F3-PROV : le total « posé sans titulaire » se DIT (données serveur)
     p.unassigned_draft_hours > 0
       ? p.unassigned_draft_hours + ' h posées sans titulaire' : null]
     .filter(Boolean).join(' · ');
 });
+const groupesDAvant = computed(() => allLines.value.filter((l) => l.group_year));
+/** Les motifs de renvoi d'un module, chacun une fois : un renvoi pose le même motif sur toutes ses lignes. */
+function renvois(mod) { return [...new Set((mod.lines || []).map((l) => l.return_reason).filter(Boolean))]; }
 const stateNote = computed(() =>
   plan.value.state === 'brouillon'
     ? "Aucune ligne n'est encore proposée — tout est modifiable."
