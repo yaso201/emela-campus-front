@@ -29,3 +29,19 @@ test('la décision du jury propose le statut qui va avec, parmi ceux que le doss
   assert.match(vue, /watch\(attendu, \(nouveau, ancien\) => \{ if \(nouveau && \(!form\.new_academic_status \|\| form\.new_academic_status === ancien\)\)/, 'un statut choisi à la main n’est pas écrasé');
   assert.match(vue, /donne d’ordinaire le statut/);
 });
+
+test('clore une année qui n’est pas la courante garde l’année courante, et avertit d’une bascule (J5-3)', () => {
+  const vue = lire('views/ClosureView.vue');
+  assert.match(vue, /newCurrentYear\.value = estCourante\.value \? '' : d\.value\.current_academic_year/);
+  assert.match(vue, /tout le campus suivrait/);
+  assert.equal(vue.match(/\{\{ verbe \}\} l’année courante/g).length, 2);
+  assert.equal(vue.match(/v-if="bascule" role="alert"/g).length, 2);
+});
+
+test('le rattrapage dit la règle : la meilleure des deux notes, lue à deux décimales (Art. 29.1, DEC-358)', () => {
+  const vue = lire('views/notes/RetakePanel.vue');
+  assert.doesNotMatch(vue, /la note remplace/);
+  assert.equal(vue.match(/meilleure des deux/g).length, 2);
+  assert.match(vue, /minimumFractionDigits: 2, maximumFractionDigits: 2/);
+  for (const f of ['views/notes/RetakePanel.vue', 'views/ReliquatsView.vue']) assert.doesNotMatch(lire(f), /step="0\.25"/, f);
+});

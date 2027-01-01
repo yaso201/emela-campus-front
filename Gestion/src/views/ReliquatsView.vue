@@ -211,13 +211,13 @@
             <table class="mt-1 text-body-sm"><tbody>
               <tr v-for="m in r.modules_of_ue || []" :key="m.course"><td class="py-1 pr-4">{{ m.course_label }}</td>
                 <td class="py-1 pr-4 text-caption text-ln-gray-500">première note {{ note(m.original_grade) }}</td>
-                <td class="py-1"><input v-model="saisie.modules[m.course]" type="number" step="0.25" min="0" max="20" :disabled="busy"
+                <td class="py-1"><input v-model="saisie.modules[m.course]" type="number" step="any" min="0" max="20" :disabled="busy"
                                         :aria-label="'Note de ' + m.course_label"
                                         class="w-24 rounded-md-ln border border-ln-gray-300 px-2 py-1" /></td></tr>
             </tbody></table>
           </div>
           <label v-else class="mt-3 block text-caption text-ln-gray-600">Note du travail ou de la condition (sur 20)
-            <input v-model="saisie.result_grade" type="number" step="0.25" min="0" max="20" :disabled="busy"
+            <input v-model="saisie.result_grade" type="number" step="any" min="0" max="20" :disabled="busy"
                    class="mt-1 block w-28 rounded-md-ln border border-ln-gray-300 px-2 py-1 text-body-sm" /></label>
           <label class="mt-3 block text-caption text-ln-gray-600">Pièce justificative (obligatoire) — le procès-verbal de l’épreuve, l’attestation du travail
             <input type="file" :disabled="busy" class="mt-1 block text-body-sm" @change="saisie.file = $event.target.files[0] || null" /></label>

@@ -57,7 +57,7 @@
             <td :class="bodyTd" class="max-w-[420px] !whitespace-normal !text-left">
               <template v-if="r.eligible && can('control:grades')">
                 <div class="flex items-center gap-2">
-                  <input v-model="grades[r.ue_result]" type="number" min="0" max="20" step="0.25" placeholder="/20"
+                  <input v-model="grades[r.ue_result]" type="number" min="0" max="20" step="any" placeholder="/20"
                          :aria-label="'Note de rattrapage — ' + r.student_name"
                          class="h-9 w-[90px] rounded-sm-ln border border-ln-gray-300 px-2 text-body-sm" />
                   <button v-if="confirmer !== r.ue_result" type="button" class="ln-btn-primary"
@@ -69,14 +69,14 @@
                   <p class="text-caption text-ln-gray-900">
                     <b class="font-semibold">{{ num(grades[r.ue_result]) }}/20</b> au rattrapage pour {{ r.student_name }},
                     module <b class="font-semibold">{{ moduleLu }}</b> :
-                    la note est définitive (une seule session, Art. 26.1) ; le module et l’UE sont recalculés.
+                    la note est définitive (une seule session, Art. 26.1) ; la meilleure des deux est retenue (Art. 29.1), et l’UE est recalculée.
                   </p>
                   <div class="mt-2 flex flex-wrap justify-end gap-2">
                     <button type="button" class="ln-btn-secondary" @click="confirmer = ''">Revenir</button>
                     <button type="button" class="ln-btn-primary" :disabled="busy || !listeDuChamp" @click="record(r)">Confirmer la note</button>
                   </div>
                 </div>
-                <p v-else class="mt-1 text-caption text-ln-gray-500">Une seule session (Art. 26.1) : la note remplace celle du module.</p>
+                <p v-else class="mt-1 text-caption text-ln-gray-500">Une seule session (Art. 26.1). La meilleure des deux notes est retenue (Art. 29.1).</p>
               </template>
               <p v-else-if="r.eligible" class="text-caption text-ln-gray-600">Éligible — la saisie revient au responsable de la scolarité.</p>
               <p v-else-if="allBlocked" class="text-caption text-ln-gray-500">Fermée (voir ci-dessus).</p>
@@ -130,7 +130,8 @@ const actError = ref('');
 const allBlocked = computed(() => data.value?.rows?.length && data.value.rows.every((r) => !r.eligible)
   && new Set(data.value.rows.map((r) => r.blocked_reason)).size === 1);
 // P16 : la virgule décimale.
-const num = (v) => (v === null || v === undefined || v === '' ? '—' : String(v).replace('.', ','));
+// S2 — MANDAT-41, lot 23 (DEC-358) : une note se lit à deux décimales, celles du seuil.
+const num = (v) => (v === null || v === undefined || v === '' ? '—' : Number(v).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
 // MANDAT-33 (D-GESTION-APPEL-SANS-CONTEXTE-01) : aucun appel sans semestre — à froid, il partait sans, et le serveur
 // répondait « Semestre inconnu » jusqu'à un geste.
