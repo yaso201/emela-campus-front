@@ -11,17 +11,19 @@
 
     <ol>
       <li v-for="line in orderedLines" :key="line.id"
-          class="grid min-h-[40px] grid-cols-[24px_1fr_200px_118px] items-center gap-4 border-b border-ln-gray-100 px-5 text-body-sm last:border-0"
+          class="grid min-h-[40px] items-center gap-4 border-b border-ln-gray-100 px-5 py-1.5 text-body-sm last:border-0"
+          :style="{ gridTemplateColumns: avecReprise ? '24px minmax(0,1fr) minmax(0,1.4fr) auto' : '24px minmax(0,1fr) minmax(0,1.4fr)' }"
           :class="line.status === 'ko' ? 'bg-ln-error-bg' : ''">
         <span class="grid h-4 w-4 place-items-center rounded-full text-[10px] font-bold text-white"
               :class="line.status === 'ko' ? 'bg-ln-error' : 'bg-ln-success'" aria-hidden="true">
           {{ line.status === 'ko' ? '!' : '✓' }}
         </span>
         <span class="truncate text-ln-gray-900">{{ line.label }}</span>
-        <span class="truncate text-caption" :class="line.status === 'ko' ? 'text-ln-error' : 'text-ln-gray-500'">
+        <!-- S2 — MANDAT-41, lot 39 : le motif tenait en 200 px et se coupait (« Effectif maximal atteint — rejoua… ») : il se lit en entier. -->
+        <span class="break-words text-caption" :class="line.status === 'ko' ? 'text-ln-error' : 'text-ln-gray-500'">
           {{ line.status === 'ko' ? line.reason : line.detail }}
         </span>
-        <span class="text-right">
+        <span v-if="avecReprise" class="text-right">
           <button v-if="line.retry_action" type="button" class="ln-btn-secondary h-7 px-2.5 text-caption" @click="emit('retry-line', line.id)">
             {{ line.retry_action }}
           </button>
@@ -79,6 +81,8 @@ const emit = defineEmits(['retry-line', 'retry-failed']);
 
 /** S2 — MANDAT-41, lot 22 : les libellés s'écrivent au pluriel (« étapes passées ») ; zéro ou un, ils s'accordent. */
 const accorder = (mots, n) => (Number(n) > 1 ? mots : mots.replace(/s(?=\s|$)/g, ''));
+
+const avecReprise = computed(() => (props.report.lines || []).some((l) => l.retry_action));
 
 // Les réussites ne sont jamais masquables : savoir ce qui est passé compte
 // autant que savoir ce qui a échoué.

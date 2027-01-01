@@ -26,7 +26,7 @@
     <div v-if="report" class="mb-4">
       <BatchReport title="Peuplement du groupe" :report="report"
                    ok-label="ajoutés" ko-label="non ajoutés" failures-first :retryable="false"
-                   footnote="Un étudiant déjà membre compte réussi (idempotent) ; un inéligible échoue, motivé." />
+                   footnote="Un étudiant déjà dans le groupe compte parmi les ajoutés." />
       <button type="button" class="ln-btn-secondary mt-2" @click="report = null">Fermer le rapport</button>
     </div>
 
@@ -281,7 +281,8 @@
                    chaque candidat s'affichait « Désactivé » en branché. L'écran dit d'où vient l'éligibilité. -->
               <StatusPill class="ml-auto" :status="s.eligible_via === 'shared' ? 'propose' : 'valide'"
                           :label="s.eligible_via === 'shared' ? 'Tronc commun' : 'Inscrit à la filière'" />
-              <StatusPill v-if="statutADire(s)" :status="SORTIES.has(s.academic_status) ? 'suspendue' : 'brouillon'" :label="statutADire(s)" />
+              <StatusPill v-if="s.left_for" status="suspendue" :label="'Réorienté en « ' + s.left_for + ' »'" />
+              <StatusPill v-else-if="statutADire(s)" :status="SORTIES.has(s.academic_status) ? 'suspendue' : 'brouillon'" :label="statutADire(s)" />
               <StatusPill v-if="memberIds.has(s.student)" status="propose" label="Déjà membre" />
               <StatusPill v-else-if="desactives.has(s.student)" status="brouillon" label="Désactivé ici" />
             </label>
@@ -554,9 +555,9 @@ function notBuilt(what) { pending.value = what + " — cet acte n'est pas encore
 /* ── Actes BRANCHÉS (M2 g4) — création, peuplement, retrait de membre. ── */
 const selectedStudents = computed(() => [...picked]);
 function togglePick(student, on) { if (on) picked.add(student); else picked.delete(student); }
-// S2 — MANDAT-41, lot 39 : « Tout cocher » prenait aussi qui a quitté la formation ; la page demandait ensuite de l'en retirer. La ligne reste
+// S2 — MANDAT-41, lot 39 : « Tout cocher » prenait aussi qui a quitté la formation, ou la filière ; la page demandait ensuite de l'en retirer. La ligne reste
 // dans la liste (Q-26-2 : le statut se dit, il ne filtre pas) et se coche à la main.
-const aCocher = computed(() => addable.value.filter((s) => !SORTIES.has(s.academic_status)));
+const aCocher = computed(() => addable.value.filter((s) => !SORTIES.has(s.academic_status) && !s.left_for));
 const toutEstCoche = computed(() => aCocher.value.length > 0 && aCocher.value.every((s) => picked.has(s.student)));
 function toutCocher() {
   const cocher = !toutEstCoche.value;
