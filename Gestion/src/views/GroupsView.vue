@@ -251,17 +251,17 @@
             <!-- C8 (VERDICT-MANDAT-12-PC1B) : le compte dit ce qu'on peut AJOUTER — les candidats qui
                  ne sont pas déjà membres —, ou ce qui est coché. -->
             <!-- S1, lot 66 : une promotion entière se cochait étudiant par étudiant. -->
-            <button v-if="can('write:groups') && addable.length > 1" type="button" class="ln-btn-secondary ml-auto" :disabled="busy"
+            <button v-if="can('write:groups') && aCocher.length > 1" type="button" class="ln-btn-secondary ml-auto" :disabled="busy"
                     @click="toutCocher">{{ toutEstCoche ? 'Tout décocher' : 'Tout cocher' }}</button>
-            <button v-if="can('write:groups')" type="button" class="ln-btn-primary" :class="{ 'ml-auto': addable.length < 2 }"
+            <button v-if="can('write:groups')" type="button" class="ln-btn-primary" :class="{ 'ml-auto': aCocher.length < 2 }"
                     :disabled="!selectedStudents.length || busy"
                     @click="populate">
-              Peupler · {{ selectedStudents.length || addable.length }} candidat{{ (selectedStudents.length || addable.length) > 1 ? 's' : '' }}
+              Peupler · {{ selectedStudents.length || aCocher.length }} candidat{{ (selectedStudents.length || aCocher.length) > 1 ? 's' : '' }}
             </button>
           </header>
           <BlockState v-if="eligibleState !== 'ready'" :state="eligibleState === 'denied' ? 'loading' : eligibleState"
-                      :title="eligibleState === 'error' ? 'Lecture impossible' : 'Aucun étudiant éligible'"
-                      :message="eligibleState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucune inscription au programme ne correspond à cette année et à ce découpage. Ce n’est pas une erreur : la liste est vide.'"
+                      :title="eligibleState === 'error' ? 'Lecture impossible' : rienAPeupler[0]"
+                      :message="eligibleState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : rienAPeupler[1]"
                       :rows="4" :skeleton-widths="[240, 140, 110]" :row-height="36" class="m-4"
                       @retry="loadEligible" />
           <div v-else class="px-4 py-3">
@@ -400,6 +400,10 @@ const partis = computed(() => {
   return l.map((s) => `${s.student_name} (${statutADire(s)})`).join(', ')
     + (l.length > 1 ? ' ont quitté la formation : retirez-les pour qu’ils ne comptent plus dans l’effectif.' : ' a quitté la formation : « Retirer » pour ne plus compter cette personne dans l’effectif.');
 });
+/** Une liste vide a deux raisons, et l'écran disait toujours la seconde (lot 39) : après avoir peuplé le groupe, c'est la première. */
+const rienAPeupler = computed(() => (memberIds.value.size
+  ? ['Aucun étudiant à ajouter', 'Tous les étudiants inscrits à cette filière pour l’année sont déjà dans le groupe.']
+  : ['Aucun étudiant éligible', 'Aucune inscription au programme ne correspond à cette année et à ce découpage. Ce n’est pas une erreur : la liste est vide.']));
 const desactives = computed(() => new Set(members.value.filter((s) => !s.active).map((s) => s.student)));
 
 const selected = computed(() => groups.value.find((g) => g.name === selectedId.value) || null);
@@ -550,10 +554,13 @@ function notBuilt(what) { pending.value = what + " — cet acte n'est pas encore
 /* ── Actes BRANCHÉS (M2 g4) — création, peuplement, retrait de membre. ── */
 const selectedStudents = computed(() => [...picked]);
 function togglePick(student, on) { if (on) picked.add(student); else picked.delete(student); }
-const toutEstCoche = computed(() => addable.value.length > 0 && addable.value.every((s) => picked.has(s.student)));
+// S2 — MANDAT-41, lot 39 : « Tout cocher » prenait aussi qui a quitté la formation ; la page demandait ensuite de l'en retirer. La ligne reste
+// dans la liste (Q-26-2 : le statut se dit, il ne filtre pas) et se coche à la main.
+const aCocher = computed(() => addable.value.filter((s) => !SORTIES.has(s.academic_status)));
+const toutEstCoche = computed(() => aCocher.value.length > 0 && aCocher.value.every((s) => picked.has(s.student)));
 function toutCocher() {
   const cocher = !toutEstCoche.value;
-  addable.value.forEach((s) => togglePick(s.student, cocher));
+  aCocher.value.forEach((s) => togglePick(s.student, cocher));
 }
 const createError = ref('');
 function openCreate() { pending.value = ''; actError.value = ''; createError.value = ''; createOpen.value = true; lireModules(); }
