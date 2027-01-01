@@ -12,6 +12,15 @@ export function toLocalIsoDate(date) {
   return `${y}-${m}-${d}`;
 }
 
+/** S2 — MANDAT-41, lot 37 : la date qui ouvre la période voisine. Un mois s'avance depuis son premier jour : depuis le 31 janvier, un mois
+ *  de plus donnait le 3 mars, et février ne s'affichait jamais. */
+export function periodeVoisine(periode, iso, sens) {
+  const [annee, mois, jour] = iso.split('-').map(Number);
+  if (periode === 'year') return toLocalIsoDate(new Date(annee + sens, 0, 1));
+  if (periode === 'month') return toLocalIsoDate(new Date(annee, mois - 1 + sens, 1));
+  return toLocalIsoDate(new Date(annee, mois - 1, jour + 7 * sens));
+}
+
 export function sessionDate(session) {
   return session?.date || session?.schedule_date || null;
 }
