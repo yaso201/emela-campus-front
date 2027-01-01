@@ -27,6 +27,15 @@
       <button type="button" class="ln-btn-secondary mt-2" @click="report = null">Fermer le rapport</button>
     </div>
 
+    <!-- S2 — MANDAT-41, lot 36 : « À traiter » mène ici depuis n'importe quelle année ; la proposition qui attend peut être celle
+         de l'année suivante. -->
+    <StateBanner v-if="sansProposition && autresAnnees.length" variant="warning" lead="Une répartition attend pour une autre année.">
+      <span v-for="a in autresAnnees" :key="a.year" class="mr-3 inline-flex items-center gap-2">
+        {{ a.year }} : {{ a.count }} {{ a.count > 1 ? 'lignes proposées' : 'ligne proposée' }}
+        <button type="button" class="ln-btn-secondary h-7 px-2.5 text-caption" @click="setYear(a.year)">Passer à {{ a.year }}</button>
+      </span>
+    </StateBanner>
+
     <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[368px_1fr]">
       <WorkQueue title="Répartitions proposées" :items="queueItems" :selected-id="selectedId"
                  :total="queueItems.length"
@@ -76,7 +85,8 @@
                 <span class="ml-1.5 font-mono text-[11.5px] text-ln-gray-500">{{ line.module_code }}</span>
                 <span class="ml-1">{{ line.module_label }}</span>
               </td>
-              <td :class="bodyTd" class="!text-left">{{ line.teacher }}</td>
+              <td :class="bodyTd" class="!text-left">{{ line.teacher }}
+                <span v-if="line.group" class="block text-caption" :class="line.group_year ? 'text-ln-warning' : 'text-ln-gray-500'">{{ line.group }}{{ line.group_year ? ' — groupe de ' + line.group_year : '' }}</span></td>
               <td :class="bodyTd">{{ line.hours }} h</td>
               <td :class="bodyTd"><b v-if="line.over_norm" class="font-semibold">{{ line.engaged }} h</b><span v-else>{{ line.engaged }} h</span></td>
               <td :class="bodyTd" class="!text-left">
@@ -115,7 +125,7 @@
                   reason-label="Catégorie du motif"
                   :reason-groups="returnReasons"
                   detail-label="Précision"
-                  detail-hint="Le responsable reçoit la catégorie et la précision."
+                  detail-hint="Le responsable lit la catégorie et la précision sur ses lignes, dans « Ma filière »."
                   confirm-label="Renvoyer" :busy="busy"
                   footnote="Le motif reste attaché à chaque ligne renvoyée."
                   @cancel="returnOpen = false" @submit="submitReturn" />
@@ -151,7 +161,7 @@ import {
 import { motifEnClair } from './motif.js';
 
 const { can } = useSession();
-const { params } = useAcademicContext();
+const { params, setYear } = useAcademicContext();
 
 const queueRes = useResource(listServiceProposals);
 const detailRes = useResource((p) => getServiceProposal(p), { isEmpty: (d) => !d?.lines?.length });
@@ -163,6 +173,7 @@ const checked = reactive({});
 const returnOpen = ref(false);
 
 const queueItems = computed(() => queueRes.data.value?.items || []);
+const autresAnnees = computed(() => queueRes.data.value?.autres_annees || []);
 /**
  * Revue adversariale (lot 7) : le détail lu n'est montré — et n'ouvre d'acte — que s'il est celui de la proposition
  * CHOISIE et de l'année du CONTEXTE. `useResource` garde la donnée précédente pendant un chargement : sans ce

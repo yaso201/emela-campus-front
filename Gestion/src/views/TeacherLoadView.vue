@@ -2,7 +2,7 @@
   <div>
     <header class="mb-4 flex flex-wrap items-start justify-between gap-5">
       <div>
-        <p class="mb-2 text-caption text-ln-gray-500">Répartition · Charge · <b class="font-semibold text-ln-gray-900">{{ load.teacher_name || '…' }}</b></p>
+        <p class="mb-2 text-caption text-ln-gray-500">Répartition · Charge · <b class="font-semibold text-ln-gray-900">{{ load.teacher_name || (teacherId ? '…' : 'Aucun enseignant') }}</b></p>
         <h1 class="text-h1 tracking-tight text-ln-gray-900">{{ load.teacher_name || 'Bilan de charge' }}</h1>
         <p class="mt-1 text-body-sm text-ln-gray-500">{{ subtitle }}</p>
       </div>
@@ -196,7 +196,7 @@ const ownLines = computed(() => load.value.own_lines || []);
 const byActivity = computed(() => load.value.by_activity || []);
 const derogation = computed(() => load.value.derogation || null);
 
-const subtitle = computed(() =>
+const subtitle = computed(() => !teacherId.value ? 'Aucun enseignant choisi' :
   loadState.value === 'empty' ? 'Aucun bilan à montrer' : loadState.value === 'error' ? 'Lecture impossible' : loadState.value !== 'ready' ? 'Chargement du bilan'
     : [load.value.quality, load.value.discipline, 'année ' + load.value.year_label].filter(Boolean).join(' · '));
 
