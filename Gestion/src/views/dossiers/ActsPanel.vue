@@ -74,15 +74,17 @@
               </p>
             </div>
           </template>
-          <div v-if="a.requires_reason" class="mt-2">
-            <label :for="'act-r-' + a.act" class="text-caption font-semibold text-ln-gray-700">Motif <span class="text-ln-error">obligatoire</span></label>
+          <div v-if="a.requires_reason || MOTIF_LIBRE.has(a.act)" class="mt-2">
+            <label :for="'act-r-' + a.act" class="text-caption font-semibold text-ln-gray-700">Motif
+              <span v-if="a.requires_reason" class="text-ln-error">obligatoire</span>
+              <span v-else class="font-normal text-ln-gray-500">(facultatif, l’étudiant le lit)</span></label>
             <textarea :id="'act-r-' + a.act" v-model="reason" rows="3"
                       class="mt-1 w-full rounded-sm-ln border border-ln-gray-300 p-2 text-body-sm" />
           </div>
           <div class="mt-3 flex flex-wrap justify-end gap-2">
             <button type="button" class="ln-btn-secondary" @click="openAct = null">Annuler</button>
             <button type="button" class="ln-btn-primary" :disabled="(a.requires_reason && !reason.trim()) || sansIssue(a) || missing(a.act) || busy"
-                    @click="emit('act', { act: a, outcome: DECIDES.has(a.act) ? outcome : '', reason: reason.trim(),
+                    @click="emit('act', { act: a, libelle: LABEL[a.act] || a.act, outcome: DECIDES.has(a.act) ? outcome : '', reason: reason.trim(),
                                           values: Object.fromEntries((FIELDS[a.act] || []).filter(shown).map((f) => [f.key, values[f.key]])) })">
               {{ LABEL[a.act] || a.act }}
             </button>
@@ -107,7 +109,7 @@
  *   blocked — [{act, reason}] : `blocked_acts` de S-18 (la phrase du serveur) ;
  *   waitingRoles — [rôle] : qui le dossier attend ;
  *   busy — un acte est en cours.
- * Événement : act({ act, outcome, reason, values }).
+ * Événement : act({ act, libelle, outcome, reason, values }).
  */
 import { computed, reactive, ref, watch } from 'vue';
 import PeopleSearch from '../../components/PeopleSearch.vue';
@@ -187,6 +189,8 @@ const LABEL = {
  * d'arrivée de l'acte : l'envoyer comme `decision` à `pronounce_disciplinary_suspension`, `convoke_…`, etc.
  * serait un paramètre que leur signature ne connaît pas (le serveur répond 500).
  */
+// S2 — MANDAT-41, lot 29 : ces décisions portent un motif que le serveur enregistre et transmet ; l'écran ne permettait pas de l'écrire.
+const MOTIF_LIBRE = new Set(['decideCoaRequest', 'decideLeaveReturnRequest']);
 const DECIDES = new Set(['decideCoaRequest', 'arbitrateCoaRequest', 'decideLeaveReturnRequest',
   'decideReorientation', 'decideSuspensionAppeal']);
 // Les champs propres à un acte — la signature de son verbe serveur, rien de plus.

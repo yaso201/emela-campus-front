@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
-import { AlertCircle, ArrowLeft, CheckCircle2, RefreshCw, Send } from 'lucide-vue-next';
+import { AlertCircle, ArrowLeft, CheckCircle2, Paperclip, RefreshCw, Send, Upload } from 'lucide-vue-next';
 import { RouterLink } from 'vue-router';
 import { fetchWithRefusal, refusFromPayload } from '@/utils/refus.js';
 // MANDAT-14 (C-3.2, P1) : la lecture rend `{student, items, open}` ; les actes de chaque demande et l'ouverture
@@ -8,6 +8,9 @@ import { fetchWithRefusal, refusFromPayload } from '@/utils/refus.js';
 import ActesServeur from '@/components/demarches/ActesServeur.vue';
 // P16 (PC1B) : dates françaises, pluriels accordés ; le sigle « COA » ne s'affiche pas — un congé se nomme par sa période.
 import { formatDate, leavePeriod, plural } from '@/composables/useDemarche';
+// S2 — MANDAT-41, lot 29 : le justificatif se joint par un fichier (il fallait en taper l'adresse).
+import { uploadPrivateFile } from '@/components/attendance/api.js';
+import { complements } from '@/components/demarches/conge.js';
 
 const requests = ref([]);
 const open = ref(null);
@@ -21,15 +24,38 @@ const form = reactive({
   from_date: '',
   to_date: '',
   reason: '',
-  attachment: '',
+  event_date: '',
+  force_majeure_reason: '',
+  attachment: null, // { file_url, file_name }
 });
+const uploading = ref(false);
+// Art. 37.2, 37.3 : la date de l'événement et la force majeure ne se demandent que si la règle les exige.
+const attendu = computed(() => complements(form, open.value));
 
 const canSubmit = computed(() => (
   form.from_date.trim()
   && form.to_date.trim()
   && form.reason.trim().length >= 10
+  && (!attendu.value.evenement || form.event_date)
+  && (!attendu.value.forceMajeure || form.force_majeure_reason.trim())
+  && !uploading.value
   && !submitting.value
 ));
+
+async function joindre(event) {
+  const fichier = event.target.files?.[0];
+  if (!fichier) return;
+  uploading.value = true;
+  error.value = '';
+  try {
+    form.attachment = await uploadPrivateFile(fichier);
+  } catch (err) {
+    error.value = err.message || 'Le fichier n’a pas pu être envoyé. Réessayez.';
+  } finally {
+    uploading.value = false;
+    event.target.value = '';
+  }
+}
 
 onMounted(loadRequests);
 
@@ -87,7 +113,7 @@ async function loadRequests() {
 
 async function submitRequest() {
   if (!canSubmit.value) {
-    error.value = 'Renseignez une période et un motif de 10 caractères minimum.';
+    error.value = 'Renseignez la période, le motif (10 caractères au moins) et ce que le formulaire demande.';
     return;
   }
 
@@ -95,19 +121,17 @@ async function submitRequest() {
   error.value = '';
   success.value = '';
   try {
-    const draft = await callApi('portal_app.api.academic_leave_request.create_coa_request', {
+    // S2 — MANDAT-41, lot 29 : un seul geste ; une demande refusée ne laisse plus de brouillon derrière elle.
+    await callApi('portal_app.api.academic_leave_request.create_coa_request', {
       from_date: form.from_date,
       to_date: form.to_date,
       reason: form.reason,
-      attachment: form.attachment,
+      event_date: attendu.value.evenement ? form.event_date : '',
+      force_majeure_reason: attendu.value.forceMajeure ? form.force_majeure_reason : '',
+      attachment: form.attachment?.file_url,
+      submit: 1,
     });
-    await callApi('portal_app.api.academic_leave_request.submit_coa_request', {
-      name: draft.name,
-    });
-    form.from_date = '';
-    form.to_date = '';
-    form.reason = '';
-    form.attachment = '';
+    Object.assign(form, { from_date: '', to_date: '', reason: '', event_date: '', force_majeure_reason: '', attachment: null });
     success.value = 'Demande de congé académique soumise.';
     await loadRequests();
   } catch (err) {
@@ -207,6 +231,32 @@ function statusClass(status) {
           />
         </label>
 
+        <label v-if="attendu.evenement" class="space-y-1 sm:col-span-2">
+          <span class="text-sm font-medium text-ln-gray-700">Date de l’événement <span class="font-normal text-ln-gray-500">(obligatoire)</span></span>
+          <input
+            v-model="form.event_date"
+            type="date"
+            lang="fr"
+            class="w-full rounded-md border border-ln-gray-300 px-3 py-2 text-sm min-h-[44px] focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
+          />
+          <span class="block text-sm text-ln-gray-600">
+            Le congé a déjà commencé : dites quel jour est survenu l’accident, la maladie ou la convocation. La demande le suit de
+            {{ plural(open?.event_window_days || 15, 'jour') }} au plus (Art. 37.2).
+          </span>
+        </label>
+
+        <label v-if="attendu.forceMajeure" class="space-y-1 sm:col-span-2">
+          <span class="text-sm font-medium text-ln-gray-700">Force majeure <span class="font-normal text-ln-gray-500">(obligatoire)</span></span>
+          <textarea
+            v-model="form.force_majeure_reason"
+            rows="2"
+            class="w-full rounded-md border border-ln-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
+          />
+          <span class="block text-sm text-ln-gray-600">
+            Vous avez déjà eu un congé : un second ne s’accorde qu’en cas de force majeure (Art. 37.3). Expliquez-la.
+          </span>
+        </label>
+
         <label class="space-y-1 sm:col-span-2">
           <span class="text-sm font-medium text-ln-gray-700">Motif</span>
           <textarea
@@ -216,15 +266,20 @@ function statusClass(status) {
           />
         </label>
 
-        <label class="space-y-1 sm:col-span-2">
-          <span class="text-sm font-medium text-ln-gray-700">Pièce jointe (facultative)</span>
-          <input
-            v-model="form.attachment"
-            type="text"
-            placeholder="Lien vers votre justificatif déposé"
-            class="w-full rounded-md border border-ln-gray-300 px-3 py-2 text-sm min-h-[44px] focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
-          />
-        </label>
+        <div class="space-y-1 sm:col-span-2">
+          <span id="conge-piece-aide" class="text-sm font-medium text-ln-gray-700">Justificatif <span class="font-normal text-ln-gray-500">(certificat médical, acte, convocation : le règlement le demande, Art. 37.2)</span></span>
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-md border border-ln-gray-300 px-3 py-2 text-sm font-medium text-ln-gray-700 hover:bg-ln-gray-50 focus-within:ring-2 focus-within:ring-ln-blue-600">
+              <Upload class="w-4 h-4" />
+              {{ uploading ? 'Envoi…' : form.attachment ? 'Remplacer le fichier' : 'Choisir un fichier' }}
+              <input type="file" class="sr-only" accept=".pdf,.jpg,.jpeg,.png" aria-label="Joindre un justificatif"
+                aria-describedby="conge-piece-aide" :disabled="uploading" @change="joindre" />
+            </label>
+            <span v-if="form.attachment" class="inline-flex min-w-0 items-center gap-1 text-sm text-ln-gray-700">
+              <Paperclip class="w-4 h-4 flex-shrink-0" /> <span class="break-all">{{ form.attachment.file_name }}</span>
+            </span>
+          </div>
+        </div>
 
         <div class="sm:col-span-2 flex justify-end">
           <button

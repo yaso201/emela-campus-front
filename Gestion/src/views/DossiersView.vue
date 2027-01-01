@@ -25,6 +25,7 @@
 
     <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" />
     <StateBanner v-if="opened" variant="success" lead="Dossier ouvert." :text="opened" />
+    <StateBanner v-if="fait" variant="success" lead="Enregistré." :text="fait" />
     <!-- Revue de code MANDAT-12 (moyen 2), R3 : le serveur dit quand une procédure a atteint sa borne de lecture ;
          l'écran le répète, il ne le tait pas. -->
     <StateBanner v-if="truncated.length" variant="warning" lead="Liste peut-être incomplète."
@@ -69,7 +70,7 @@
                  :state="listState === 'denied' ? 'loading' : listState"
                  :state-title="listState === 'error' ? 'Lecture impossible' : 'Aucun dossier'"
                  :state-message="listState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucun dossier ouvert pour ce filtre.'"
-                 @select="selectedId = $event" @retry="reload" />
+                 @select="selectedId = $event; fait = ''" @retry="reload" />
 
       <section v-if="current">
         <!-- Le fil, DÉRIVÉ du patron de la procédure -->
@@ -111,7 +112,9 @@
                                   :key="detailOf.name" :origine="detailOf.detail.origin_program" :visee="detailOf.detail.target_program"
                                   :constat="detailOf.detail.mutualization_term || null" />
               <!-- S2 — MANDAT-41, lot 6 (Q-40-14) : le responsable de formation lit la réorientation, il n'y agit pas. -->
-              <ActsPanel v-if="!reorientationSeule" :available="detailOf.available_acts" :blocked="detailOf.blocked_acts"
+              <!-- S2 — MANDAT-41, lot 29 : la clé referme le formulaire quand l'acte est enregistré ou le dossier changé. Il gardait ses
+                   valeurs : un second clic ajoutait deux fois le même membre, ou les mêmes crédits. -->
+              <ActsPanel v-if="!reorientationSeule" :key="detailOf.name + '·' + faits" :available="detailOf.available_acts" :blocked="detailOf.blocked_acts"
                          :waiting-roles="detailOf.waiting_for_roles" :busy="busy" :choices="choices" @act="onAct" />
             </template>
             <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
@@ -445,17 +448,23 @@ async function onOpen({ kind: k, values }) {
   finally { busy.value = false; }
 }
 
-async function onAct({ act, outcome, reason, values }) {
+// S2 — MANDAT-41, lot 29 : l'acte enregistré se dit ; un dossier qui se clôt quittait la liste sans un mot.
+const fait = ref('');
+const faits = ref(0);
+async function onAct({ act, libelle, outcome, reason, values }) {
   const fn = DOS[act.act];
   if (!fn) { pending.value = 'Aucune fonction d’appel pour ' + act.act + '. Rien n’a été enregistré.'; return; }
   const payload = { name: selectedId.value, ...shapeValues(act.act, values) };
   if (outcome) payload[OUTCOME_KEY[act.act] || 'decision'] = outcome;
   if (reason) payload[REASON_KEY[act.act] || 'decision_reason'] = reason;
+  const dossier = selectedId.value;
   actError.value = '';
   pending.value = '';
+  fait.value = '';
+  opened.value = '';
   // Revue adversariale MANDAT-12 (bas) : le panneau reste occupé jusqu'au détail relu — les actes d'avant l'acte ne
   // restent pas cliquables pendant ce délai (un second clic aurait rejoué une levée, par exemple).
-  try { busy.value = true; await fn(payload); reload(); await detailRes.load({ name: selectedId.value }); }
+  try { busy.value = true; await fn(payload); faits.value += 1; fait.value = `${libelle || 'Acte'}${outcome ? ' : ' + outcome : ''} (${dossier}).`; reload(); await detailRes.load({ name: selectedId.value }); }
   catch (e) { actError.value = e.message || 'Acte refusé.'; }
   finally { busy.value = false; }
 }
