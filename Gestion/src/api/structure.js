@@ -113,8 +113,7 @@ function adaptTree(d) {
         id: ue.name,
         level: 2,
         parent: term.name,
-        // FORMES : name + ue_name serveur → libellé court d'affichage (« UE-3.1 » → « UE 3.1 … »).
-        label: ue.name.replace('-', ' ') + (ue.ue_name ? ' ' + ue.ue_name : ''),
+        label: ue.name + (ue.ue_name ? ' ' + ue.ue_name : ''),   // FORMES : name + ue_name serveur → libellé d'affichage
         metric: String(ue.ects_credits ?? ''),     // FORMES : ects_credits serveur → metric d'arbre
         status,
       });

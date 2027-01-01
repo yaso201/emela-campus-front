@@ -40,7 +40,7 @@ export const getServicePlan = (p) =>
     { program: p && p.program, academic_year: p && p.academic_year })
     .then(adaptPlan);
 
-function adaptPlan(plan) {
+export function adaptPlan(plan) {
   if (!plan) return plan;
   const notes = plan.over_norm_notes || {};
   // FORMES : teachers[].engaged serveur → engagé JOINT à chaque ligne (l'écran
@@ -49,14 +49,15 @@ function adaptPlan(plan) {
   for (const t of plan.teachers || []) engagedBy[t.instructor] = t.engaged;
 
   const groups = new Map();
-  const moduleOf = (ueId, ueLabel, course) => {
+  const moduleOf = (ueId, ueLabel, course, ects) => {
     const gKey = ueId || '—';
     if (!groups.has(gKey)) {
       groups.set(gKey, {
         id: gKey,
-        // FORMES : ue (identifiant) serveur → code court d'affichage (« UE-3.1 » → « UE 3.1 »).
-        code: (ueId || '').replace('-', ' '),
-        label: ueLabel,           // FORMES : ue_label serveur → label écran
+        // S2 — MANDAT-41, lot 22 : le code tel quel, comme au catalogue (un tiret devenait une espace : « LIS S1-01 »).
+        code: ueId || '—',
+        label: ueLabel || 'Module sans UE',   // FORMES : ue_label serveur → label écran
+        ects: ects || null,       // lot 22 : `ue_ects` du serveur ; inconnu, l'écran n'écrit rien
         modules: new Map(),
       });
     }
@@ -69,7 +70,7 @@ function adaptPlan(plan) {
   };
 
   for (const l of plan.lines || []) {
-    const mod = moduleOf(l.ue, l.ue_label, l.course);
+    const mod = moduleOf(l.ue, l.ue_label, l.course, l.ue_ects);
     mod.lines.push({
       id: l.name,                                 // FORMES : name serveur → id écran
       teacher: l.instructor,                      // FORMES : instructor serveur → teacher écran
@@ -87,7 +88,7 @@ function adaptPlan(plan) {
     if (notes[l.instructor] && !mod.over_norm_note) mod.over_norm_note = notes[l.instructor];
   }
   for (const m of plan.missing || []) {
-    const mod = moduleOf(m.ue, m.ue_label, m.course);
+    const mod = moduleOf(m.ue, m.ue_label, m.course, m.ue_ects);
     // FORMES : missing serveur (cible SANS AUCUNE ligne, assigned 0 par
     // construction) → uncovered écran. Les PARTIELS vivent dans la couverture.
     mod.uncovered.push({ activity: act(m.activity_type), expected: m.target_hours, assigned: m.assigned || 0 });

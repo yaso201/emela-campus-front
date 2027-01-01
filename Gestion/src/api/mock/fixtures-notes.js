@@ -314,6 +314,8 @@ function juryRow(s) {
       unjustified_absences: s.absences,
       modules_with_absence: s.modules_with_absence,
       threshold: 10,
+      // La forme du serveur (`_attendance_summary_from`).
+      total_sessions: 50, passage_absence_percent: s.absences * 2, passage_threshold_percent: 20,
     },
     // Le semestre délibéré, et le précédent : la synthèse porte les deux.
     // FORMES (MANDAT-10) : sans semestre précédent (aucune note en T-1), le serveur rend `{}` — le simulacre aussi.

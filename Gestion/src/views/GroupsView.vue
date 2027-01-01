@@ -67,7 +67,7 @@
           <p class="text-body-sm font-semibold text-ln-gray-900">Désactiver « {{ selected.student_group_name || selected.name }} » ?</p>
           <p class="mt-1 text-caption leading-relaxed text-ln-gray-500">
             Le groupe quitte les listes de l'année ; ses membres, ses enseignants et leur historique restent
-            attachés au groupe désactivé. Rien n'est supprimé. Le serveur ne demande pas de motif pour cet acte.
+            attachés au groupe désactivé. Rien n'est supprimé.
           </p>
           <div class="mt-3 flex gap-2">
             <button type="button" class="ln-btn-secondary" @click="confirm = null">Annuler</button>
@@ -151,7 +151,7 @@
           <p class="text-body-sm font-semibold text-ln-gray-900">Transférer {{ transferFor.student_name }}</p>
           <p class="mt-1 text-caption leading-relaxed text-ln-gray-500">
             L'étudiant est ajouté au groupe choisi, puis désactivé ici — il reste dans cette liste, avec ses
-            présences et ses notes. L'éligibilité au groupe cible est jugée par le serveur.
+            présences et ses notes. S'il ne peut pas entrer dans le groupe choisi, l'écran dit pourquoi.
           </p>
           <label for="grp-transfer-to" class="mt-3 block text-body-sm font-semibold text-ln-gray-900">Groupe cible</label>
           <select id="grp-transfer-to" v-model="transferTo"

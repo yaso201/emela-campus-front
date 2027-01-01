@@ -104,8 +104,7 @@
     <template v-else-if="tab === 'replay'">
       <StateBanner variant="warning" lead="La reprise réutilise ce qui existe déjà.">
         Rejouer une inscription partielle ne recrée ni l'étudiant, ni son inscription au programme :
-        elle reprend la cascade là où elle s'est arrêtée. <b class="font-semibold">Aucune
-        duplication</b> — c'est écrit dans la fonction serveur.
+        elle reprend la cascade là où elle s'est arrêtée. <b class="font-semibold">Rien n'est créé deux fois.</b>
       </StateBanner>
 
       <!-- C-4 (MANDAT-10) : l'encart « cet écran n'est pas branché » est retiré — la reprise est branchée
@@ -566,11 +565,11 @@ function etatBloc(state, res, vide, titreErreur) {
 }
 const replayBloc = computed(() => etatBloc(replayState, replayRes, {
   title: 'Aucune inscription à reprendre',
-  message: 'Aucune inscription en échec ni partielle n’attend de reprise. Ce n’est pas un écran vide : c’est une liste vide.',
+  message: 'Aucune inscription en échec ni partielle n’attend de reprise.',
 }, 'Les inscriptions à reprendre ne se lisent pas'));
 const refusalsBloc = computed(() => etatBloc(refusalsState, refusalsRes, {
   title: 'Aucun refus du pont',
-  message: 'Aucun envoi de l’admission n’attend d’être rejoué. Ce n’est pas un écran vide : c’est une liste vide.',
+  message: 'Aucun envoi de l’admission n’attend d’être rejoué.',
 }, 'Les refus du pont ne se lisent pas'));
 
 const replayFor = ref(null);

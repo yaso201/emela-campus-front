@@ -110,6 +110,7 @@ import {
 } from './composables/useAcademicContext.js';
 import { denial, clearDenial, relectureEnCours } from './composables/useResource.js';
 import { workQueueCounts } from './api/queues.js';
+import { useCompteurs } from './composables/useCompteurs.js';
 
 const route = useRoute();
 const router = useRouter();
@@ -155,7 +156,7 @@ watch(relectureEnCours, (court) => {
   else relectureDite.value = false;
 });
 
-const counts = ref({ total: 0, by_domain: {}, overdue: 0 });
+const { counts, relire: relireLesPastilles, relireSiAncien } = useCompteurs(workQueueCounts);   // S2 — MANDAT-42, lot 19 : relues après chaque acte
 const width = ref(window.innerWidth);
 const compactNavOpen = ref(false);
 
@@ -163,7 +164,7 @@ onMounted(async () => {
   window.addEventListener('resize', () => { width.value = window.innerWidth; });
   // MANDAT-33 : `allSettled` — un échec de la session se dit (`sessionEnEchec`), il ne rejette plus sans être capté.
   await Promise.allSettled([open(), loadCtx()]);
-  try { counts.value = await workQueueCounts({}); } catch { /* les pastilles ne bloquent aucun écran */ }
+  await relireLesPastilles();
 });
 
 /** Le bandeau d'acte non branché — effacé au changement de route, voir ci-dessous. */
@@ -186,6 +187,7 @@ const pending = ref('');
  */
 watch(() => route.fullPath, () => {
   clearDenial();
+  relireSiAncien();   // S2 — MANDAT-42, lot 19
   pending.value = '';
   // MANDAT-33 (D-GESTION-CONTEXTE-REFUS-SESSION-01) : un refus GLOBAL n'est plus définitif — la session et le contexte
   // sont relus ; lus, le refus tombe et la vue revient (sans refus global, l'appel ne fait rien).

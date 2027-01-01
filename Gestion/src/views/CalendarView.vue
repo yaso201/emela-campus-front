@@ -122,8 +122,7 @@
             </tr>
           </template>
           <template #legend>
-            <span>Les jours ouvrés sont calculés au serveur, fériés déduits — l'écran ne les recalcule jamais ;
-              « — » : aucun calendrier ne couvre ces dates.</span>
+            <span>Jours ouvrés, fériés déduits ; « — » : aucun calendrier ne couvre ces dates.</span>
           </template>
         </DenseTable>
 
@@ -204,6 +203,7 @@ import {
 } from '../api/charpente.js';
 import { updateAcademicYear, updateAcademicTerm } from '../api/structure.js';
 import { constat } from './structure/saisie.js';
+import { motifEnClair } from './motif.js';
 
 const { can } = useSession();
 const res = useResource(getAcademicCalendar, { isEmpty: (d) => !d?.years?.length });
@@ -410,7 +410,7 @@ async function submitRemove({ reason, detail }) {
   const holidayDate = removing.value.holiday_date;
   try {
     await jouer(async () => {
-      await removeHoliday({ year, holiday_date: holidayDate, reason: reason + ' — ' + detail });
+      await removeHoliday({ year, holiday_date: holidayDate, reason: motifEnClair(REMOVE_REASONS, reason, detail) });
       removing.value = null;
       done.value = 'Le férié est retiré.';
     }, load);
@@ -421,7 +421,7 @@ async function submitCurrent({ reason, detail }) {
   const year = selected.value.name;
   try {
     await jouer(async () => {
-      await setCurrentAcademicYear({ year, reason: reason + ' — ' + detail });
+      await setCurrentAcademicYear({ year, reason: motifEnClair(CURRENT_REASONS, reason, detail) });
       designating.value = false;
       done.value = year + ' est l’année courante.';
     }, load);

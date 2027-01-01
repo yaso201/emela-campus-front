@@ -48,7 +48,7 @@
               <input id="ses-to" v-model="form.to_time" type="time" step="1800" :class="field" :disabled="!!epreuve" @change="reload" />
             </div>
           </div>
-          <p class="-mt-2 text-caption text-ln-gray-500">Durée en multiples de trente minutes, alignée sur la demi-heure — validation serveur.</p>
+          <p class="-mt-2 text-caption text-ln-gray-500">Durée en multiples de trente minutes, à l'heure ou à la demi-heure.</p>
           <p v-if="horsSemestre" class="text-body-sm text-ln-gray-900" role="status">Cette date est hors du semestre choisi, « {{ term.label || term.id }} ». Vérifiez-la avant d’enregistrer.</p>
 
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -92,9 +92,10 @@
               La ligne de service validée propose <b class="font-semibold text-ln-gray-700">{{ noms[suggested] || suggested }}</b> pour ce
               module et ce type. En choisir un autre n'est jamais refusé : l'écart est enregistré.
             </template>
+            <template v-else-if="estEpreuve(form.custom_session_type)">Choisissez qui la surveille : une épreuve n'a pas de ligne de service.</template>
             <template v-else-if="form.course && form.custom_session_type">
               <b class="font-semibold text-ln-gray-700">Aucune ligne de service</b> ne propose d'enseignant pour ce module
-              et ce type : choisissez-en un. Une séance sans enseignant est refusée par le serveur.
+              et ce type : choisissez-en un. Une séance a toujours un enseignant.
             </template>
           </p>
         </div>
@@ -120,7 +121,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { StateBanner } from '../../components/index.js';
-import { listScheduleOptions } from '../../api/planning.js';
+import { estEpreuve, listScheduleOptions } from '../../api/planning.js';
 import { listGroups } from '../../api/groups.js';
 import SessionChecks from './SessionChecks.vue';
 import { heure } from '../notes/epreuve.js';
