@@ -111,6 +111,7 @@ async function load() {
  * page. Le choix déjà fait ne bouge pas ; une lecture en échec laisse le bandeau tel quel.
  */
 async function relire() {
+  if (!ready.value) return;   // rien n'a encore été lu : `load()` s'en charge
   let ctx;
   try { ctx = await academicContext(); } catch { return; }
   years.value = ctx.years || [];
@@ -118,7 +119,7 @@ async function relire() {
   note.value = ctx.note || '';
   candidates.value = ctx.candidates || [];
   courant = ctx.current?.term || null;
-  if (!yearId.value) yearId.value = ctx.current?.year || years.value[0]?.id || null;
+  if (!yearId.value) yearId.value = ctx.current?.year || years.value[0]?.id || null;   // la toute première année d'un site neuf
   if (!termId.value) termId.value = semestreParDefaut({ terms: terms.value, annee: yearId.value, courant, candidats: candidates.value });
   toUrl();
 }

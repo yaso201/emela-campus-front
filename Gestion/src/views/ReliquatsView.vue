@@ -502,7 +502,7 @@ async function prescrire() {
       erreurPrescription.value = e.message;
     } finally {
       if (faits.length) {
-        done.value = `${faits.length} reliquat${faits.length > 1 ? 's' : ''} enregistré${faits.length > 1 ? 's' : ''} (${faits.join(', ')}) ; l’étudiant les lit dans son espace.`;
+        done.value = `${faits.length} reliquat${faits.length > 1 ? 's' : ''} enregistré${faits.length > 1 ? 's' : ''} (${faits.join(', ')}), lisible${faits.length > 1 ? 's' : ''} dans l’espace de l’étudiant.`;
       }
     }
   }, async () => {
