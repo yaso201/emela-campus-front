@@ -201,7 +201,8 @@
   "to_date",
   "attachment",
   "event_date",
-  "force_majeure_reason"
+  "force_majeure_reason",
+  "submit"
  ],
  "portal_app.api.academic.academic_leave_request.decide_coa_request": [
   "name",
@@ -744,7 +745,8 @@
   "leave_request",
   "resume_date",
   "message",
-  "attachment"
+  "attachment",
+  "submit"
  ],
  "portal_app.api.academic.leave_return.decide_leave_return_request": [
   "name",
@@ -908,7 +910,8 @@
   "case",
   "motivation",
   "student_id",
-  "notification_event_date"
+  "notification_event_date",
+  "submit"
  ],
  "portal_app.api.academic.reorientation.decide_reorientation": [
   "name",

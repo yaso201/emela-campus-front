@@ -7,14 +7,18 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { AlertCircle, ArrowLeft, ArrowRight, Info } from 'lucide-vue-next';
 import ActesServeur from '@/components/demarches/ActesServeur.vue';
-import { formatDate, useDemarche } from '@/composables/useDemarche';
+import { formatDate, plural, useDemarche } from '@/composables/useDemarche';
+import { aujourdhui } from '@/components/demarches/conge.js';
 
 const { data, items, loading, error, load, perform } = useDemarche(
   'portal_app.api.academic.reorientation.get_my_reorientation_requests');
 const busy = ref('');
 const form = reactive({ case: '', target_program: '', motivation: '', notification_event_date: '' });
 const open = computed(() => data.value?.open || null);
+// S2 — MANDAT-41, lot 29 (Art. 42.15) : la date n'est demandée qu'aux cas qui l'exigent ; elle se lisait « le cas échéant », et manquait au dépôt.
+const evenement = computed(() => Boolean(open.value?.event_cases?.includes(form.case)));
 const canCreate = computed(() => open.value?.available && form.case && form.target_program
+  && (!evenement.value || form.notification_event_date)
   && form.motivation.trim().length > 0);   // le serveur exige une motivation, pas une longueur (A-7)
 const taux = (v) => String(v).replace('.', ',');
 
@@ -24,7 +28,8 @@ async function create() {
   busy.value = 'create';
   error.value = '';
   try {
-    await perform(open.value, { ...form });
+    // D'un seul geste : une demande refusée par le règlement laissait un brouillon que personne ne pouvait retirer.
+    await perform(open.value, { ...form, notification_event_date: evenement.value ? form.notification_event_date : '', submit: 1 });
     Object.assign(form, { case: '', target_program: '', motivation: '', notification_event_date: '' });
     await load();
   } catch (err) { error.value = err.message; } finally { busy.value = ''; }
@@ -63,7 +68,7 @@ async function act(row, { act: a, params }) {
       </p>
       <dl class="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
         <div><dt class="text-ln-gray-500">Cas</dt><dd class="text-ln-gray-900">{{ row.case }}</dd></div>
-        <div><dt class="text-ln-gray-500">Date de l’événement</dt><dd class="text-ln-gray-900">{{ formatDate(row.notification_event_date) }}</dd></div>
+        <div v-if="row.notification_event_date"><dt class="text-ln-gray-500">Résultat notifié le</dt><dd class="text-ln-gray-900">{{ formatDate(row.notification_event_date) }}</dd></div>
         <div><dt class="text-ln-gray-500">Déposée le</dt><dd class="text-ln-gray-900">{{ formatDate(row.creation) }}</dd></div>
       </dl>
       <p class="text-sm text-ln-gray-700">{{ row.motivation }}</p>
@@ -75,8 +80,9 @@ async function act(row, { act: a, params }) {
       </div>
       <p v-if="row.status === 'En commission'" class="text-sm text-ln-gray-600">La commission examine votre demande. Sa décision vous sera notifiée.</p>
       <div v-if="row.decided_on" class="rounded-md bg-ln-gray-50 p-3 text-sm text-ln-gray-700">
-        Décision du {{ formatDate(row.decided_on) }} : {{ row.decision_reason }}
-        <span v-if="row.enrollment_created"> — votre inscription dans la nouvelle filière est créée.</span>
+        Décision du {{ formatDate(row.decided_on) }} : {{ row.status.toLowerCase() }}.
+        <span v-if="row.decision_reason">Motif : {{ row.decision_reason }}</span>
+        <span v-if="row.enrollment_created" class="block">Votre inscription dans la nouvelle filière est créée.</span>
       </div>
       <ActesServeur :available="row.available_acts" :blocked="row.blocked_acts" :busy="busy" @act="(e) => act(row, e)" />
     </section>
@@ -103,10 +109,11 @@ async function act(row, { act: a, params }) {
             <option v-for="t in open.target_programs" :key="t.name" :value="t.name">{{ t.label }}</option>
           </select>
         </label>
-        <label class="space-y-1">
-          <span class="text-sm font-medium text-ln-gray-700">Date de l’événement (le cas échéant)</span>
-          <input v-model="form.notification_event_date" type="date" lang="fr"
+        <label v-if="evenement" class="space-y-1">
+          <span class="text-sm font-medium text-ln-gray-700">Date de la notification de ce résultat</span>
+          <input v-model="form.notification_event_date" type="date" lang="fr" required :max="aujourdhui()"
                  class="w-full rounded-md border border-ln-gray-300 px-3 py-2 text-sm min-h-[44px]" />
+          <span class="text-xs text-ln-gray-500">Obligatoire. La demande se dépose dans les {{ plural(open.event_window_days, 'jour') }} qui suivent (Art. 42.15).</span>
         </label>
         <label class="space-y-1 sm:col-span-2">
           <span class="text-sm font-medium text-ln-gray-700">Motivation</span>
@@ -116,7 +123,7 @@ async function act(row, { act: a, params }) {
         <div class="sm:col-span-2 flex justify-end">
           <button type="submit" :disabled="!canCreate || busy === 'create'"
                   class="rounded-md bg-ln-blue-800 px-4 py-2 text-sm font-semibold text-white min-h-[44px] disabled:opacity-60">
-            Créer la demande (brouillon)
+            Soumettre la demande
           </button>
         </div>
       </form>

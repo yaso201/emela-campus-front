@@ -15,7 +15,10 @@
            class="flex flex-col gap-0.5 border-b border-ln-gray-100 py-2 last:border-b-0 sm:flex-row sm:items-baseline sm:gap-3">
         <dt class="text-caption text-ln-gray-500 sm:w-[190px] sm:flex-shrink-0">{{ row.label }}</dt>
         <dd class="min-w-0 break-words text-body-sm leading-snug text-ln-gray-900">
-          <template v-if="Array.isArray(row.value)">
+          <!-- S2 — MANDAT-41, lot 29 (Art. 37.2) : le justificatif s'ouvre ici ; qui instruit et qui décide ne le voyait pas. -->
+          <a v-if="row.key === 'attachment' && row.value.startsWith('/private/files/')" :href="row.value" target="_blank" rel="noopener"
+             class="font-semibold text-ln-blue-700 underline">{{ row.shown }}</a>
+          <template v-else-if="Array.isArray(row.value)">
             <span v-for="(item, i) in row.value" :key="i" class="block">{{ item }}</span>
           </template>
           <template v-else>
@@ -50,7 +53,7 @@ const props = defineProps({
 
 // Les libellés des CHAMPS ; un champ absent de cette table s'affiche sous son nom technique — jamais caché.
 const LABELS = {
-  from_date: 'Du', to_date: 'Au', event_date: 'Événement', reason: 'Motif de la demande',
+  from_date: 'Du', to_date: 'Au', event_date: 'Événement', reason: 'Motif de la demande', attachment: 'Pièce jointe',
   force_majeure_reason: 'Force majeure', current_academic_status: 'Statut à la demande',
   target_academic_status: 'Statut visé', previous_academic_status: 'Statut avant le congé',
   student_academic_status: 'Statut actuel de l’étudiant', is_second_leave: 'Second congé',
