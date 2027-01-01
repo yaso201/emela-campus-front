@@ -148,7 +148,7 @@ import { useSession } from '../composables/useSession.js';
 import { closeAcademicYear, getYearClosure, reopenAcademicYear } from '../api/closure.js';
 
 const { can } = useSession();
-const { params, years } = useAcademicContext();
+const { params, years, relire: relireBandeau } = useAcademicContext();
 const res = useResource(getYearClosure, { isEmpty: (x) => !x?.academic_year });
 // MANDAT-33 (D-GESTION-APPEL-SANS-CONTEXTE-01) : sans année au contexte, aucune lecture (le serveur rendait l'année
 // courante, et les actes partaient sans année) ; l'écran le dit (« Aucune année »). Une panne du
@@ -222,7 +222,7 @@ async function acte(fn, message) {
   const annee = params.value?.academic_year;
   const memeAnnee = () => params.value?.academic_year === annee;
   try {
-    await jouer(async () => { await fn(); if (memeAnnee()) { mode.value = ''; done.value = message; } }, reload);
+    await jouer(async () => { await fn(); if (memeAnnee()) { mode.value = ''; done.value = message; } }, async () => { await reload(); relireBandeau(); }); // lot 31 : l'année courante a pu changer
   } catch (e) { if (memeAnnee()) actError.value = e.message; }
 }
 

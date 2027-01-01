@@ -50,3 +50,39 @@ test('ouvert depuis « À traiter », l’enregistrement porte sur ce jury ; sin
 test('qui n’enregistre pas les reliquats n’ouvre pas leur enregistrement', async () => {
   assert.deepEqual((await reliquats({ query: { jury: 'D3' }, peut: (d) => d !== 'prescribe:debts' })).lus, []);
 });
+
+test('une année ouverte devient celle de l’écran, et le bandeau relit les années', async () => {
+  const annee = (name, x) => ({ name, year_start_date: name.slice(0, 4) + '-09-01', year_end_date: name.slice(5) + '-08-31', terms: [], holidays: [], ...x });
+  const items = [annee('2026-2027', { is_current: true })];
+  let relus = 0;
+  const e = await jouerEcran('views/CalendarView.vue', { 'useSession.js': { useSession: () => ({ can: () => true }) }, 'useAcademicContext.js': { useAcademicContext: () => ({ relire: async () => { relus += 1; } }) },
+    'charpente.js': { getAcademicCalendar: async () => ({ years: [...items], current_academic_year: '2026-2027' }), createAcademicYear: async (p) => { items.unshift(annee(p.academic_year_name)); return {}; } } });
+  await calme();
+  assert.equal(e.lire('selectedId'), '2026-2027');
+  assert.equal(relus, 0, 'la lecture d’ouverture ne relit pas le bandeau');
+  await e.l.ouvrirAnnee({ academic_year_name: '2027-2028', year_start_date: '2027-09-01', year_end_date: '2028-08-31' });
+  await calme();
+  assert.equal(e.lire('selectedId'), '2027-2028', '« Ajouter un semestre » visait l’ancienne année');
+  assert.match(e.lire('done'), /2027-2028 est ouverte/);
+  assert.equal(relus, 1);
+});
+
+test('le bandeau relu garde le choix fait et montre l’année neuve ; une lecture en échec ne le vide pas', async () => {
+  globalThis.location = { search: '', href: 'http://gestion.test/' };
+  globalThis.history = { replaceState() {} };
+  const { academicContext: CONTEXT } = await import('../src/api/mock/fixtures.js');
+  const { useAcademicContext } = await import('../src/composables/useAcademicContext.js');
+  const c = useAcademicContext();
+  await c.load();
+  const lues = () => c.years.value.map((y) => y.id);
+  const avant = lues();
+  const annee = c.params.value.academic_year;
+  c.setTerm('T-2');
+  CONTEXT.years = [{ id: 'AY-2027', label: '2027-2028' }, ...CONTEXT.years];
+  await c.relire();
+  assert.deepEqual([lues(), c.params.value], [['AY-2027', ...avant], { academic_year: annee, term: 'T-2' }]);
+  globalThis.location.search = '?simulate=error';
+  await c.relire();
+  globalThis.location.search = '';
+  assert.deepEqual([lues().length, c.params.value.term], [avant.length + 1, 'T-2']);
+});

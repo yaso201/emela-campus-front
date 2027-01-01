@@ -106,6 +106,23 @@ async function load() {
   return started;
 }
 
+/**
+ * S2 — MANDAT-41, lot 31 : une année ouverte, un semestre ajouté, l'année courante changée. Le bandeau ne les montrait qu'au rechargement de la
+ * page. Le choix déjà fait ne bouge pas ; une lecture en échec laisse le bandeau tel quel.
+ */
+async function relire() {
+  let ctx;
+  try { ctx = await academicContext(); } catch { return; }
+  years.value = ctx.years || [];
+  terms.value = ctx.terms || [];
+  note.value = ctx.note || '';
+  candidates.value = ctx.candidates || [];
+  courant = ctx.current?.term || null;
+  if (!yearId.value) yearId.value = ctx.current?.year || years.value[0]?.id || null;
+  if (!termId.value) termId.value = semestreParDefaut({ terms: terms.value, annee: yearId.value, courant, candidats: candidates.value });
+  toUrl();
+}
+
 /** MANDAT-24 (E2) : relit le contexte après un échec ; l'échec reste posé jusqu'à la reprise réussie. */
 function retry() {
   return load();
@@ -190,6 +207,6 @@ export function useAcademicContext() {
     // MANDAT-24 (E2) : l'échec de la lecture (`{ title, phrase, retry }` ou null) et le refus, lus par le bandeau.
     failure: computed(() => contextFailure.value),
     denied: readonly(denied),
-    load, retry, setYear, setTerm,
+    load, retry, relire, setYear, setTerm,
   };
 }
