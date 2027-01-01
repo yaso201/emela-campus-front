@@ -47,6 +47,7 @@ test('la clôture ne nomme que les étudiants sans décision, et ne compte que l
   const vu = await texteRendu('views/notes/ClotureDeliberation.vue', { ...e.l, dash: DASH, rows });
   assert.match(vu, /1 étudiant est sans décision\s*:\s*Bio Fictif/);
   assert.doesNotMatch(vu, /Ama Fictive/);
+  assert.match(vu, /ses notes de ce semestre ne se saisissent plus : s’il en manque, attendez-les/);
   assert.equal(e.lire('decides'), 1);
 });
 
