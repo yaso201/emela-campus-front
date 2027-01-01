@@ -41,6 +41,8 @@ const jour = (d) => (d || '').slice(0, 10).split('-').reverse().join('/');
 const nom = (id) => props.noms[id] || id;
 const lus = ref({ conflits: null, journee: null, module: null });
 const erreur = ref('');
+const dejaPris = (p) => (p.count >= p.group_size ? 'Tous les étudiants du groupe sont déjà' : p.count + ' étudiant' + (p.count > 1 ? 's' : '') + ' du groupe ' + (p.count > 1 ? 'sont' : 'est') + ' déjà')
+  + ' en « ' + p.course_name + ' » (' + p.student_group + ') de ' + hm(p.from_time) + ' à ' + hm(p.to_time) + '. Rien ne bloque l’enregistrement : choisissez un autre créneau.';
 const creneau = computed(() => !!(props.seance.schedule_date && duree(props.seance)));
 
 const AXES = [['student_group', 'le groupe'], ['instructor', 'l’enseignant'], ['room', 'la salle']];
@@ -85,6 +87,8 @@ const faits = computed(() => {
   const out = [];
   const fete = lus.value.conflits?.holiday;      // S2 — MANDAT-41, lot 16 : le calendrier le sait ; rien n'interdit la séance
   if (fete) out.push({ cle: 'ferie', alerte: true, text: 'Le ' + jour(s.schedule_date) + ' est férié : ' + fete + '.' });
+  // Lot 35 : un groupe de TD et sa promotion, ce sont les mêmes étudiants. Le contrôle des conflits compare des groupes ; ceci se dit, et ne bloque pas.
+  for (const p of lus.value.conflits?.shared_students || []) out.push({ cle: 'etudiants' + p.name, alerte: true, text: dejaPris(p) });
   const j = lus.value.journee;
   if (j) {
     const sienne = (j.sessions || []).find((x) => x.name === props.exclude);

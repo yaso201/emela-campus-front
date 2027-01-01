@@ -58,10 +58,10 @@
         <section v-if="detail" class="overflow-hidden rounded-md-ln border border-ln-gray-200">
           <header class="border-b border-ln-gray-200 px-4 py-3">
             <h3 class="text-[14px] font-semibold text-ln-gray-900">
-              {{ detail.course }} — {{ detail.course_name }}
+              {{ [...new Set([detail.course, detail.course_name])].filter(Boolean).join(' — ') }}
             </h3>
             <p class="mt-0.5 text-caption text-ln-gray-500">
-              {{ dayLabel(detail.day) }} · {{ hm(detail.from_time) }} – {{ hm(detail.to_time) }} · {{ detail.room_name || detail.room }}
+              {{ dayLabel(detail.day) }} · {{ hm(detail.from_time) }} – {{ hm(detail.to_time) }} · {{ detail.room_name || detail.room }}{{ detail.student_group ? ' · ' + shortGroup(detail.student_group) : '' }}
             </p>
           </header>
           <div class="px-4 py-3">
@@ -84,8 +84,7 @@
             <p v-if="annuleeVisible(detail)"
                class="mb-3 rounded-sm-ln bg-ln-warning-bg p-3 text-caption leading-snug text-[var(--ln-warning-ink)]">
               <b class="font-semibold">Annulée, et toujours publiée.</b> Les étudiants la voient, barrée :
-              retirer la séance de leur emploi du temps effacerait la trace de l'annulation. Ce sont deux
-              états distincts, portés par deux champs.
+              retirer la séance de leur emploi du temps effacerait la trace de l'annulation.
             </p>
             <p v-if="detail.cancellation" class="mb-3 text-caption leading-snug text-ln-gray-700">
               Annulée le <b class="font-semibold text-ln-gray-900">{{ jour(detail.cancellation.at) }}</b> par {{ detail.cancellation.by_label }}
