@@ -147,8 +147,11 @@ const TITLE = { create: 'Nouvelle séance', edit: 'Modifier la séance', instruc
 const CONFIRM = { create: 'Créer la séance', edit: 'Enregistrer', instructor: 'Remplacer' };
 const FOOT = {
   create: 'La séance naît en brouillon : elle se publie avec la semaine.',
-  edit: 'Une séance publiée qui change repasse « Modifiée », avec trace.',
-  instructor: 'Une séance publiée repasse « Modifiée » ; la provenance se recalcule.',
+  // S2 — MANDAT-41, lot 35 : ce que chacun en saura, selon que c'est une épreuve ou un cours (Q-41-21).
+  edit: 'Une séance publiée qui change repasse « Modifiée », avec trace. ' + (props.initial?.is_exam
+    ? 'Les personnes convoquées reçoivent l’avis d’un changement de jour, d’heure ou de salle.'
+    : 'Les étudiants lisent le changement à leur planning ; aucun avis ne leur est envoyé.'),
+  instructor: 'Une séance publiée repasse « Modifiée ». La personne qui la reprend et celle qui la quitte en reçoivent l’avis.',
 };
 const field = 'mt-2 h-11 w-full rounded-sm-ln border border-ln-gray-300 bg-white px-3 text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600';
 
