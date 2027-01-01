@@ -607,7 +607,6 @@ function ueTone(r, code) {
   if (!u || u.ue_average === null) return 'text-ln-gray-400';
   if (u.has_floor_violation) return 'bg-ln-error-bg text-ln-error';
   if (u.is_validated) return 'text-ln-success';
-  
   return 'text-ln-error';
 }
 function termAvg(r) {
