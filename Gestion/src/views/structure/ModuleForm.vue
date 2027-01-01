@@ -25,7 +25,7 @@
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label for="mod-coef" class="text-body-sm font-semibold text-ln-gray-900">Coefficient</label>
-            <input id="mod-coef" v-model.number="form.custom_coefficient" type="number" min="1" :class="field" />
+            <input id="mod-coef" v-model.number="form.custom_coefficient" type="number" min="0.5" step="0.5" :class="field" />
           </div>
           <div>
             <label for="mod-nature" class="text-body-sm font-semibold text-ln-gray-900">Nature</label>

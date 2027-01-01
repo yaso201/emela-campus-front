@@ -23,5 +23,7 @@ test('aucun écran de Gestion n’écrit des crédits sans cette règle', () => 
 
 test('une unité à demi-crédits se crée à l’écran, et la maquette l’écrit à la virgule', () => {
   assert.match(lire('views/structure/UeForm.vue'), /v-model\.number="form\.ects_credits" type="number" min="1" step="0\.5"/);
+  assert.match(lire('views/structure/ModuleForm.vue'), /v-model\.number="form\.custom_coefficient" type="number" min="0\.5" step="0\.5"/);
+  assert.match(lire('views/StructureView.vue'), /coefficient \{\{ credits\(m\.coefficient\) \}\}/);
   assert.match(lire('api/structure.js'), /metric: String\(ue\.ects_credits \?\? ''\)\.replace\('\.', ','\)/);
 });

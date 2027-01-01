@@ -115,7 +115,7 @@
               <li v-for="m in catalogue" :key="m.course" class="flex flex-wrap items-center gap-3 border-b border-ln-gray-100 py-2 text-caption last:border-0">
                 <span class="font-mono text-[11.5px] text-ln-gray-500">{{ m.module_code }}</span>
                 <span class="text-ln-gray-900">{{ m.course_name }}</span>
-                <span class="text-ln-gray-500">· coefficient {{ m.coefficient }} · {{ m.module_nature }}</span>
+                <span class="text-ln-gray-500">· coefficient {{ credits(m.coefficient) }} · {{ m.module_nature }}</span>
                 <StatusPill v-if="m.attached" class="ml-auto" status="valide" label="Composé" />
                 <button v-else type="button" class="ln-btn-secondary !h-[28px] !px-3 ml-auto" :disabled="busy"
                         @click="attach(m)">Composer</button>

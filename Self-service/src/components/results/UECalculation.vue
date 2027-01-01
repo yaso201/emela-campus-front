@@ -1,6 +1,5 @@
 <script setup>
 // UECalculation — formule transparente de calcul Note UE (Art. 19.1)
-import { calculEnClair } from '@/components/results/note.js';
 
 defineProps({
   formula: { type: String, default: '' },
@@ -16,7 +15,7 @@ defineProps({
       Calcul de la note d’UE (Art. 19.1)
     </p>
     <p class="text-xs text-ln-gray-700 font-mono leading-relaxed">
-      {{ calculEnClair(formula) }}
+      {{ formula }}
     </p>
   </div>
 </template>

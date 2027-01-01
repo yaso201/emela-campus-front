@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { credits } from '../src/components/results/credits.js';
+import { calculDeLUe, credits } from '../src/components/results/credits.js';
 
 const lire = (p) => readFileSync(new URL('../src/components/results/' + p, import.meta.url), 'utf8');
 
@@ -16,4 +16,15 @@ test('la page Résultats n’écrit aucun crédit sans cette règle', () => {
     assert.equal((s.match(/credits\((?:semester|ue|d)\.[a-z_]+\)/g) || []).length, n, f);
     assert.doesNotMatch(s, /\{\{ (?:semester|ue|d)\.(?:total_ects|cumulative_ects|ects_)/, f);
   }
+});
+
+test('le calcul montré est celui de la moyenne : les coefficients ne s’arrondissent plus', () => {
+  const module = (module_average, coefficient) => ({ module_average, coefficient });
+  assert.equal(calculDeLUe([module(9, 3), module(10.5, 1.5)], 9.5), '(9×3 + 10,5×1,5) / 4,5 = 9,50 /20');
+  assert.equal(calculDeLUe([module(12.8, 9), module(14.2, 9)], 13.5), '(12,8×9 + 14,2×9) / 18 = 13,50 /20');
+  assert.equal(calculDeLUe([module(null, 2), module(14, 2)], 14), '(14×2) / 2 = 14,00 /20');
+  assert.equal(calculDeLUe([], 12), '');
+  assert.equal(calculDeLUe([module(14, 2)], null), '');
+  assert.match(lire('UEBlock.vue'), /:formula="calculDeLUe\(ue\.modules, ue\.ue_average\)"/);
+  assert.match(lire('ModulesTable.vue'), /credits\(mod\.coefficient\)/);
 });

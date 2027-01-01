@@ -5,7 +5,7 @@ import StatusBadge from '@/components/ui/StatusBadge.vue';
 import GradeEctsBadge from './GradeEctsBadge.vue';
 import ModulesTable from './ModulesTable.vue';
 import UECalculation from './UECalculation.vue';
-import { credits } from '@/components/results/credits.js';
+import { calculDeLUe, credits } from '@/components/results/credits.js';
 import { noteSur20 } from '@/components/results/note.js';
 
 const props = defineProps({
@@ -108,7 +108,7 @@ const ueLabelForBadge = computed(() => {
         :modules="ue.modules"
         :ue="ue"
       />
-      <UECalculation :formula="ue.calculation_formula" />
+      <UECalculation :formula="calculDeLUe(ue.modules, ue.ue_average)" />
     </div>
 
     <!-- Empty modules fallback -->
