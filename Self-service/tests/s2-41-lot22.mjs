@@ -26,3 +26,9 @@ test('une note se lit à deux décimales, celles du seuil (DEC-358)', async () =
     assert.doesNotMatch(readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), /toFixed/, f);
   }
 });
+
+test('les statistiques de l’enseignant jugent au seuil du serveur, jamais à 10', () => {
+  const vue = readFileSync(new URL('../src/pages/StatistiquesPage.vue', import.meta.url), 'utf8');
+  assert.doesNotMatch(vue, /≥\s*10|toFixed/);
+  assert.match(vue, /stats\.value\?\.pass_threshold/);
+});
