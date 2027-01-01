@@ -194,6 +194,18 @@ export const updateSchedule = (p) => call(PLAN + 'update_schedule', p);
 export const setScheduleStatus = (p) => call(PLAN + 'set_schedule_status', p);
 
 /**
+ * Dire tenues des séances finies (S2 — MANDAT-41, lot 37). 🟢 `planning_mgmt.mark_schedules_held(schedules)`.
+ * L'état est sans retour : une séance annulée, ou pas encore finie, revient avec sa raison.
+ */
+export const markSchedulesHeld = (p) => call(PLAN + 'mark_schedules_held', p).then(rapportDesTenues);
+/** Le rapport du serveur : les refusées d'abord, chacune avec sa raison. */
+export function rapportDesTenues(d) {
+  const ligne = (l, status) => ({ id: l.schedule, label: l.schedule, status, detail: status === 'ok' ? 'Tenue' : '', reason: l.message || 'Refusée.' });
+  return d && { total: d.total, ok: d.succeeded_count, ko: d.failed_count, retry_ids: [],
+    lines: [...(d.failed || []).map((l) => ligne(l, 'ko')), ...(d.succeeded || []).map((l) => ligne(l, 'ok'))] };
+}
+
+/**
  * Affecter un enseignant à plusieurs séances.
  * 🟢 `planning_mgmt.py:88` — `assign_instructor(schedules, instructor)`.
  * Rend `{ instructor, rows }`.

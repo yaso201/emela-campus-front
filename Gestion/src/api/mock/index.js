@@ -535,6 +535,9 @@ const HANDLERS = {
   [PL + 'assign_instructor']: (p) => ({ instructor: p.instructor, rows: (p.schedules || []).map((s) => ({ schedule: s, status: 'assigned' })) }),
   // Acte M2 g5 — changement de statut (dont annulation). Forme serveur inline.
   [PL + 'set_schedule_status']: (p) => ({ name: p && p.name, custom_status: p && p.status }),
+  // S2 — MANDAT-41, lot 37 : les séances finies, dites tenues.
+  [PL + 'mark_schedules_held']: (p) => ({ total: (p.schedules || []).length, succeeded_count: (p.schedules || []).length, failed_count: 0,
+    succeeded: (p.schedules || []).map((s) => ({ schedule: s, status: 'held' })), failed: [], retry_ids: [] }),
   [PL + 'get_instructor_day_load']: (p) => P.instructorDayLoad(p),
   [PL + 'list_tp_requalification_candidates']: (p) => P.tpRequalification(p),
   [EX + 'list_exam_schedules']: (p) => P.examSchedules(p),

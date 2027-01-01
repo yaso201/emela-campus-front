@@ -50,6 +50,7 @@
         <p class="mt-3 text-caption leading-relaxed text-ln-gray-500">
           Les conflits de salle, d'enseignant et de groupe sont vérifiés à l'enregistrement de chaque séance.
         </p>
+        <SeancesADireTenues v-if="can('write:planning')" :seances="semaineDuContexte ? sessions : []" :busy="busy" :rapport="tenues" @dire="direTenues" />
         <TpARequalifier v-if="can('write:planning')" ref="requalification" :busy="busy" @ouvrir="requalifier" />
       </div>
 
@@ -346,10 +347,11 @@ import { useProgramScope } from '../composables/useProgramScope.js';
 import { useResource, memeContexte } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
 import {
-  listSchedules, listExamSchedules, publishSchedules, setScheduleStatus,
+  listSchedules, listExamSchedules, publishSchedules, setScheduleStatus, markSchedulesHeld,
   getSchedule, createSchedule, updateSchedule, assignScheduleInstructor,
 } from '../api/planning.js';
 import SessionForm from './planning/SessionForm.vue';
+import SeancesADireTenues from './planning/SeancesADireTenues.vue';
 import TpARequalifier from './planning/TpARequalifier.vue';
 import { aujourdhui, dateProposee, decaler, joursDe, lundiDe, lundiParDefaut, titreDe } from './planning/semaine.js';
 import { motifEnClair } from './motif.js';
@@ -632,6 +634,15 @@ async function submitCancel({ reason, detail }) {
       cancelOpen.value = false;
     }, reload);
   } catch (e) { cancelOpen.value = false; actError.value = e.message || 'Annulation refusée.'; }
+}
+
+/* ── S2 — MANDAT-41, lot 37 : les séances finies de la semaine, dites tenues. Le rapport est celui du serveur. ── */
+const tenues = ref(null);
+watch([lundi, program], () => { tenues.value = null; });
+async function direTenues(schedules) {
+  actError.value = ''; tenues.value = null;
+  try { await jouer(async () => { tenues.value = rapportLisible(await markSchedulesHeld({ schedules })); }, reload); }
+  catch (e) { actError.value = e.message || 'Les séances n’ont pas été dites tenues.'; }
 }
 
 function closePublish() {

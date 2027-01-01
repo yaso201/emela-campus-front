@@ -862,6 +862,9 @@
  "portal_app.api.academic.planning_mgmt.list_tp_requalification_candidates": [
   "limit"
  ],
+ "portal_app.api.academic.planning_mgmt.mark_schedules_held": [
+  "schedules"
+ ],
  "portal_app.api.academic.planning_mgmt.publish_schedules": [
   "schedules",
   "override_reason"
