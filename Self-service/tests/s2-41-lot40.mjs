@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { phraseHorsModule } from '../src/components/results/suiviNotes.js';
+import { phraseHorsModule, phraseSansNote } from '../src/components/results/suiviNotes.js';
 
 const page = readFileSync(new URL('../src/pages/GradeSubmissionPage.vue', import.meta.url), 'utf8');
 
@@ -18,4 +18,16 @@ test('les noms viennent du serveur, à chaque lecture de la liste, et un groupe 
   assert.match(lecture, /horsModule\.value = data\.not_enrolled \|\| \[\]/);
   assert.match(page, /v-if="!loading && selectedGroup && horsModule\.length" role="status"[^>]*>\{\{ phraseHorsModule\(horsModule\) \}\}/);
   assert.match(page, /Aucun étudiant de ce groupe ne suit ce module/);
+});
+
+test('un étudiant arrivé après l’envoi des notes : la page dit qu’il n’en a pas, et qui la saisit', () => {
+  assert.equal(phraseSansNote([]), '');
+  assert.equal(phraseSansNote(['A']), 'Sans note dans cet envoi : A. L’envoi ne se refait pas : donnez sa note à la scolarité, qui saisit la moyenne du module.');
+  assert.match(phraseSansNote(['A', 'B']), /: A, B\. .* donnez leurs notes/);
+  const ligne = page.split('\n').find((l) => l.startsWith('const sansNote'));
+  const sansNote = (partie, students, grades) => new Function('computed', 'partie', 'students', 'grades', ligne.replace('const sansNote =', 'return'))(
+    (f) => f(), { value: partie }, { value: students }, { value: grades });
+  const classe = [{ student_id: 'A', student_name: 'A' }, { student_id: 'B', student_name: 'B' }, { student_id: 'C', student_name: 'C' }];
+  assert.deepEqual(sansNote(true, classe, { A: 0, B: '', C: 12 }), ['B']);   // un zéro est une note
+  assert.deepEqual(sansNote(false, classe, { A: 0, B: '', C: 12 }), []);     // la saisie est ouverte : rien à dire
 });

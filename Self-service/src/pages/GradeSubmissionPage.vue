@@ -11,7 +11,7 @@ import EmptyState from '@/components/ui/EmptyState.vue';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import BlockError from '@/components/ui/BlockError.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
-import { composante, etatDe, lireListe, note, phraseHorsModule, seCorrigeParDemande } from '@/components/results/suiviNotes.js'; // S2 — MANDAT-41, lots 8 et 21 : les statuts du serveur
+import { composante, etatDe, lireListe, note, phraseHorsModule, phraseSansNote, seCorrigeParDemande } from '@/components/results/suiviNotes.js'; // S2 — MANDAT-41, lots 8 et 21 : les statuts du serveur
 import GradeModificationModal from '@/components/ui/GradeModificationModal.vue';
 // MANDAT-24 (E5, X1) : chaque échec se dit en une phrase française par le décodage commun — un refus 417 de la
 // soumission garde la phrase du serveur (jamais « HTTP 417 »), le réseau coupé n'affiche pas « Failed to fetch ».
@@ -196,6 +196,7 @@ const hasDraftData = computed(() => {
 // Partie au contrôle, la saisie se relit sans se modifier : une correction se demande.
 const partie = computed(() => seCorrigeParDemande(saisie.value?.status));
 const fermee = computed(() => isDeadlinePassed.value || partie.value);
+const sansNote = computed(() => (partie.value ? students.value.filter((s) => (grades.value[s.student_id] ?? '') === '').map((s) => s.student_name) : []));
 
 const canSubmit = computed(() => {
   if (fermee.value) return false;
@@ -498,6 +499,7 @@ async function importCsv(event) {
     </p>
     <p v-if="!loading && partie" class="rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 p-3 text-sm text-ln-gray-900">
       Ces notes sont parties à la scolarité ({{ etatDe('submission', saisie.status)[1].toLowerCase() }}). Pour les corriger, choisissez « Demander modification » dans « Mes soumissions ».
+      <span v-if="sansNote.length" class="mt-1 block">{{ phraseSansNote(sansNote) }}</span>
     </p>
     <div v-else-if="!loading && saisie?.status === 'Rejetée'" role="alert" class="rounded-md-ln border border-ln-warning/40 bg-ln-warning-bg p-3 text-sm text-ln-gray-900">
       <p class="font-semibold">La scolarité vous renvoie ces notes.</p>

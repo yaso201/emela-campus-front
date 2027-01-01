@@ -41,6 +41,11 @@ export function lireListe(data = {}) {
 }
 
 /** S2 — MANDAT-41, lot 40 : le groupe réunit aussi des étudiants qui ne suivent pas le module ; aucune note n'est attendue d'eux. */
+/** Arrivé dans le groupe après l'envoi, un étudiant n'a pas de note et l'envoi ne se refait pas : la scolarité saisit sa moyenne, avec un motif (DEC-299). */
+export const phraseSansNote = (noms) => (!noms?.length ? ''
+  : 'Sans note dans cet envoi : ' + noms.join(', ') + '. L’envoi ne se refait pas : donnez '
+    + (noms.length === 1 ? 'sa note' : 'leurs notes') + ' à la scolarité, qui saisit la moyenne du module.');
+
 export const phraseHorsModule = (noms) => (!noms?.length ? ''
   : noms.join(', ') + (noms.length === 1 ? ' est du groupe mais ne suit pas ce module : aucune note n’est attendue.'
     : ' sont du groupe mais ne suivent pas ce module : aucune note n’est attendue.')
