@@ -25,7 +25,8 @@
         <button v-if="exam && can('write:exams')" type="button" class="ln-btn-secondary" :disabled="busy"
                 @click="ouvrirCalendrier">Modifier…</button>
         <!-- S1 — MANDAT-40, lot 68 : l'écran demandait « Lier une séance d'abord » sans offrir le geste. -->
-        <button v-if="exam && can('write:exams') && !published" type="button" class="ln-btn-secondary" :disabled="busy"
+        <!-- S2 — MANDAT-41, lot 42 : annulée au planning, l'épreuve se reprogramme en changeant de séance ; le bouton disparaissait. -->
+        <button v-if="exam && can('write:exams') && (!published || annulee)" type="button" class="ln-btn-secondary" :disabled="busy"
                 @click="ouvrirLien">{{ exam.source_course_schedule ? 'Changer de séance…' : 'Lier une séance…' }}</button>
         <!-- ⚠️ Le bouton dit PUBLIER, jamais « convoquer » — mais la phrase qui
              l'accompagne dit que publier convoque. L'acte a un nom, ses effets en
@@ -156,7 +157,13 @@
           </div>
           <!-- Deux états, deux phrases — et elles ne se ressemblent pas. -->
           <!-- S1 — MANDAT-39 : une séance publiée puis changée n'est pas un brouillon : elle reste au portail, dans son état neuf (`planning_hooks`). -->
-          <p v-if="exam.custom_planning_status === 'Modifié'"
+          <!-- S2 — MANDAT-41, lot 42 : annulée au planning, l'épreuve se disait encore « publiée ». -->
+          <div v-if="annulee" class="border-t border-ln-gray-200 bg-ln-warning-bg px-4 py-3 text-caption leading-relaxed text-[var(--ln-warning-ink)]" data-epreuve="annulee">
+            <b class="font-semibold">Épreuve annulée : elle n’aura pas lieu à cette date.</b>
+            <span v-if="exam.linked_schedule?.cancellation" class="block">Annulée le {{ jour(exam.linked_schedule.cancellation.at) }} par {{ exam.linked_schedule.cancellation.by_label }} : « {{ exam.linked_schedule.cancellation.reason }} »</span>
+            <span class="mt-1 block">Pour la reprogrammer : sa nouvelle séance se crée au planning, avec le type de l’épreuve ; « Changer de séance… » l’y rattache, avec ses candidats.</span>
+          </div>
+          <p v-else-if="exam.custom_planning_status === 'Modifié'"
              class="border-t border-ln-gray-200 bg-ln-warning-bg px-4 py-3 text-caption leading-relaxed text-[var(--ln-warning-ink)]">
             <b class="font-semibold">Séance modifiée depuis sa publication.</b>{{ ' ' }}
             <!-- S2 — MANDAT-41, lot 3 : un déplacement prévient les inscrits ; un autre changement (l'enseignant) se lit au planning. -->
@@ -219,7 +226,8 @@
             </tr>
           </template>
           <template #legend>
-            <span v-if="published">
+            <span v-if="annulee">L'épreuve est annulée. Sa liste est gardée pour la séance qui la remplacera.</span>
+            <span v-else-if="published">
               L'épreuve est publiée : retirer un candidat <b class="font-semibold text-ln-gray-900">ne le
               décommande pas</b> de lui-même. Prévenez-le.
             </span>
@@ -262,7 +270,8 @@
           <h3 class="text-h3 text-ln-gray-900">Peupler depuis un groupe</h3>
           <p class="mt-1 text-body-sm leading-relaxed text-ln-gray-500">
             Les étudiants du groupe sont ajoutés à la liste des candidats.
-            <template v-if="published">
+            <template v-if="annulee">L'épreuve est annulée — personne ne sera prévenu.</template>
+            <template v-else-if="published">
               <b class="font-semibold text-[var(--ln-warning-ink)]">La séance est publiée : un étudiant ajouté maintenant n'est pas prévenu.</b>
             </template>
             <template v-else>L'épreuve est en brouillon — personne ne sera prévenu.</template>
@@ -403,6 +412,7 @@ const candidates = computed(() => exam.value?.students || []);
 // S2 — MANDAT-41, lot 3 : une séance « Modifiée » est toujours au portail ; l'écran la disait « non publiée ».
 const auPortail = (statut) => statut === 'Publié' || statut === 'Modifié';
 const published = computed(() => auPortail(exam.value?.custom_planning_status));
+const annulee = computed(() => exam.value?.custom_status === 'Annulé');   // S2 — MANDAT-41, lot 42
 
 const candidatesState = computed(() => {
   if (!exam.value) return 'loading';
@@ -415,8 +425,8 @@ const queueItems = computed(() => exams.value.map((e) => ({
   id: e.name,
   title: e.course + ' · ' + e.exam_type,
   subtitle: horaire(e) + ' · ' + nomSalle(e.room, choixDe(e)),
-  status: auPortail(e.custom_planning_status) ? 'valide' : 'brouillon',
-  statusLabel: auPortail(e.custom_planning_status)
+  status: e.custom_status === 'Annulé' ? 'annulee' : auPortail(e.custom_planning_status) ? 'valide' : 'brouillon',
+  statusLabel: e.custom_status === 'Annulé' ? 'annulée' : auPortail(e.custom_planning_status)
     ? plural(e.student_count, 'inscrit') + ', publiée'
     : (e.student_count ? plural(e.student_count, 'inscrit') + ', non publiée' : 'liste vide'),
 })));
@@ -434,7 +444,7 @@ const examRows = computed(() => {
     // Deux champs distincts, comme au planning : le cycle et la publication. S1 — MANDAT-39 : le serveur ne rend le
     // cycle nulle part, et la publication n'existe que pour une épreuve liée à une séance ; absents, ils se taisent.
     ...(e.custom_status ? [{ k: 'Séance', v: e.custom_status,
-      pill: { Annulé: 'suspendue', Réalisé: 'valide', Confirmé: 'valide', Planifié: 'propose' }[e.custom_status] || 'propose' }] : []),
+      pill: { Annulé: 'annulee', Réalisé: 'valide', Confirmé: 'valide', Planifié: 'propose' }[e.custom_status] || 'propose' }] : []),
     { k: 'Publication', v: e.custom_planning_status || (e.has_linked_schedule === false ? 'Aucune séance liée' : '—'),
       pill: auPortail(e.custom_planning_status) ? 'valide' : 'brouillon' },
     { k: 'Candidats', v: plural(e.student_count, 'inscrit') },
@@ -450,7 +460,7 @@ const subtitle = computed(() => {
   if (!e) return plural(exams.value.length, 'épreuve') + ' au registre';
   return [e.course_name, horaire(e), e.room && nomSalle(e.room, choixDe(e)),
     plural(e.student_count, 'candidat') + ' inscrit' + (e.student_count > 1 ? 's' : ''),
-    published.value ? 'séance publiée' : 'non publiée',
+    annulee.value ? 'annulée' : published.value ? 'séance publiée' : 'non publiée',
   ].filter(Boolean).join(' · ');
 });
 
@@ -600,7 +610,7 @@ async function ouvrirLien() {
         actError.value = 'Aucune séance d’épreuve du module « ' + (e.course_name || e.course) + ' » n’est libre au planning ce semestre. Elle s’y crée d’abord, avec le type de l’épreuve.';
         return;
       }
-      lien.value = [{ key: 'source_course_schedule', label: 'Séance du planning', type: 'select', required: true, initial: e.source_course_schedule || '',
+      lien.value = [{ key: 'source_course_schedule', label: 'Séance du planning', type: 'select', required: true, initial: annulee.value ? '' : e.source_course_schedule || '',
         options: seances.map((s) => ({ value: s.name, label: lireSeance(s, e) })) }];
     });
   } catch (err) { actError.value = err.message || 'Les séances n’ont pas pu être lues.'; }
@@ -649,7 +659,7 @@ async function inscrire(etudiants) {
       await relireTout();
       if (selectedId.value !== examen) return;
       const { fait: ajoutes, reste } = phraseInscription(out, (s) => noms.get(s) || s);
-      if (ajoutes) fait.value = { lead: 'Inscription faite.', text: ajoutes + (published.value ? ' Prévenez-les : la séance est déjà publiée.' : '') };
+      if (ajoutes) fait.value = { lead: 'Inscription faite.', text: ajoutes + (published.value && !annulee.value ? ' Prévenez-les : la séance est déjà publiée.' : '') };
       sansEffet.value = reste;
     });
   } catch (e) { formError.value = e.message || 'Rien n’a été enregistré.'; }

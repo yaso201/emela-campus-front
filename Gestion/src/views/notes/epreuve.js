@@ -17,6 +17,7 @@ export const epreuveComplete = (detail, ligne) => (detail ? {
   has_linked_schedule: ligne?.has_linked_schedule ?? ('source_course_schedule' in detail ? !!detail.source_course_schedule : undefined),
   ...detail,
   custom_planning_status: detail.linked_schedule?.custom_planning_status ?? ligne?.custom_planning_status,
+  custom_status: detail.linked_schedule?.custom_status ?? ligne?.custom_status,
   student_count: (detail.students || []).length,
 } : null);
 
