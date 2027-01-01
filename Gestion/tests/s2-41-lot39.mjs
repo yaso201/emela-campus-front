@@ -7,13 +7,13 @@ import * as Vue from 'vue';
 const { jouerEcran, calme } = await import('./s1-structure-ecran.mjs');
 const vrai = await import('../src/api/groups.js');
 
-async function groupe(students, candidats) {
-  const g = { name: 'G1', student_group_name: 'L1', active_count: students.length, max_strength: 30 };
+async function groupe(students, candidats, autres = [], plus = {}) {
+  const g = { name: 'G1', student_group_name: 'L1', active_count: students.length, max_strength: 30, ...plus };
   const e = await jouerEcran('views/GroupsView.vue', {
     'useSession.js': { useSession: () => ({ can: () => true }) },
     'useAcademicContext.js': { useAcademicContext: () => ({ params: Vue.ref({ academic_year: 'A' }), year: Vue.ref({ label: 'A' }) }) },
     'useProgramScope.js': { useProgramScope: () => ({ program: Vue.ref('LIS'), label: Vue.ref('LIS'), load: async () => {} }) },
-    'groups.js': { ...vrai, getCohortOverview: async () => ({ groups: [g], totals_by_type: {} }), getGroup: async () => ({ ...g, students, instructors: [] }), listGroupCandidates: async () => candidats },
+    'groups.js': { ...vrai, getCohortOverview: async () => ({ groups: [g, ...autres], totals_by_type: {} }), getGroup: async () => ({ ...g, students, instructors: [] }), listGroupCandidates: async () => candidats },
   });
   e.l.selectedId.value = 'G1'; await calme();
   return e;
@@ -49,4 +49,12 @@ test('le rapport d’un ajout dit chaque refus en entier, et ne réserve la colo
 test('un candidat réorienté porte sa nouvelle filière dans la liste', async () => {
   const source = readFileSync(new URL('../src/views/GroupsView.vue', import.meta.url), 'utf8');
   assert.match(source, /v-if="s\.left_for"[^>]*Réorienté en « /);
+});
+
+test('un transfert propose d’abord les groupes du même module, avec leurs places', async () => {
+  const G = (name, course, active_count, max_strength, custom_group_type = 'TD') => ({ name, student_group_name: name, course, active_count, max_strength, custom_group_type });
+  const e = await groupe([C('M1', 'ACT')], [], [G('ALG-TD2', 'Algèbre', 2, 2), G('ANA-TD1', 'Analyse', 1, 30), G('ALG-CM', 'Algèbre', 9, 0, 'CM')], { course: 'Algèbre', custom_group_type: 'TD' });
+  assert.deepEqual(e.lire('transferTargets').map((l) => [l.titre, l.groupes.map((g) => `${g.name} · ${e.l.placesDe(g)}`)]), [
+    ['Même type, même module', ['ALG-TD2 · 2 membres sur 2, plein']],
+    ['Autres groupes : l’étudiant perd celui-ci', ['ANA-TD1 · 1 membre sur 30', 'ALG-CM · 9 membres']]]);
 });

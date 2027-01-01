@@ -157,7 +157,10 @@
           <select id="grp-transfer-to" v-model="transferTo"
                   class="mt-2 h-11 w-full max-w-md rounded-sm-ln border border-ln-gray-300 bg-white px-3 text-body-sm text-ln-gray-900">
             <option value="" disabled>—</option>
-            <option v-for="g in transferTargets" :key="g.name" :value="g.name">{{ g.student_group_name || g.name }}</option>
+            <!-- S2 — MANDAT-41, lot 39 : la liste mêlait les modules ; passer du TD d'un module à celui d'un autre fait perdre le premier. -->
+            <optgroup v-for="l in transferTargets" :key="l.titre" :label="l.titre">
+              <option v-for="g in l.groupes" :key="g.name" :value="g.name">{{ g.student_group_name || g.name }} · {{ placesDe(g) }}</option>
+            </optgroup>
           </select>
           <div class="mt-3 flex gap-2">
             <button type="button" class="ln-btn-secondary" @click="transferFor = null">Annuler</button>
@@ -454,7 +457,15 @@ const assignable = computed(() => [...(assignableRes.data.value?.instructors || 
   (b.service_match === 'groupe') - (a.service_match === 'groupe')
   || (b.has_service_line - a.has_service_line)
   || a.instructor_name.localeCompare(b.instructor_name)));
-const transferTargets = computed(() => groups.value.filter((g) => g.name !== selectedId.value));
+const memeUsage = (g, s) => g.custom_group_type === s.custom_group_type && (g.course || '') === (s.course || '');
+const transferTargets = computed(() => {
+  const ici = selected.value;
+  const autres = groups.value.filter((g) => ici && g.name !== ici.name);
+  const memes = autres.filter((g) => memeUsage(g, ici));
+  return [{ titre: ici?.course ? 'Même type, même module' : 'Même type', groupes: memes }, { titre: 'Autres groupes : l’étudiant perd celui-ci', groupes: autres.filter((g) => !memes.includes(g)) }]
+    .filter((l) => l.groupes.length);
+});
+const placesDe = (g) => membresDe(g) + (g.max_strength ? ' sur ' + g.max_strength + (g.active_count >= g.max_strength ? ', plein' : '') : '');
 // C8 : les candidats qu'on peut ajouter — ceux qui ne sont pas déjà membres.
 const addable = computed(() => eligible.value.filter((s) => !memberIds.value.has(s.student)));
 
