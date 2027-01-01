@@ -595,7 +595,8 @@ async function ajouter(students) {
   const group = selectedId.value;
   try {
     await jouer(async () => {
-      report.value = await addStudentsToGroup({ group, students });
+      const rapport = await addStudentsToGroup({ group, students });
+      if (selectedId.value === group) report.value = rapport;
       picked.clear();
     }, relireMembres);
   } catch (e) { actError.value = e.message || 'Peuplement refusé.'; }
@@ -680,6 +681,7 @@ watch(groups, (g) => { if (g.length && !selectedId.value) selectedId.value = g[0
 watch(selectedId, () => {
   confirm.value = null; transferFor.value = null; assignOpen.value = false;
   picked.clear(); sansEffet.value = '';
+  report.value = null;   // lot 25 : le rapport d'un groupe ne reste pas sous un autre
   loadDetail(); loadEligible();
 }, { immediate: true });
 </script>
