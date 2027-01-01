@@ -7,6 +7,7 @@
         <div v-for="l in repere" :key="l.label"><dt class="text-caption text-ln-gray-600">{{ l.label }}</dt><dd class="text-ln-gray-900">{{ l.texte }}</dd></div>
       </dl>
       <StateBanner v-if="fait" class="mt-4" variant="success" lead="Fait." :text="fait" />
+      <StateBanner v-else-if="datesPassees(fiche)" class="mt-4" variant="warning" lead="Ses dates sont passées." :text="troptard(fiche)" />
       <StateBanner v-if="erreur && !acte" class="mt-4" variant="error" lead="Rien n’a changé." :text="erreur" />
 
       <form v-if="acte" ref="saisie" class="mt-5 rounded-md-ln border border-ln-blue-900 p-4" @submit.prevent="envoyer">
@@ -93,7 +94,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { ActionBar, ObjectPanel, StateBanner, StatusPill } from '../../components/index.js';
 import { useActe } from '../../composables/useActe.js';
 import { publishComments, removeExemption, setCampaignStatus, setCommentReview, setExemption, syncStudentToEval } from '../../api/pilotage.js';
-import { definitif, effet, jour, libelleRelecture, parUrgence, pastille, pourquoiRien, question, reponse, sansCommentaire, SANS_REPONSE, sousTitre, suivi, TYPES } from './campagnes.js';
+import { datesPassees, definitif, effet, troptard, jour, libelleRelecture, parUrgence, pastille, pourquoiRien, question, reponse, sansCommentaire, SANS_REPONSE, sousTitre, suivi, TYPES } from './campagnes.js';
 
 const props = defineProps({
   fiche: { type: Object, default: null },
