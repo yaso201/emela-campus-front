@@ -316,7 +316,8 @@
             {{ report ? 'La liste des candidats est à jour.' : 'Un étudiant déjà inscrit ne sera pas dupliqué.' }}
           </span>
           <span class="ml-auto flex gap-2">
-            <button type="button" class="ln-btn-secondary" @click="closePopulate">Fermer</button>
+            <!-- S2 — MANDAT-41, lot 25 : tant que le serveur n'a pas répondu, la fenêtre reste ; fermée trop tôt, elle montrait le rapport à l'épreuve suivante. -->
+            <button type="button" class="ln-btn-secondary" :disabled="busy" @click="closePopulate">Fermer</button>
             <button v-if="!report" type="button" class="ln-btn-primary"
                     :disabled="!sourceGroup || busy" @click="runPopulate">Ajouter</button>
           </span>
@@ -834,6 +835,6 @@ watch(selectedId, () => {
   loadExam();
 });
 // Le groupe source n'est lu qu'à l'ouverture du peuplement : inutile avant.
-watch(populateOpen, (open) => { if (open) loadGroupOptions(); });
+watch(populateOpen, (open) => { if (open) { report.value = null; loadGroupOptions(); } });
 watch(selectedGroup, (g) => { if (g) groupRes.load({ name: g }); });
 </script>

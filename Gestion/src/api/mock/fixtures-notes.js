@@ -296,7 +296,9 @@ export function deliberationDashboard(params = {}) {
     level_label: 'Licence 2',
     academic_year: YEAR,
     academic_term: 'T-2',
-    rows: instructed.map((s) => ({ ...juryRow(s), undecided: !s.decision })),
+    rows: instructed.map((s) => ({ ...juryRow(s), undecided: !s.decision, missing_grades: [] })),
+    // S2 — MANDAT-41, lot 26 : les inscrits du niveau que le tableau ne montre pas.
+    out_of_table: params.include_undecided ? [{ student: 'ETU-25-0140', student_name: 'Estelle Dossa', missing_count: 6, academic_status: 'ACT', academic_status_label: 'Actif' }] : [],
   };
 }
 
