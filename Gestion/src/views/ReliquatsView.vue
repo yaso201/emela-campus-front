@@ -59,7 +59,11 @@
             <b class="font-semibold text-ln-gray-900">Échéance par défaut.</b> {{ candidats.deadline_source }}
             Une date plus proche fixée par le jury se saisit ici ; une fois enregistrée, l’échéance ne bouge plus.
           </p>
-          <p v-if="!(candidats.items || []).length" class="mb-4 text-body-sm text-ln-gray-700">
+          <!-- S2 — MANDAT-41, lot 45 : un autre jury a décidé depuis (recours, Art. 53) ; la dette de l'ancienne décision ne s'enregistre pas. -->
+          <p v-for="x in candidats.replaced || []" :key="x.student" class="mb-4 text-body-sm text-ln-gray-700">
+            <b class="font-semibold text-ln-gray-900">{{ x.student_name }}</b> : rien à enregistrer, un autre jury a décidé depuis ({{ dejaJuge(x) }}).
+          </p>
+          <p v-if="!(candidats.items || []).length && !(candidats.replaced || []).length" class="mb-4 text-body-sm text-ln-gray-700">
             Ce jury n’a prononcé ni passage avec reliquats ni passage conditionnel.
           </p>
           <article v-for="c in candidats.items || []" :key="c.student"
@@ -156,6 +160,8 @@
         <ObjectPanel v-if="r" :title="r.ue_label + ' — ' + r.student_name" :subtitle="r.name + ' · ' + r.course_ue + ' · ' + r.academic_year"
                      state="ready" :warning="r.deadline_passed ? { lead: 'Échéance passée sans validation.', text: 'Le ' + fr(r.deadline, true) + ' est passé. La conséquence ne tombe pas seule : elle se prononce par un acte de la direction.' } : null">
           <template #header-right><StatusPill :status="pastille(r)" :label="r.status_label" /></template>
+
+          <StateBanner v-if="r.replaced_by" class="mb-5" variant="warning" lead="Décision remplacée." :text="direRemplacee(r)" />
 
           <dl class="mb-5 grid grid-cols-1 gap-x-8 gap-y-3 rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 px-4 py-3 sm:grid-cols-2">
             <div><dt class="text-caption text-ln-gray-500">Décision du jury</dt>
@@ -306,6 +312,7 @@ import { useActe } from '../composables/useActe.js';
 import { useSession } from '../composables/useSession.js';
 import { lienDirect, useFiche } from '../composables/useFiche.js';
 import { credits } from './notes/credits.js';
+import { dejaJuge } from './notes/decisions.js';
 import {
   getDebt, listDebtCandidates, listDebtDeliberations, listDebts, prescribeDebt, withdrawDebt, recordDebtResult,
   validateDebtResult, returnDebtResult, pronounceDebtConsequence, uploadEvidence,
@@ -379,7 +386,10 @@ const hint = computed(() => {
   return 'La scolarité saisit le résultat avec sa pièce ; la direction le valide.';
 });
 const renvoiGroups = [{ key: 'r', label: '', options: [{ value: 'piece', label: 'Pièce manquante ou illisible' }, { value: 'note', label: 'Note ou issue à corriger' }, { value: 'autre', label: 'Autre' }] }];
-const retraitGroups = [{ key: 'r', label: '', options: [{ value: 'erreur', label: 'Erreur de prescription (UE, voie, échéance)' }, { value: 'jury', label: 'Décision du jury mal lue' }] }];
+const retraitGroups = [{ key: 'r', label: '', options: [{ value: 'erreur', label: 'Erreur de prescription (UE, voie, échéance)' }, { value: 'jury', label: 'Décision du jury mal lue' }, { value: 'remplacee', label: 'Décision remplacée par un autre jury' }] }];
+/** S2 — MANDAT-41, lot 45 : le reliquat tient à une décision qui ne vaut plus ; rien ne le retire tout seul. */
+const direRemplacee = (x) => 'Un autre jury a décidé depuis : ' + dejaJuge(x.replaced_by) + '. '
+  + (x.status === 'Prescrit' ? 'Si ce reliquat n’a plus lieu d’être, la scolarité retire la prescription.' : 'À vérifier avant de valider le résultat.');
 const libelleRaison = (groups, value) => (groups[0].options.find((o) => o.value === value) || {}).label || value;
 
 // ─── G-E2 · la prescription ────────────────────────────────────────────────
