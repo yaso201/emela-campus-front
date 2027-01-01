@@ -87,13 +87,15 @@
                     :expected-count="plan.count" expected-label="lignes"
                     :skeleton-widths="[216, 150, 118, 74, 150, 44]" max-height="720px"
                     :state-title="planState === 'error' ? 'Lecture impossible' : 'Aucune ligne de service'"
-                    :state-message="planState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'La répartition de cette filière n’a pas commencé. Chaque ligne nomme un module, un type d’activité, un groupe et un volume.'"
+                    :state-message="planState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : aucunModulePret ? 'Aucun module n’est prêt à être réparti. Il faut ses heures par type, saisies par la scolarité dans Structure, puis son plan de groupes.' : 'La répartition de cette filière n’a pas commencé. Chaque ligne nomme un module, un type d’activité, un groupe et un volume.'"
                     @retry="loadAll">
           <template #empty-action>
             <button v-if="can('write:service') && plan.can_carry_over && planDuContexte" type="button" class="ln-btn-secondary"
                     :disabled="busy" @click="carry">
               Reprendre les lignes de {{ plan.previous_year_label }}
             </button>
+            <!-- S2 — MANDAT-42, lot 29 (A-42-64) : l'écran vide mène au préalable. -->
+            <router-link v-if="aucunModulePret" :to="{ name: 'group-plans' }" class="ln-btn-secondary">Ouvrir les plans de groupes</router-link>
           </template>
 
           <template #head>
@@ -289,6 +291,8 @@ const filter = ref('all');
 
 const plan = computed(() => planRes.data.value || {});
 const coverage = computed(() => coverageRes.data.value || {});
+/** S2 — MANDAT-42, lot 29 (A-42-64) : un module entre dans la répartition quand ses heures et son plan de groupes existent. */
+const aucunModulePret = computed(() => coverageRes.state.value === 'empty');
 const groups = computed(() => plan.value.groups || []);
 const teachers = computed(() => plan.value.teachers || []);
 
