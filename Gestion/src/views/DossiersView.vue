@@ -30,7 +30,7 @@
          l'écran le répète, il ne le tait pas. -->
     <StateBanner v-if="truncated.length" variant="warning" lead="Liste peut-être incomplète."
                  :text="'Il y a trop de dossiers pour tout montrer : ' + truncated.join(', ') + '. Les plus anciens de ces procédures peuvent manquer à la liste.'" />
-    <OpenDossierForm v-if="openForm" :terms="terms" :term-id="termId" :busy="busy" :error="openError"
+    <OpenDossierForm v-if="openForm" :terms="yearTerms || []" :term-id="termId" :busy="busy" :error="openError"
                      @cancel="openForm = false" @submit="onOpen" />
 
     <SuspensionsPanel v-if="!reorientationSeule" :acte-en-cours="busy" @ouvrir="(n) => { numero = n; openByNumber(); }" />
@@ -115,7 +115,7 @@
               <!-- S2 — MANDAT-41, lot 29 : la clé referme le formulaire quand l'acte est enregistré ou le dossier changé. Il gardait ses
                    valeurs : un second clic ajoutait deux fois le même membre, ou les mêmes crédits. -->
               <ActsPanel v-if="!reorientationSeule" :key="detailOf.name + '·' + faits" :available="detailOf.available_acts" :blocked="detailOf.blocked_acts"
-                         :waiting-roles="detailOf.waiting_for_roles" :busy="busy" :choices="choices" @act="onAct" />
+                         :waiting-roles="detailOf.waiting_for_roles" :waiting-note="detailOf.waiting_note || ''" :busy="busy" :choices="choices" @act="onAct" />
             </template>
             <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
           </div>
@@ -206,7 +206,8 @@ import { listDossiers, getDossier } from '../api/dossiers-read.js';
 import { getProgramDetail } from '../api/charpente.js';
 import * as DOS from '../api/dossiers.js';
 
-const { params, years, terms, term } = useAcademicContext();
+// S2 — MANDAT-41, lot 32 : un constat porte sur un semestre de l'année choisie ; la liste de toutes les années montrait deux fois « S1 ».
+const { params, years, terms, term, yearTerms } = useAcademicContext();
 const termId = computed(() => term.value?.id || null);
 const { can } = useSession();
 const res = useResource(listDossiers, { isEmpty: (d) => !d?.items?.length });

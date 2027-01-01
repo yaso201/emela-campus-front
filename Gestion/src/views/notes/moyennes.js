@@ -32,11 +32,18 @@ export const decisions = (rows, saisies) => choisies(rows, saisies).map((r) => {
 });
 export const incompletes = (rows, saisies) => choisies(rows, saisies).filter((r) => manque(r, saisies[r.student]));
 
-/** « Tout cocher » ne prend que ce qui attend et se valide sans rien ajouter : complet, ouvert, pas encore validé. */
-export const aCocher = (rows) => (rows || []).filter((r) => r.status === 'complete' && !vide(r.proposed_average) && !r.locked_reason && !r.current);
+/** « Tout cocher » ne prend que ce qui attend et se valide sans rien ajouter : complet, ouvert, pas encore validé, sans correction accordée (lot 33 : la
+ *  proposition ne la porte pas, la valider telle quelle l'effacerait). */
+export const aCocher = (rows) => (rows || []).filter((r) => r.status === 'complete' && !vide(r.proposed_average) && !r.locked_reason && !r.current && !r.corrections?.length);
 
 const COMPOSANTES = { CC: 'contrôle continu', TP: 'travaux pratiques', PJ: 'projet', DE: 'examen final' };
 export const composante = (c) => COMPOSANTES[c] || c;
+
+/** S2 — MANDAT-41, lot 33 : ce qu'un enseignant a demandé et que la scolarité a accordé ; la moyenne ne le porte pas encore. */
+export const corrections = (row) => (row.corrections || []).map((c) => composante(c.component) + ', ' + num(c.previous) + ' → ' + num(c.granted)).join(' ; ');
+export const motifDeCorrection = (row) => 'Correction accordée : ' + corrections(row) + '.';
+/** Reprendre la correction : la moyenne que le calcul donne avec elle (rien si une composante manque), et son motif. La personne valide ensuite. */
+export const reprendre = (row, saisie) => ({ ...saisie, choisi: true, moyenne: vide(row.corrected_average) ? saisie.moyenne : num(row.corrected_average), motif: motifDeCorrection(row) });
 
 /** Une composante manquante, comme le serveur la nomme : sa modalité et son poids. */
 export const manquante = (m) => (m.modality || composante(m.component)) + (m.weight_percent ? ' (' + num(m.weight_percent) + ' %)' : '');
@@ -55,6 +62,8 @@ export function variantes(row) {
 }
 
 export function etatModule(m) {
+  const n = m.corrections?.length || 0;   // lot 33 : une correction accordée passe devant le compte des moyennes
+  if (n) return { status: 'a_decider', statusLabel: n + (n > 1 ? ' corrections à reporter' : ' correction à reporter') };
   if (m.student_count && m.validated_count >= m.student_count) return { status: 'valide', statusLabel: 'toutes validées' };
   return { status: 'propose', statusLabel: m.validated_count + ' validée' + (m.validated_count > 1 ? 's' : '') + ' sur ' + m.student_count };
 }
