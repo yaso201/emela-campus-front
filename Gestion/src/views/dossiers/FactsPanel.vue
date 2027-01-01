@@ -121,7 +121,7 @@ function fige(v, lire) {
 }
 const pluriel = (n, un, deux) => n + ' ' + (n >= 2 ? deux : un);
 function seances(r) {
-  if (!r?.total_sessions) return 'aucune présence relevée';
+  if (!r?.total_sessions) return 'aucune séance relevée';
   return pluriel(r.total_sessions, 'séance relevée', 'séances relevées') + ' : ' + [
     pluriel(r.present_count || 0, 'présence', 'présences'),
     pluriel(r.absent_count || 0, 'absence non justifiée', 'absences non justifiées'),
@@ -131,7 +131,7 @@ function presences(r) {
   const semaines = (r.weekly || []).filter((s) => s?.total_sessions);
   return ['Semestre, au ' + frDate(r.as_of) + ' : ' + seances(r.term),
     ...(semaines.length ? semaines.map((s) => 'Du ' + frDate(s.start_date) + ' au ' + frDate(s.end_date) + ' : ' + seances(s))
-      : ['Les quatre dernières semaines : aucune présence relevée'])];
+      : ['Les quatre dernières semaines : aucune séance relevée'])];
 }
 function evaluations(r) {
   const n = r.integrated_grade_lines_in_term || 0;

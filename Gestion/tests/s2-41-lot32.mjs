@@ -21,7 +21,7 @@ test('les relevés figés au constat se lisent en phrases, jamais en JSON', asyn
 });
 
 test('sans relevé, la page le dit ; un texte écrit à la main passe tel quel', async () => {
-  assert.match(await faits({ snapshot_attendance: '{"as_of": "2027-09-07", "term": {}, "weekly": [{}, {}]}' }), /aucune présence relevée Les quatre dernières semaines : aucune présence relevée/);
+  assert.match(await faits({ snapshot_attendance: '{"as_of": "2027-09-07", "term": {}, "weekly": [{}, {}]}' }), /aucune séance relevée Les quatre dernières semaines : aucune séance relevée/);
   assert.match(await faits({ snapshot_attendance: 'Assiduité : 12 absences' }), /Assiduité : 12 absences/);
   assert.match(await faits({ snapshot_evaluations: '{}' }), /Aucun relevé/);
 });
@@ -45,4 +45,9 @@ test('le motif que l’étudiant reçoit est annoncé avant d’être écrit', a
     l.start(acte);
     assert.match(await lu(), /Motif obligatoire \(l’étudiant le reçoit\)/, act);
   }
+});
+
+test('le semestre d’un constat se choisit dans l’année du bandeau', () => {
+  const vue = readFileSync(new URL('../src/views/DossiersView.vue', import.meta.url), 'utf8');
+  assert.match(vue, /<OpenDossierForm v-if="openForm" :terms="yearTerms \|\| \[\]"/);
 });
