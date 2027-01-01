@@ -43,7 +43,9 @@
       <!-- MANDAT-14 (G-M2, C5) : avant le jury, les résultats de semestre de la cohorte et leur calcul. -->
       <CohortResultsPanel />
       <div v-if="can('deliberate')" class="mb-4">
-        <button type="button" class="ln-btn-primary" @click="openOpenPanel">Ouvrir une délibération…</button>
+        <!-- S2 — MANDAT-41, lot 19 : sans semestre, le jury se composait en entier, puis le serveur le refusait. -->
+        <button type="button" class="ln-btn-primary" :disabled="!params.term" @click="openOpenPanel">Ouvrir une délibération…</button>
+        <span v-if="!params.term" class="ml-3 text-caption text-ln-gray-600">Un jury porte sur un semestre : choisissez-le en haut de la page.</span>
       </div>
       <StateBanner variant="info" lead="Aucune délibération sélectionnée.">
         Choisissez un jury ci-dessous pour lire ses résultats et ses décisions.
@@ -376,7 +378,7 @@
     </template>
 
     <DeliberationOpenPanel v-if="openPanelShown" :options="openOptions"
-                           :year-label="params.academic_year || ''" :term-label="params.term || ''"
+                           :year-label="params.academic_year || ''" :term-label="termLabel(params.term)"
                            :error="openError" :busy="busy"
                            @cancel="openPanelShown = false" @program="loadOpenLevels" @submit="submitOpen" />
   </div>
