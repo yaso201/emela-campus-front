@@ -239,6 +239,8 @@
 
               <td :class="[stickyProp, bodyCell, bodyPin(r)]" class="!text-left">
                 <span v-if="r.decision" class="whitespace-normal leading-tight text-ln-gray-900">{{ enMots(DECISIONS, r.decision) }}</span>
+                <!-- S2 — MANDAT-41, lot 44 : un jury clos avant celui-ci a jugé cet étudiant ; il n'attend rien, et revenir sur la décision se fait en le sachant. -->
+                <span v-else-if="r.earlier_decision" class="whitespace-normal leading-tight text-ln-gray-700">Déjà jugé : {{ dejaJuge(r.earlier_decision) }}</span>
                 <span v-else class="text-ln-gray-400">{{ clos || r.departed ? 'sans décision' : 'à instruire' }}</span>
               </td>
 
@@ -255,7 +257,7 @@
                 <span v-else-if="!r.decision && can('deliberate') && enCours" class="flex gap-1.5">
                   <!-- S2 — MANDAT-41, lot 31 : le serveur ne propose aucune décision. « Suivre » et « Autre… » ouvraient le même formulaire vide. -->
                   <button type="button" class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
-                          :disabled="busy" @click="openDecision(r)">Instruire…</button>
+                          :disabled="busy" @click="openDecision(r)">{{ r.earlier_decision ? 'Revoir…' : 'Instruire…' }}</button>
                 </span>
                 <button v-if="r.decision && can('deliberate') && enCours" type="button" :disabled="busy" @click="ouvrirRetrait(r)"
                         class="mt-0.5 block text-caption font-semibold underline disabled:text-ln-gray-400" :class="r.decision_blocked ? 'text-ln-error' : 'text-ln-blue-600'">Retirer</button>
@@ -438,7 +440,7 @@ import ClotureDeliberation from './notes/ClotureDeliberation.vue';
 import { lienProcesVerbal } from '../api/jury.js';
 import { credits } from './notes/credits.js';
 import { bilanDesAbsents, bilanDesManques, direLesManques } from './notes/notesManquantes.js';
-import { DECISIONS, STATUTS, direLesAbsences, enMots } from './notes/decisions.js';
+import { DECISIONS, STATUTS, dejaJuge, direLesAbsences, enMots } from './notes/decisions.js';
 // P16 : « 28 juin 2027 », « 1er juillet 2027 » ; jamais « 2027-06-28 ».
 const jourFr = (iso) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00')
   .toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ') : '—');
@@ -495,7 +497,7 @@ const rows = computed(() => rosterDuJury.value.items || []);
 const total = computed(() => rosterDuJury.value.count || 0);
 const instructed = computed(() => rows.value.filter((r) => r.decision).length);
 // S2 — MANDAT-41, lot 13 : un étudiant parti n'attend plus de décision ; le jury clos, lui, dit tous ceux qui n'en ont pas eu.
-const sansDecision = computed(() => (clos.value ? total.value - instructed.value : rows.value.filter((r) => !r.decision && !r.departed).length));
+const sansDecision = computed(() => rows.value.filter((r) => !r.decision && !r.earlier_decision && (clos.value || !r.departed)).length);
 const missingRoster = computed(() => sansDecision.value > 0);
 const manques = computed(() => bilanDesManques(rows.value));
 const absents = computed(() => bilanDesAbsents(rosterDuJury.value.hors_du_tableau,

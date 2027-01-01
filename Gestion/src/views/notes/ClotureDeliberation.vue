@@ -65,8 +65,8 @@ const v = reactive(seanceVierge(props.dash.session?.location));
 v.observations = props.dash.session?.observations || '';
 v.jour = props.dash.session?.date || '';
 const derogations = reactive({});
-const sansDecision = computed(() => props.rows.filter((r) => !r.decision));
-const decides = computed(() => props.rows.length - sansDecision.value.length);
+const sansDecision = computed(() => props.rows.filter((r) => !r.decision && !r.earlier_decision)); // lot 44 : un jury clos a jugé les autres
+const decides = computed(() => props.rows.filter((r) => r.decision).length);
 const sansDerogation = computed(() => props.rows.filter((r) => r.attendance_exceeded && PASSAGES.includes(r.decision) && !r.attendance_derogation_reason));
 const reste = computed(() => manqueALaSeance(jury.value.members, v)
   || (sansDerogation.value.some((r) => !(derogations[r.student] || '').trim()) ? 'Écrivez le motif de chaque dérogation.' : ''));

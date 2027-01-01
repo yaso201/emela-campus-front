@@ -14,6 +14,9 @@
         </p>
       </header>
       <div class="flex flex-col gap-4 p-5">
+        <!-- S2 — MANDAT-41, lot 44 : un jury peut revenir sur une décision (Art. 53), pas sans le savoir. -->
+        <StateBanner v-if="row.earlier_decision" variant="warning" lead="Déjà jugé."
+                     :text="dejaJuge(row.earlier_decision) + '. Instruire une nouvelle décision remplacera celle-ci à la clôture.'" />
         <div class="grid grid-cols-2 gap-4">
           <div>
             <label for="df-decision" class="flex items-center gap-1.5 text-body-sm font-semibold text-ln-gray-900">
@@ -70,7 +73,7 @@
 <script setup>
 import { computed, reactive, watch } from 'vue';
 import { StateBanner } from '../../components/index.js';
-import { DECISIONS, STATUTS, direLesAbsences, enMots, statutPropose } from './decisions.js';
+import { DECISIONS, STATUTS, dejaJuge, direLesAbsences, enMots, statutPropose } from './decisions.js';
 
 const props = defineProps({
   row: { type: Object, required: true },     // la ligne du tableau (student, semester_result, attendance_exceeded…)
