@@ -18,8 +18,8 @@ async function carte(payload) {
 }
 
 test('10 séances sont sous le seuil ; la 11e et la 16e le passent', async () => {
-  for (const [n, statut, ou, suite] of [[0, 'validated', 0, /avertissement écrit/], [10, 'validated', 50, /Au-delà de 10/], [11, 'compensated', 55, /avertissement écrit est à prononcer/],
-    [15, 'compensated', 75, /Au-delà de 15/], [16, 'blocked', 80, /conseil de discipline est à envisager/], [40, 'blocked', 100, /conseil de discipline/]]) {
+  for (const [n, statut, ou, suite] of [[0, 'validated', 0, /avertissement écrit/], [10, 'validated', 50, /Au-delà de 10/], [11, 'compensated', 55, /Seuil de 10 séances passé : avertissement écrit/],
+    [15, 'compensated', 75, /Au-delà de 15/], [16, 'blocked', 80, /Seuil de 15 séances passé : convocation/], [40, 'blocked', 100, /conseil de discipline/]]) {
     const c = await carte({ term_unjustified: n, unjustified_rate: 8 });
     assert.deepEqual([c.statut, c.ou], [statut, ou], String(n));
     assert.match(c.suite, suite);

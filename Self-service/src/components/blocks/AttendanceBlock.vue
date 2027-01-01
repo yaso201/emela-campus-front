@@ -26,9 +26,9 @@ const niveau = computed(() => (seances.value > 15 ? 2 : seances.value > 10 ? 1 :
 const thresholdStatus = computed(() => ['validated', 'compensated', 'blocked'][niveau.value]);
 const thresholdLabel = computed(() => `${seances.value} séance${seances.value > 1 ? 's' : ''}`);
 const suite = computed(() => [
-  'Au-delà de 10 séances non justifiées dans le semestre : avertissement écrit.',
-  'Plus de 10 séances : un avertissement écrit est à prononcer. Au-delà de 15 : conseil de discipline.',
-  'Plus de 15 séances : une convocation en conseil de discipline est à envisager.',
+  'Au-delà de 10 séances : avertissement écrit. Au-delà de 15 : conseil de discipline.',
+  'Seuil de 10 séances passé : avertissement écrit. Au-delà de 15 : conseil de discipline.',
+  'Seuil de 15 séances passé : convocation en conseil de discipline.',
 ][niveau.value]);
 </script>
 
