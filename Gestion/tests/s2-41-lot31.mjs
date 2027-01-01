@@ -86,3 +86,12 @@ test('le bandeau relu garde le choix fait et montre l’année neuve ; une lectu
   globalThis.location.search = '';
   assert.deepEqual([lues().length, c.params.value.term], [avant.length + 1, 'T-2']);
 });
+
+test('les réinscriptions disent la décision du jury en toutes lettres', async () => {
+  const ligne = { kind: 'deliberation', key: 'E1', student: 'E1', student_name: 'Fictive', program: 'LIC', program_label: 'Licence', decision: 'PRE', deliberation: 'D2',
+    academic_term: '2026-2027 (S2)', decided_on: '2027-07-15', year_decided: true, last_year: '2026-2027', current_level: 'L1', suggested_level: 'L2', level_note: '' };
+  const e = await jouerEcran('views/inscriptions/ReinscriptionPanel.vue', {});
+  assert.equal(e.l.fondement(ligne), 'Jury : Passage avec reliquats');
+  assert.equal(e.l.fondement({ ...ligne, decision: null }), 'Jury : sans décision');
+  assert.equal(e.l.fondement({ kind: 'leave' }), 'Retour de congé');
+});
