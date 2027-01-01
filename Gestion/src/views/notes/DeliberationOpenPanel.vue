@@ -7,7 +7,7 @@
       <header class="border-b border-ln-gray-200 p-5">
         <h3 class="text-[17px] font-semibold text-ln-gray-900">Ouvrir une délibération</h3>
         <p class="mt-1 text-body-sm leading-normal text-ln-gray-500">
-          Année <b class="font-semibold">{{ yearLabel }}</b> · semestre <b class="font-semibold">{{ termLabel }}</b>.
+          Année <b class="font-semibold">{{ yearLabel }}</b> · <b class="font-semibold">{{ termLabel || 'semestre à choisir' }}</b>.
           Le jury se compose ici, siège par siège.
         </p>
       </header>

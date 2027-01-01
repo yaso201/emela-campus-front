@@ -29,6 +29,7 @@ const dossiers = computed(() => lignes.value.map(lireDiplomation));
     <article v-for="d in dossiers" :key="d.cle" class="mt-3 border-t border-ln-gray-100 pt-3 first-of-type:border-t-0 first-of-type:pt-0">
       <p class="text-sm text-ln-gray-600">{{ d.filiere }}</p>
       <p class="text-sm text-ln-gray-900"><span class="font-semibold">{{ d.decision }}</span> le {{ formatDate(d.le) }}<template v-if="d.mention"> · {{ d.mention }}</template></p>
+      <p v-if="d.motif" class="mt-1 break-words text-sm text-ln-gray-700"><span class="font-semibold">Motif du jury :</span> {{ d.motif }}</p>
       <p v-if="d.delai" class="mt-1 text-sm text-ln-gray-700">Votre complément est attendu au plus tard le <span class="font-semibold">{{ formatDate(d.delai) }}</span>.</p>
       <p v-if="d.recours" class="mt-1 text-sm text-ln-gray-700">Vous pouvez former un recours (article 53) auprès de la scolarité.</p>
       <ul v-if="d.documents.length" class="mt-3 grid gap-3 sm:grid-cols-2">

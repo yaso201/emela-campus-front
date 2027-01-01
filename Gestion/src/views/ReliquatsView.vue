@@ -146,7 +146,7 @@
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
                 :title="state === 'error' ? 'Les reliquats ne se lisent pas' : 'Aucun reliquat'"
                 :message="state === 'error' ? 'La lecture a échoué ; rien n’a été modifié. Les échéances courent toujours : réessayez dans un instant.'
-                  : 'Aucun étudiant n’a d’UE en dette après un jury. Un passage avec reliquats ou un passage conditionnel s’enregistre ici, d’après le procès-verbal.'"
+                  : 'Un passage avec reliquats ou un passage conditionnel s’enregistre ici, après le jury, d’après son procès-verbal.'"
                 :rows="4" :row-height="56" :skeleton-widths="[180, 240, 120]" @retry="reload" />
 
     <div v-else class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[392px_1fr]">
@@ -304,7 +304,7 @@ import BlockState from '../components/internal/BlockState.vue';
 import { useResource } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
 import { useSession } from '../composables/useSession.js';
-import { useFiche } from '../composables/useFiche.js';
+import { lienDirect, useFiche } from '../composables/useFiche.js';
 import { credits } from './notes/credits.js';
 import {
   getDebt, listDebtCandidates, listDebtDeliberations, listDebts, prescribeDebt, withdrawDebt, recordDebtResult,
@@ -397,7 +397,8 @@ const lectureErreur = ref('');
 const erreurPrescription = ref('');
 
 const libelleDelib = (d) => [d.program_label || d.program, d.academic_level_label || d.academic_level, d.academic_term,
-  d.deliberation_date ? 'jury du ' + fr(d.deliberation_date, true) : null].filter(Boolean).join(' · ');
+  d.deliberation_date ? 'jury du ' + fr(d.deliberation_date, true) : null,
+  d.to_record ? d.to_record + (d.to_record > 1 ? ' étudiants' : ' étudiant') + ' à enregistrer' : null].filter(Boolean).join(' · ');
 const echeanceDe = (d) => saisiePrescription.value[d.ue_result]?.deadline
   || candidats.value.default_deadlines?.[saisiePrescription.value[d.ue_result]?.route] || '';
 
@@ -414,7 +415,8 @@ async function ouvrirPrescription() {
     delibState.value = 'ready';
     // Revue adversariale du lot 7 : un jury retenu à l'ouverture précédente et qui n'est plus clos (donc plus
     // listé) ne se recharge pas sous un choix vide — on reprend le premier jury listé, ou aucun.
-    if (!delibs.value.some((d) => d.name === delibChoisie.value)) delibChoisie.value = delibs.value[0]?.name || '';
+    // Lot 31 : à défaut, le premier jury qui attend encore un enregistrement.
+    if (!delibs.value.some((d) => d.name === delibChoisie.value)) delibChoisie.value = (delibs.value.find((d) => d.to_record) || delibs.value[0])?.name || '';
     if (delibChoisie.value) await chargerCandidats();
   } catch (e) { delibs.value = []; delibState.value = 'error'; lectureErreur.value = e.message; }
 }
@@ -500,7 +502,7 @@ async function prescrire() {
       erreurPrescription.value = e.message;
     } finally {
       if (faits.length) {
-        done.value = `${faits.length} reliquat${faits.length > 1 ? 's' : ''} enregistré${faits.length > 1 ? 's' : ''} (${faits.join(', ')}) ; l’étudiant les lit dans son espace.`;
+        done.value = `${faits.length} reliquat${faits.length > 1 ? 's' : ''} enregistré${faits.length > 1 ? 's' : ''} (${faits.join(', ')}), lisible${faits.length > 1 ? 's' : ''} dans l’espace de l’étudiant.`;
       }
     }
   }, async () => {
@@ -591,5 +593,10 @@ function prononcer() {
 
 async function reload() { await res.load({}); await suivre(); }
 
-onMounted(reload);
+// S2 — MANDAT-41, lot 31 : « À traiter » mène au jury dont les reliquats restent à enregistrer (`?jury=`).
+const juryDemande = String(lienDirect().jury || '');
+onMounted(async () => {
+  await reload();
+  if (juryDemande && can('prescribe:debts')) { delibChoisie.value = juryDemande; await ouvrirPrescription(); }
+});
 </script>

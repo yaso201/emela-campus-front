@@ -324,6 +324,10 @@ const hint = computed(() => {
   if (d.decision === 'Non-attribué') {
     return 'Diplôme non attribué : la décision est définitive à ce niveau ; le recours de l’article 53 reste ouvert.';
   }
+  if (d.decision === 'Ajourné') {   // S2 — MANDAT-41, lot 31 : rien à émettre, le dossier attend un complément
+    return 'Décision ajournée : l’étudiant apporte son complément. Le directeur établit le procès-verbal de cette séance, puis rouvre le dossier '
+      + 'devant le jury.';
+  }
   if (d.decision) {
     return 'Décision prononcée. L’émission suit son propre calendrier : attestation sous 15 jours, '
       + 'puis diplôme sous 3 mois. Les félicitations restent un acte séparé.';

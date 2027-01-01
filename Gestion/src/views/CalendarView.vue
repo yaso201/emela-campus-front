@@ -25,7 +25,7 @@
                    subtitle="Le nom de l'année se déduit de ses dates (2027-2028). Une année ne chevauche jamais une autre (RUN-05)."
                    :fields="YEAR_FIELDS" confirm-label="Ouvrir l'année" :error="formError" :busy="busy"
                    footnote="Les semestres et les fériés s'ajoutent ensuite, dans l'année."
-                   @cancel="close" @submit="submit(createAcademicYear, withYearName($event))" />
+                   @cancel="close" @submit="ouvrirAnnee(withYearName($event))" />
     <CharpenteForm v-if="form === 'term'" name="cal-term" :title="'Ajouter un semestre — ' + (selected?.name || '')"
                    subtitle="Le numéro du semestre (S1, S2…) porte sa parité : impair au premier semestre, pair au second."
                    :fields="TERM_FIELDS" confirm-label="Ajouter le semestre" :error="formError" :busy="busy"
@@ -195,6 +195,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { WorkQueue, DenseTable, StatusPill, StateBanner, ReasonStep, headTh, bodyTd } from '../components/index.js';
 import CharpenteForm from './structure/CharpenteForm.vue';
 import StructureTabs from './structure/StructureTabs.vue';
+import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useSession } from '../composables/useSession.js';
 import { useResource } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
@@ -206,6 +207,7 @@ import { constat } from './structure/saisie.js';
 import { motifEnClair } from './motif.js';
 
 const { can } = useSession();
+const contexte = useAcademicContext();
 const res = useResource(getAcademicCalendar, { isEmpty: (d) => !d?.years?.length });
 
 /** Le nom d'une année se lit dans ses dates (2027-2028) : le serveur l'exige, l'écran ne le fait pas saisir. */
@@ -373,7 +375,7 @@ async function submitEdit(values) {
   formError.value = '';
   try {
     await jouer(async () => { await m.act({ name: m.name, values }); editing.value = null; }, async () => {
-      await load();
+      await relire();
       const champs = m.fields.filter((f) => !f.fixed).map((f) => ({ key: f.key, label: f.label, dire: shortDate }));
       const c = constat(m.objet, champs, values, state.value === 'ready' ? m.relu() : null);
       if (c.ok) done.value = c.texte; else ecart.value = c.texte;
@@ -401,8 +403,16 @@ async function submit(act, payload, suite) {
       form.value = '';
       done.value = 'La modification est enregistrée.';
       suite?.(rendu, payload);
-    }, load);
+    }, relire);
   } catch (e) { formError.value = e.message || 'Refusé.'; }
+}
+/** Lot 31 : l'écran restait sur l'ancienne année, et « Ajouter un semestre » la visait. */
+async function ouvrirAnnee(annee) {
+  await submit(createAcademicYear, annee);
+  if (formError.value) return;
+  selectedId.value = annee.academic_year_name;
+  await nextTick();
+  done.value = 'L’année ' + annee.academic_year_name + ' est ouverte. Ajoutez ses semestres et ses fériés.';
 }
 async function submitRemove({ reason, detail }) {
   actError.value = '';
@@ -424,7 +434,7 @@ async function submitCurrent({ reason, detail }) {
       await setCurrentAcademicYear({ year, reason: motifEnClair(CURRENT_REASONS, reason, detail) });
       designating.value = false;
       done.value = year + ' est l’année courante.';
-    }, load);
+    }, relire);
   } catch (e) { actError.value = e.message || 'Désignation refusée.'; designating.value = false; }
 }
 
@@ -432,6 +442,8 @@ async function load() {
   await res.load({});
   if (!selected.value) selectedId.value = (years.value.find((y) => y.is_current) || years.value[0])?.name || null;
 }
+/** Après un acte : le calendrier, puis le bandeau, sans attendre ce dernier pour dire ce que l'acte a fait. */
+async function relire() { await load(); contexte.relire(); }
 watch(selectedId, () => { done.value = ''; ecart.value = ''; actError.value = ''; editing.value = null; });
 onMounted(load);
 </script>
