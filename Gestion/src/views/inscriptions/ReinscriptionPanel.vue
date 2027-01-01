@@ -120,6 +120,7 @@ import BlockState from '../../components/internal/BlockState.vue';
 import { useAcademicContext } from '../../composables/useAcademicContext.js';
 import { useActe } from '../../composables/useActe.js';
 import { memeContexte, useResource } from '../../composables/useResource.js';
+import { DECISIONS, enMots } from '../notes/decisions.js';
 import { activateReorientedStudent, listReenrollments, reenrollFromDeliberation, reenrollFromLeave } from '../../api/groups.js';
 
 const LOT = 25;  // le serveur borne chaque acte à 30 par minute
@@ -156,7 +157,7 @@ function cocherTout(oui) { visibles.value.forEach((e) => { coches[cle(e)] = fals
 
 const jour = (d) => (d || '').slice(0, 10).split('-').reverse().join('/');
 const nomDuNiveau = (e, n) => (data.value.levels?.[e.program] || []).find((x) => x.name === n)?.level_name || n || 'sans niveau';
-const fondement = (e) => (e.kind === 'leave' ? 'Retour de congé' : 'Décision de jury : ' + (e.decision || 'sans code'));
+const fondement = (e) => (e.kind === 'leave' ? 'Retour de congé' : 'Jury : ' + (enMots(DECISIONS, e.decision) || 'sans décision'));
 const detail = (e) => (e.kind === 'leave' ? 'Reprise au ' + jour(e.resume_date) : [e.academic_term, jour(e.decided_on)].filter(Boolean).join(' · ')
   + (e.year_decided ? '' : ' · dernier semestre non délibéré'));
 
