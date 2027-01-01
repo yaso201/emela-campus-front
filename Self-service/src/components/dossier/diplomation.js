@@ -19,6 +19,7 @@ export function lireDiplomation(r) {
     cle: r.name, filiere: r.program_label || r.program, decision: DECISION[r.status] || r.status, le: r.decided_on,
     mention: [r.mention && `Mention ${r.mention}`, r.felicitations && 'Félicitations du jury'].filter(Boolean).join(' · '),
     delai: r.status === 'Ajourné' ? r.adjournment_deadline : null,
+    motif: r.decision_reason || '',   // S2 — MANDAT-41, lot 31 : rendu pour un ajournement ou un refus seulement
     recours: r.status === 'Non-attribué',
     documents: attribue ? [piece(r, 'attestation', 'Attestation de réussite'), piece(r, 'diploma', 'Diplôme')] : [],
   };

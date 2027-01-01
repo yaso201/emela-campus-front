@@ -64,10 +64,16 @@ function sanction(row) {
         <div><dt class="text-ln-gray-500">Sanction</dt><dd class="text-ln-gray-900">{{ sanction(row) }}</dd></div>
         <div><dt class="text-ln-gray-500">Notifiée le</dt><dd class="text-ln-gray-900">{{ formatDate(row.notified_on) }}</dd></div>
       </dl>
+      <!-- S2 — MANDAT-41, lot 30 : les motifs, que l'étudiant ne lisait nulle part ; l'appel porte sur eux. -->
+      <p v-if="row.pronounce_reason" class="text-sm text-ln-gray-700 whitespace-pre-line">Motif de la sanction : {{ row.pronounce_reason }}</p>
+      <p v-if="row.closure_reason" class="text-sm text-ln-gray-700 whitespace-pre-line">Motif de la décision : {{ row.closure_reason }}</p>
+      <p v-if="row.lift_reason" class="text-sm text-ln-gray-700 whitespace-pre-line">Motif de la levée : {{ row.lift_reason }}</p>
+      <p v-if="row.status === 'Convoquée'" class="text-sm text-ln-gray-700">La scolarité vous indique l’heure et le lieu. Si vous le demandez avant la séance, le délégué de votre groupe ou, à défaut, un autre étudiant peut vous assister (Art. 18.4).</p>
+      <p v-if="row.status === 'Prononcée'" class="text-sm text-ln-gray-700">La décision vous est notifiée par écrit dans les cinq jours ouvrables qui suivent le conseil. Votre délai d’appel court à partir de cette notification.</p>
       <p v-if="row.period_start" class="text-sm text-ln-gray-700">Période prononcée : du {{ formatDate(row.period_start) }} au {{ formatDate(row.period_end) }}.</p>
       <EcheanceServeur v-for="d in row.deadlines" :key="d.kind" :deadline="d" />
       <div v-if="row.appealed_on" class="rounded-md bg-ln-gray-50 p-3 text-sm text-ln-gray-700">
-        Appel formé le {{ formatDate(row.appealed_on) }}<span v-if="row.appeal_decision"> — décision : {{ row.appeal_decision }}</span><span v-else> — en attente de décision ; la sanction est suspendue.</span>
+        Appel formé le {{ formatDate(row.appealed_on) }}<span v-if="row.appeal_decision"> — décision : {{ row.appeal_decision }}.<template v-if="row.appeal_reason"> Motif : {{ row.appeal_reason }}</template></span><span v-else> — en attente de décision ; la sanction est suspendue.</span>
       </div>
       <ActesServeur :available="row.available_acts" :blocked="row.blocked_acts" :busy="busy"
                     @act="(e) => act(row, e)" />

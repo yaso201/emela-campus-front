@@ -300,7 +300,7 @@ test('un étudiant parti n’attend plus de décision ; celle qui bloque la clô
   let page = await vu();
   assert.match(page, /Démissionnaire.*ne change plus\. Retirez-la/);
   assert.match(page, /1 étudiant sur 3\s+attend encore une décision/, 'l’étudiant parti n’est pas compté');
-  assert.equal(page.match(/Suivre/g).length, 1, 'un étudiant parti ne reprend pas son cursus par le jury');
+  assert.equal(page.match(/Instruire…/g).length, 1, 'un étudiant parti ne reprend pas son cursus par le jury');
   assert.equal(page.match(/Se prononcer…/g).length, 1, 'son semestre, lui, se délibère : son relevé en dépend');
   l.ouvrirRetrait(items[0]);
   await l.retirer('Parti');
