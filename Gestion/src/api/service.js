@@ -153,9 +153,12 @@ export const getServiceCoverage = (p) =>
 export const listServiceProposals = async (p) => {
   const annee = p && p.academic_year;
   const rows = await call(SA + 'list_service_lines', { academic_year: annee, status: 'Proposé' }) || [];
-  // S2 — MANDAT-41, lot 36 : la répartition de l'année suivante se propose pendant l'année en cours. Rien pour l'année
-  // affichée ne veut pas dire rien du tout : l'écran nomme les années où une proposition attend.
-  const toutes = rows.length || !annee ? [] : (await call(SA + 'list_service_lines', { status: 'Proposé' }) || []);
+  return adaptProposals(rows, rows.length || !annee ? [] : await call(SA + 'list_service_lines', { status: 'Proposé' }) || [], annee);
+};
+
+/** S2 — MANDAT-41, lot 36 : la répartition de l'année suivante se propose pendant l'année en cours. Rien pour l'année affichée
+ * ne veut pas dire rien du tout : `toutes`, lues seulement dans ce cas, nomment les années où une proposition attend. */
+export function adaptProposals(rows, toutes = [], annee = null) {
   const ailleurs = new Map();
   for (const l of toutes) if (l.academic_year && l.academic_year !== annee) ailleurs.set(l.academic_year, (ailleurs.get(l.academic_year) || 0) + 1);
   const by = new Map();
@@ -177,7 +180,7 @@ export const listServiceProposals = async (p) => {
     })),
     autres_annees: [...ailleurs].sort().map(([year, count]) => ({ year, count })),
   };
-};
+}
 
 /** Une proposition, ligne par ligne. */
 /** 🟢 list_service_lines(program, status='Proposé') + get_instructor_service_summary
@@ -436,7 +439,7 @@ export const getServiceProgress = async (p) => {
  * BatchReport ({total, ok, ko, lines[{id,label,status:'ok'|'ko',reason,detail}], retry_ids}).
  * `idOf`/`labelOf`/`detailOf` extraient les clés PAR LIGNE que chaque acte préserve
  * (le contrat les conserve à l'intérieur — `line` pour service, `course`/`instructor`…). */
-function batchToReport(d, { idKey = 'line', labelKey, detailKey } = {}) {
+export function batchToReport(d, { idKey = 'line', labelKey, detailKey } = {}) {
   if (!d) return d;
   const line = (l, status) => ({
     id: l[idKey] || l.line || l.source || l.name,

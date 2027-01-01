@@ -351,7 +351,7 @@ async function preconiser(payload) {
     await jouer(async () => {
       await addCouncilPreconisation({ ...payload, academic_term: data.value.academic_term, source_session: seance });
       addOpen.value = false;
-      if (data.value.name === seance) fait.value = qui + ' : « ' + payload.kind + ' », rattaché à cette séance.';
+      if (data.value.name === seance) fait.value = qui + ' : préconisation « ' + payload.kind + ' » rattachée à cette séance.';
     }, () => (data.value.name === seance ? reload() : undefined));
   } catch (e) { addError.value = e.message || 'L’ajout a échoué.'; }
 }
