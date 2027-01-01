@@ -5,6 +5,7 @@ import StatusBadge from '@/components/ui/StatusBadge.vue';
 import GradeEctsBadge from './GradeEctsBadge.vue';
 import ModulesTable from './ModulesTable.vue';
 import UECalculation from './UECalculation.vue';
+import { noteSur20 } from '@/components/results/note.js';
 
 const props = defineProps({
   ue: { type: Object, required: true },
@@ -22,13 +23,6 @@ const ueLabelForBadge = computed(() => {
   if (props.ue.has_floor_violation) return 'Échouée (plancher)';
   return 'Non validée';
 });
-
-function formatNote(note) {
-  if (note === null || note === undefined || Number.isNaN(Number(note))) {
-    return '—';
-  }
-  return `${Number(note).toFixed(1).replace('.', ',')} /20`;
-}
 </script>
 
 <template>
@@ -49,7 +43,7 @@ function formatNote(note) {
           </div>
           <div class="flex items-center gap-3 mt-2 flex-wrap">
             <span class="text-sm font-bold text-ln-gray-900">
-              {{ formatNote(ue.ue_average) }}
+              {{ noteSur20(ue.ue_average) }}
             </span>
             <GradeEctsBadge
               v-if="ue.grade_ects"

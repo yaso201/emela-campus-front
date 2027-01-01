@@ -22,7 +22,7 @@
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
                 :title="state === 'error' ? 'Lecture impossible' : 'Aucun signal'"
-                :message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucun écart entre la maquette, la répartition et le planning. Ce n’est pas un écran vide : c’est une liste vide.'"
+                :message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucun écart entre la maquette, la répartition et le planning.'"
                 :rows="6" :skeleton-widths="[210, 260, 140, 120]" :row-height="42"
                 @retry="reload">
       <!-- Cet écran EST la page : son erreur doit offrir une sortie. Les trois

@@ -99,8 +99,7 @@
               <div class="mr-auto">
                 <h3 class="text-[14px] font-semibold text-ln-gray-900">Composer un module dans l'unité</h3>
                 <p class="mt-0.5 text-caption text-ln-gray-500">
-                  Les modules rattachés à cette unité. Un module rattaché à une autre unité ne s'y compose pas — le
-                  serveur le refuse, la liste ne le propose pas.
+                  Les modules rattachés à cette unité. Un module déjà rattaché à une autre unité n'est pas proposé.
                 </p>
               </div>
               <button type="button" class="ln-btn-secondary" @click="catalogueOpen = false">Fermer</button>
@@ -234,7 +233,7 @@
                   detail-placeholder="Ce qui doit être revu avant une nouvelle proposition…"
                   detail-hint="Le motif reste attaché à la maquette et lisible par le responsable de formation."
                   confirm-label="Renvoyer au brouillon" :busy="busy"
-                  footnote="Un seul acte serveur : la catégorie oriente le travail, elle ne change pas la nature du renvoi."
+                  footnote="La catégorie dit quoi reprendre."
                   @cancel="reasonOpen = false" @submit="submitDraft" />
     </div>
   </div>
@@ -279,6 +278,7 @@ import UeForm from './structure/UeForm.vue';
 import StructureTabs from './structure/StructureTabs.vue';
 import { enClair } from './structure/dates.js';
 import { ACTIVITES, CAPACITES, constat, heuresPlates, resynchroniser } from './structure/saisie.js';
+import { motifEnClair } from './motif.js';
 
 const { can } = useSession();
 const { params, term } = useAcademicContext();
@@ -612,7 +612,7 @@ async function act(key) {
 async function submitDraft({ reason, detail }) {
   actError.value = ''; done.value = ''; ecart.value = '';
   if (!semestre.value?.renvoyable) { reasonOpen.value = false; return; }
-  const motif = [reason, detail].filter(Boolean).join(' — ');
+  const motif = motifEnClair(draftReasons, reason, detail);
   const envoi = { program: program.value, academic_term: params.value.term, reason: motif };
   try {
     await jouer(async () => { await returnMaquetteToDraft(envoi); reasonOpen.value = false; }, relireArbreEtUe);

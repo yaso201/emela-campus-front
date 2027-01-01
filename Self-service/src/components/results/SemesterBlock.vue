@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
 import UEBlock from './UEBlock.vue';
 import MHCList from './MHCList.vue';
+import { noteSur20 } from '@/components/results/note.js';
 
 const props = defineProps({
   semester: { type: Object, required: true },
@@ -20,13 +21,6 @@ function semesterTitle(semester) {
     return year;
   }
   return `${term} · ${year}`;
-}
-
-function formatNote(note) {
-  if (note === null || note === undefined || Number.isNaN(Number(note))) {
-    return '—';
-  }
-  return `${Number(note).toFixed(1).replace('.', ',')} /20`;
 }
 
 const decisionStatus = computed(() => {
@@ -58,7 +52,7 @@ const decisionStatus = computed(() => {
           </span>
           <span v-if="semester.semester_average !== null && semester.semester_average !== undefined">
             Moyenne semestrielle :
-            <span class="font-semibold text-ln-gray-900">{{ formatNote(semester.semester_average) }}</span>
+            <span class="font-semibold text-ln-gray-900">{{ noteSur20(semester.semester_average) }}</span>
             <span class="text-xs text-ln-gray-500 ml-1">(indicatif — Art. 20.2)</span>
           </span>
         </div>

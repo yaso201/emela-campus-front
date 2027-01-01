@@ -10,6 +10,7 @@ import EmptyState from '@/components/ui/EmptyState.vue';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import BlockError from '@/components/ui/BlockError.vue';
 import MetricCard from '@/components/ui/MetricCard.vue';
+import { virgule } from '@/components/results/note.js';
 
 const route = useRoute();
 const courseId = ref(route.params.course);
@@ -53,6 +54,9 @@ async function loadStats() {
 }
 
 // MANDAT-16 (E-E2) : « 0 étudiant évalué », « 1 étudiant évalué », « 12 étudiants évalués ».
+// S2 — MANDAT-41, lot 22 : le seuil vient du serveur, celui de l'unité (12 au règlement, DEC-042) ; l'écran écrivait 10.
+const nombre = (n, decimales = 2) => (n === null || n === undefined ? '—' : virgule(n, decimales));
+const seuil = computed(() => Number(stats.value?.pass_threshold || 12).toLocaleString('fr-FR', { maximumFractionDigits: 2 }));
 const evalues = (n) => `${n} étudiant${n > 1 ? 's' : ''} évalué${n > 1 ? 's' : ''}`;
 </script>
 
@@ -86,7 +90,7 @@ const evalues = (n) => `${n} étudiant${n > 1 ? 's' : ''} évalué${n > 1 ? 's' 
     <div v-else-if="stats && stats.empty" class="rounded-lg border border-ln-gray-200 bg-white px-6 py-8 text-center">
       <p class="text-base font-semibold text-ln-gray-900">Aucune note pour cette période</p>
       <p class="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ln-gray-600">
-        Les statistiques apparaissent quand des notes du module sont enregistrées pour {{ stats.academic_term }} :
+        Les statistiques apparaissent quand la scolarité a validé les moyennes du module pour {{ stats.academic_term }} :
         moyenne, minimum, maximum et taux de réussite.
       </p>
     </div>
@@ -97,27 +101,27 @@ const evalues = (n) => `${n} étudiant${n > 1 ? 's' : ''} évalué${n > 1 ? 's' 
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
         <MetricCard
           icon="average"
-          :value="stats.average?.toFixed(2)"
+          :value="nombre(stats.average)"
           label="Moyenne"
           unit="/20"
         />
         <MetricCard
           icon="min"
-          :value="stats.min"
+          :value="nombre(stats.min)"
           label="Minimum"
           unit="/20"
           variant="error"
         />
         <MetricCard
           icon="max"
-          :value="stats.max"
+          :value="nombre(stats.max)"
           label="Maximum"
           unit="/20"
           variant="success"
         />
         <MetricCard
           icon="std"
-          :value="stats.std_dev?.toFixed(2)"
+          :value="nombre(stats.std_dev)"
           label="Écart-type"
         />
       </div>
@@ -125,15 +129,15 @@ const evalues = (n) => `${n} étudiant${n > 1 ? 's' : ''} évalué${n > 1 ? 's' 
       <!-- Détails -->
       <Card title="Taux de réussite">
           <div class="flex items-center justify-between py-2">
-            <span class="text-sm text-ln-gray-600">Validé (≥10/20)</span>
+            <span class="text-sm text-ln-gray-600">Module validé ({{ seuil }} sur 20 ou plus)</span>
             <span class="text-lg font-semibold text-ln-success">
-              {{ stats.pass_rate?.toFixed(1) }}%
+              {{ nombre(stats.pass_rate, 1) }} %
             </span>
           </div>
           <div class="flex items-center justify-between py-2 border-t border-ln-gray-100">
             <span class="text-sm text-ln-gray-600">Non validé</span>
             <span class="text-lg font-semibold text-ln-error">
-              {{ (100 - (stats.pass_rate || 0)).toFixed(1) }}%
+              {{ nombre(100 - (stats.pass_rate || 0), 1) }} %
             </span>
           </div>
         </Card>

@@ -45,7 +45,7 @@
       </template>
       <p v-if="result.may_be_truncated.students || result.may_be_truncated.staff"
          class="border-t border-ln-gray-200 bg-ln-gray-50 px-3 py-2 text-caption text-ln-gray-600">
-        Le serveur rend vingt personnes au plus : précisez la recherche.
+        La liste montre vingt personnes au plus : précisez la recherche.
       </p>
     </div>
   </div>

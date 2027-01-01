@@ -75,8 +75,7 @@
             · {{ deleteLine.group || 'Promotion' }} · {{ deleteLine.hours }} h ?
           </p>
           <p class="mt-1 text-caption leading-relaxed text-[var(--ln-warning-ink)]">
-            Elle est en brouillon : elle n'a jamais été proposée, rien n'en dépend. Une ligne proposée ou validée ne se
-            supprime pas — le serveur le refuse.
+            Elle est en brouillon : elle n'a jamais été proposée, rien n'en dépend. Une ligne proposée ou validée ne se supprime pas.
           </p>
           <div class="mt-3 flex flex-wrap gap-2">
             <button type="button" class="ln-btn-secondary" @click="deleteTarget = null">Annuler</button>
@@ -115,7 +114,7 @@
                   {{ ue.code }}
                 </td>
                 <td colspan="5" class="h-[30px] border-b border-ln-blue-200 bg-ln-blue-50 px-3 text-[11.5px] font-bold uppercase tracking-wide text-ln-blue-900">
-                  {{ ue.label }} · {{ ue.ects }} ECTS
+                  {{ ue.label }}<template v-if="ue.ects"> · {{ ue.ects }} ECTS</template>
                   <span v-if="ue.shared" class="normal-case tracking-normal text-ln-blue-700">— mutualisée avec {{ ue.shared }} filières</span>
                 </td>
               </tr>

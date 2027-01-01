@@ -21,7 +21,7 @@
                  :state="state === 'denied' ? 'loading' : state"
                  :expected-count="expected"
                  :state-title="state === 'error' ? 'Lecture impossible' : 'Rien ne vous attend'"
-                 :state-message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucun acte ne vous attend. Ce n’est pas un écran vide : c’est une file vide.'"
+                 :state-message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucun acte ne vous attend.'"
                  @select="select" @retry="reload" />
 
       <section v-if="selected" class="overflow-hidden rounded-md-ln border border-ln-gray-200">
