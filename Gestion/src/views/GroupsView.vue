@@ -26,7 +26,7 @@
     <div v-if="report" class="mb-4">
       <BatchReport title="Peuplement du groupe" :report="report"
                    ok-label="ajoutés" ko-label="non ajoutés" failures-first :retryable="false"
-                   footnote="Un étudiant déjà membre compte réussi (idempotent) ; un inéligible échoue, motivé." />
+                   footnote="Un étudiant déjà dans le groupe compte parmi les ajoutés." />
       <button type="button" class="ln-btn-secondary mt-2" @click="report = null">Fermer le rapport</button>
     </div>
 
@@ -74,13 +74,12 @@
             <button type="button" class="ln-btn-danger" :disabled="busy" @click="disableGroup">Désactiver le groupe</button>
           </div>
         </div>
-        <!-- Un effectif au-delà de la capacité n'est pas une erreur : le serveur
-             l'accepte, et c'est parfois voulu. L'écran le signale. -->
+        <!-- S2 — MANDAT-41, lot 39 : l'écran disait qu'un dépassement « ne se refuse pas » ; le serveur n'ajoute personne à un groupe plein.
+             Un groupe déjà au-delà (une reprise) se signale, et se corrige. -->
         <StateBanner v-if="overCapacity" variant="warning"
                      :lead="'Effectif au-delà de la capacité déclarée : ' + selected.strength + ' pour ' + selected.max_strength + '.'">
-          Rien n'est bloqué — un dépassement se constate, il ne se refuse pas. Mais un rattachement
-          d'inscription peut échouer sur ce groupe : c'est la cause la plus fréquente d'un étudiant
-          inscrit sans groupe (voir <router-link :to="{ name: 'enrollment' }" class="font-semibold text-ln-blue-600">les orphelins</router-link>).
+          Ses membres y restent, mais le groupe ne reçoit plus personne : retirez des membres ou augmentez sa capacité.
+          C'est la cause la plus fréquente d'un étudiant inscrit sans groupe (voir <router-link :to="{ name: 'enrollment' }" class="font-semibold text-ln-blue-600">les orphelins</router-link>).
         </StateBanner>
 
         <div class="mb-4 flex flex-wrap items-stretch gap-6 rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 px-5 py-4">
@@ -157,7 +156,10 @@
           <select id="grp-transfer-to" v-model="transferTo"
                   class="mt-2 h-11 w-full max-w-md rounded-sm-ln border border-ln-gray-300 bg-white px-3 text-body-sm text-ln-gray-900">
             <option value="" disabled>—</option>
-            <option v-for="g in transferTargets" :key="g.name" :value="g.name">{{ g.student_group_name || g.name }}</option>
+            <!-- S2 — MANDAT-41, lot 39 : la liste mêlait les modules ; passer du TD d'un module à celui d'un autre fait perdre le premier. -->
+            <optgroup v-for="l in transferTargets" :key="l.titre" :label="l.titre">
+              <option v-for="g in l.groupes" :key="g.name" :value="g.name">{{ g.student_group_name || g.name }} · {{ placesDe(g) }}</option>
+            </optgroup>
           </select>
           <div class="mt-3 flex gap-2">
             <button type="button" class="ln-btn-secondary" @click="transferFor = null">Annuler</button>
@@ -251,17 +253,17 @@
             <!-- C8 (VERDICT-MANDAT-12-PC1B) : le compte dit ce qu'on peut AJOUTER — les candidats qui
                  ne sont pas déjà membres —, ou ce qui est coché. -->
             <!-- S1, lot 66 : une promotion entière se cochait étudiant par étudiant. -->
-            <button v-if="can('write:groups') && addable.length > 1" type="button" class="ln-btn-secondary ml-auto" :disabled="busy"
+            <button v-if="can('write:groups') && aCocher.length > 1" type="button" class="ln-btn-secondary ml-auto" :disabled="busy"
                     @click="toutCocher">{{ toutEstCoche ? 'Tout décocher' : 'Tout cocher' }}</button>
-            <button v-if="can('write:groups')" type="button" class="ln-btn-primary" :class="{ 'ml-auto': addable.length < 2 }"
+            <button v-if="can('write:groups')" type="button" class="ln-btn-primary" :class="{ 'ml-auto': aCocher.length < 2 }"
                     :disabled="!selectedStudents.length || busy"
                     @click="populate">
-              Peupler · {{ selectedStudents.length || addable.length }} candidat{{ (selectedStudents.length || addable.length) > 1 ? 's' : '' }}
+              Peupler · {{ selectedStudents.length || aCocher.length }} candidat{{ (selectedStudents.length || aCocher.length) > 1 ? 's' : '' }}
             </button>
           </header>
           <BlockState v-if="eligibleState !== 'ready'" :state="eligibleState === 'denied' ? 'loading' : eligibleState"
-                      :title="eligibleState === 'error' ? 'Lecture impossible' : 'Aucun étudiant éligible'"
-                      :message="eligibleState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucune inscription au programme ne correspond à cette année et à ce découpage. Ce n’est pas une erreur : la liste est vide.'"
+                      :title="eligibleState === 'error' ? 'Lecture impossible' : rienAPeupler[0]"
+                      :message="eligibleState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : rienAPeupler[1]"
                       :rows="4" :skeleton-widths="[240, 140, 110]" :row-height="36" class="m-4"
                       @retry="loadEligible" />
           <div v-else class="px-4 py-3">
@@ -281,7 +283,8 @@
                    chaque candidat s'affichait « Désactivé » en branché. L'écran dit d'où vient l'éligibilité. -->
               <StatusPill class="ml-auto" :status="s.eligible_via === 'shared' ? 'propose' : 'valide'"
                           :label="s.eligible_via === 'shared' ? 'Tronc commun' : 'Inscrit à la filière'" />
-              <StatusPill v-if="statutADire(s)" :status="SORTIES.has(s.academic_status) ? 'suspendue' : 'brouillon'" :label="statutADire(s)" />
+              <StatusPill v-if="s.left_for" status="suspendue" :label="'Réorienté en « ' + s.left_for + ' »'" />
+              <StatusPill v-else-if="statutADire(s)" :status="SORTIES.has(s.academic_status) ? 'suspendue' : 'brouillon'" :label="statutADire(s)" />
               <StatusPill v-if="memberIds.has(s.student)" status="propose" label="Déjà membre" />
               <StatusPill v-else-if="desactives.has(s.student)" status="brouillon" label="Désactivé ici" />
             </label>
@@ -311,7 +314,7 @@
  * Trois choses que cet écran refuse de taire :
  *   — un étudiant DÉSACTIVÉ reste membre : il a produit des présences et des
  *     notes, le masquer ferait disparaître son historique ;
- *   — un effectif au-delà de la capacité est SIGNALÉ, jamais refusé — mais il est
+ *   — un effectif au-delà de la capacité est SIGNALÉ ; un groupe plein ne reçoit plus personne — mais il est
  *     la cause la plus fréquente d'un étudiant inscrit sans groupe ;
  *   — un groupe sans enseignant le dit en ambre : les séances se planifient quand
  *     même, aucune feuille de présence n'a de titulaire.
@@ -400,6 +403,10 @@ const partis = computed(() => {
   return l.map((s) => `${s.student_name} (${statutADire(s)})`).join(', ')
     + (l.length > 1 ? ' ont quitté la formation : retirez-les pour qu’ils ne comptent plus dans l’effectif.' : ' a quitté la formation : « Retirer » pour ne plus compter cette personne dans l’effectif.');
 });
+/** Une liste vide a deux raisons, et l'écran disait toujours la seconde (lot 39) : après avoir peuplé le groupe, c'est la première. */
+const rienAPeupler = computed(() => (memberIds.value.size
+  ? ['Aucun étudiant à ajouter', 'Tous les étudiants inscrits à cette filière pour l’année sont déjà dans le groupe.']
+  : ['Aucun étudiant éligible', 'Aucune inscription au programme ne correspond à cette année et à ce découpage. Ce n’est pas une erreur : la liste est vide.']));
 const desactives = computed(() => new Set(members.value.filter((s) => !s.active).map((s) => s.student)));
 
 const selected = computed(() => groups.value.find((g) => g.name === selectedId.value) || null);
@@ -449,7 +456,15 @@ const assignable = computed(() => [...(assignableRes.data.value?.instructors || 
   (b.service_match === 'groupe') - (a.service_match === 'groupe')
   || (b.has_service_line - a.has_service_line)
   || a.instructor_name.localeCompare(b.instructor_name)));
-const transferTargets = computed(() => groups.value.filter((g) => g.name !== selectedId.value));
+const memeUsage = (g, s) => g.custom_group_type === s.custom_group_type && (g.course || '') === (s.course || '');
+const transferTargets = computed(() => {
+  const ici = selected.value;
+  const autres = groups.value.filter((g) => ici && g.name !== ici.name);
+  const memes = autres.filter((g) => memeUsage(g, ici));
+  return [{ titre: ici?.course ? 'Même type, même module' : 'Même type', groupes: memes }, { titre: 'Autres groupes : l’étudiant perd celui-ci', groupes: autres.filter((g) => !memes.includes(g)) }]
+    .filter((l) => l.groupes.length);
+});
+const placesDe = (g) => membresDe(g) + (g.max_strength ? ' sur ' + g.max_strength + (g.active_count >= g.max_strength ? ', plein' : '') : '');
 // C8 : les candidats qu'on peut ajouter — ceux qui ne sont pas déjà membres.
 const addable = computed(() => eligible.value.filter((s) => !memberIds.value.has(s.student)));
 
@@ -550,10 +565,13 @@ function notBuilt(what) { pending.value = what + " — cet acte n'est pas encore
 /* ── Actes BRANCHÉS (M2 g4) — création, peuplement, retrait de membre. ── */
 const selectedStudents = computed(() => [...picked]);
 function togglePick(student, on) { if (on) picked.add(student); else picked.delete(student); }
-const toutEstCoche = computed(() => addable.value.length > 0 && addable.value.every((s) => picked.has(s.student)));
+// S2 — MANDAT-41, lot 39 : « Tout cocher » prenait aussi qui a quitté la formation, ou la filière ; la page demandait ensuite de l'en retirer. La ligne reste
+// dans la liste (Q-26-2 : le statut se dit, il ne filtre pas) et se coche à la main.
+const aCocher = computed(() => addable.value.filter((s) => !SORTIES.has(s.academic_status) && !s.left_for));
+const toutEstCoche = computed(() => aCocher.value.length > 0 && aCocher.value.every((s) => picked.has(s.student)));
 function toutCocher() {
   const cocher = !toutEstCoche.value;
-  addable.value.forEach((s) => togglePick(s.student, cocher));
+  aCocher.value.forEach((s) => togglePick(s.student, cocher));
 }
 const createError = ref('');
 function openCreate() { pending.value = ''; actError.value = ''; createError.value = ''; createOpen.value = true; lireModules(); }

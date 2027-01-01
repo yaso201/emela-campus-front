@@ -65,7 +65,7 @@
                      text="Version enregistrée relue : refaites votre modification." />
       </div>
       <footer class="flex items-center gap-3 border-t border-ln-gray-200 bg-ln-gray-50 px-5 py-4">
-        <p class="mr-auto text-caption text-ln-gray-500">Un effectif au-delà de la capacité est signalé, jamais refusé.</p>
+        <p class="mr-auto text-caption text-ln-gray-500">Un groupe plein ne reçoit plus personne ; un retrait y libère une place.</p>
         <button type="button" class="ln-btn-secondary" @click="emit('cancel')">Annuler</button>
         <button type="button" class="ln-btn-primary" :disabled="!complete || busy" @click="submit">{{ editing ? 'Enregistrer' : 'Créer le groupe' }}</button>
       </footer>

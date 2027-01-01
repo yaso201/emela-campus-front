@@ -259,7 +259,7 @@ function ouvrirModule(pe) {
   return preparer(() => listEnrollmentChoices({ program_enrollment: pe.name }), (choix) => {
     if (!choix.courses.length) return 'Aucun autre module à proposer pour cette inscription : les modules de la filière cette année sont tous pris.';
     return {
-      key: 'guichet-module', title: 'Inscrire à un module', footnote: pe.academic_year + ' · ' + pe.program_label,
+      key: 'guichet-module', title: 'Inscrire à un module', footnote: [pe.academic_year, pe.program_label, pe.academic_term || 'année entière'].join(' · '),
       fields: [{ key: 'course', label: 'Module', type: 'select', required: true, options: choix.courses.map((c) => ({
         value: c.course, label: c.course_name + ' — ' + c.ue + (c.academic_term ? ' · ' + c.academic_term : '') + (c.debt ? ' · en dette' : '') })) }],
       acte: (qui, v) => enrollStudentInCourse({ student: qui, course: v.course, program_enrollment: pe.name }),
