@@ -17,19 +17,19 @@ const attendance = useFrappeCall('portal_app.api.cockpit.get_attendance_summary'
 const payload = computed(() => attendance.data?.payload || null);
 const hasData = computed(() => payload.value?.has_data === true);
 
-const thresholdStatus = computed(() => {
-  const rate = payload.value?.unjustified_rate ?? 0;
-  if (rate < 10) return 'validated';
-  if (rate < 15) return 'compensated';
-  return 'blocked';
-});
-
-const thresholdLabel = computed(() => {
-  const rate = payload.value?.unjustified_rate ?? 0;
-  if (rate < 10) return `${rate}% — sous le seuil`;
-  if (rate < 15) return `${rate}% — attention`;
-  return `${rate}% — seuil critique`;
-});
+// S2 — MANDAT-41 (E-41-24) : les seuils de l'article 9.2 se comptent en séances non excusées du semestre, comme le courrier que l'étudiant
+// reçoit ; la carte les disait en pourcentage. Hors d'un semestre, le serveur ne rend pas de compte, et la carte ne s'affiche pas.
+const seances = computed(() => payload.value?.term_unjustified ?? null);
+/** La jauge a trois zones fixes : la moitié jusqu'à 10 séances, le quart suivant jusqu'à 15, puis au-delà (5 points par séance). */
+const position = computed(() => Math.min(100, seances.value * 5));
+const niveau = computed(() => (seances.value > 15 ? 2 : seances.value > 10 ? 1 : 0));
+const thresholdStatus = computed(() => ['validated', 'compensated', 'blocked'][niveau.value]);
+const thresholdLabel = computed(() => `${seances.value} séance${seances.value > 1 ? 's' : ''}`);
+const suite = computed(() => [
+  'Au-delà de 10 séances non justifiées dans le semestre : avertissement écrit.',
+  'Plus de 10 séances : un avertissement écrit est à prononcer. Au-delà de 15 : conseil de discipline.',
+  'Plus de 15 séances : une convocation en conseil de discipline est à envisager.',
+][niveau.value]);
 </script>
 
 <template>
@@ -107,20 +107,21 @@ const thresholdLabel = computed(() => {
       </div>
 
       <!-- Carte 3 : Seuils d'alerte (ThresholdGauge) -->
-      <div class="bg-white rounded-lg border border-ln-gray-200 p-5">
-        <div class="text-xs text-ln-gray-500 mb-3">Seuils d'alerte</div>
+      <div v-if="seances !== null" class="bg-white rounded-lg border border-ln-gray-200 p-5">
+        <div class="text-xs text-ln-gray-500 mb-3">Absences non justifiées ce semestre</div>
         <ThresholdGauge
-          :value="payload.unjustified_rate"
+          :value="position"
           :thresholds="[
-            { at: 0, label: '0%' },
-            { at: 50, label: '10%' },
-            { at: 75, label: '15%' },
-            { at: 100, label: '20%' },
+            { at: 0, label: '0' },
+            { at: 50, label: '10 séances' },
+            { at: 75, label: '15' },
+            { at: 100, label: '20' },
           ]"
-          :aria-label="`Taux absences non justifiées ${payload.unjustified_rate} pourcent`"
+          :aria-label="`Absences non justifiées ce semestre : ${thresholdLabel}`"
         />
         <div class="mt-3">
           <StatusBadge :status="thresholdStatus" :label="thresholdLabel" />
+          <p class="mt-2 text-xs leading-snug text-ln-gray-600">{{ suite }}</p>
         </div>
       </div>
     </div>
