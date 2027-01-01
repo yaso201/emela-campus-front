@@ -745,7 +745,8 @@
   "leave_request",
   "resume_date",
   "message",
-  "attachment"
+  "attachment",
+  "submit"
  ],
  "portal_app.api.academic.leave_return.decide_leave_return_request": [
   "name",

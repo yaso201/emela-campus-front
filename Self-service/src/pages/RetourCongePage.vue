@@ -23,9 +23,10 @@ async function create() {
   busy.value = 'create';
   error.value = '';
   try {
-    const draft = await perform(open.value, { leave_request: open.value.leave_request,
-      resume_date: form.resume_date, message: form.message });
-    success.value = `Demande de retour ${draft.name} créée : vérifiez-la, puis soumettez-la.`;
+    // S2 — MANDAT-41, lot 29 : d'un seul geste ; une demande refusée (préavis, second dépôt) laissait un brouillon.
+    await perform(open.value, { leave_request: open.value.leave_request,
+      resume_date: form.resume_date, message: form.message, submit: 1 });
+    success.value = 'Demande de retour soumise : la scolarité l’instruit, puis le directeur des études décide.';
     form.resume_date = '';
     form.message = '';
     await load();
@@ -101,7 +102,7 @@ async function act({ act: a, params }) {
         <div class="sm:col-span-2 flex justify-end">
           <button type="submit" :disabled="!canCreate || busy === 'create'"
                   class="rounded-md bg-ln-blue-800 px-4 py-2 text-sm font-semibold text-white min-h-[44px] disabled:opacity-60">
-            Créer la demande (brouillon)
+            Soumettre la demande
           </button>
         </div>
       </form>

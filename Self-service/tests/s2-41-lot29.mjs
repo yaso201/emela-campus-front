@@ -30,3 +30,10 @@ test('la réorientation : la date n’est demandée qu’aux cas qui l’exigent
   assert.doesNotMatch(reo, /brouillon\)/);
   assert.match(reo, /Décision du \{\{ formatDate\(row\.decided_on\) \}\} : \{\{ row\.status\.toLowerCase\(\) \}\}\./);
 });
+
+test('le retour de congé part aussi d’un seul geste', () => {
+  const retour = readFileSync(new URL('../src/pages/RetourCongePage.vue', import.meta.url), 'utf8');
+  assert.match(retour, /submit: 1 \}\)/);
+  assert.match(retour, /Art\. 37\.4\)/);
+  assert.doesNotMatch(retour, /brouillon\)|37\.6/);
+});
