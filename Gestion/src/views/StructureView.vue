@@ -160,6 +160,10 @@
                     <button v-if="can('write:modules')" type="button"
                             class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                             :disabled="busy" @click="openModule(m)">Modifier…</button>
+                    <!-- S2 — MANDAT-42, lot 32 : sans poids d'épreuve, aucune moyenne. -->
+                    <button v-if="can('write:modules')" type="button" :aria-label="'Poids des épreuves, ' + m.label"
+                            class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
+                            :disabled="busy" @click="poidsDe = m">Poids…</button>
                     <button v-if="can('write:structure')" type="button"
                             class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                             :disabled="busy" @click="detachTarget = m">Retirer…</button>
@@ -221,6 +225,7 @@
     <ModuleForm v-if="moduleForm" :key="moduleFormKey" :ue-label="selectedUe?.label || ''" :initial="moduleForm.initial"
                 :error="moduleError" :busy="busy" :perimee="modulePerime" :relecture="relectureModule" :relu="moduleRelu"
                 @cancel="moduleForm = null" @submit="submitModule" @relire="relireModule" />
+    <PoidsForm v-if="poidsDe" :key="poidsDe.id" :module="poidsDe" @fermer="poidsDe = null" @pose="poidsPoses" />
 
     <!-- Renvoi au brouillon : un acte à motif, jamais un champ en bas de page -->
     <div v-if="reasonOpen" class="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/30 p-6">
@@ -274,6 +279,7 @@ import { versionPerimee } from '../api/service.js';
 import ProgramPicker from './planning/ProgramPicker.vue';
 import BlockState from '../components/internal/BlockState.vue';
 import ModuleForm from './structure/ModuleForm.vue';
+import PoidsForm from './structure/PoidsForm.vue';
 import UeForm from './structure/UeForm.vue';
 import StructureTabs from './structure/StructureTabs.vue';
 import { enClair } from './structure/dates.js';
@@ -638,7 +644,7 @@ onMounted(async () => { await loadProgram(); loadTree(); });
 // qui visait l'autre maquette (création, renvoi, module, composition, retrait) ; l'arbre relu rouvre sa première unité.
 watch([params, program], () => {
   selectedId.value = null;
-  createOpen.value = false; reasonOpen.value = false; moduleForm.value = null;
+  createOpen.value = false; reasonOpen.value = false; moduleForm.value = null; poidsDe.value = null;
   catalogueOpen.value = false; detachTarget.value = null;
   loadTree();
 });
@@ -750,6 +756,12 @@ async function submitModule(values) {
     moduleError.value = e.message || 'Enregistrement refusé.';
     modulePerime.value = !!m && versionPerimee(e);
   }
+}
+/** S2 — MANDAT-42, lot 32 : les poids posés ; « Modifier… » repart de la version que le serveur vient de rendre. */
+const poidsDe = ref(null);
+function poidsPoses({ id, modified, texte }) {
+  poidsDe.value = null; actError.value = ''; ecart.value = ''; done.value = texte;
+  if (modified) versionsRendues[id] = modified;
 }
 /** MANDAT-33 (C2) : « Relire », après un 409 — le formulaire repart des valeurs et de la version relues. */
 async function relireModule() {
