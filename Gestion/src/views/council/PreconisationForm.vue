@@ -11,16 +11,21 @@
         <p class="mt-1 text-body-sm leading-normal text-ln-gray-500">
           Le conseil préconise, il ne décide pas. La préconisation est lue par le jury —
           elle ne lui est pas envoyée.
+          <template v-if="seance">Elle est rattachée à la séance du {{ seance }}.</template>
         </p>
       </header>
       <div class="flex flex-col gap-4 p-5">
         <div class="grid grid-cols-2 gap-4">
+          <!-- S2 — MANDAT-41 : l'étudiant se choisit par son nom ; il fallait taper son identifiant. Depuis la séance, c'est
+               la personne examinée, et elle ne se change pas. -->
           <div>
-            <label for="pf-student" class="flex items-center gap-1.5 text-body-sm font-semibold text-ln-gray-900">
-              Étudiant (identifiant) <span class="font-bold text-ln-error">obligatoire</span>
-            </label>
-            <input id="pf-student" v-model="form.student" type="text" placeholder="ETU-…"
-                   class="mt-2 h-11 w-full rounded-sm-ln border border-ln-gray-300 px-3 font-mono text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600" />
+            <template v-if="personne">
+              <p class="text-body-sm font-semibold text-ln-gray-900">Étudiant</p>
+              <p class="mt-2 text-body-sm text-ln-gray-900">{{ personne.student_name }}
+                <span class="block font-mono text-[11.5px] text-ln-gray-500">{{ personne.student }}</span></p>
+              <button v-if="!sujet" type="button" class="mt-1 text-caption font-semibold text-ln-blue-600" @click="choisi = null">Changer</button>
+            </template>
+            <PeopleSearch v-else id="pf-student" kind="student" label="Étudiant — obligatoire" @pick="choisi = $event" />
           </div>
           <div>
             <label for="pf-kind" class="flex items-center gap-1.5 text-body-sm font-semibold text-ln-gray-900">
@@ -31,6 +36,7 @@
               <option value="" disabled>—</option>
               <option v-for="k in KINDS" :key="k" :value="k">{{ k }}</option>
             </select>
+            <p v-if="form.kind" class="mt-2 text-caption leading-relaxed text-ln-gray-600">{{ QUI_LA_LIT[form.kind] }}</p>
           </div>
         </div>
         <div>
@@ -44,13 +50,17 @@
         <!-- Le contrat de remédiation SEUL porte objectifs + accompagnement (Art. 30.1). -->
         <template v-if="form.kind === 'Contrat de remédiation'">
           <div>
-            <label for="pf-obj" class="text-body-sm font-semibold text-ln-gray-900">Objectifs du contrat</label>
+            <label for="pf-obj" class="flex items-center gap-1.5 text-body-sm font-semibold text-ln-gray-900">
+              Objectifs du contrat <span class="font-bold text-ln-error">obligatoire</span>
+            </label>
             <textarea id="pf-obj" v-model="form.objectives" rows="2"
                       class="mt-2 w-full rounded-sm-ln border border-ln-gray-300 p-3 text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600"
                       placeholder="Ce qui est attendu au semestre pair…"></textarea>
           </div>
           <div>
-            <label for="pf-plan" class="text-body-sm font-semibold text-ln-gray-900">Plan d'accompagnement</label>
+            <label for="pf-plan" class="flex items-center gap-1.5 text-body-sm font-semibold text-ln-gray-900">
+              Plan d'accompagnement <span class="font-bold text-ln-error">obligatoire</span>
+            </label>
             <textarea id="pf-plan" v-model="form.support_plan" rows="2"
                       class="mt-2 w-full rounded-sm-ln border border-ln-gray-300 p-3 text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600"
                       placeholder="Le tutorat, le suivi prévus…"></textarea>
@@ -68,30 +78,49 @@
 </template>
 
 <script setup>
-import { computed, reactive } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { StateBanner } from '../../components/index.js';
+import PeopleSearch from '../../components/PeopleSearch.vue';
 import { PRECONISATION_KINDS } from '../../api/council.js';
 
 /** Select serveur (Academic Preconisation.kind) — chaînes exactes, VOCABULAIRES §5. */
 const KINDS = PRECONISATION_KINDS;
 
-defineProps({
+/** Qui lit la préconisation, et qui en est averti : deux types sur cinq partent en notification (`add_preconisation`) ; les
+ *  autres se lisent au dossier, et le signalement ne s'adresse qu'au jury (Q-40-21). */
+const AU_DOSSIER = 'L’étudiant la lit dans son dossier ; aucune notification ne part.';
+const QUI_LA_LIT = {
+  'Avertissement solennel': 'L’étudiant en reçoit la notification, et l’avertissement est inscrit à son dossier.',
+  "Avertissement d'absences": 'L’étudiant en reçoit la notification, et l’avertissement est inscrit à son dossier.',
+  'Contrat de remédiation': AU_DOSSIER,
+  'Recommandation de réorientation': AU_DOSSIER,
+  'Signalement au jury': 'Il s’adresse au jury : l’étudiant ne le voit pas.',
+};
+
+const props = defineProps({
   error: { type: String, default: '' },
   busy: { type: Boolean, default: false },
+  /** La personne examinée à la séance ({ student, student_name }) : posée, elle ne se choisit plus. */
+  sujet: { type: Object, default: null },
+  /** La date de la séance, en clair, quand la préconisation vient d'elle. */
+  seance: { type: String, default: '' },
 });
 const emit = defineEmits(['cancel', 'submit']);
 
-const form = reactive({ student: '', kind: '', details: '', objectives: '', support_plan: '' });
-const complete = computed(() =>
-  form.student.trim().length > 0 && !!form.kind && form.details.trim().length > 0);
+const choisi = ref(null);
+const personne = computed(() => props.sujet || choisi.value);
+const form = reactive({ kind: '', details: '', objectives: '', support_plan: '' });
+// Le serveur refuse un contrat sans objectifs ni accompagnement (Art. 32.3) : le formulaire les demande avant l'envoi.
+const complete = computed(() => !!personne.value && !!form.kind && form.details.trim().length > 0
+  && (form.kind !== 'Contrat de remédiation' || (form.objectives.trim().length > 0 && form.support_plan.trim().length > 0)));
 
 function submit() {
   const payload = {
-    student: form.student.trim(), kind: form.kind, details: form.details.trim(),
+    student: personne.value.student, kind: form.kind, details: form.details.trim(),
   };
   if (form.kind === 'Contrat de remédiation') {
-    if (form.objectives.trim()) payload.objectives = form.objectives.trim();
-    if (form.support_plan.trim()) payload.support_plan = form.support_plan.trim();
+    payload.objectives = form.objectives.trim();
+    payload.support_plan = form.support_plan.trim();
   }
   emit('submit', payload);
 }

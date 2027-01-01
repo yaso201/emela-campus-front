@@ -22,6 +22,7 @@
  *     instantané, et il en manquerait toujours une.
  */
 import { call } from './client.js';
+import { enClair } from '../views/structure/dates.js';
 
 /* ─── Config de domaine (M3 g8) ────────────────────────────────────────────
  * Les cinq types de préconisation et leurs règles de clôture/constat viennent du
@@ -129,7 +130,7 @@ export function adaptAbsence(r) {
     student: s.student, student_name: s.student_name || s.student, program_label: '',
     sessions: s.unexcused_sessions, modules: null, last_absence: '',
     level: s.tier === 'convocation_a_envisager' ? 2 : 1,
-    first_pronounced: !!s.already_warned, first_pronounced_on: '', retained: false,
+    first_pronounced: !!s.already_warned, first_pronounced_on: s.warned_on || '', retained: false,
     // Au premier seuil, l'avertissement déjà prononcé se dit : la ligne restait « À prononcer ».
     ...(s.tier === 'convocation_a_envisager' ? { status: 'a_envisager', status_label: 'À envisager' }
       : s.already_warned ? { status: 'valide', status_label: 'Avertissement prononcé' } : { status: 'incomplete', status_label: 'À prononcer' }),
@@ -174,7 +175,9 @@ export function adaptCandidates(r) {
       credits: keys.has('credits'), floor: keys.has('floor'), absence: keys.has('absence'),
       credits_missing: chiffre('retard_ects'), credits_total: null, lowest_ue: basses[0]?.value ?? null,
       lowest_ue_code: basses.length > 1 ? basses.length + ' unités sous 6' : '',
-      absences: chiffre('absences_seances'), absence_modules: null, previous_council: null, retained: false,
+      absences: chiffre('absences_seances'), absence_modules: null, retained: false,
+      // S2 — MANDAT-41 : les séances de ce semestre où la personne est déjà à l'ordre du jour.
+      previous_council: (c.sessions || []).map((s) => 'séance du ' + enClair(s.session_date) + ', ' + s.status.toLowerCase()).join(' ; ') || null,
     };
   });
   return {
@@ -208,15 +211,14 @@ export const getCouncilSession = async (p) => {
   // MANDAT-12 (S-17) : `student` choisit le SUJET dans l'ordre du jour — il n'est plus pris pour un
   // nom de séance (le point cliqué relisait une séance portant le nom de l'étudiant).
   const student = p && p.student;
-  let name = p && p.name;
-  if (!name) {
-    const sessions = await call('portal_app.api.academic.early_warning.list_cps_sessions',
-      { academic_term: p && (p.term || p.academic_term) });
-    const rows = (sessions && sessions.items) || sessions || [];
-    if (!rows.length) return null;
-    name = rows[0].name;
-  }
-  return call('portal_app.api.academic.early_warning.get_cps_session', student ? { name, student } : { name });
+  // S2 — MANDAT-41 : les séances du semestre accompagnent la séance lue (`sessions`) ; l'écran n'ouvrait que la plus récente.
+  const sessions = await call('portal_app.api.academic.early_warning.list_cps_sessions',
+    { academic_term: p && (p.term || p.academic_term) });
+  const rows = (sessions && sessions.items) || sessions || [];
+  const name = (p && p.name) || rows[0]?.name;
+  if (!name) return null;
+  const seance = await call('portal_app.api.academic.early_warning.get_cps_session', student ? { name, student } : { name });
+  return seance && { ...seance, sessions: rows };
 };
 
 /** 🟢 `convoke_cps_session(name)` — EM (MANDAT-12 ; Q6 de VERDICT-MANDAT-12-PC1.md : l'acte révélé). */

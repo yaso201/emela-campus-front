@@ -318,8 +318,8 @@ const complete = computed(() => !!verdict.value && appreciation.value.trim().len
 const subtitle = computed(() => {
   if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement des préconisations' : state.value === 'error' ? 'Lecture impossible' : '';
   return [
-    data.value.count + ' préconisations',
-    data.value.missing_findings + ' contrats sans constat',
+    data.value.count + (data.value.count > 1 ? ' préconisations' : ' préconisation'),
+    data.value.missing_findings + (data.value.missing_findings > 1 ? ' contrats' : ' contrat') + ' sans constat',
     data.value.days_to_jury == null ? 'toutes lisibles par le jury' : 'toutes lisibles par le jury du ' + data.value.jury_date,
   ].join(' · ');
 });

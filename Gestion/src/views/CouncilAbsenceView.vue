@@ -98,7 +98,7 @@
       </p>
     </template>
 
-    <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" class="mt-4" />
+    <StateBanner v-if="actError && !pronounceTarget" variant="error" lead="L'acte a échoué." :text="actError" class="mt-4" />
     <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" class="mt-4" />
 
     <!-- Prononcer l'avertissement (motif obligatoire) — PRONONCER, jamais déclencher. -->
@@ -109,7 +109,7 @@
           <h3 class="text-[17px] font-semibold text-ln-gray-900">Prononcer l'avertissement — {{ pronounceTarget.student_name }}</h3>
           <p class="mt-1 text-body-sm leading-normal text-ln-gray-500">
             L'acte appartient au directeur des études : franchir le seuil ne l'a pas produit.
-            Il devient une préconisation, rejoint le dossier et sera lu par le jury.
+            Il devient une préconisation, rejoint le dossier et sera lu par le jury. L'étudiant en reçoit la notification.
           </p>
         </header>
         <div class="p-5">
@@ -119,6 +119,8 @@
           <textarea id="pr-note" v-model="pronounceNote" rows="3"
                     class="mt-2 w-full rounded-sm-ln border border-ln-gray-300 p-3 text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600"
                     placeholder="Ce qui fonde l’avertissement…"></textarea>
+          <!-- S2 — MANDAT-41 : le refus se lit dans la fenêtre ; il s'affichait derrière elle. -->
+          <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" class="mt-3" />
         </div>
         <footer class="flex items-center gap-3 border-t border-ln-gray-200 bg-ln-gray-50 px-5 py-4">
           <button type="button" class="ln-btn-secondary ml-auto" @click="pronounceTarget = null; pronounceNote = ''">Annuler</button>
@@ -204,7 +206,7 @@ const subtitle = computed(() => {
   const second = blocks.value.find((b) => b.level === 2);
   const due = (second?.items || []).filter((r) => !r.first_pronounced).length;
   return [
-    (first?.count || 0) + ' étudiants au premier seuil',
+    (first?.count || 0) + ((first?.count || 0) > 1 ? ' étudiants' : ' étudiant') + ' au premier seuil',
     (second?.count || 0) + ' au second',
     due ? due + ' dont l’avertissement du premier reste dû' : null,
     data.value.programs ? 'sur ' + data.value.programs + ' filières' : null,

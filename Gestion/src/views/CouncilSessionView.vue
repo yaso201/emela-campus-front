@@ -6,7 +6,18 @@
       </p>
       <h1 class="text-h1 tracking-tight text-ln-gray-900">{{ data.date ? 'Séance du ' + dateLabel : 'Séance du conseil' }}</h1>
       <p class="mt-1 text-body-sm text-ln-gray-500">{{ subtitle }}</p>
+      <!-- S2 — MANDAT-41 : un semestre peut porter plusieurs séances ; seule la plus récente s'ouvrait. -->
+      <label v-if="seances.length > 1" class="mt-3 flex items-center gap-2 text-caption text-ln-gray-600">
+        Séance
+        <select :value="data.name" class="h-9 rounded-sm-ln border border-ln-gray-300 bg-white px-2 text-caption" :disabled="busy"
+                @change="ouvrirSeance($event.target.value)">
+          <option v-for="s in seances" :key="s.name" :value="s.name">{{ frDate(s.session_date) }} · {{ s.status }}</option>
+        </select>
+      </label>
     </header>
+    <div role="status" aria-live="polite">
+      <StateBanner v-if="fait" variant="success" lead="Enregistré." :text="fait" />
+    </div>
 
     <!-- ⚠️ LE SEUL DISPOSITIF DU SYSTÈME QUI INTERVIENT PENDANT QU'ON PEUT ENCORE
          AGIR — tout le reste constate. L'écran reste un procès-verbal. -->
@@ -154,6 +165,7 @@
           <p class="mt-2 text-caption text-ln-gray-500">
             Les critères sont ceux du jour de la préparation (Art. 32.2) ; le calcul du jour de séance peut différer — l'instantané fait foi.
           </p>
+          <p v-if="subject.notes" class="mt-3 text-body-sm text-ln-gray-900"><b class="font-semibold">Observation :</b> {{ subject.notes }}</p>
           <h4 class="mb-2 mt-5 text-micro font-bold uppercase tracking-wider text-ln-gray-500">Préconisations rendues pour cette séance</h4>
           <ul v-if="subject.preconisation_list.length" class="rounded-md-ln border border-ln-gray-200 px-4 py-2">
             <li v-for="p in subject.preconisation_list" :key="p.name" class="flex items-center gap-3 py-1.5 text-caption">
@@ -165,15 +177,19 @@
           <p v-else class="rounded-md-ln border border-dashed border-ln-gray-300 px-4 py-3 text-caption text-ln-gray-500">
             Aucune préconisation pour cet étudiant. Examiner sans préconiser est un résultat valable — et c'est le cas majoritaire.
           </p>
-          <p class="mt-2 text-caption">
-            <router-link :to="{ name: 'council-preconisations' }" class="font-semibold text-ln-blue-600">Ajouter ou suivre une préconisation</router-link>
-            <span class="text-ln-gray-500"> — dans la liste de l'année, rattachée à cette séance.</span>
-          </p>
+          <div class="mt-3 flex flex-wrap items-center gap-3 text-caption">
+            <button v-if="peutPreconiser" type="button" class="ln-btn-secondary" :disabled="busy || !seanceDuContexte"
+                    @click="addError = ''; fait = ''; addOpen = true">Ajouter une préconisation…</button>
+            <router-link :to="{ name: 'council-preconisations' }" class="font-semibold text-ln-blue-600">Suivre les préconisations de l'année</router-link>
+          </div>
         </ObjectPanel>
       </div>
     </div>
 
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" class="mt-4" />
+
+    <PreconisationForm v-if="addOpen && subject" :sujet="subject" :seance="dateLabel" :error="addError" :busy="busy"
+                       @cancel="addOpen = false" @submit="preconiser" />
   </div>
 </template>
 
@@ -195,8 +211,11 @@ import BlockState from '../components/internal/BlockState.vue';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource, memeContexte } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
-import { getCouncilSession, convokeCouncilSession, closeCouncilSession } from '../api/council.js';
+import { useSession } from '../composables/useSession.js';
+import PreconisationForm from './council/PreconisationForm.vue';
+import { getCouncilSession, convokeCouncilSession, closeCouncilSession, addCouncilPreconisation } from '../api/council.js';
 
+const { can } = useSession();
 const { params } = useAcademicContext();
 const res = useResource(getCouncilSession, { isEmpty: (d) => !d?.agenda?.length });
 // MANDAT-33 (relecture G4 du lot D, constat 2) : sans semestre, aucune lecture ne part — l'écran le dit, au lieu d'un
@@ -310,6 +329,32 @@ async function act(fn) {
     if (memeContexte(avant, contexteCourant())) actError.value = e.message || 'Acte refusé.';
   }
 }
+/* S2 — MANDAT-41 : la préconisation rendue par la séance. L'écran renvoyait à la liste de l'année en la disant « rattachée à
+   cette séance » ; rien ne l'y rattachait, et la rubrique restait vide. Elle se rend pendant la séance (le jour venu) ou
+   après, jamais avant. */
+const seances = computed(() => (seanceDuContexte.value && data.value.sessions) || []);
+const addOpen = ref(false);
+const addError = ref('');
+const fait = ref('');
+const peutPreconiser = computed(() => can('hold:council') && !!subject.value
+  && (data.value.status === 'Tenue' || (data.value.status === 'Convoquée' && data.value.can_close)));
+function ouvrirSeance(name) {
+  selectedId.value = null; confirming.value = ''; actError.value = ''; fait.value = ''; addOpen.value = false;
+  return res.load({ ...params.value, name });
+}
+async function preconiser(payload) {
+  if (!seanceDuContexte.value) return;
+  addError.value = '';
+  const seance = data.value.name;
+  const qui = subject.value.student_name;
+  try {
+    await jouer(async () => {
+      await addCouncilPreconisation({ ...payload, academic_term: data.value.academic_term, source_session: seance });
+      addOpen.value = false;
+      if (data.value.name === seance) fait.value = qui + ' : « ' + payload.kind + ' », rattaché à cette séance.';
+    }, () => (data.value.name === seance ? reload() : undefined));
+  } catch (e) { addError.value = e.message || 'L’ajout a échoué.'; }
+}
 function convoke() {
   const name = data.value.name;
   act(() => convokeCouncilSession({ name }));
@@ -335,7 +380,7 @@ function reload() {
 // de la séance affichée (qui appartient à l'ancien), et sans sujet choisi. MANDAT-33 : jamais sans semestre ; le
 // refus d'un acte sur l'autre semestre se ferme (relecture G4 du lot D, constat 3).
 function loadForContext() {
-  selectedId.value = null; confirming.value = ''; actError.value = '';
+  selectedId.value = null; confirming.value = ''; actError.value = ''; fait.value = ''; addOpen.value = false;
   if (!params.value.term) return undefined;
   return res.load({ ...params.value });
 }

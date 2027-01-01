@@ -14,7 +14,7 @@
         <button type="button" class="ln-btn-secondary" @click="exportList">Exporter la liste</button>
         <button v-if="can('prepare:council')" type="button" class="ln-btn-primary"
                 :disabled="!retainedCount || busy || !listeDuContexte" @click="prepareOpen = true">
-          Préparer la séance · {{ retainedCount }} retenus
+          Préparer la séance · {{ retainedCount }} retenu{{ retainedCount > 1 ? 's' : '' }}
         </button>
       </div>
     </header>
@@ -73,7 +73,7 @@
               <th :class="headTh">Unité la plus basse<sup class="text-ln-gray-400">°</sup></th>
               <th :class="headTh">Absences (séances)</th>
               <th :class="headTh" class="!text-left">Critères constatés</th>
-              <th v-if="anterieur" :class="headTh" class="!text-left">Conseil antérieur</th>
+              <th v-if="anterieur" :class="headTh" class="!text-left">Déjà au conseil</th>
             </tr>
           </thead>
           <tbody>
@@ -150,7 +150,7 @@
       </p>
     </template>
 
-    <StateBanner v-if="pending" variant="info" lead="Séance préparée." :text="pending" class="mt-4" />
+    <StateBanner v-if="pending" variant="info" :lead="prepared ? 'Séance préparée.' : 'Export non disponible.'" :text="pending" class="mt-4" />
 
     <!-- Préparer la séance : la rétention humaine devient l'ordre du jour. La date
          est obligatoire (create_cps_session l'exige). -->
@@ -161,7 +161,7 @@
           <h3 class="text-[17px] font-semibold text-ln-gray-900">Préparer la séance du conseil</h3>
           <p class="mt-1 text-body-sm leading-normal text-ln-gray-500">
             {{ retainedCount }} {{ retainedCount >= 2 ? 'cas retenus deviennent' : 'cas retenu devient' }} l'ordre du jour. La séance s'ouvre en brouillon —
-            personne n'est convoqué avant que le directeur des études ne la tienne.
+            personne n'est convoqué tant que la convocation n'est pas envoyée, à l'écran de la séance.
           </p>
         </header>
         <div class="p-5">
@@ -214,6 +214,7 @@ const res = useResource(listCouncilCandidates, { isEmpty: (d) => !d?.items?.leng
 const sansSemestre = computed(() => !params.value?.term);
 const state = computed(() => (sansSemestre.value ? 'empty' : res.state.value));
 const pending = ref('');
+const prepared = ref(false);   // ce que dit `pending` : la séance préparée, ou l'export absent (l'un passait pour l'autre)
 const actError = ref('');
 const busy = ref(false);
 // MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture de la liste.
@@ -304,13 +305,15 @@ async function submitPrepare() {
       // Relecture G4 du lot D (constat 6) : la rétention est vidée — sinon « Préparer la séance · N retenus » se
       // rouvrait, et un second clic délibéré préparait une seconde séance avec les mêmes étudiants.
       retainedSet.value = new Set();
-      pending.value = 'Séance ' + sess.name + ' préparée avec ' + retained.length
-        + ' cas retenus. Elle se tient à l’écran de la séance.';
+      prepared.value = true;
+      pending.value = 'Séance du ' + enClair(envoi.session_date) + ' préparée avec ' + retained.length
+        + (retained.length > 1 ? ' cas retenus' : ' cas retenu') + '. Elle se convoque et se tient à l’écran de la séance.';
     }, reload);
   } catch (e) { if (memeSemestre()) actError.value = e.message || 'La préparation a échoué.'; }
 }
 
 function exportList() {
+  prepared.value = false;
   pending.value = 'L’export de la liste n’est pas branché : aucun point d’entrée ne le sert, et '
     + 'reconstituer le fichier au navigateur produirait un document sans millésime.';
 }
