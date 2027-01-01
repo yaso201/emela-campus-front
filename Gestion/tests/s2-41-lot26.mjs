@@ -41,8 +41,8 @@ test('les deux écrans le disent, et la pastille « validé » ne couvre pas un 
 });
 
 test('qui décide d’un dossier se lit avec les noms d’usage des rôles', () => {
-  assert.equal(nomsDesRoles('Education Manager, Gestionnaire académique, System Manager'),
-    'Responsable de la scolarité, Gestionnaire académique, Administration technique');
+  assert.equal(nomsDesRoles('Education Manager, Gestionnaire académique, System Manager, Quality Manager'),
+    'Responsable de la scolarité, Gestionnaire académique, Administration technique, Responsable qualité');
   for (const rien of [null, undefined, '']) assert.equal(nomsDesRoles(rien), '');
   assert.match(lire('views/DossiersView.vue'), /nomsDesRoles\(detailOf\?\.decider_role \|\| current\.decider_role\)/);
   assert.match(lire('views/AwaitingDeciderView.vue'), /nomsDesRoles\(d\.decider_role\)/);
