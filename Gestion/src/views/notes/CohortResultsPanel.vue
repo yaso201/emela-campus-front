@@ -7,17 +7,18 @@
           Le moteur calcule les résultats de semestre de la cohorte ; le jury délibère ensuite sur eux.
         </p>
       </div>
-      <label class="flex flex-col gap-1 text-caption font-semibold text-ln-gray-700">Filière
-        <select v-model="program" class="h-9 rounded-sm-ln border border-ln-gray-300 bg-white px-2 text-body-sm">
+      <label class="flex min-w-0 max-w-full flex-col gap-1 text-caption font-semibold text-ln-gray-700">Filière
+        <select v-model="program" class="h-9 max-w-full rounded-sm-ln border border-ln-gray-300 bg-white px-2 text-body-sm">
           <option v-for="p in programs" :key="p.name" :value="p.name">{{ p.program_name || p.name }}</option>
         </select>
       </label>
       <label class="flex flex-col gap-1 text-caption font-semibold text-ln-gray-700">Niveau
         <select v-model="level" class="h-9 rounded-sm-ln border border-ln-gray-300 bg-white px-2 text-body-sm">
+          <option v-if="!levels.length" value="">Aucun niveau</option>
           <option v-for="l in levels" :key="l.name" :value="l.name">{{ l.level_name || l.name }}</option>
         </select>
       </label>
-      <p class="text-caption text-ln-gray-600">Semestre : <b class="font-semibold text-ln-gray-900">{{ data?.academic_term || '…' }}</b></p>
+      <p v-if="data?.academic_term" class="text-caption text-ln-gray-600">Semestre : <b class="font-semibold text-ln-gray-900">{{ data.academic_term }}</b></p>
       <!-- Règle 3 : le calcul n'est offert qu'à qui le porte (`deliberate` et `can_compute` du serveur). -->
       <button v-if="can('deliberate') && data?.can_compute && cohorteDuContexte" type="button" class="ln-btn-primary" :disabled="busy" @click="compute">
         {{ busy ? 'Calcul…' : data.counts.recompute ? 'Recalculer les résultats' : 'Calculer les résultats' }}
