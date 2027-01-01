@@ -19,6 +19,9 @@
  */
 import { ref } from 'vue';
 
+// S2 — MANDAT-42, lot 19 (E-42-20) : un acte réussi se compte, pour que le menu relise ses pastilles (`useCompteurs`).
+export const actesReussis = ref(0);
+
 export function useActe(busy = ref(false)) {
   async function jouer(acte, relire) {
     if (busy.value) return undefined;
@@ -28,6 +31,7 @@ export function useActe(busy = ref(false)) {
       if (relire) {
         try { await relire(out); } catch { /* la relecture dit son échec dans l'écran qui relit */ }
       }
+      actesReussis.value += 1;
       return out;
     } finally {
       busy.value = false;
