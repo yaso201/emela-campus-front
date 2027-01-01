@@ -20,7 +20,7 @@ const ueStatusForBadge = computed(() => {
 const ueLabelForBadge = computed(() => {
   if (props.ue.is_validated && props.ue.is_compensated) return 'Validée (compensation)';
   if (props.ue.is_validated) return 'Validée';
-  if (props.ue.has_floor_violation) return 'Échouée (plancher)';
+  if (props.ue.has_floor_violation) return 'Non validée (note éliminatoire)';
   return 'Non validée';
 });
 </script>
@@ -76,7 +76,7 @@ const ueLabelForBadge = computed(() => {
         class="mt-2 text-xs text-ln-success font-medium flex items-center gap-1"
       >
         <span aria-hidden="true">ℹ</span>
-        Validée par décision de jury (Art. 25.3)
+        {{ ue.debt_mention || 'Validée par décision de jury (Art. 25.3)' }}
       </div>
 
       <!-- Floor violation notice — masquée si l'UE est validée par le jury :
@@ -87,7 +87,7 @@ const ueLabelForBadge = computed(() => {
         role="alert"
       >
         <span aria-hidden="true">⚠</span>
-        Module éliminatoire (&lt; {{ ue.compensation_floor || 6 }}/20) — compensation impossible (Art. 23.2)
+        Un module est sous {{ ue.compensation_floor || 6 }}/20 : aucune compensation n’est possible (Art. 23.2)
       </div>
 
       <!-- Not validated notice -->
@@ -97,7 +97,7 @@ const ueLabelForBadge = computed(() => {
         role="alert"
       >
         <span aria-hidden="true">⚠</span>
-        UE non validée — rattrapage obligatoire
+        UE non validée : la décision du jury dit la suite.
       </div>
     </div>
 
@@ -105,7 +105,7 @@ const ueLabelForBadge = computed(() => {
     <div v-if="ue.modules && ue.modules.length > 0" class="px-2 py-3">
       <ModulesTable
         :modules="ue.modules"
-        :compensation-floor="ue.compensation_floor"
+        :ue="ue"
       />
       <UECalculation :formula="ue.calculation_formula" />
     </div>

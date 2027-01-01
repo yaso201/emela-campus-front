@@ -98,7 +98,8 @@
             sections par programme : chaque section porte ses unités et ses crédits, aucun total n’additionne les deux.
           </p>
 
-          <p class="rounded-md-ln border border-dashed border-ln-gray-300 px-4 py-6 text-center text-caption leading-relaxed text-ln-gray-500">
+          <!-- S2 — MANDAT-41, lot 23 : une pièce émise ne se dit plus « produite à l'émission ». -->
+          <p v-if="!request.issued_on" class="rounded-md-ln border border-dashed border-ln-gray-300 px-4 py-6 text-center text-caption leading-relaxed text-ln-gray-500">
             Aucun aperçu pour ce document : son contenu est produit à l'émission, depuis les données
             arrêtées de la période. Un aperçu reconstitué ici pourrait différer de ce que l'étudiant
             recevra.

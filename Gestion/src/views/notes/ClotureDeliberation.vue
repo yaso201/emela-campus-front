@@ -7,7 +7,7 @@
         <h3 id="cloture-titre" class="text-h3 text-ln-gray-900">Clore la délibération</h3>
         <p class="mt-0.5 text-body-sm font-semibold text-ln-gray-700">{{ [dash.program_label || dash.program, dash.level_label, dash.academic_term].filter(Boolean).join(' · ') }}</p>
         <p class="mt-1 text-body-sm leading-relaxed text-ln-gray-500">
-          La clôture porte les décisions aux dossiers des étudiants<template v-if="!dash.minutes_blocked"> et <b class="font-semibold">établit le procès-verbal</b></template>. Elle ne se défait pas depuis cet écran.</p>
+          La clôture porte les décisions aux dossiers des étudiants<template v-if="!dash.minutes_blocked"> et <b class="font-semibold">établit le procès-verbal</b></template>. Elle ferme aussi le <b class="font-semibold">rattrapage de toute l’année</b> pour cette promotion, qui précède le jury (Art. 31.1). Elle ne se défait pas.</p>
       </header>
       <div class="px-5 py-4">
         <p v-if="dash.minutes_blocked" class="mb-4 rounded-sm-ln bg-ln-warning-bg p-3 text-caption leading-relaxed text-[var(--ln-warning-ink)]">

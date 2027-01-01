@@ -34,6 +34,7 @@
               <option value="" disabled>—</option>
               <option v-for="code in statuts" :key="code" :value="code">{{ enMots(STATUTS, code) }}</option>
             </select>
+            <p v-if="ecart" role="status" class="mt-1.5 text-caption leading-snug text-[var(--ln-warning-ink)]">{{ ecart }}</p>
             <p v-if="statutTenu" class="mt-1.5 text-caption leading-snug text-ln-gray-500">{{ statutTenu }}</p>
           </div>
         </div>
@@ -67,10 +68,9 @@
 </template>
 
 <script setup>
-import { computed, reactive } from 'vue';
+import { computed, reactive, watch } from 'vue';
 import { StateBanner } from '../../components/index.js';
-import { DECISIONS, STATUTS, direLesAbsences, enMots } from './decisions.js';
-
+import { DECISIONS, STATUTS, direLesAbsences, enMots, statutPropose } from './decisions.js';
 
 const props = defineProps({
   row: { type: Object, required: true },     // la ligne du tableau (student, semester_result, attendance_exceeded…)
@@ -90,6 +90,11 @@ const form = reactive({
 const statuts = computed(() => Object.keys(STATUTS).filter((code) => !props.row.open_statuses || props.row.open_statuses.includes(code)));
 const statutTenu = computed(() => (props.row.departed ? 'Son statut ne change plus. Le jury se prononce sur son semestre : son relevé en dépend.'
   : props.row.academic_status === 'COA' ? 'En congé : son statut change à sa réactivation, pas au jury.' : ''));
+// S2 — MANDAT-41, lot 23 : choisir la décision propose son statut ; un autre choix reste permis, et se voit.
+const attendu = computed(() => statutPropose(form.decision, props.row.open_statuses));
+watch(attendu, (nouveau, ancien) => { if (nouveau && (!form.new_academic_status || form.new_academic_status === ancien)) form.new_academic_status = nouveau; });
+const ecart = computed(() => (attendu.value && form.new_academic_status && form.new_academic_status !== attendu.value
+  ? `« ${DECISIONS[form.decision]} » donne d’ordinaire le statut « ${STATUTS[attendu.value]} ».` : ''));
 const complete = computed(() =>
   !!form.decision && !!form.new_academic_status && form.decision_reason.trim().length > 0
   && (!props.row.attendance_exceeded || form.attendance_derogation_reason.trim().length > 0));

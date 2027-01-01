@@ -51,7 +51,11 @@
           Les décisions de ce jury ne se lisent pas : {{ lectureErreur }} Choisissez de nouveau la délibération pour réessayer.
         </p>
         <template v-else-if="candState === 'ready'">
-          <p class="mb-4 rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 px-3 py-2 text-caption leading-relaxed text-ln-gray-700">
+          <p v-if="sansAnneeSuivante" class="mb-4 rounded-md-ln bg-ln-warning-bg px-3 py-2 text-caption leading-relaxed text-[var(--ln-warning-ink)]">
+            <b class="font-semibold">L’année suivante manque.</b> {{ candidats.deadline_source }}
+            <router-link :to="{ name: 'calendar' }" class="font-semibold underline">Ouvrir le calendrier académique</router-link>
+          </p>
+          <p v-else class="mb-4 rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 px-3 py-2 text-caption leading-relaxed text-ln-gray-700">
             <b class="font-semibold text-ln-gray-900">Échéance par défaut.</b> {{ candidats.deadline_source }}
             Une date plus proche fixée par le jury se saisit ici ; une fois enregistrée, l’échéance ne bouge plus.
           </p>
@@ -458,12 +462,15 @@ async function chargerCandidats({ garder = false } = {}) {
   }
 }
 
+/** S2 — MANDAT-41, lot 23 : sans l'année N + 1, le serveur refuse tout reliquat (DEC-370 (3)) ; on le dit avant la saisie. */
+const sansAnneeSuivante = computed(() => candState.value === 'ready' && !Object.values(candidats.value.default_deadlines || {}).some(Boolean));
 const cochees = computed(() => Object.entries(saisiePrescription.value).filter(([, v]) => v.on));
 const prescriptionIncomplete = computed(() => {
   // Audit de conception (lot 7) : l'acte reste inerte tant que les décisions du jury ne sont pas lues.
   if (delibState.value === 'loading' || candState.value === 'loading') return 'Les décisions du jury se chargent.';
   if (delibState.value === 'error' || candState.value === 'error') return 'Les décisions du jury ne se lisent pas.';
   if (candState.value !== 'ready') return 'Aucun jury clos à enregistrer.';
+  if (sansAnneeSuivante.value) return 'L’année suivante est à créer d’abord.';
   if (!cochees.value.length) return 'Aucune UE cochée.';
   if (cochees.value.some(([, v]) => v.route === 'Condition' && !v.condition_text.trim())) {
     return 'Une condition se rédige : celle que le jury a fixée.';
