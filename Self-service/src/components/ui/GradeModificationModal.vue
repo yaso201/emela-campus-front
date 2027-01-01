@@ -6,6 +6,7 @@ import { X, AlertCircle } from 'lucide-vue-next';
 import {
   fetchWithRefusal, isRefusalPayload, readPayload, refusFromPayload, refusFromResponse,
 } from '@/utils/refus.js';
+import { CAS_DE_DEMANDE, composante, manqueALaDemande, note } from '@/components/results/suiviNotes.js';
 
 const props = defineProps({
   isOpen: { type: Boolean, required: true },
@@ -17,31 +18,21 @@ const emit = defineEmits(['close', 'submitted']);
 
 const students = ref([]);
 const selectedStudent = ref('');
-const currentGrade = ref('');
 const requestedGrade = ref('');
+const cas = ref(''); // S2 — MANDAT-41, lot 33 (E-41-22) : le formulaire envoyait « Correction », que le serveur refuse à chaque fois
 const reason = ref('');
 const loading = ref(false);
 const rosterLoading = ref(false);
 const error = ref('');
 
-const currentGradeDisplay = computed(() => {
-  if (!selectedStudent.value) return '—';
-  const s = students.value.find((s) => s.student_id === selectedStudent.value);
-  const g = s?.proposed_grade;
-  return g !== '' && g !== null && g !== undefined ? `${g}/20` : 'Non saisie';
-});
+const actuelle = computed(() => students.value.find((s) => s.student_id === selectedStudent.value)?.proposed_grade);
+const sansNote = computed(() => selectedStudent.value && (actuelle.value === '' || actuelle.value === null || actuelle.value === undefined));
+const currentGradeDisplay = computed(() => (!selectedStudent.value ? '—' : sansNote.value ? 'Aucune note envoyée' : note(actuelle.value) + ' / 20'));
 
-const reasonValid = computed(() => reason.value.trim().length >= 20);
-
-const canSubmit = computed(() => {
-  const grade = parseFloat(requestedGrade.value);
-  return (
-    selectedStudent.value &&
-    !isNaN(grade) && grade >= 0 && grade <= 20 &&
-    reasonValid.value &&
-    !loading.value
-  );
-});
+const manque = computed(() => manqueALaDemande({
+  etudiant: selectedStudent.value, actuelle: actuelle.value, cas: cas.value, demandee: requestedGrade.value, motif: reason.value,
+}));
+const canSubmit = computed(() => !manque.value && !loading.value);
 
 watch(() => props.isOpen, async (open) => {
   if (!open) { resetForm(); return; }
@@ -83,18 +74,18 @@ async function loadRoster() {
 }
 
 async function submit() {
+  if (!canSubmit.value) return;
   error.value = '';
-  const student = students.value.find((s) => s.student_id === selectedStudent.value);
   loading.value = true;
   try {
     const formData = new URLSearchParams();
     formData.append('student', selectedStudent.value);
     formData.append('course', props.courseId);
     formData.append('evaluation_component', props.submission?.evaluation_component || '');
-    formData.append('current_grade', student?.proposed_grade ?? '');
-    formData.append('requested_grade', requestedGrade.value);
+    formData.append('current_grade', actuelle.value);
+    formData.append('requested_grade', String(requestedGrade.value).replace(',', '.'));
     formData.append('reason', reason.value.trim());
-    formData.append('case_type', 'Correction');
+    formData.append('case_type', cas.value);
 
     const response = await fetchWithRefusal(
       '/api/method/portal_app.api.grade_modification_api.create_grade_modification_request',
@@ -126,8 +117,8 @@ async function submit() {
 function resetForm() {
   students.value = [];
   selectedStudent.value = '';
-  currentGrade.value = '';
   requestedGrade.value = '';
+  cas.value = '';
   reason.value = '';
   error.value = '';
 }
@@ -161,8 +152,7 @@ function resetForm() {
         <!-- Body -->
         <div class="px-6 py-5 space-y-4">
           <p v-if="submission" class="text-sm text-ln-gray-600">
-            Soumission : <strong>{{ submission.evaluation_component }}</strong>
-            · {{ submission.student_group }}
+            <strong>{{ composante(submission.evaluation_component) }}</strong> · {{ submission.student_group }}
           </p>
 
           <!-- Chargement roster -->
@@ -173,8 +163,9 @@ function resetForm() {
           <template v-else>
             <!-- Étudiant -->
             <div>
-              <label class="block text-sm font-medium text-ln-gray-700 mb-1.5">Étudiant</label>
+              <label for="demande-etudiant" class="block text-sm font-medium text-ln-gray-700 mb-1.5">Étudiant</label>
               <select
+                id="demande-etudiant"
                 v-model="selectedStudent"
                 class="w-full border border-ln-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
               >
@@ -187,42 +178,45 @@ function resetForm() {
 
             <!-- Note actuelle -->
             <div>
-              <label class="block text-sm font-medium text-ln-gray-700 mb-1.5">Note actuelle</label>
+              <p class="text-sm font-medium text-ln-gray-700 mb-1.5">Note envoyée</p>
               <div class="px-3 py-2 border border-ln-gray-200 rounded-lg bg-ln-gray-50 text-sm text-ln-gray-700">
                 {{ currentGradeDisplay }}
               </div>
             </div>
 
+            <!-- Cas : il décide de l'urgence après le jury -->
+            <fieldset>
+              <legend class="block text-sm font-medium text-ln-gray-700 mb-1.5">Cas</legend>
+              <label v-for="c in CAS_DE_DEMANDE" :key="c.valeur" class="flex items-start gap-2 py-1 text-sm text-ln-gray-700">
+                <input v-model="cas" type="radio" name="demande-cas" :value="c.valeur" class="mt-1" />
+                <span><span class="font-medium text-ln-gray-900">{{ c.valeur }}</span> : {{ c.aide }}</span>
+              </label>
+            </fieldset>
+
             <!-- Note demandée -->
             <div>
-              <label class="block text-sm font-medium text-ln-gray-700 mb-1.5">Note demandée</label>
+              <label for="demande-note" class="block text-sm font-medium text-ln-gray-700 mb-1.5">Note demandée</label>
               <input
+                id="demande-note"
                 v-model="requestedGrade"
-                type="number"
-                min="0"
-                max="20"
-                step="0.5"
-                placeholder="Ex : 14.5"
+                type="text"
+                inputmode="decimal"
+                placeholder="De 0 à 20"
                 class="w-full border border-ln-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
               />
             </div>
 
             <!-- Motif -->
             <div>
-              <label class="block text-sm font-medium text-ln-gray-700 mb-1.5">
-                Motif
-                <span class="text-ln-gray-500 font-normal">(20 caractères minimum)</span>
-              </label>
+              <label for="demande-motif" class="block text-sm font-medium text-ln-gray-700 mb-1.5">Motif</label>
               <textarea
+                id="demande-motif"
                 v-model="reason"
                 rows="3"
-                placeholder="Décrivez la raison de la demande de modification…"
+                placeholder="Ce qui s’est passé, et où le vérifier"
                 class="w-full border border-ln-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 resize-none"
-                :class="reason && !reasonValid ? 'border-ln-warning' : ''"
               />
-              <p class="mt-1 text-xs text-ln-gray-500">
-                {{ reason.trim().length }} / 20 caractères minimum
-              </p>
+              <p class="mt-1 text-xs text-ln-gray-600" role="status">{{ manque || 'La scolarité décide, et vous prévient.' }}</p>
             </div>
           </template>
 
@@ -251,7 +245,7 @@ function resetForm() {
             class="px-4 py-2 text-sm bg-ln-blue-800 text-white rounded-lg hover:bg-ln-blue-700 disabled:opacity-50 disabled:cursor-not-allowed font-medium"
             @click="submit"
           >
-            {{ loading ? 'Soumission…' : 'Soumettre la demande' }}
+            {{ loading ? 'Envoi…' : 'Envoyer la demande' }}
           </button>
         </div>
       </div>
