@@ -5,7 +5,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { ArrowRight, CalendarClock, FileText, GraduationCap, LogOut, RefreshCw, Scale, Shuffle, UserX } from 'lucide-vue-next';
-import { callApi, formatDate, leavePeriod, plural } from '@/composables/useDemarche';
+import { callApi, formatDate, geste, leavePeriod, plural } from '@/composables/useDemarche';
 import { useProfileStore } from '@/stores/profile';
 
 const A = 'portal_app.api.academic.';
@@ -71,10 +71,9 @@ async function load() {
 onMounted(load);
 
 const LABELS = {
-  submitCoaRequest: 'Soumettre la demande', cancelCoaRequest: 'Annuler la demande',
-  submitLeaveReturnRequest: 'Soumettre la demande de retour', cancelLeaveReturnRequest: 'Annuler la demande de retour',
+  submitCoaRequest: 'Soumettre la demande', submitLeaveReturnRequest: 'Soumettre la demande de retour',
   submitReorientationRequest: 'Soumettre la demande', depositResignation: 'Déposer la démission',
-  cancelResignationRequest: 'Annuler le brouillon', retractResignation: 'Rétracter ma démission',
+  retractResignation: 'Rétracter ma démission',
   recordAbandonmentResponse: 'Répondre à la mise en demeure', appealSuspension: 'Faire appel',
 };
 
@@ -98,19 +97,22 @@ function vue(c) {
   }
   const items = (r && r[c.items]) || [];
   const dossier = items[0] || null;
-  const action = dossier?.available_acts?.find((a) => !a.act.startsWith('cancel')) || dossier?.available_acts?.[0];
+  // S2 — MANDAT-41, lot 32 : « Une action vous est demandée — Démission : Annuler le brouillon », au lendemain d'un dépôt.
+  const action = geste(dossier);
   const delai = dossier?.deadlines?.find((d) => d.state === 'en cours') || null;
   return {
     dossier,
     autres: Math.max(items.length - 1, 0),
-    action: action ? LABELS[action.act] || action.act : null,
+    action: action ? LABELS[action.act] || 'Ouvrir le dossier' : null,
+    demande: Boolean(action?.demande),
     delai,
     open: r?.open || null,
   };
 }
 
 const vues = computed(() => Object.fromEntries(cartes.value.map((c) => [c.key, vue(c)])));
-const attendu = computed(() => cartes.value.filter((c) => vues.value[c.key].action));
+const attendu = computed(() => cartes.value.filter((c) => vues.value[c.key].action && vues.value[c.key].demande));
+const possible = computed(() => cartes.value.filter((c) => vues.value[c.key].action && !vues.value[c.key].demande));
 </script>
 
 <template>
@@ -137,6 +139,17 @@ const attendu = computed(() => cartes.value.filter((c) => vues.value[c.key].acti
         </li>
       </ul>
     </section>
+    <section v-if="possible.length" class="rounded-lg border border-ln-blue-200 bg-ln-blue-50 p-4">
+      <h2 class="text-sm font-semibold text-ln-blue-900">Ce que vous pouvez faire</h2>
+      <ul class="mt-2 space-y-1 text-sm text-ln-gray-900">
+        <li v-for="c in possible" :key="c.key">
+          <RouterLink :to="c.to" class="underline underline-offset-2">{{ c.titre }}</RouterLink> :
+          {{ vues[c.key].action }}<template v-if="vues[c.key].delai">,
+            jusqu’au {{ formatDate(vues[c.key].delai.due_on) }}
+            (reste {{ reste(vues[c.key].delai) }})</template>
+        </li>
+      </ul>
+    </section>
 
     <div class="grid gap-4 md:grid-cols-2">
       <article v-for="c in cartes" :key="c.key" class="rounded-lg border border-ln-gray-200 bg-white p-4 flex flex-col gap-3">
@@ -153,7 +166,7 @@ const attendu = computed(() => cartes.value.filter((c) => vues.value[c.key].acti
                 <span class="inline-flex items-center rounded-full border border-ln-gray-300 px-2 py-0.5 text-xs font-medium">{{ vues[c.key].dossier.status }}</span>
               </p>
               <p v-if="vues[c.key].action" class="text-sm text-ln-gray-900 mt-2">
-                Prochaine action : <span class="font-semibold">{{ vues[c.key].action }}</span>
+                {{ vues[c.key].demande ? 'Action demandée' : 'Vous pouvez' }} : <span class="font-semibold">{{ vues[c.key].action }}</span>
               </p>
               <p v-else class="text-sm text-ln-gray-500 mt-2">Aucune action de votre part n’est attendue.</p>
               <p v-if="vues[c.key].delai" class="text-sm mt-1"
