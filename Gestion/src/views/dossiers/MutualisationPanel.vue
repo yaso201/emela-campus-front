@@ -22,11 +22,11 @@
       <template v-else>
         <p class="text-body-sm text-ln-gray-900">
           <b class="text-h3 font-semibold tabular">{{ nombre(taux.rate) }} %</b>
-          — {{ taux.shared_ects }} des {{ taux.total_ects }} ECTS de la filière d’origine sont aussi dans la filière visée.</p>
+          — {{ credits(taux.shared_ects) }} des {{ credits(taux.total_ects) }} ECTS de la filière d’origine sont aussi dans la filière visée.</p>
         <ul class="mt-3 divide-y divide-ln-gray-100 border-t border-ln-gray-100">
           <li v-for="u in unites" :key="u.ue" class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2">
             <span class="min-w-0 flex-1 text-body-sm text-ln-gray-900">{{ u.label || u.ue }}</span>
-            <span class="text-caption tabular text-ln-gray-500">{{ u.ects }} ECTS</span>
+            <span class="text-caption tabular text-ln-gray-500">{{ credits(u.ects) }} ECTS</span>
             <span class="w-[104px] text-right text-caption" :class="u.shared ? 'font-semibold text-ln-gray-900' : 'text-ln-gray-500'">
               {{ u.shared ? 'en commun' : 'origine seule' }}</span>
           </li>
@@ -42,6 +42,7 @@ import BlockState from '../../components/internal/BlockState.vue';
 import { useAcademicContext } from '../../composables/useAcademicContext.js';
 import { isDenied } from '../../api/client.js';
 import { getMutualizationRate } from '../../api/dossiers-read.js';
+import { credits } from '../notes/credits.js';
 
 /** Props : `origine`, `visee` — les deux filières du dossier ; `constat` — le semestre du taux déjà constaté, s'il existe. */
 const props = defineProps({

@@ -180,7 +180,7 @@
                   <td :class="bodyCell" class="!min-w-[92px] !max-w-[92px] border-l border-ln-gray-200 font-semibold">
                     {{ fmt(sem.semester_average) }}
                     <span class="block text-[11px] font-medium text-ln-gray-500">
-                      {{ sem.total_ects_earned }} / {{ sem.total_ects_possible }}
+                      {{ credits(sem.total_ects_earned) }} / {{ credits(sem.total_ects_possible) }}
                     </span>
                   </td>
                   <!-- ⚠️ Les unités non acquises sont NOMMÉES, pas comptées : le
@@ -436,6 +436,7 @@ import CohortResultsPanel from './notes/CohortResultsPanel.vue';
 import JuryDeLaDeliberation from './notes/JuryDeLaDeliberation.vue';
 import ClotureDeliberation from './notes/ClotureDeliberation.vue';
 import { lienProcesVerbal } from '../api/jury.js';
+import { credits } from './notes/credits.js';
 import { DECISIONS, STATUTS, direLesAbsences, enMots } from './notes/decisions.js';
 // P16 : « 28 juin 2027 », « 1er juillet 2027 » ; jamais « 2027-06-28 ».
 const jourFr = (iso) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00')
@@ -615,7 +616,7 @@ function termAvg(r) {
 }
 function termCredits(r) {
   const sem = [r.previous_semester_result, r.semester_result].find((s) => s?.academic_term === tab.value);
-  return sem ? sem.total_ects_earned + ' / ' + sem.total_ects_possible : '—';
+  return sem ? credits(sem.total_ects_earned) + ' / ' + credits(sem.total_ects_possible) : '—';
 }
 
 function hasCouncil(r) {
@@ -656,7 +657,7 @@ function openUe(r, code) {
   const rowsOut = [
     { k: 'Semestre', v: termLabel(u.academic_term) },
     { k: 'Moyenne', v: u.ue_average === null ? 'aucune note' : virgule(u.ue_average, 2) + ' / 20' },
-    { k: 'Crédits', v: u.ects_earned + ' acquis sur ' + u.ects_possible },
+    { k: 'Crédits', v: credits(u.ects_earned) + ' acquis sur ' + credits(u.ects_possible) },
     // S2 — MANDAT-41, lot 22 : une unité ne se compense que par SES modules (Art. 23.1), jamais par le semestre (Art. 24.1).
     { k: 'État', v: u.is_validated ? 'Acquise' + (u.is_compensated ? ', par compensation entre ses modules (Art. 23.1)' : '') : 'Non acquise' },
     { k: 'Décision du jury', v: u.is_jury_validated ? 'Validée par le jury' : 'aucune' },

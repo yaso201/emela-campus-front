@@ -143,7 +143,7 @@
               <td :class="bodyTd" class="!text-left">{{ p.parcours_name }}</td>
               <td :class="bodyTd" class="!text-left">{{ p.parcours_type }}</td>
               <td :class="bodyTd">{{ p.choice_count }}</td>
-              <td :class="bodyTd">{{ p.total_ects }}</td>
+              <td :class="bodyTd">{{ credits(p.total_ects) }}</td>
               <td :class="bodyTd" class="!text-left">
                 <StatusPill :status="STATUS[p.validation_status] || 'brouillon'" :label="p.validation_status" />
               </td>
@@ -243,6 +243,7 @@ import {
 } from '../api/charpente.js';
 import { getStructureTree, updateAcademicLevel, updateParcours, createMhc, updateMhc } from '../api/structure.js';
 import { constat } from './structure/saisie.js';
+import { credits } from './notes/credits.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 
 const { can, scope } = useSession();

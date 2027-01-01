@@ -12,7 +12,7 @@ test('la répartition écrit le code de l’UE tel quel, et ses crédits quand i
   const g = adaptPlan({ lines: [{ name: 'L1', course: 'C1', ue: 'LIS-S1-01', ue_label: 'Fondements', ue_ects: 6, activity_type: 'CM' }],
     missing: [{ course: 'C2', ue: 'LIS-S1-02', ue_label: 'Réseaux', activity_type: 'TD', target_hours: 10 }, { course: 'C3', ue: null, ue_label: null, activity_type: 'TD', target_hours: 4 }] }).groups;
   assert.deepEqual(g.map((x) => [x.code, x.label, x.ects]), [['LIS-S1-01', 'Fondements', 6], ['LIS-S1-02', 'Réseaux', null], ['—', 'Module sans UE', null]]);
-  assert.match(src('views/RepartitionView.vue'), /v-if="ue\.ects"> · \{\{ ue\.ects \}\} ECTS/);
+  assert.match(src('views/RepartitionView.vue'), /v-if="ue\.ects"> · \{\{ credits\(ue\.ects\) \}\} ECTS/);
 });
 
 test('le compte rendu d’un lot s’accorde', async () => {
