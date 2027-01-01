@@ -69,11 +69,8 @@ const statusMeta = computed(() =>
 );
 
 // ── Visibilité des sections conditionnelles ────────────────────────
-const showAgentResponse = computed(
-  () =>
-    currentRequest.value?.status === 'Répondu' &&
-    !!currentRequest.value?.response,
-);
+// S2 — MANDAT-41, lot 34 : la réponse reste lisible une fois la demande close, par son auteur ou seule après sept jours.
+const showAgentResponse = computed(() => Boolean(currentRequest.value?.response));
 
 const canCancel = computed(
   () => currentRequest.value?.status === 'Nouveau',
@@ -273,7 +270,7 @@ function goBack() {
         </div>
       </section>
 
-      <!-- Section : réponse de l'agent (si Répondu) -->
+      <!-- Section : réponse du service (Répondu, puis Clos) -->
       <section v-if="showAgentResponse" class="border-t border-ln-gray-200 pt-4">
         <h2 class="text-xs font-semibold text-ln-gray-600 uppercase tracking-wider mb-2">
           Réponse du service
