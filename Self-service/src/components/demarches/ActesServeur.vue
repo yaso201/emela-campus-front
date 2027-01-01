@@ -9,6 +9,9 @@ const props = defineProps({
   available: { type: Array, default: () => [] },
   blocked: { type: Array, default: () => [] },
   busy: { type: String, default: '' },
+  // S2 — MANDAT-41, lot 32 : un même acte change de nom selon l'état du dossier (retirer une demande déposée n'est pas annuler un brouillon).
+  libelles: { type: Object, default: () => ({}) },
+  effets: { type: Object, default: () => ({}) },
 });
 const emit = defineEmits(['act']);
 
@@ -30,7 +33,7 @@ const EFFETS = {
   cancelLeaveReturnRequest: 'La demande de retour est annulée ; votre congé continue.',
   depositResignation: 'La démission est déposée à la scolarité. Un délai de réflexion court avant son enregistrement (Art. 38).',
   retractResignation: 'Votre démission est retirée : votre inscription demeure, votre cursus continue (Art. 38.5).',
-  recordAbandonmentResponse: 'Votre réponse est versée au dossier. Elle ne s’envoie qu’une fois.',
+  recordAbandonmentResponse: 'Votre réponse est versée au dossier. Vous pourrez la compléter tant que la décision n’est pas prise ; rien de ce qui est envoyé ne s’efface.',
   appealSuspension: 'L’appel est enregistré. Il suspend la sanction jusqu’à la décision d’appel (Art. 18.6). Il ne se fait qu’une fois.',
 };
 // Revue adversariale (lot 7, A-7) : le serveur exige un texte, pas une longueur — l'écran n'ajoute pas de règle.
@@ -44,8 +47,9 @@ const confirming = reactive({ act: '', text: '' });
 const blockedOnly = computed(() => props.blocked.filter((b) => !props.available.some((a) => a.act === b.act)));
 
 // Conception (lot 7 bis) : un acte que l'écran ne connaît pas se dit en français, jamais par son identifiant.
-function label(act) { return LABELS[act] || 'Agir sur le dossier'; }
-function needsConfirm(a) { return Boolean(EFFETS[a.act] || a.requires_text); }
+function label(act) { return props.libelles[act] || LABELS[act] || 'Agir sur le dossier'; }
+function effet(act) { return props.effets[act] || EFFETS[act] || ''; }
+function needsConfirm(a) { return Boolean(effet(a.act) || a.requires_text); }
 
 // Conception (lot 7 bis, D-6) : la confirmation remplace le bouton ; le focus va dans le panneau (son champ, sinon son
 // premier bouton) et revient au bouton de l'acte sur « Revenir » — au clavier, on ne perd pas sa place.
@@ -98,7 +102,7 @@ function textOk(a) {
       <div v-if="confirming.act === a.act" class="rounded-md border border-ln-blue-200 bg-ln-blue-50 p-3 space-y-3"
            role="group" :aria-labelledby="'confirm-titre-' + a.act" :data-confirm="a.act">
         <p :id="'confirm-titre-' + a.act" class="text-sm font-semibold text-ln-gray-900">{{ label(a.act) }}</p>
-        <p v-if="EFFETS[a.act]" class="text-sm text-ln-gray-700">{{ EFFETS[a.act] }}</p>
+        <p v-if="effet(a.act)" class="text-sm text-ln-gray-700">{{ effet(a.act) }}</p>
         <label v-if="a.requires_text" class="block space-y-1">
           <span class="text-sm font-medium text-ln-gray-700">{{ TEXTES[a.requires_text]?.label }}</span>
           <textarea

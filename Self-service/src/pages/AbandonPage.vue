@@ -55,11 +55,13 @@ async function act(row, { act: a, params }) {
       <p class="text-sm text-ln-gray-700">{{ row.ground_details }}</p>
       <EcheanceServeur v-for="d in row.deadlines" :key="d.kind" :deadline="d" />
       <div v-if="row.response_received_on" class="rounded-md bg-ln-gray-50 p-3 text-sm text-ln-gray-700">
-        Votre réponse du {{ formatDate(row.response_received_on) }} : « {{ row.response_text }} »
+        Votre réponse du {{ formatDate(row.response_received_on) }} : « <span class="whitespace-pre-line">{{ row.response_text }}</span> »
       </div>
       <p v-if="row.pronounced_on" class="text-sm text-ln-gray-900">Abandon prononcé le {{ formatDate(row.pronounced_on) }} : {{ row.pronounce_reason }}</p>
       <p v-if="row.dismissed_on" class="text-sm text-ln-gray-900">Procédure classée le {{ formatDate(row.dismissed_on) }} : {{ row.dismiss_reason }}</p>
+      <p v-if="row.pronounced_on" class="text-sm text-ln-gray-700">Vous pouvez former un recours par écrit auprès de la direction de l’institution (Art. 53).</p>
       <ActesServeur :available="row.available_acts" :blocked="row.blocked_acts" :busy="busy"
+                    :libelles="row.response_received_on ? { recordAbandonmentResponse: 'Compléter ma réponse' } : {}"
                     @act="(e) => act(row, e)" />
     </section>
   </div>

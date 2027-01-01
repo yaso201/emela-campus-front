@@ -77,7 +77,8 @@
           <div v-if="a.requires_reason || MOTIF_LIBRE.has(a.act)" class="mt-2">
             <label :for="'act-r-' + a.act" class="text-caption font-semibold text-ln-gray-700">Motif
               <span v-if="a.requires_reason" class="text-ln-error">obligatoire</span>
-              <span v-else class="font-normal text-ln-gray-500">(facultatif, l’étudiant le lit)</span></label>
+              <span v-if="NOTIFIE.has(a.act)" class="font-normal text-ln-gray-500"> (l’étudiant le reçoit)</span>
+              <span v-if="!a.requires_reason" class="font-normal text-ln-gray-500">(facultatif, l’étudiant le lit)</span></label>
             <textarea :id="'act-r-' + a.act" v-model="reason" rows="3"
                       class="mt-1 w-full rounded-sm-ln border border-ln-gray-300 p-2 text-body-sm" />
           </div>
@@ -119,6 +120,7 @@ import { nomDuRole } from './roles.js';
 const props = defineProps({
   available: { type: Array, default: () => [] },   // [{ act, method, outcomes[], requires_reason }]
   blocked: { type: Array, default: () => [] },     // [{ act, reason }]
+  waitingNote: { type: String, default: '' },   // S2 — MANDAT-41, lot 32 : ce qu'attend un dossier où aucun rôle n'a d'acte (`waiting_note`)
   waitingRoles: { type: Array, default: () => [] },   // noms de rôles (chaînes) — S-18 `waiting_for_roles`
   busy: { type: Boolean, default: false },
   // MANDAT-12 (M9) : les listes que la vue lit pour un acte (années, semestres, niveaux d'accueil) —
@@ -193,6 +195,8 @@ const LABEL = {
 const MOTIF_LIBRE = new Set(['decideCoaRequest', 'decideLeaveReturnRequest']);
 const DECIDES = new Set(['decideCoaRequest', 'arbitrateCoaRequest', 'decideLeaveReturnRequest',
   'decideReorientation', 'decideSuspensionAppeal']);
+// S2 — MANDAT-41, lot 32 : ces trois motifs partent à l'étudiant avec la décision (Art. 38.2, 39.4).
+const NOTIFIE = new Set(['refuseResignation', 'pronounceAbandonment', 'dismissAbandonment']);
 // Les champs propres à un acte — la signature de son verbe serveur, rien de plus.
 const FIELDS = {
   addCommissionMember: [
@@ -283,7 +287,7 @@ const intro = computed(() => (props.available.length
   ? 'Ce que la procédure permet à votre rôle, à ce statut. Le serveur fait foi à l’acte.'
   : 'Rien ne vous revient à ce statut.'));
 const waiting = computed(() => (props.waitingRoles.length
-  ? 'Le dossier attend : ' + props.waitingRoles.map(nomDuRole).join(', ') + '.' : 'Le dossier n’attend plus aucun acte.'));
+  ? 'Le dossier attend : ' + props.waitingRoles.map(nomDuRole).join(', ') + '.' : props.waitingNote || 'Le dossier n’attend plus aucun acte.'));
 function start(a) {
   openAct.value = a.act; outcome.value = a.outcomes?.length === 1 || !DECIDES.has(a.act) ? a.outcomes?.[0] || '' : ''; reason.value = '';
   for (const k of Object.keys(values)) delete values[k];
