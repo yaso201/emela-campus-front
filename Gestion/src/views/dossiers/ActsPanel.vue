@@ -62,7 +62,7 @@
                     : optionsOf(f).length ? 'Choisir…' : f.empty || 'Aucune valeur lue' }}</option>
                   <option v-for="o in optionsOf(f)" :key="o.value" :value="o.value">{{ o.label }}</option>
                 </select>
-                <input v-else :id="'act-f-' + f.key" v-model="values[f.key]" :type="f.type || 'text'" :min="f.min"
+                <input v-else :id="'act-f-' + f.key" v-model="values[f.key]" :type="f.type || 'text'" :min="f.min" :step="f.step"
                        :max="f.maxFrom ? choices[f.maxFrom] : f.max"
                        class="mt-1 h-10 w-full rounded-sm-ln border border-ln-gray-300 px-2 text-body-sm" />
               </template>
@@ -201,7 +201,7 @@ const FIELDS = {
   ],
   addCreditRecognition: [
     { key: 'source_label', label: 'Acquis reconnu', required: true },
-    { key: 'credits_recognized', label: 'Crédits (ECTS)', type: 'number', required: true },
+    { key: 'credits_recognized', label: 'Crédits (ECTS)', type: 'number', min: 0, step: 0.5, required: true },
     { key: 'basis', label: 'Fondement', required: true },
     // MANDAT-14 (X1) : le semestre couvert, et la totalité. La totalité exige le semestre (le serveur le refuse
     // sinon, par sa phrase) ; seule une ligne qui porte les deux tient les MHC obligatoires pour validés.

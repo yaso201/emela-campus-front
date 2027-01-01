@@ -131,7 +131,7 @@
                 <p class="mb-2 mt-3 border-t border-ln-gray-100 pt-3 text-caption text-ln-gray-500">Décision</p>
                 <p class="text-body-sm text-ln-gray-900">
                   {{ decisionActor || 'à prendre' }}
-                  <span class="block text-caption text-ln-gray-500">{{ detailOf?.decider_role || current.decider_role }}</span>
+                  <span class="block text-caption text-ln-gray-500">{{ nomsDesRoles(detailOf?.decider_role || current.decider_role) }}</span>
                 </p>
                 <router-link v-if="can('read:stalled_dossiers')" :to="{ name: 'awaiting-decider' }" class="mt-3 block text-caption font-semibold text-ln-blue-600">
                   Les dossiers dont le seul décideur a instruit
@@ -194,6 +194,7 @@ import FactsPanel from './dossiers/FactsPanel.vue';
 import ActsPanel from './dossiers/ActsPanel.vue';
 import MutualisationPanel from './dossiers/MutualisationPanel.vue';
 import OpenDossierForm from './dossiers/OpenDossierForm.vue';
+import { nomsDesRoles } from './dossiers/roles.js';
 import SuspensionsPanel from './dossiers/SuspensionsPanel.vue'; // S1 — MANDAT-40, lot 23
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';

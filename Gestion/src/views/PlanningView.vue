@@ -297,7 +297,8 @@
         <footer class="flex items-center gap-3 border-t border-ln-gray-200 bg-ln-gray-50 px-5 py-3">
           <span class="text-caption text-ln-gray-500">Une séance déjà publiée est laissée telle quelle.</span>
           <span class="ml-auto flex gap-2">
-            <button type="button" class="ln-btn-secondary" @click="closePublish">Fermer</button>
+            <!-- S2 — MANDAT-41, lot 25 : le rapport se lit avant de fermer ; une épreuve retenue s'y nomme. -->
+            <button type="button" class="ln-btn-secondary" :disabled="busy" @click="closePublish">Fermer</button>
             <button v-if="!report" type="button" class="ln-btn-primary" :disabled="busy || !semaineDuContexte"
                     @click="runPublish">Publier</button>
           </span>
