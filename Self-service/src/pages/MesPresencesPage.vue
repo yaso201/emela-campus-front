@@ -24,8 +24,8 @@ const vide = computed(() => !historique.data?.entries?.length);
     <div>
       <h1 class="text-2xl font-bold text-ln-gray-900">Mes présences</h1>
       <p class="text-sm text-ln-gray-600 mt-1">
-        Chaque séance, telle qu’elle est enregistrée. Une erreur ?
-        <router-link to="/attendance-corrections" class="font-semibold text-ln-blue-700 underline">Demandez une correction</router-link>.
+        Chaque séance, telle qu’elle est enregistrée. Absent à tort ? « Contester », sur la séance.
+        <router-link to="/attendance-corrections" class="font-semibold text-ln-blue-700 underline">Suivre mes demandes</router-link>
       </p>
     </div>
 
@@ -71,6 +71,12 @@ const vide = computed(() => !historique.data?.entries?.length);
             </div>
             <div class="flex items-center gap-3">
               <router-link v-if="s.aJustifier" to="/attendance-leaves" class="inline-flex min-h-[44px] items-center text-sm font-semibold text-ln-blue-700 underline">Justifier</router-link>
+              <router-link
+                v-if="s.aContester"
+                :to="{ path: '/attendance-corrections', query: { seance: s.aContester } }"
+                class="inline-flex min-h-[44px] items-center text-sm font-semibold text-ln-blue-700 underline"
+                :aria-label="`Contester l’absence : ${s.module}, ${s.quand}`"
+              >Contester</router-link>
               <StatusBadge :status="s.visuel" :label="s.libelle" />
             </div>
           </li>
