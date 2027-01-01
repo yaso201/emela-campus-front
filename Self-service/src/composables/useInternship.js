@@ -91,6 +91,7 @@ export function useInternship() {
     internship: null, // Données du stage ou null
     hasInternship: false,
     lastClosed: null, // S1, lot 25 : le dernier stage refusé, annulé ou noté
+    declareRefusal: null, // S2 — MANDAT-41, lot 27 : ce qui empêcherait la fiche, dit avant de la remplir
   });
 
   // ── Computed ───────────────────────────────────────────────────────
@@ -172,6 +173,7 @@ export function useInternship() {
       );
 
       state.lastClosed = result.last_closed || null;
+      state.declareRefusal = result.declare_refusal || null;
       if (result.has_internship && result.internship) {
         state.internship = result.internship;
         state.hasInternship = true;
@@ -206,6 +208,7 @@ export function useInternship() {
     internship: computed(() => state.internship),
     hasInternship: computed(() => state.hasInternship),
     lastClosed: computed(() => state.lastClosed),
+    declareRefusal: computed(() => state.declareRefusal),
     
     // Computed dérivés
     currentPhase,
