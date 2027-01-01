@@ -166,13 +166,19 @@ function setTerm(id) { termId.value = id; toUrl(); }
 const yearTerms = computed(() => semestresDe(terms.value, yearId.value));
 const enCours = computed(() => yearTerms.value.filter((t) => candidates.value.includes(t.id)));
 
+/**
+ * S2 — MANDAT-41, lot 19 : la phrase du serveur parle de SON semestre courant. Elle restait affichée sous un autre semestre (« semestre S1 »
+ * quand on lit S2), et « choisissez celui de votre travail » une fois le choix fait. Elle ne s'affiche que si elle est vraie ici.
+ */
+const noteUtile = computed(() => (!years.value.some((y) => y.current) || (termId.value && termId.value === courant) ? note.value : ''));
+
 /** Le couple transmis à chaque appel : une vue ne fabrique pas ces clés. */
 const params = computed(() => ({ academic_year: yearId.value, term: termId.value }));
 
 export function useAcademicContext() {
   return {
     years: readonly(years), terms: readonly(terms),
-    year, term, note: readonly(note), params,
+    year, term, note: noteUtile, params,
     // MANDAT-12 (Q8 b) : les semestres candidats, quand le serveur n'a pas pu en choisir un.
     // Sans semestre courant (une année à venir, ou passée), tous ceux de l'année se proposent.
     candidateTerms: computed(() => (enCours.value.length ? enCours.value : yearTerms.value)),
