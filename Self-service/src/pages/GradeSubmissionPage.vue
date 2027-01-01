@@ -11,7 +11,7 @@ import EmptyState from '@/components/ui/EmptyState.vue';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import BlockError from '@/components/ui/BlockError.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
-import { composante, etatDe, lireListe, note, seCorrigeParDemande } from '@/components/results/suiviNotes.js'; // S2 — MANDAT-41, lots 8 et 21 : les statuts du serveur
+import { composante, etatDe, lireListe, note, phraseHorsModule, seCorrigeParDemande } from '@/components/results/suiviNotes.js'; // S2 — MANDAT-41, lots 8 et 21 : les statuts du serveur
 import GradeModificationModal from '@/components/ui/GradeModificationModal.vue';
 // MANDAT-24 (E5, X1) : chaque échec se dit en une phrase française par le décodage commun — un refus 417 de la
 // soumission garde la phrase du serveur (jamais « HTTP 417 »), le réseau coupé n'affiche pas « Failed to fetch ».
@@ -29,6 +29,7 @@ const selectedComponent = ref('CC');
 const composantes = ref(['CC', 'TP', 'PJ', 'DE'].map((c) => ({ component: c })));
 // La dernière saisie de ce groupe pour cette composante : brouillon, partie au contrôle, ou renvoyée avec son motif.
 const saisie = ref(null);
+const horsModule = ref([]); // S2 — MANDAT-41, lot 40 : du groupe, pas du module ; le serveur les nomme
 const fait = ref('');
 const groupsLoading = ref(false);
 const groupsError = ref(null);
@@ -132,6 +133,7 @@ async function loadClassList() {
     students.value = lue.etudiants;
     grades.value = lue.notes;
     saisie.value = lue.saisie;
+    horsModule.value = data.not_enrolled || [];
     if (lue.composantes.length) composantes.value = lue.composantes;
     // Le module n'a pas cette composante : la première des siennes.
     if (lue.composantes.length && !lue.composantes.some((c) => c.component === selectedComponent.value)) {
@@ -503,6 +505,8 @@ async function importCsv(event) {
       <p class="mt-1">Corrigez-les, puis soumettez-les de nouveau.</p>
     </div>
 
+    <p v-if="!loading && selectedGroup && horsModule.length" role="status" class="rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 p-3 text-sm text-ln-gray-900">{{ phraseHorsModule(horsModule) }}</p>
+
     <!-- Loading liste de classe -->
     <div v-if="loading" class="space-y-4">
       <BlockSkeleton :lines="10" />
@@ -613,7 +617,7 @@ async function importCsv(event) {
     </div>
 
     <Card v-else-if="selectedGroup && !error" class="py-8">
-      <EmptyState label="Ce groupe n'a aucun étudiant actif" />
+      <EmptyState :label="horsModule.length ? 'Aucun étudiant de ce groupe ne suit ce module' : 'Ce groupe n\'a aucun étudiant actif'" />
     </Card>
 
     <!-- Mes soumissions -->

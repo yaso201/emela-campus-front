@@ -40,6 +40,12 @@ export function lireListe(data = {}) {
   };
 }
 
+/** S2 — MANDAT-41, lot 40 : le groupe réunit aussi des étudiants qui ne suivent pas le module ; aucune note n'est attendue d'eux. */
+export const phraseHorsModule = (noms) => (!noms?.length ? ''
+  : noms.join(', ') + (noms.length === 1 ? ' est du groupe mais ne suit pas ce module : aucune note n’est attendue.'
+    : ' sont du groupe mais ne suivent pas ce module : aucune note n’est attendue.')
+    + ' Si c’est une erreur, demandez l’inscription au module à la scolarité.');
+
 export const note = (n) => String(n).replace('.', ',');
 export function lireSuivi(actions, date) {
   return (actions || []).map((a) => {
