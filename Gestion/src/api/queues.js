@@ -28,7 +28,7 @@ export const FILE_DOMAINES = {
   maquettes: { ecran: 'structure', label: 'Maquettes à valider' }, service: { ecran: 'service-validate', label: 'Répartitions de service' },
   diplomation: { ecran: 'graduation', label: 'Dossiers de diplomation' }, deliberations: { ecran: 'deliberation', label: 'Délibérations' },
   // S2 — MANDAT-41, lot 6 (DEC-394).
-  groupes_departs: { ecran: 'groups', label: 'Étudiants partis, encore dans un groupe' }, support: { ecran: 'support', label: 'Demandes de support', query: 'numero' },
+  groupes_departs: { ecran: 'groups', label: 'Étudiants partis ou réorientés, encore dans un groupe' }, support: { ecran: 'support', label: 'Demandes de support', query: 'numero' },
   verifications: { ecran: 'verifications', label: 'Vérifications de pièces' }, // S2 — MANDAT-42 (DEC-390, E-42-5)
 };
 /** S2 — MANDAT-41, lot 8 : les écrans qui savent maintenant ouvrir l'objet lui-même, et ce qu'ils lisent à l'adresse. */
