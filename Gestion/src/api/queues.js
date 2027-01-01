@@ -24,6 +24,7 @@ export const FILE_DOMAINES = {
   reliquats: { ecran: 'debts', label: 'Reliquats d’UE', query: 'numero' }, // S2 — MANDAT-41, lot 8 (DEC-370)
   demission: DOSSIER('Démissions'), abandon: DOSSIER('Constats d’abandon'), discipline: DOSSIER('Discipline'),
   releves: { ecran: 'documents', label: 'Relevés et attestations' }, notes: { ecran: 'grades', label: 'Soumissions de notes' },
+  corrections_notes: { ecran: 'grades', label: 'Notes à corriger' }, // S2 — MANDAT-41, lot 33
   modifications_note: { ecran: 'grades', label: 'Modifications de note' }, justificatifs: { ecran: 'justificatifs', label: 'Justificatifs d’absence' },
   maquettes: { ecran: 'structure', label: 'Maquettes à valider' }, service: { ecran: 'service-validate', label: 'Répartitions de service' },
   diplomation: { ecran: 'graduation', label: 'Dossiers de diplomation' }, deliberations: { ecran: 'deliberation', label: 'Délibérations' },
@@ -32,8 +33,8 @@ export const FILE_DOMAINES = {
   verifications: { ecran: 'verifications', label: 'Vérifications de pièces' }, // S2 — MANDAT-42 (DEC-390, E-42-5)
 };
 /** S2 — MANDAT-41, lot 8 : les écrans qui savent maintenant ouvrir l'objet lui-même, et ce qu'ils lisent à l'adresse. */
-const OUVRE = { releves: 'numero', notes: 'numero', modifications_note: 'numero', diplomation: 'numero', deliberations: 'deliberation' };
-const AVEC = { modifications_note: { onglet: 'demandes' } };
+const OUVRE = { releves: 'numero', notes: 'numero', modifications_note: 'numero', corrections_notes: 'numero', diplomation: 'numero', deliberations: 'deliberation' };
+const AVEC = { modifications_note: { onglet: 'demandes' }, corrections_notes: { onglet: 'moyennes' } };
 export function adresseDe({ domain, name, id = '' }) {
   // Lot 31 : un jury dont les reliquats restent à enregistrer ouvre l'enregistrement, sur ce jury.
   if (domain === 'reliquats' && id.startsWith('Deliberation ')) return { jury: name };

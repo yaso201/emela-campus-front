@@ -76,6 +76,10 @@
                     <input v-if="motifRequis(r, saisies[r.student].moyenne)" v-model="saisies[r.student].motif" type="text" :disabled="busy"
                            placeholder="Motif, obligatoire" :aria-label="'Motif — ' + r.student_name"
                            class="mt-2 block h-9 w-full rounded-sm-ln border border-ln-gray-300 px-2 text-body-sm" />
+                    <!-- S2 — MANDAT-41, lot 33 : la correction accordée à l'enseignant ; le calcul ne la porte pas, la personne la reprend. -->
+                    <p v-if="r.corrections?.length" class="mt-2 text-caption text-ln-gray-900"><b class="font-semibold">Correction accordée</b> : {{ corrections(r) }}.
+                      <template v-if="r.corrected_average != null"> Avec elle, {{ num(r.corrected_average) }}.</template>
+                      <button type="button" class="ml-1 font-semibold text-ln-blue-700 underline" :disabled="busy" @click="saisies[r.student] = reprendre(r, saisies[r.student])">Reprendre</button></p>
                     <p v-if="saisies[r.student].choisi && manque(r, saisies[r.student])" class="mt-1 text-caption font-semibold text-ln-error">Il manque {{ manque(r, saisies[r.student]) }}.</p>
                   </template>
                 </td>
@@ -124,9 +128,10 @@ import { useResource, memeContexte } from '../../composables/useResource.js';
 import { useActe } from '../../composables/useActe.js';
 import { useSession } from '../../composables/useSession.js';
 import { useAcademicContext } from '../../composables/useAcademicContext.js';
+import { lienDirect } from '../../composables/useFiche.js';
 import { listModuleAverages, getModuleAverages, validateModuleAverage } from '../../api/grades.js';
 import {
-  aCocher, composante, decisions, etatModule, incompletes, jamaisNotees, manquante, manque, motifRequis, moyenneValable, num, phraseValidation, saisiesInitiales, variantes,
+  aCocher, composante, corrections, decisions, etatModule, incompletes, jamaisNotees, manquante, manque, motifRequis, moyenneValable, num, phraseValidation, reprendre, saisiesInitiales, variantes,
 } from './moyennes.js';
 
 const { can } = useSession();
@@ -203,7 +208,13 @@ async function valider() {
   } catch (e) { actError.value = e.message || 'Validation refusée.'; }
 }
 
-onMounted(relireListe);
+// S2 — MANDAT-41, lot 33 : « À traiter », ou la demande qu'on vient d'accepter, désigne une correction ; son module s'ouvre.
+const demandee = String(lienDirect().numero || '');
+onMounted(async () => {
+  await relireListe();
+  const m = demandee && modules.value.find((x) => x.corrections?.includes(demandee));
+  if (m) choisi.value = cle(m);
+});
 watch(() => params.value.academic_year, () => { choisi.value = null; texte.value = ''; taire(); relireListe(); });
 watch(choisi, () => { taire(); relireDetail(); });
 </script>
