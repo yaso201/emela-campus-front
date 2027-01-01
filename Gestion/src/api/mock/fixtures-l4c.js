@@ -22,7 +22,7 @@ const S3 = '2026-2027 (S3)';
  * que le calcul ferait de chaque ligne ; `skip_reason` est la phrase du serveur. */
 const SR = (student, student_name, extra) => ({ student, student_name, ...L2GL, semester_result: null,
   total_ects_earned: null, total_ects_possible: null, cumulative_ects: null, all_mhc_validated: null,
-  semester_validated: null, jury_decision: null, deliberation: null, on_compute: 'create', skip_reason: null, ...extra });
+  semester_validated: null, jury_decision: null, deliberation: null, on_compute: 'create', skip_reason: null, missing_grades: [], ...extra });
 // Le simulacre suit le niveau choisi (P18) : sa filière et son libellé, et le semestre impair de ce niveau en
 // septembre (L1 → S1, L2 → S3, L3 → S5) — une cohorte de L2 n'est jamais « au S1 ».
 const FILIERES = { LIS: 'Licence Informatique et Systèmes', 'L-GL': 'Licence Génie logiciel' };
@@ -50,7 +50,7 @@ export function semesterResults(p = {}) {
     SR('ETU-24-0164', 'Rachid Ouédraogo', { semester_result: 'SRES-2026-00414', total_ects_earned: 30,
       total_ects_possible: 30, cumulative_ects: 90, all_mhc_validated: true, semester_validated: true,
       on_compute: 'recompute' }),
-    SR('ETU-25-0121', 'Marius Kpossou'),
+    SR('ETU-25-0121', 'Marius Kpossou', { missing_grades: ['Algorithmique avancée (Informatique fondamentale)'] }),
     SR('ETU-23-0091', 'Serge Bocco', { ...L3GL, on_compute: 'skip',
       skip_reason: 'D’un autre niveau : son résultat se calcule avec sa propre cohorte.' }),
   ].map((r) => (r.on_compute === 'skip' ? r : { ...r, ...niveau }));
@@ -58,6 +58,8 @@ export function semesterResults(p = {}) {
   return { program: c.program, program_label: c.program_label, ...niveau,
     academic_term: c.term, academic_year: p.academic_year || '2026-2027',
     cohort_size: rows.length, counts: { create: 1, recompute: 3, skip: 1 }, rows,
+    // S2 — MANDAT-41, lot 26 : l'inscrit dont aucune moyenne n'est validée.
+    without_result: [{ student: 'ETU-25-0140', student_name: 'Estelle Dossa', missing_count: 6, academic_status: 'ACT', academic_status_label: 'Actif' }],
     deliberations: [{ name: code, academic_term: c.term, status: 'Préparation', deliberation_date: null }],
     can_compute: !LECTEUR_SANS_ACTE() };
 }

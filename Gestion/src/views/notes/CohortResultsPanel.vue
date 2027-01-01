@@ -34,6 +34,9 @@
                 :message="state === 'error' ? erreur : 'Personne n’a de résultat d’UE de ce programme, à ce niveau, ce semestre.'"
                 :rows="4" :row-height="44" @retry="reload" />
     <template v-else>
+      <!-- S2 — MANDAT-41, lot 26 : ce qui manque avant le jury, nommé. -->
+      <StateBanner v-if="manques" variant="warning" :lead="manques.lead" :text="manques.text" class="m-4" />
+      <StateBanner v-if="absents" variant="warning" :lead="absents.lead" :text="absents.text" class="m-4" />
       <!-- P16 : des pluriels accordés ; Q18 : la filière et le niveau par leur libellé. -->
       <p class="px-4 py-2 text-caption text-ln-gray-700">
         {{ data.program_label }} · {{ data.academic_level_label || data.academic_level }} · {{ nb(data.cohort_size, 'étudiant') }} :
@@ -42,7 +45,7 @@
         <b class="font-semibold">{{ data.counts.skip }}</b> {{ data.counts.skip >= 2 ? 'écartés' : 'écarté' }}.
         <span v-for="d in data.deliberations" :key="d.name"> Délibération {{ d.name }} ({{ d.academic_term }}) : {{ d.status }}.</span>
       </p>
-      <div class="overflow-x-auto">
+      <div v-if="data.rows.length" class="overflow-x-auto">
         <table class="w-full border-collapse text-body-sm">
           <thead>
             <tr>
@@ -59,12 +62,14 @@
               <td :class="bodyTd" class="!text-left">
                 <b class="font-semibold" :class="r.on_compute === 'skip' ? '' : 'text-ln-gray-900'">{{ r.student_name }}</b>
                 <span class="block text-[11.5px] text-ln-gray-500"><span class="font-mono">{{ r.student }}</span> · {{ r.academic_level_label || r.academic_level }}</span>
+                <span v-if="direLesManques(r)" class="block max-w-[360px] whitespace-normal text-[11.5px] leading-snug text-[var(--ln-warning-ink)]">{{ direLesManques(r) }}</span>
               </td>
               <td :class="bodyTd">{{ r.total_ects_earned === null ? '—' : credits(r.total_ects_earned) + ' / ' + credits(r.total_ects_possible) }}</td>
               <td :class="bodyTd">{{ credits(r.cumulative_ects) }}</td>
               <td :class="bodyTd">{{ r.all_mhc_validated === null ? '—' : r.all_mhc_validated ? 'validés' : 'à valider' }}</td>
               <td :class="bodyTd">
-                <StatusPill v-if="r.semester_validated !== null" :status="r.semester_validated ? 'valide' : 'incomplete'"
+                <StatusPill v-if="r.semester_validated !== null && r.missing_grades?.length" status="incomplete" label="notes à compléter" />
+                <StatusPill v-else-if="r.semester_validated !== null" :status="r.semester_validated ? 'valide' : 'incomplete'"
                             :label="r.semester_validated ? 'validé' : 'non validé'" />
                 <span v-else>—</span>
               </td>
@@ -97,17 +102,21 @@ import { useAcademicContext } from '../../composables/useAcademicContext.js';
 import { computeSemesterResults, listSemesterResults } from '../../api/cohort.js';
 import { listPrograms, getProgram } from '../../api/structure.js';
 import { credits } from './credits.js';
+import { bilanDesAbsents, bilanDesManques, direLesManques } from './notesManquantes.js';
 
 const { can } = useSession();
 const { params } = useAcademicContext();
 // R-1 (lot 7 bis) : le panneau est l'en-tête de la page du jury, que le RF lit (liste des jurys) sans lire les résultats
 // d'une cohorte : son refus reste LOCAL, et le panneau ne s'affiche pas — la page du jury reste la sienne.
-const res = useResource(listSemesterResults, { isEmpty: (d) => !d?.rows?.length, localDenial: true });
+const res = useResource(listSemesterResults, { isEmpty: (d) => !d?.rows?.length && !d?.without_result?.length, localDenial: true });
 const state = res.state;
 // Conception (lot 7 bis) : en erreur, le bloc dit l'erreur et la phrase du serveur — pas la phrase de l'état vide.
 const erreur = computed(() => res.error.value?.message || 'La lecture a échoué.');
 
 const data = computed(() => res.data.value);
+const manques = computed(() => bilanDesManques(data.value?.rows));
+const absents = computed(() => bilanDesAbsents(data.value?.without_result,
+  ['Aucune de ses moyennes n’est validée ce semestre : le calcul ne le voit pas.', 'Aucune de leurs moyennes n’est validée ce semestre : le calcul ne les voit pas.']));
 const programs = ref([]);
 const levels = ref([]);
 const program = ref('');
