@@ -42,10 +42,10 @@
             </p>
             <p v-if="candidatesState === 'loading'" class="mt-2 text-caption text-ln-gray-500">Chargement des candidats…</p>
             <p v-else-if="candidatesState === 'error'" class="mt-2 rounded-sm-ln bg-ln-error-bg p-3 text-caption text-ln-error">
-              Les candidats de ce semestre ne se lisent pas. Le constat peut s'ouvrir sur un matricule saisi.
+              Les candidats de ce semestre ne se lisent pas. Le constat peut s'ouvrir sur un étudiant cherché ci-dessous.
             </p>
             <p v-else-if="!candidates.length" class="mt-2 rounded-sm-ln bg-ln-gray-50 p-3 text-caption text-ln-gray-600">
-              Aucun candidat signalé pour ce semestre. Un constat peut quand même s'ouvrir sur un matricule saisi.
+              Aucun candidat signalé pour ce semestre. Un constat peut quand même s'ouvrir sur un étudiant cherché ci-dessous.
             </p>
             <ul v-else class="mt-2 divide-y divide-ln-gray-100 rounded-sm-ln border border-ln-gray-200">
               <li v-for="c in candidates" :key="c.student" class="flex items-start gap-3 px-3 py-2">

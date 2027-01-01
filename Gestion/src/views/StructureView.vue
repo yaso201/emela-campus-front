@@ -34,9 +34,10 @@
 
     <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[352px_1fr]">
       <TreeEditor :nodes="nodes" :selected-id="selectedId" :add-actions="addActions"
-                  :state="treeState === 'denied' ? 'loading' : treeState"
-                  :state-title="treeState === 'error' ? 'Lecture impossible' : 'Aucune structure pour cette année'"
-                  :state-message="treeState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'La maquette de cette filière n’a pas encore été créée. Elle se crée unité par unité.'"
+                  :state="rienTrouve ? 'empty' : treeState === 'denied' ? 'loading' : treeState"
+                  :state-title="rienTrouve ? 'Aucun résultat' : treeState === 'error' ? 'Lecture impossible' : 'Aucune structure pour cette année'"
+                  :state-message="rienTrouve ? 'Aucune unité ni aucun module de cette année ne porte « ' + filtre.trim() + ' ».' : treeState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'La maquette de cette filière n’a pas encore été créée. Elle se crée unité par unité.'"
+                  @filter="filtre = $event"
                   max-height="560px"
                   @select="select" @toggle="toggle" @add="add" @expand-all="expandAll" @retry="loadTree" />
 
@@ -284,6 +285,7 @@ import UeForm from './structure/UeForm.vue';
 import StructureTabs from './structure/StructureTabs.vue';
 import { enClair } from './structure/dates.js';
 import { credits } from './notes/credits.js';
+import { filtrerArbre } from './structure/filtreArbre.js';
 import { ACTIVITES, CAPACITES, constat, heuresPlates, resynchroniser } from './structure/saisie.js';
 import { motifEnClair } from './motif.js';
 
@@ -335,9 +337,12 @@ function hiddenByCollapse(node) {
   }
   return false;
 }
+// S2 — MANDAT-42, lot 29 (A-42-65) : la case « Filtrer l'arbre… » n'était branchée à rien. Un résultat se montre même sous un nœud replié.
+const filtre = ref('');
+const rienTrouve = computed(() => tree.state.value === 'ready' && !!filtre.value.trim() && !nodes.value.length);
 const nodes = computed(() =>
-  allNodes.value
-    .filter((n) => !hiddenByCollapse(n))
+  filtrerArbre(allNodes.value, filtre.value)
+    .filter((n) => filtre.value.trim() || !hiddenByCollapse(n))
     .map((n) => ({ ...n, children: parentIds.value.has(n.id), expanded: !collapsed[n.id] })));
 
 const selected = computed(() => (tree.data.value?.nodes || []).find((n) => n.id === selectedId.value) || null);
@@ -386,9 +391,12 @@ const subtitle = computed(() => {
   // Le plafond se lit à côté du total déclaré : sans lui, « 27 crédits » ne dit
   // pas s'il reste de la place, et c'est précisément ce que le responsable
   // cherche à savoir en juillet.
-  const declares = d.ects == null ? null
-    : d.ects_cap ? credits(d.ects) + ' crédits déclarés sur ' + credits(d.ects_cap)
-      : credits(d.ects) + ' crédits';
+  // S2 — MANDAT-42, lot 29 (A-42-66) : le plafond est celui d'UN semestre. Le total est donc celui du semestre de l'unité ouverte ;
+  // celui de l'année entière se lisait « 60 crédits déclarés sur 30 ».
+  const semestre = allNodes.value.find((n) => n.id === selectedUe.value?.parent);
+  const declares = !semestre || semestre.credits == null ? null
+    : semestre.label + ' : ' + credits(semestre.credits) + ' crédits portés par la filière'
+      + (d.ects_cap ? ', sur ' + credits(d.ects_cap) : '') + (semestre.options ? ', toutes options comprises' : '');
   return [d.program_label, declares,
     partners.value.length ? 'mutualisée avec ' + partners.value.filter((p) => p.active).length + ' filières' : null]
     .filter(Boolean).join(' · ');

@@ -3,7 +3,7 @@
        l'enseignant, et elle n'écrit aucune note : l'écran le dit avant l'acte. -->
   <div>
     <StateBanner v-if="fait" variant="success" lead="Décision enregistrée.">
-      {{ fait }} <button v-if="accordee && can('control:grades')" type="button" class="font-semibold text-ln-blue-700 underline" @click="emit('moyennes')">Ajuster la moyenne du module</button>
+      {{ fait }} <button v-if="accordee && can('control:grades')" type="button" class="font-semibold text-ln-blue-700 underline" @click="versLaMoyenne(accordee)">Ajuster la moyenne du module</button>
     </StateBanner>
     <StateBanner v-if="actError" variant="error" lead="Rien n’a été enregistré." :text="actError" />
 
@@ -35,6 +35,9 @@
           </div>
         </dl>
 
+        <div v-if="r.to_apply && can('control:grades')" class="border-t border-ln-gray-200 px-5 py-4 text-right">
+          <button type="button" class="ln-btn-primary" @click="versLaMoyenne(r.name)">Corriger la moyenne</button>
+        </div>
         <div v-if="peut && actes.length" class="border-t border-ln-gray-200 px-5 py-4">
           <div v-if="!decision" class="flex flex-wrap items-center justify-end gap-2">
             <button v-if="actes.includes('En traitement')" type="button" class="ln-btn-secondary mr-auto" :disabled="busy" @click="decider('En traitement')">Prendre en traitement</button>
@@ -66,6 +69,7 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import { WorkQueue, StateBanner, StatusPill } from '../../components/index.js';
 import { useResource, memeContexte } from '../../composables/useResource.js';
 import { useActe } from '../../composables/useActe.js';
@@ -103,6 +107,8 @@ const details = computed(() => {
     { k: 'Demandée par', v: (d.instructor_name || '—') + ', le ' + jour(d.submitted_at) },
     { k: 'État', v: d.status, pastille: enFile([d])[0].status },
     ...(d.decision_at ? [{ k: 'Décidée par', v: (d.decision_by || '—') + ', le ' + jour(d.decision_at) }, { k: 'Motif', v: d.decision_reason || '—' }] : []),
+    // Lot 33 : accepter n'écrit aucune note ; ce qui reste à faire se relit ici.
+    ...(d.to_apply ? [{ k: 'Moyenne', v: 'La correction n’est pas encore reportée dans la moyenne du module.' }] : []),
   ];
 });
 
@@ -110,11 +116,17 @@ const decision = ref('');
 const motif = ref('');
 const { busy, jouer } = useActe();
 const fait = ref('');
-const accordee = ref(false);
+const accordee = ref(''); // la demande acceptée dont la moyenne reste à corriger
 const actError = ref('');
-function taire() { fait.value = ''; accordee.value = false; actError.value = ''; }
+function taire() { fait.value = ''; accordee.value = ''; actError.value = ''; }
 function ouvrir(d) { taire(); motif.value = ''; decision.value = d; }
 const relire = () => liste.load({ decided: decidees.value });
+// L'onglet des moyennes lit à l'adresse la correction à ouvrir, comme depuis « À traiter ».
+const router = useRouter();
+async function versLaMoyenne(name) {
+  await router?.replace({ query: { onglet: 'moyennes', numero: name } });
+  emit('moyennes');
+}
 
 async function decider(d) {
   const cible = r.value;
@@ -128,7 +140,7 @@ async function decider(d) {
     }, async (out) => {
       await relire();
       fait.value = phraseDecision(out, cible);
-      accordee.value = out.status === 'Acceptée' && !cible.locked_reason;
+      accordee.value = out.status === 'Acceptée' && !cible.locked_reason ? cible.name : '';
     });
   } catch (e) { actError.value = e.message || 'Décision refusée.'; }
 }

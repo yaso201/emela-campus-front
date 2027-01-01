@@ -15,6 +15,17 @@ const busy = ref('');
 const lu = ref(false);
 const open = computed(() => data.value?.open || null);
 
+// S2 — MANDAT-41, lot 32 : ce qui suit un dépôt (Art. 38.3). La page ne disait rien entre le dépôt et l'enregistrement.
+function suite(row) {
+  if (row.status !== 'Déposée') return '';
+  const fin = formatDate(row.reflection_clear_from);
+  return row.info_given_on
+    ? `L’information préalable vous a été remise. Votre démission peut être enregistrée par la direction des études après le ${fin}. Tant qu’elle ne l’est pas, vous pouvez retirer votre demande.`
+    : `La direction des études doit d’abord vous informer par écrit des conséquences de votre démission et vous proposer un entretien. Elle ne pourra l’enregistrer qu’ensuite, et pas avant la fin du délai de réflexion, le ${fin}.`;
+}
+const RETRAIT = { cancelResignationRequest: 'Retirer ma demande' };
+const EFFET_RETRAIT = { cancelResignationRequest: 'Votre demande de démission est retirée : votre inscription demeure, votre cursus continue.' };
+
 onMounted(load);
 
 async function create() {
@@ -57,11 +68,14 @@ async function act(row, { act: a, params }) {
         <div><dt class="text-ln-gray-500">Déposée le</dt><dd class="text-ln-gray-900">{{ formatDate(row.deposited_on) }}</dd></div>
         <div><dt class="text-ln-gray-500">Information reçue le</dt><dd class="text-ln-gray-900">{{ formatDate(row.info_given_on) }}</dd></div>
         <div><dt class="text-ln-gray-500">Enregistrée le</dt><dd class="text-ln-gray-900">{{ formatDate(row.registered_on) }}</dd></div>
-        <div><dt class="text-ln-gray-500">Prise d’effet</dt><dd class="text-ln-gray-900">{{ formatDate(row.effective_due_on) }}</dd></div>
+        <div><dt class="text-ln-gray-500">Prise d’effet</dt><dd class="text-ln-gray-900">{{ row.retracted_on ? '—' : formatDate(row.effective_on || row.effective_due_on) }}</dd></div>
       </dl>
+      <p v-if="suite(row)" class="text-sm text-ln-gray-700">{{ suite(row) }}</p>
+      <p v-if="row.retracted_on" class="text-sm text-ln-gray-700">Rétractée le {{ formatDate(row.retracted_on) }} : votre inscription demeure.</p>
       <EcheanceServeur v-for="d in row.deadlines" :key="d.kind" :deadline="d" />
       <p v-if="row.refusal_reason" class="text-sm text-ln-gray-700">Refus : {{ row.refusal_reason }}</p>
       <ActesServeur :available="row.available_acts" :blocked="row.blocked_acts" :busy="busy"
+                    :libelles="row.status === 'Déposée' ? RETRAIT : {}" :effets="row.status === 'Déposée' ? EFFET_RETRAIT : {}"
                     @act="(e) => act(row, e)" />
     </section>
 
