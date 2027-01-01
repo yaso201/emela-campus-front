@@ -27,8 +27,8 @@ import { PERMISSIONS, PERMISSION_SET } from '../../permissions.js';
  *
  * Ces cinq-là sont refusées parce qu'un gestionnaire académique cumulant
  * Education Manager ne les porte pas : l'arbitrage d'un congé appartient au
- * Director, la décision d'appel et celle de diplomation à la Direction, la
- * clôture au Director, l'attribution de rôle à l'administration technique.
+ * Director, la décision d'appel à la Direction, la décision de
+ * diplomation, la clôture d'un jury et celle de l'année au Director, l'attribution de rôle à l'administration technique.
  *
  * ⚠️ Ce sont des chaînes libres, donc un piège : la version 02 du vocabulaire a
  * RENOMMÉ une clé (`arbitrate:dossiers` → `arbitrate:leave` + `decide:appeal`).
@@ -43,6 +43,9 @@ import { PERMISSIONS, PERMISSION_SET } from '../../permissions.js';
  */
 export const DENIED = new Set([
   'arbitrate:leave', 'decide:appeal', 'decide:graduation', 'close:year', 'grant_role',
+  'lift:financial_block', // S1 — MANDAT-40, lot 32 : à la comptabilité et au Director
+  'write:signatories', // S2 — MANDAT-41, lot 4 : au Director
+  'close:deliberation', // S2 — MANDAT-41, lot 5 (DEC-392) : au Director
 ]);
 
 const DEAD_KEYS = [...DENIED].filter((k) => !PERMISSION_SET.has(k));
@@ -85,20 +88,27 @@ export const session = {
 const AS = {
   // M9 : `instruct:dossiers` = {EM} (matrice ; K-e) — ni le RF, ni le DE, ni le GA, ni le Director n'ouvrent un dossier.
   // MANDAT-16 (L4-E) : `read:debts` = {GA, EM, DE, Direction, Director} ; `prescribe:debts` = {GA} (matrice serveur).
-  rf: { roles: ['Responsable de formation'], drop: ['write:calendar', 'write:charpente', 'write:groups', 'publish:planning',
-    'instruct:dossiers', 'read:mhc', 'decide:mhc', 'read:debts', 'prescribe:debts'] },
-  de: { roles: ['Directeur des Études'], drop: ['write:calendar', 'write:charpente', 'write:structure', 'write:groups',
-    'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'decide:mhc', 'prescribe:debts'] },
+  // S2 — MANDAT-41, lot 6 : `read:internships` = {EM, Director} ; `answer:support` = les rôles que l'annuaire charge d'un service.
+  rf: { roles: ['Responsable de formation'], drop: ['read:dossiers', 'read:internships', 'answer:support', 'decide:grade_changes', 'write:calendar', 'write:charpente', 'write:groups', 'publish:planning',
+    'instruct:dossiers', 'read:mhc', 'decide:mhc', 'read:debts', 'prescribe:debts', 'read:mandatory_documents', 'read:questionnaires'] },
+  de: { roles: ['Directeur des Études'], drop: ['read:indicators', 'read:campaigns', 'read:internships', 'answer:support', 'decide:grade_changes', 'write:calendar', 'write:charpente', 'write:structure', 'write:groups',
+    'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'decide:mhc', 'prescribe:debts', 'read:mandatory_documents', 'read:questionnaires'] },
   // MANDAT-16 (L4-E) : le responsable de la scolarité — il saisit le résultat d'un reliquat, il ne le prescrit pas.
   em: { roles: ['Education Manager'], drop: ['prescribe:debts'] },
   // MANDAT-12 (maquettes) : le gestionnaire seul — il publie, il ne déroge pas (Q15 de MANDAT-10,
   // VERDICT-MANDAT-10-PC2.md §4).
-  ga: { roles: ['Gestionnaire académique'], drop: ['derogate:planning', 'write:structure', 'instruct:dossiers', 'decide:mhc'] },
-  director: { roles: ['Director'], add: ['close:year'], drop: ['write:calendar', 'write:charpente', 'write:structure', 'write:groups',
-    'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'read:mhc', 'decide:mhc', 'prescribe:debts'] },
+  ga: { roles: ['Gestionnaire académique'], drop: ['read:indicators', 'read:internships', 'derogate:planning', 'write:structure', 'instruct:dossiers', 'decide:mhc', 'read:mandatory_documents', 'read:questionnaires'] },
+  director: { roles: ['Director'], add: ['close:year', 'lift:financial_block', 'write:signatories'], drop: ['decide:grade_changes', 'write:calendar', 'write:charpente', 'write:structure', 'write:groups',
+    'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'read:mhc', 'decide:mhc', 'prescribe:debts', 'read:questionnaires'] },
+  // S1 — MANDAT-40, lot 48 : le responsable qualité relit les documents obligatoires, et rédige les questionnaires.
+  qualite: { roles: ['Quality Manager'], drop: PERMISSIONS.filter((k) => !['read:mandatory_documents', 'read:questionnaires', 'read:indicators', 'read:campaigns'].includes(k)) },
+  // S1 — MANDAT-40, lot 32 : la comptabilité n'est pas du personnel de gestion ; sa seule clé est la levée d'un blocage.
+  compta: { roles: ['Accounts User'], add: ['lift:financial_block'], drop: PERMISSIONS.filter((k) => !['lift:financial_block', 'answer:support'].includes(k)) },
+  // S2 — MANDAT-41, lot 6 (Q-39-16) : le Program Manager décide des demandes de modification de ses filières.
+  pm: { roles: ['Program Manager'], drop: PERMISSIONS.filter((k) => k !== 'decide:grade_changes') },
   // Q19 : la Direction statue sur l'appel disciplinaire (Art. 18.6).
-  direction: { roles: ['Direction'], drop: ['write:calendar', 'write:charpente', 'write:structure', 'write:groups',
-    'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'read:mhc', 'decide:mhc', 'prescribe:debts'] },
+  direction: { roles: ['Direction'], drop: ['read:indicators', 'read:campaigns', 'read:internships', 'answer:support', 'decide:grade_changes', 'write:calendar', 'write:charpente', 'write:structure', 'write:groups',
+    'write:planning', 'publish:planning', 'write:modules', 'instruct:dossiers', 'read:mhc', 'decide:mhc', 'prescribe:debts', 'read:mandatory_documents', 'read:questionnaires'] },
 };
 export function sessionAs(as) {
   const v = AS[as];
@@ -117,26 +127,30 @@ export const academicContext = {
     { id: 'AY-2025', label: '2025-2026', current: false },
   ],
   terms: [
-    { id: 'T-1', label: 'Semestre 1', parity: 'impair' },
-    { id: 'T-2', label: 'Semestre 2', parity: 'pair' },
+    // Les dates tiennent le planning du simulacre à sa semaine : ses séances sont du 14 au 18 septembre 2026.
+    { id: 'T-1', label: 'Semestre 1', parity: 'impair', academic_year: 'AY-2026', start: '2026-09-14', end: '2026-09-18' },
+    { id: 'T-2', label: 'Semestre 2', parity: 'pair', academic_year: 'AY-2026' },
+    { id: 'T-1-2025', label: 'Semestre 1', parity: 'impair', academic_year: 'AY-2025' },
+    { id: 'T-2-2025', label: 'Semestre 2', parity: 'pair', academic_year: 'AY-2025' },
   ],
   current: { year: 'AY-2026', term: 'T-1' },
   note: 'Nous sommes le 10 septembre — la répartition validée alimente le planning.',
 };
 
+// Lot 63 : LA FORME DU SERVEUR (`work_queue._item`), reconstruite par l'adaptateur (`queues.js`).
+const acteAttendu = (domain, doctype, name, act, role, plus = {}) => ({ domain, doctype, name, act, waiting_for_roles: [role], student: null,
+  student_name: null, status: null, instructed_by: null, deadline: null, created: '2026-09-04 09:00:00', ...plus });
 const QUEUE = [
-  { id: 'GRD-118', domain: 'grades', title: 'MAT-118 · contrôle continu', subtitle: 'Pr. Ahouandjinou · 42 notes · 3 signalements',
-    status: 'incomplete', statusLabel: '3 signalements', due: 'depuis 2 jours', overdue: true, to: 'grades' },
-  { id: 'GRD-204', domain: 'grades', title: 'INF-204 · projet', subtitle: 'Pr. Hounkpatin · 38 notes',
-    status: 'propose', statusLabel: 'À contrôler', due: 'depuis 1 jour', to: 'grades' },
-  { id: 'DRQ-2026-00091', domain: 'documents', title: 'Marie Kponou · relevé officiel 2025-2026 (S2)', subtitle: 'Demandée le 4 septembre · le semestre est publié',
-    status: 'propose', statusLabel: 'À traiter', due: 'depuis 6 jours', to: 'documents' },
-  { id: 'DRQ-2026-00092', domain: 'documents', title: 'Ange Sossou · relevé annuel 2025-2026', subtitle: 'Les deux semestres sont publiés',
-    status: 'propose', statusLabel: 'À traiter', due: 'depuis 3 jours', to: 'documents' },
-  { id: 'PLN-W38', domain: 'planning', title: 'Semaine du 14 septembre · 3 brouillons', subtitle: 'L2 Génie logiciel — groupe A',
-    status: 'brouillon', statusLabel: 'À publier', due: 'avant le 12 septembre', overdue: true, to: 'planning' },
-  { id: 'CNS-0012', domain: 'council', title: 'Seuils d’absence · 4 au second seuil', subtitle: 'Convocation à envisager — rien ne se déclenche seul',
-    status: 'incomplete', statusLabel: 'À examiner', to: 'council' },
+  acteAttendu('abandon', 'Abandonment Finding', 'ABF-2026-003', 'prononcer le constat ou classer sans suite', 'Directeur des Études',
+    { student: 'E2024-0312', student_name: 'Rachad Alao', status: 'Mise en demeure', deadline: { due_on: '2026-09-08', state: 'échue' } }),
+  acteAttendu('coa', 'Academic Leave Request', 'CNG-2026-007', 'instruire la demande de congé', 'Education Manager',
+    { student: 'E2024-0118', student_name: 'Marie Kponou', status: 'Soumise' }),
+  acteAttendu('releves', 'Document Request', 'DRQ-2026-00091', 'émettre ou refuser le relevé demandé', 'Education Manager',
+    { student: 'E2024-0118', student_name: 'Marie Kponou', status: 'Demandée' }),
+  acteAttendu('releves', 'Document Request', 'DRQ-2026-00092', 'émettre ou refuser le relevé demandé', 'Education Manager',
+    { student: 'E2024-0207', student_name: 'Ange Sossou', status: 'Demandée' }),
+  acteAttendu('notes', 'Grade Submission', 'GRD-204', 'contrôler la soumission de notes', 'Education Manager', { course: 'INF-204', status: 'Soumise' }),
+  acteAttendu('maquettes', 'Course UE', 'UE-INF-12', "valider l'unité d'enseignement proposé(e) (DC-1)", 'Directeur des Études', { program: 'L2-GL', status: 'Proposé' }),
 ];
 
 export function workQueue(params = {}) {
@@ -145,11 +159,7 @@ export function workQueue(params = {}) {
   return { total: items.length, count: items.length, items };
 }
 
-export const workQueueCounts = {
-  total: 6,
-  by_domain: { grades: 2, documents: 2, planning: 1, council: 1, dossiers: 0, structure: 0 },
-  overdue: 2,
-};
+export const workQueueCounts = { total: 6, overdue: 1, counts: { abandon: 1, coa: 1, releves: 2, notes: 1, maquettes: 1 } };
 
 const DAYS = [
   { key: 'mon', label: 'Lundi', dayNumber: 14 },
@@ -629,7 +639,10 @@ export function servicePlan(params = {}) {
   // F3-PROV : la forme serveur — les heures posées SANS enseignant, à part.
   const unassigned_draft_hours = SERVICE_LINES
     .filter((l) => !l.t).reduce((n, l) => n + l.hours, 0);
-  return { ...base, lines, missing, teachers, over_norm_notes, unassigned_draft_hours };
+  // Lot 64 : ce que le formulaire peut choisir — tout enseignant actif, tout groupe de la filière.
+  const instructor_choices = Object.values(TEACHERS).map((t) => ({ instructor: t.name, instructor_name: t.name }));
+  const group_choices = [...new Set(SERVICE_LINES.map((l) => l.group).filter(Boolean))].map((name) => ({ name, student_group_name: name }));
+  return { ...base, lines, missing, teachers, over_norm_notes, unassigned_draft_hours, instructor_choices, group_choices };
 }
 
 /**

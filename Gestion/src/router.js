@@ -29,6 +29,38 @@ import RolesView from './views/RolesView.vue';
 import CalendarView from './views/CalendarView.vue';
 import CatalogueView from './views/CatalogueView.vue';
 import ReliquatsView from './views/ReliquatsView.vue';
+import ReferentielView from './views/referentiel/ReferentielView.vue'; // S1 — MANDAT-40, lot 4
+import PlansView from './views/structure/PlansView.vue'; // S1 — MANDAT-40, lot 11
+import MoodleView from './views/structure/MoodleView.vue'; // S1 — MANDAT-40, lot 22
+import SupervisionView from './views/supervision/SupervisionView.vue'; // S2 — MANDAT-42, lot 1
+import AccesSystemesView from './views/supervision/AccesSystemesView.vue'; // S2 — MANDAT-42, lot 6
+import ComptesEtudiantsView from './views/comptes/ComptesEtudiantsView.vue'; // S2 — MANDAT-42, lot 2
+import HorsAdmissionView from './views/etudiants/HorsAdmissionView.vue'; // S2 — MANDAT-42, lot 7
+import ServicesPortailView from './views/etudiants/ServicesPortailView.vue'; // S2 — MANDAT-42, lot 7
+import VerificationsView from './views/verification/VerificationsView.vue'; // S2 — MANDAT-42, lot 3
+import StagesView from './views/StagesView.vue'; // S1 — MANDAT-40, lot 26
+import ObligatoiresView from './views/referentiel/ObligatoiresView.vue'; // S1 — MANDAT-40, lot 35
+import QuestionnairesView from './views/referentiel/QuestionnairesView.vue'; // S1 — MANDAT-40, lot 48
+import BlocagesView from './views/BlocagesView.vue'; // S1 — MANDAT-40, lot 32
+import SignatairesView from './views/documents/SignatairesView.vue'; // S2 — MANDAT-41, lot 4
+import SupportView from './views/support/SupportView.vue'; // S2 — MANDAT-41, lot 6
+import AnnuaireView from './views/support/AnnuaireView.vue'; // S2 — MANDAT-41, lot 7
+import IndicateursView from './views/pilotage/IndicateursView.vue'; // S2 — MANDAT-41, lot 10
+import CampagnesView from './views/pilotage/CampagnesView.vue';
+import MemePersonneView from './views/comptes/MemePersonneView.vue'; // S2 — MANDAT-42, lot 7
+// S1 — MANDAT-39 : le socle de l'école.
+import SallesView from './views/administration/SallesView.vue';
+import DepartementsView from './views/administration/DepartementsView.vue';
+import PersonnelView from './views/administration/PersonnelView.vue';
+import EnseignantsView from './views/administration/EnseignantsView.vue';
+import EtablissementView from './views/administration/EtablissementView.vue';
+import SeancesPresenceView from './views/administration/SeancesPresenceView.vue';
+import JustificatifsView from './views/administration/JustificatifsView.vue';
+import SeuilsView from './views/administration/SeuilsView.vue';
+import NotificationsView from './views/administration/NotificationsView.vue';
+import CodesFilieresView from './views/administration/CodesFilieresView.vue';
+import BoitiersView from './views/administration/BoitiersView.vue';
+import PerimetresView from './views/administration/PerimetresView.vue';
 
 /**
  * Le routeur DÉRIVE de la navigation déclarée : ajouter un écran, c'est ajouter
@@ -48,6 +80,13 @@ const VIEWS = {
   DossiersView, AwaitingDeciderView,
   CouncilCandidatesView, CouncilSessionView, CouncilRecommendationsView, CouncilAbsenceView,
   DocumentsView, ClosureView, GraduationView, RolesView,
+  ReferentielView, MoodleView, StagesView, BlocagesView, ObligatoiresView, QuestionnairesView, PlansView, // S1 — MANDAT-40
+  // S1 — MANDAT-39 (la virgule sépare ce commentaire des noms, pour le lecteur de la carte),
+  SallesView, DepartementsView, PersonnelView, EnseignantsView, EtablissementView, SeancesPresenceView, JustificatifsView, SeuilsView, NotificationsView, CodesFilieresView, BoitiersView, PerimetresView,
+  SupervisionView, AccesSystemesView, ComptesEtudiantsView, VerificationsView, HorsAdmissionView, ServicesPortailView, // S2 — MANDAT-42
+  // S2 — MANDAT-41 (la virgule sépare ce commentaire des noms, pour le lecteur de la carte),
+  SignatairesView, SupportView, AnnuaireView, IndicateursView, CampagnesView,
+  MemePersonneView, // S2 — MANDAT-42, lot 7
 };
 
 const routes = NAV_ITEMS.map((item) => {

@@ -15,12 +15,16 @@
            class="flex flex-col gap-0.5 border-b border-ln-gray-100 py-2 last:border-b-0 sm:flex-row sm:items-baseline sm:gap-3">
         <dt class="text-caption text-ln-gray-500 sm:w-[190px] sm:flex-shrink-0">{{ row.label }}</dt>
         <dd class="min-w-0 break-words text-body-sm leading-snug text-ln-gray-900">
-          <template v-if="Array.isArray(row.value)">
+          <!-- S2 — MANDAT-41, lot 29 (Art. 37.2) : le justificatif s'ouvre ici ; qui instruit et qui décide ne le voyait pas. -->
+          <a v-if="row.key === 'attachment' && row.value.startsWith('/private/files/')" :href="row.value" target="_blank" rel="noopener"
+             class="font-semibold text-ln-blue-700 underline">{{ row.shown }}</a>
+          <template v-else-if="Array.isArray(row.value)">
             <span v-for="(item, i) in row.value" :key="i" class="block">{{ item }}</span>
           </template>
           <template v-else>
-            {{ row.shown }}
-            <span v-if="row.shown !== row.value" class="ml-1 font-mono text-[11px] text-ln-gray-500">{{ row.value }}</span>
+            <!-- S2 — MANDAT-41, lot 32 : une réponse complétée garde ses lignes ; à côté d'un nom, l'adresse du compte n'apprend rien. -->
+            <span class="whitespace-pre-line">{{ row.shown }}</span>
+            <span v-if="row.shown !== row.value && !String(row.value).includes('@')" class="ml-1 font-mono text-[11px] text-ln-gray-500">{{ row.value }}</span>
           </template>
         </dd>
       </div>
@@ -33,6 +37,7 @@
 
 <script setup>
 import { computed } from 'vue';
+import { credits } from '../notes/credits.js';
 
 /**
  * Props :
@@ -49,7 +54,7 @@ const props = defineProps({
 
 // Les libellés des CHAMPS ; un champ absent de cette table s'affiche sous son nom technique — jamais caché.
 const LABELS = {
-  from_date: 'Du', to_date: 'Au', event_date: 'Événement', reason: 'Motif de la demande',
+  from_date: 'Du', to_date: 'Au', event_date: 'Événement', reason: 'Motif de la demande', attachment: 'Pièce jointe',
   force_majeure_reason: 'Force majeure', current_academic_status: 'Statut à la demande',
   target_academic_status: 'Statut visé', previous_academic_status: 'Statut avant le congé',
   student_academic_status: 'Statut actuel de l’étudiant', is_second_leave: 'Second congé',
@@ -89,11 +94,50 @@ const BOOLEAN = new Set(['is_second_leave', 'financial_block_seen', 'is_suspende
 const show = (key, v) => {
   if (key === 'commission_members') return v.map((m) => m.member_role + ' — ' + (m.user_label || m.user));
   if (key === 'council_members') return v.map((m) => m.seat + ' — ' + (m.member_user_label || m.member_user));
-  if (key === 'recognized_credits') return v.map((c) => c.source_label + ' · ' + c.credits_recognized + ' ECTS · ' + c.basis);
+  // S1 — MANDAT-40, lot 16 : le constat de mutualisation est rangé en JSON ; il s'écrit unité par unité.
+  if (key === 'mutualization_detail') return constat(v);
+  // S2 — MANDAT-41, lot 32 : les deux relevés figés au constat d'abandon s'affichaient tels qu'ils sont rangés, en JSON.
+  if (key === 'snapshot_attendance') return fige(v, presences);
+  if (key === 'snapshot_evaluations') return fige(v, evaluations);
+  if (key === 'deposit_channel') return { 'Self-service': 'Espace de l’étudiant', 'Lettre (saisie GA)': 'Lettre remise à la scolarité' }[v] || v;
+  if (key === 'recognized_credits') return v.map((c) => c.source_label + ' · ' + credits(c.credits_recognized) + ' ECTS · ' + c.basis);
   if (Array.isArray(v)) return v;
   if (BOOLEAN.has(key)) return v ? 'Oui' : 'Non';
   return frDate(v);
 };
+/** Le constat figé au passage en commission : ses unités, celles en commun d'abord ; sans unité, la raison du serveur. */
+function constat(v) {
+  let c;
+  try { c = typeof v === 'string' ? JSON.parse(v) : v; } catch { return v; }
+  if (!c?.ues?.length) return c?.note || v;
+  return [...c.ues].sort((a, b) => Number(b.shared) - Number(a.shared))
+    .map((u) => (u.label || u.ue) + ' · ' + credits(u.ects) + ' ECTS · ' + (u.shared ? 'en commun' : 'origine seule'));
+}
+/** S2 — MANDAT-41, lot 32 : un relevé figé en JSON, ligne par ligne ; un texte écrit à la main passe tel quel. */
+function fige(v, lire) {
+  let releve;
+  try { releve = JSON.parse(v); } catch { return v; }
+  return releve?.as_of ? lire(releve) : 'Aucun relevé';
+}
+const pluriel = (n, un, deux) => n + ' ' + (n >= 2 ? deux : un);
+function seances(r) {
+  if (!r?.total_sessions) return 'aucune séance relevée';
+  return pluriel(r.total_sessions, 'séance relevée', 'séances relevées') + ' : ' + [
+    pluriel(r.present_count || 0, 'présence', 'présences'),
+    pluriel(r.absent_count || 0, 'absence non justifiée', 'absences non justifiées'),
+    pluriel(r.leave_count || 0, 'absence justifiée', 'absences justifiées')].join(', ');
+}
+function presences(r) {
+  const semaines = (r.weekly || []).filter((s) => s?.total_sessions);
+  return ['Semestre, au ' + frDate(r.as_of) + ' : ' + seances(r.term),
+    ...(semaines.length ? semaines.map((s) => 'Du ' + frDate(s.start_date) + ' au ' + frDate(s.end_date) + ' : ' + seances(s))
+      : ['Les quatre dernières semaines : aucune séance relevée'])];
+}
+function evaluations(r) {
+  const n = r.integrated_grade_lines_in_term || 0;
+  return ['Au ' + frDate(r.as_of) + ' : ' + (n ? pluriel(n, 'note enregistrée', 'notes enregistrées') : 'aucune note enregistrée') + ' sur le semestre',
+    'Un 0/20 saisi pour une absence compte comme une note.'];
+}
 /** Une date (ou date-heure) ISO rendue par le serveur s'écrit à la française ; le reste passe tel quel. */
 function frDate(v) {
   const m = typeof v === 'string' && /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/.exec(v);

@@ -31,7 +31,26 @@ const candidates = shallowRef([]);
 // MANDAT-24 (E2) : le contexte a été REFUSÉ (la coquille dit le refus) : le bandeau ne montre plus de squelette.
 const denied = ref(false);
 
+// Le semestre courant que le serveur a rendu (`current.term`) : celui de l'année courante.
+let courant = null;
+
 let started = null;
+
+/** Les semestres d'une année. Un semestre sans année (le simulacre) vaut pour toutes. */
+export const semestresDe = (tous, annee) => (tous || []).filter((t) => !t.academic_year || t.academic_year === annee);
+
+/**
+ * D-GESTION-SEMESTRE-AUTRE-ANNEE-01 : le semestre à prendre pour une année, ou `null` s'il faut le choisir. Il est
+ * toujours DE cette année : celui demandé (l'adresse), sinon le semestre courant, sinon le seul qui couvre aujourd'hui,
+ * sinon le seul de l'année. Jamais « le premier de la liste ».
+ */
+export function semestreParDefaut({ terms: tous, annee, demande = null, courant: enCours = null, candidats = [] }) {
+  const ids = semestresDe(tous, annee).map((t) => t.id);
+  for (const id of [demande, enCours]) if (id && ids.includes(id)) return id;
+  const possibles = candidats.filter((id) => ids.includes(id));
+  if (possibles.length) return possibles.length === 1 ? possibles[0] : null;
+  return ids.length === 1 ? ids[0] : null;
+}
 
 function fromUrl() {
   const q = new URLSearchParams(location.search);
@@ -40,7 +59,7 @@ function fromUrl() {
 function toUrl() {
   const url = new URL(location.href);
   if (yearId.value) url.searchParams.set('year', yearId.value);
-  if (termId.value) url.searchParams.set('term', termId.value);
+  if (termId.value) url.searchParams.set('term', termId.value); else url.searchParams.delete('term');
   history.replaceState(null, '', url);
 }
 
@@ -78,12 +97,31 @@ async function load() {
     yearId.value = url.year || ctx.current?.year || years.value[0]?.id || null;
     // MANDAT-12 (D-CONTEXTE-SEMESTRE-DEFAUT-01, Q8 b) : quand le serveur rend plusieurs candidats sans
     // semestre courant, AUCUN n'est pris par défaut — ni le premier de la liste, ni le premier candidat.
-    termId.value = url.term || ctx.current?.term
-      || (candidates.value.length > 1 ? null : (candidates.value[0] || terms.value[0]?.id || null));
+    courant = ctx.current?.term || null;
+    termId.value = semestreParDefaut({ terms: terms.value, annee: yearId.value, demande: url.term, courant,
+      candidats: candidates.value });
     toUrl();
     ready.value = true;
   })();
   return started;
+}
+
+/**
+ * S2 — MANDAT-41, lot 31 : une année ouverte, un semestre ajouté, l'année courante changée. Le bandeau ne les montrait qu'au rechargement de la
+ * page. Le choix déjà fait ne bouge pas ; une lecture en échec laisse le bandeau tel quel.
+ */
+async function relire() {
+  if (!ready.value) return;   // rien n'a encore été lu : `load()` s'en charge
+  let ctx;
+  try { ctx = await academicContext(); } catch { return; }
+  years.value = ctx.years || [];
+  terms.value = ctx.terms || [];
+  note.value = ctx.note || '';
+  candidates.value = ctx.candidates || [];
+  courant = ctx.current?.term || null;
+  if (!yearId.value) yearId.value = ctx.current?.year || years.value[0]?.id || null;   // la toute première année d'un site neuf
+  if (!termId.value) termId.value = semestreParDefaut({ terms: terms.value, annee: yearId.value, courant, candidats: candidates.value });
+  toUrl();
 }
 
 /** MANDAT-24 (E2) : relit le contexte après un échec ; l'échec reste posé jusqu'à la reprise réussie. */
@@ -134,8 +172,23 @@ export async function relireApresRefus(ouvrirSession, sessionPrete) {
 const year = computed(() => years.value.find((y) => y.id === yearId.value) || null);
 const term = computed(() => terms.value.find((t) => t.id === termId.value) || null);
 
-function setYear(id) { yearId.value = id; toUrl(); }
+/** Changer d'année reprend le semestre courant de cette année, ou aucun : le bandeau fait alors choisir. */
+function setYear(id) {
+  if (!id || id === yearId.value) return;
+  yearId.value = id;
+  termId.value = semestreParDefaut({ terms: terms.value, annee: id, courant, candidats: candidates.value });
+  toUrl();
+}
 function setTerm(id) { termId.value = id; toUrl(); }
+
+const yearTerms = computed(() => semestresDe(terms.value, yearId.value));
+const enCours = computed(() => yearTerms.value.filter((t) => candidates.value.includes(t.id)));
+
+/**
+ * S2 — MANDAT-41, lot 19 : la phrase du serveur parle de SON semestre courant. Elle restait affichée sous un autre semestre (« semestre S1 »
+ * quand on lit S2), et « choisissez celui de votre travail » une fois le choix fait. Elle ne s'affiche que si elle est vraie ici.
+ */
+const noteUtile = computed(() => (!years.value.some((y) => y.current) || (termId.value && termId.value === courant) ? note.value : ''));
 
 /** Le couple transmis à chaque appel : une vue ne fabrique pas ces clés. */
 const params = computed(() => ({ academic_year: yearId.value, term: termId.value }));
@@ -143,14 +196,18 @@ const params = computed(() => ({ academic_year: yearId.value, term: termId.value
 export function useAcademicContext() {
   return {
     years: readonly(years), terms: readonly(terms),
-    year, term, note: readonly(note), params,
+    year, term, note: noteUtile, params,
     // MANDAT-12 (Q8 b) : les semestres candidats, quand le serveur n'a pas pu en choisir un.
-    candidateTerms: computed(() => terms.value.filter((t) => candidates.value.includes(t.id))),
-    needsTermChoice: computed(() => !termId.value && candidates.value.length > 1),
+    // Sans semestre courant (une année à venir, ou passée), tous ceux de l'année se proposent.
+    candidateTerms: computed(() => (enCours.value.length ? enCours.value : yearTerms.value)),
+    needsTermChoice: computed(() => !termId.value && yearTerms.value.length > 0),
+    plusieursEnCours: computed(() => enCours.value.length > 1),
+    // Les semestres de l'année choisie ; `terms` les porte tous (une décision peut viser l'année suivante).
+    yearTerms,
     ready: readonly(ready),
     // MANDAT-24 (E2) : l'échec de la lecture (`{ title, phrase, retry }` ou null) et le refus, lus par le bandeau.
     failure: computed(() => contextFailure.value),
     denied: readonly(denied),
-    load, retry, setYear, setTerm,
+    load, retry, relire, setYear, setTerm,
   };
 }

@@ -4,6 +4,8 @@ import { computed } from 'vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
 import UEBlock from './UEBlock.vue';
 import MHCList from './MHCList.vue';
+import { credits } from '@/components/results/credits.js';
+import { decisionDuJury, noteSur20 } from '@/components/results/note.js';
 
 const props = defineProps({
   semester: { type: Object, required: true },
@@ -20,13 +22,6 @@ function semesterTitle(semester) {
     return year;
   }
   return `${term} · ${year}`;
-}
-
-function formatNote(note) {
-  if (note === null || note === undefined || Number.isNaN(Number(note))) {
-    return '—';
-  }
-  return `${Number(note).toFixed(1).replace('.', ',')} /20`;
 }
 
 const decisionStatus = computed(() => {
@@ -54,22 +49,22 @@ const decisionStatus = computed(() => {
         </h3>
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-sm text-ln-gray-600">
           <span v-if="semester.academic_level">
-            Niveau {{ semester.academic_level }}
+            {{ semester.academic_level_label || semester.academic_level }}
           </span>
           <span v-if="semester.semester_average !== null && semester.semester_average !== undefined">
             Moyenne semestrielle :
-            <span class="font-semibold text-ln-gray-900">{{ formatNote(semester.semester_average) }}</span>
+            <span class="font-semibold text-ln-gray-900">{{ noteSur20(semester.semester_average) }}</span>
             <span class="text-xs text-ln-gray-500 ml-1">(indicatif — Art. 20.2)</span>
           </span>
         </div>
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-xs text-ln-gray-500">
           <span>
             ECTS validés :
-            <span class="font-medium text-ln-gray-700">{{ semester.total_ects_earned ?? '—' }} / {{ semester.total_ects_possible ?? '—' }}</span>
+            <span class="font-medium text-ln-gray-700">{{ credits(semester.total_ects_earned) }} / {{ credits(semester.total_ects_possible) }}</span>
           </span>
           <span>
-            Cumul programme :
-            <span class="font-medium text-ln-gray-700">{{ semester.cumulative_ects ?? '—' }}</span>
+            Depuis le début du programme :
+            <span class="font-medium text-ln-gray-700">{{ credits(semester.cumulative_ects) }} ECTS</span>
           </span>
         </div>
       </div>
@@ -77,7 +72,7 @@ const decisionStatus = computed(() => {
         <StatusBadge
           v-if="semester.jury_decision"
           :status="decisionStatus"
-          :label="`Jury ${semester.jury_decision}`"
+          :label="`Jury : ${decisionDuJury(semester.jury_decision)}`"
         />
         <StatusBadge
           :status="semester.semester_validated ? 'validated' : 'failed'"
@@ -103,7 +98,7 @@ const decisionStatus = computed(() => {
 
     <!-- Regulatory note -->
     <div class="mt-4 pt-3 border-t border-ln-gray-100 text-[11px] text-ln-gray-500">
-      Note : Validation UE par UE. Pas de compensation inter-UE (Art. 24.1).
+      Chaque UE se valide pour elle-même : une UE n’en compense pas une autre (Art. 24.1).
     </div>
   </div>
 </template>

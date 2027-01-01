@@ -9,6 +9,8 @@ import { ArrowLeft, Briefcase, Calendar, MapPin, User } from 'lucide-vue-next';
 
 import { useFrappeCall } from '@/composables/useFrappeCall';
 import { useInternship } from '@/composables/useInternship';
+import GesteEtudiant from '@/components/stage/GesteEtudiant.vue';
+import { A_L_ETRANGER, lireClos, numeroAdmis, numeroAttendu } from '@/components/stage/stage.js';
 import { useProfileStore } from '@/stores/profile';
 import { fetchWithRefusal, isRefusalPayload, readPayload, refusFromPayload } from '@/utils/refus.js';
 
@@ -33,8 +35,11 @@ const {
   statusBadgeStatus,
   nextAction,
   phaseLabels,
+  lastClosed,
+  declareRefusal,
   loadInternship,
 } = useInternship();
+const clos = computed(() => lireClos(lastClosed.value));
 
 // ── Mode formulaire : données existantes ────────────────────────────
 const tutorsResource = useFrappeCall(
@@ -97,10 +102,6 @@ function clearErrors() {
   Object.keys(errors).forEach((key) => delete errors[key]);
 }
 
-function validatePhone(value) {
-  return /^\+\d{8,15}$/.test(value || '');
-}
-
 function validate() {
   clearErrors();
   submitError.value = null;
@@ -113,8 +114,8 @@ function validate() {
   if (!form.company_supervisor_email.trim()) errors.company_supervisor_email = 'Obligatoire';
   if (!form.company_supervisor_phone.trim()) {
     errors.company_supervisor_phone = 'Obligatoire';
-  } else if (!validatePhone(form.company_supervisor_phone)) {
-    errors.company_supervisor_phone = 'Format international requis (+229...)';
+  } else if (!numeroAdmis(form.company_supervisor_phone, form.mission_location)) {
+    errors.company_supervisor_phone = numeroAttendu(form.mission_location);
   }
   if (!form.academic_tutor) errors.academic_tutor = 'Obligatoire';
   if (!form.start_date) errors.start_date = 'Obligatoire';
@@ -168,8 +169,8 @@ async function submitForm() {
     if (!response.ok || isRefusalPayload(json)) throw refusFromPayload(response.status, json);
 
     submitSuccess.value = json.message || json;
-    // Recharger le stage après soumission réussie
-    setTimeout(() => loadInternship(), 500);
+    // La page passe au suivi du stage ; un lien qui n'est pas parti se dit d'abord (S1, lot 25).
+    if (submitSuccess.value.company_notified) setTimeout(() => loadInternship(), 500);
   } catch (error) {
     submitError.value = error.message || 'Erreur lors de la soumission';
   } finally {
@@ -319,19 +320,36 @@ function goBack() {
         </div>
       </section>
 
-      <!-- Prochaine étape (affiché seulement si nextAction existe) -->
+      <!-- S1, lot 25 : le geste se fait ici ; sinon, ce qu'on attend et de qui. -->
+      <GesteEtudiant v-if="internship.my_act" :stage="internship" @fait="loadInternship" />
       <AlertBlock
-        v-if="nextAction"
+        v-else-if="nextAction"
         severity="info"
         :title="nextAction.label"
-        :description="nextAction.route ? 'Utilisez « Accéder » pour ouvrir la page concernée.' : ''"
-        :action-label="nextAction.route ? 'Accéder' : ''"
-        :on-action="nextAction.route ? () => router.push(nextAction.route) : null"
+        :description="internship.defense_date
+          ? `Le ${formatDate(internship.defense_date)}${internship.defense_location ? `, ${internship.defense_location}` : ''}.`
+          : nextAction.aide
+            ? `${nextAction.detail} Sans réponse, demandez à la scolarité de le renvoyer. Utilisez « Accéder » pour ouvrir la page concernée.`
+            : nextAction.detail"
+        :action-label="nextAction.aide ? 'Accéder' : ''"
+        :on-action="nextAction.aide ? () => router.push(nextAction.aide) : null"
       />
+      <a
+        v-if="internship.convention_url && internship.my_act !== 'sign'"
+        :href="internship.convention_url"
+        target="_blank"
+        rel="noopener"
+        class="text-sm font-semibold text-ln-blue-700 underline min-h-[44px] inline-flex items-center self-start"
+      >Lire la convention (PDF)</a>
     </div>
 
     <!-- Mode FORMULAIRE : Pas de stage -->
-    <div v-else>
+    <div v-else class="flex flex-col gap-6">
+      <!-- S1, lot 25 : ce qu'est devenu le stage précédent -->
+      <AlertBlock v-if="clos && !submitSuccess" :severity="clos.severity" :title="clos.titre" :description="[clos.detail, !declareRefusal && clos.apres].filter(Boolean).join(' ')" />
+      <!-- S2 — MANDAT-41, lot 27 : quatorze champs remplis pour un refus connu d'avance -->
+      <AlertBlock v-if="declareRefusal && !submitSuccess" severity="warning" title="Vous ne pouvez pas déclarer de stage pour le moment" :description="declareRefusal" />
+
       <!-- Succès soumission -->
       <div
         v-if="submitSuccess"
@@ -343,7 +361,9 @@ function goBack() {
           <strong>{{ submitSuccess.internship }}</strong>.
         </p>
         <p class="text-sm text-emerald-800 mt-1">
-          Statut courant : {{ submitSuccess.status }}.
+          {{ submitSuccess.company_notified
+            ? 'Un lien de validation part à l’entreprise par courriel.'
+            : 'Le lien de validation n’a pas pu partir à l’entreprise : signalez-le à la scolarité, qui peut le renvoyer.' }}
         </p>
         <button
           type="button"
@@ -356,7 +376,7 @@ function goBack() {
 
       <!-- Formulaire dépôt -->
       <form
-        v-else
+        v-else-if="!declareRefusal"
         class="bg-white rounded-lg border border-ln-gray-200 p-5 md:p-6 flex flex-col gap-6"
         @submit.prevent="submitForm"
         novalidate
@@ -421,7 +441,7 @@ function goBack() {
 
           <label class="md:col-span-2 flex flex-col gap-1">
             <span class="text-sm font-medium text-ln-gray-900">Mobile du tuteur *</span>
-            <input v-model="form.company_supervisor_phone" type="tel" placeholder="+22997000000" class="rounded border border-ln-gray-300 px-3 py-2 min-h-[44px]" />
+            <input v-model="form.company_supervisor_phone" :placeholder="form.mission_location === A_L_ETRANGER ? '+33612345678' : '+2290197000000'" type="tel" class="rounded border border-ln-gray-300 px-3 py-2 min-h-[44px]" />
             <span v-if="errors.company_supervisor_phone" class="text-xs text-red-600">{{ errors.company_supervisor_phone }}</span>
           </label>
         </section>

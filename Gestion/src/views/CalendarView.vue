@@ -14,14 +14,18 @@
       </div>
     </header>
 
-    <StateBanner v-if="done" variant="success" lead="Enregistré." :text="done" />
-    <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
+    <!-- S2 — MANDAT-41, lot 16 : un férié s'ajoute au bas de la page ; ce que l'acte a fait vient sous les yeux. -->
+    <div ref="annonces" class="scroll-mt-28" aria-live="polite">
+      <StateBanner v-if="ecart" variant="warning" lead="À vérifier." :text="ecart" />
+      <StateBanner v-if="done" variant="success" lead="Enregistré." :text="done" />
+      <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
+    </div>
 
     <CharpenteForm v-if="form === 'year'" name="cal-year" title="Ouvrir une année académique"
                    subtitle="Le nom de l'année se déduit de ses dates (2027-2028). Une année ne chevauche jamais une autre (RUN-05)."
                    :fields="YEAR_FIELDS" confirm-label="Ouvrir l'année" :error="formError" :busy="busy"
                    footnote="Les semestres et les fériés s'ajoutent ensuite, dans l'année."
-                   @cancel="close" @submit="submit(createAcademicYear, withYearName($event))" />
+                   @cancel="close" @submit="ouvrirAnnee(withYearName($event))" />
     <CharpenteForm v-if="form === 'term'" name="cal-term" :title="'Ajouter un semestre — ' + (selected?.name || '')"
                    subtitle="Le numéro du semestre (S1, S2…) porte sa parité : impair au premier semestre, pair au second."
                    :fields="TERM_FIELDS" confirm-label="Ajouter le semestre" :error="formError" :busy="busy"
@@ -31,7 +35,13 @@
                    :subtitle="'Un férié retire un jour ouvré : il décale les délais de droit qui se comptent en jours ouvrés. Dates de l’année : du ' + shortDate(selected?.year_start_date) + ' au ' + shortDate(selected?.year_end_date) + '.'"
                    :fields="HOLIDAY_FIELDS" confirm-label="Ajouter le férié" :error="formError" :busy="busy"
                    footnote="Les fêtes mobiles (Pâques, Tabaski…) se saisissent chaque année."
-                   @cancel="close" @submit="submit(addHoliday, { ...$event, year: selected.name })" />
+                   @cancel="close" @submit="submit(addHoliday, { ...$event, year: selected.name }, seancesDuFerie)" />
+
+    <!-- S1 — MANDAT-40 (B-5) : les dates d'une année, d'un semestre. Le nom désigne l'objet partout : il se lit. -->
+    <CharpenteForm v-if="editing" :key="editing.key" :name="editing.key" :title="editing.title" :subtitle="editing.subtitle"
+                   :fields="editing.fields" confirm-label="Enregistrer" refusal-lead="Modification refusée." modification
+                   :error="formError" :busy="busy" :footnote="editing.footnote"
+                   @cancel="editing = null" @submit="submitEdit" />
 
     <div v-if="removing" class="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/30 p-6">
       <ReasonStep class="w-full max-w-lg" name="cal-remove-holiday"
@@ -53,8 +63,8 @@
 
     <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[320px_1fr]">
       <WorkQueue title="Années académiques" :items="queueItems" :selected-id="selectedId" :total="queueItems.length"
-                 :state="state === 'denied' ? 'loading' : state" state-title="Aucune année académique"
-                 state-message="Aucune année n'est ouverte. Rien ne fonctionne sans année courante (RUN-06) : ouvrez la première année, puis désignez-la."
+                 :state="state === 'denied' ? 'loading' : state" :state-title="state === 'error' ? 'Lecture impossible' : 'Aucune année académique'"
+                 :state-message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucune année n’est ouverte. Rien ne fonctionne sans année courante (RUN-06) : ouvrez la première année, puis désignez-la.'"
                  @select="selectedId = $event" @retry="load" />
 
       <section v-if="selected">
@@ -67,6 +77,7 @@
             <StatusPill :status="yearStatus(selected).status" :label="yearStatus(selected).label" />
             <button v-if="can('write:calendar') && !selected.is_current && !selected.closed" type="button"
                     class="ln-btn-secondary" :disabled="busy" @click="designating = true">Désigner comme année courante…</button>
+            <button v-if="writable" type="button" class="ln-btn-secondary" :disabled="busy" @click="editYear">Modifier les dates…</button>
           </div>
         </div>
 
@@ -89,6 +100,7 @@
               <th :class="headTh">Début</th>
               <th :class="headTh">Fin</th>
               <th :class="headTh">Jours ouvrés</th>
+              <th v-if="writable" :class="headTh"><span class="sr-only">Actes</span></th>
             </tr>
           </template>
           <template #body>
@@ -102,11 +114,15 @@
               <td :class="bodyTd">{{ shortDate(t.term_start_date) }}</td>
               <td :class="bodyTd">{{ shortDate(t.term_end_date) }}</td>
               <td :class="bodyTd">{{ t.working_days ?? 'non calculé' }}</td>
+              <td v-if="writable" :class="bodyTd">
+                <button type="button" :disabled="busy" :aria-label="'Modifier les dates de ' + t.term_name"
+                        class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
+                        @click="editTerm(t)">Modifier…</button>
+              </td>
             </tr>
           </template>
           <template #legend>
-            <span>Les jours ouvrés sont calculés au serveur, fériés déduits — l'écran ne les recalcule jamais ;
-              « — » : aucun calendrier ne couvre ces dates.</span>
+            <span>Jours ouvrés, fériés déduits ; « non calculé » : aucun calendrier de jours fériés ne couvre ces dates.</span>
           </template>
         </DenseTable>
 
@@ -134,7 +150,7 @@
         </p>
         <DenseTable :state="selected.holidays.length ? 'ready' : 'empty'" :row-height="40" max-height="360px"
                     state-title="Aucun jour férié"
-                    :state-message="selected.closed ? 'Les fériés de cette année close ne sont pas conservés à part.' : 'Aucun férié n’est saisi : tous les jours de semaine compteraient comme ouvrés.'">
+                    :state-message="selected.closed ? 'Les fériés de cette année close ne sont pas conservés à part.' : 'Aucun férié n’est saisi : les délais en jours ouvrables de cette année (démission, mise en demeure, appel) sont refusés tant qu’il en manque.'">
           <template #head>
             <tr>
               <th :class="headTh" class="!text-left">Date</th>
@@ -175,18 +191,23 @@
  * Choix laissés à la MOA (note de maquette) : (a) les fériés portés par l'année ; (b) l'année courante désignée
  * ici ou par la seule clôture ; (d) le numéro `S<n>` imposé au nom du semestre.
  */
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { WorkQueue, DenseTable, StatusPill, StateBanner, ReasonStep, headTh, bodyTd } from '../components/index.js';
 import CharpenteForm from './structure/CharpenteForm.vue';
 import StructureTabs from './structure/StructureTabs.vue';
+import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useSession } from '../composables/useSession.js';
 import { useResource } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
 import {
   getAcademicCalendar, createAcademicYear, createAcademicTerm, addHoliday, removeHoliday, setCurrentAcademicYear,
 } from '../api/charpente.js';
+import { updateAcademicYear, updateAcademicTerm } from '../api/structure.js';
+import { constat } from './structure/saisie.js';
+import { motifEnClair } from './motif.js';
 
 const { can } = useSession();
+const contexte = useAcademicContext();
 const res = useResource(getAcademicCalendar, { isEmpty: (d) => !d?.years?.length });
 
 /** Le nom d'une année se lit dans ses dates (2027-2028) : le serveur l'exige, l'écran ne le fait pas saisir. */
@@ -234,7 +255,7 @@ const queueItems = computed(() => years.value.map((y) => ({
   statusLabel: yearStatus(y).label,
 })));
 
-const subtitle = computed(() => (state.value !== 'ready' ? 'Chargement du calendrier'
+const subtitle = computed(() => (state.value === 'empty' ? 'Aucune année ouverte' : state.value === 'error' ? 'Lecture impossible' : state.value !== 'ready' ? 'Chargement du calendrier'
   : years.value.length + (years.value.length > 1 ? ' années' : ' année') + ' · année courante ' + (cal.value?.current_academic_year || 'non désignée')));
 
 const totals = computed(() => {
@@ -304,21 +325,94 @@ const CURRENT_REASONS = [{ key: 'c', label: 'Motif', options: [
   { value: 'correction', label: 'Correction d’une désignation erronée' },
 ] }];
 
-function open(which) { form.value = which; formError.value = ''; actError.value = ''; done.value = ''; }
+function open(which) { form.value = which; formError.value = ''; actError.value = ''; done.value = ''; ecart.value = ''; }
 function close() { form.value = ''; }
+
+/* ── S1 — MANDAT-40 (B-5) : modifier les dates d'une année, d'un semestre. ── */
+const editing = ref(null);
+// La relecture dément l'enregistrement, ou n'a pas abouti : l'acte, lui, n'a pas échoué.
+const ecart = ref('');
+const ordre = (debut, fin) => (f) => (f[debut] && f[fin] && f[fin] <= f[debut]
+  ? { text: 'La fin précède le début.', tone: 'error' } : null);
+function ouvrirModification(m) { open(''); editing.value = m; }
+function editYear() {
+  const y = selected.value;
+  ouvrirModification({
+    key: 'cal-year-edit', act: updateAcademicYear, name: y.name, objet: 'Année ' + y.name,
+    relu: () => years.value.find((a) => a.name === y.name),
+    title: 'Modifier les dates — ' + y.name,
+    subtitle: 'Une année contient tous ses semestres et ne chevauche jamais une autre année (RUN-05).',
+    footnote: 'Les jours ouvrés et les délais suivants se comptent sur les nouvelles dates.',
+    fields: [
+      { key: 'academic_year_name', label: 'Nom', fixed: true, initial: y.name,
+        hint: 'Le nom ne se modifie pas : les inscriptions, les groupes et les notes désignent l’année par lui.' },
+      { key: 'year_start_date', label: 'Premier jour', type: 'date', required: true, initial: y.year_start_date },
+      { key: 'year_end_date', label: 'Dernier jour', type: 'date', required: true, initial: y.year_end_date,
+        live: ordre('year_start_date', 'year_end_date') },
+    ],
+  });
+}
+function editTerm(t) {
+  const y = selected.value;
+  const annee = 'Dates de l’année : du ' + shortDate(y.year_start_date) + ' au ' + shortDate(y.year_end_date) + '.';
+  ouvrirModification({
+    key: 'cal-term-edit', act: updateAcademicTerm, name: t.name, objet: 'Semestre ' + t.term_name,
+    relu: () => years.value.find((a) => a.name === y.name)?.terms.find((s) => s.name === t.name),
+    title: 'Modifier les dates — ' + t.term_name + ', ' + y.name, subtitle: annee,
+    footnote: 'Les séances déjà planifiées ne sont pas déplacées.',
+    fields: [
+      { key: 'term_name', label: 'Semestre', fixed: true, initial: t.term_name,
+        hint: 'Le code ne se modifie pas : il porte la parité, et les unités et les inscriptions le désignent.' },
+      { key: 'term_start_date', label: 'Premier jour', type: 'date', required: true, initial: t.term_start_date },
+      { key: 'term_end_date', label: 'Dernier jour', type: 'date', required: true, initial: t.term_end_date,
+        live: ordre('term_start_date', 'term_end_date') },
+    ],
+  });
+}
+async function submitEdit(values) {
+  const m = editing.value;
+  if (!m) return;
+  formError.value = '';
+  try {
+    await jouer(async () => { await m.act({ name: m.name, values }); editing.value = null; }, async () => {
+      await relire();
+      const champs = m.fields.filter((f) => !f.fixed).map((f) => ({ key: f.key, label: f.label, dire: shortDate }));
+      const c = constat(m.objet, champs, values, state.value === 'ready' ? m.relu() : null);
+      if (c.ok) done.value = c.texte; else ecart.value = c.texte;
+    });
+  } catch (e) { formError.value = e.message || 'Modification refusée.'; }
+}
 
 // MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture ; les fenêtres de
 // motif le reçoivent (`:busy`) — avant, un double clic sur « Retirer le férié » ou « Désigner » rejouait l'acte.
 const { jouer } = useActe(busy);
-async function submit(act, payload) {
+const annonces = ref(null);
+watch(() => done.value + ecart.value + actError.value, async (dit) => { if (dit) { await nextTick(); annonces.value?.scrollIntoView?.({ block: 'nearest' }); } });
+
+/** S2 — MANDAT-41, lot 16 : le férié ne déplace rien ; les séances déjà posées ce jour-là se disent. */
+function seancesDuFerie(rendu, { holiday_date: jour }) {
+  const n = rendu?.sessions_that_day || 0;
+  if (n) ecart.value = (n > 1 ? n + ' séances restent posées' : 'Une séance reste posée') + ' le ' + longDate(jour) + '. Déplacez-' + (n > 1 ? 'les ou annulez-les' : 'la ou annulez-la') + ' au planning si le cours n’a pas lieu.';
+}
+async function submit(act, payload, suite) {
   formError.value = '';
+  ecart.value = '';
   try {
     await jouer(async () => {
-      await act(payload);
+      const rendu = await act(payload);
       form.value = '';
       done.value = 'La modification est enregistrée.';
-    }, load);
+      suite?.(rendu, payload);
+    }, relire);
   } catch (e) { formError.value = e.message || 'Refusé.'; }
+}
+/** Lot 31 : l'écran restait sur l'ancienne année, et « Ajouter un semestre » la visait. */
+async function ouvrirAnnee(annee) {
+  await submit(createAcademicYear, annee);
+  if (formError.value) return;
+  selectedId.value = annee.academic_year_name;
+  await nextTick();
+  done.value = 'L’année ' + annee.academic_year_name + ' est ouverte. Ajoutez ses semestres et ses fériés.';
 }
 async function submitRemove({ reason, detail }) {
   actError.value = '';
@@ -326,7 +420,7 @@ async function submitRemove({ reason, detail }) {
   const holidayDate = removing.value.holiday_date;
   try {
     await jouer(async () => {
-      await removeHoliday({ year, holiday_date: holidayDate, reason: reason + ' — ' + detail });
+      await removeHoliday({ year, holiday_date: holidayDate, reason: motifEnClair(REMOVE_REASONS, reason, detail) });
       removing.value = null;
       done.value = 'Le férié est retiré.';
     }, load);
@@ -337,10 +431,10 @@ async function submitCurrent({ reason, detail }) {
   const year = selected.value.name;
   try {
     await jouer(async () => {
-      await setCurrentAcademicYear({ year, reason: reason + ' — ' + detail });
+      await setCurrentAcademicYear({ year, reason: motifEnClair(CURRENT_REASONS, reason, detail) });
       designating.value = false;
       done.value = year + ' est l’année courante.';
-    }, load);
+    }, relire);
   } catch (e) { actError.value = e.message || 'Désignation refusée.'; designating.value = false; }
 }
 
@@ -348,6 +442,8 @@ async function load() {
   await res.load({});
   if (!selected.value) selectedId.value = (years.value.find((y) => y.is_current) || years.value[0])?.name || null;
 }
-watch(selectedId, () => { done.value = ''; actError.value = ''; });
+/** Après un acte : le calendrier, puis le bandeau, sans attendre ce dernier pour dire ce que l'acte a fait. */
+async function relire() { await load(); contexte.relire(); }
+watch(selectedId, () => { done.value = ''; ecart.value = ''; actError.value = ''; editing.value = null; });
 onMounted(load);
 </script>

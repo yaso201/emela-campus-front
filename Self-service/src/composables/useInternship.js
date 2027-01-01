@@ -3,7 +3,8 @@
 // Ref: D04 §4.2 (cycle de vie), D04 §5 (5 phases), U07 §4.13
 // Respecte DEC-127 : pas de frappe.call() direct, utilise fetch API
 
-import { reactive, computed, readonly } from 'vue';
+import { reactive, computed } from 'vue';
+import { attente } from '@/components/stage/stage.js';
 import { fetchWithRefusal, refusFromResponse } from '@/utils/refus.js';
 
 /**
@@ -78,37 +79,6 @@ const PHASE_LABELS = [
 ];
 
 /**
- * Détermine la prochaine action selon le statut
- * @param {string} status - Statut du stage
- * @returns {object|null} - { label, route } ou null
- */
-function getNextAction(status) {
-  const actions = {
-    'Fiche soumise': {
-      label: 'En attente de validation par le tuteur entreprise',
-      route: null,
-    },
-    'Convention signée étudiant': {
-      label: 'Signer la convention de stage',
-      route: '/internship',
-    },
-    'Convention signée tuteur entreprise': {
-      label: 'En attente de signature du tuteur académique',
-      route: null,
-    },
-    'Rapport déposé': {
-      label: 'Préparer la soutenance',
-      route: '/internship',
-    },
-    'En cours': {
-      label: 'Déposer le rapport de stage',
-      route: '/internship',
-    },
-  };
-  return actions[status] || null;
-}
-
-/**
  * Composable pour la gestion du stage étudiant (L6-E05)
  * 
  * @returns {object} État et actions pour le portail stage
@@ -120,6 +90,8 @@ export function useInternship() {
     error: null,
     internship: null, // Données du stage ou null
     hasInternship: false,
+    lastClosed: null, // S1, lot 25 : le dernier stage refusé, annulé ou noté
+    declareRefusal: null, // S2 — MANDAT-41, lot 27 : ce qui empêcherait la fiche, dit avant de la remplir
   });
 
   // ── Computed ───────────────────────────────────────────────────────
@@ -145,7 +117,7 @@ export function useInternship() {
   /** Prochaine action attendue */
   const nextAction = computed(() => {
     if (!state.internship) return null;
-    return getNextAction(state.internship.status);
+    return attente(state.internship.status);
   });
 
   /** Labels des phases pour l'indicateur */
@@ -200,6 +172,8 @@ export function useInternship() {
         'internship_app.api.portal_internship.get_student_internship_status'
       );
 
+      state.lastClosed = result.last_closed || null;
+      state.declareRefusal = result.declare_refusal || null;
       if (result.has_internship && result.internship) {
         state.internship = result.internship;
         state.hasInternship = true;
@@ -233,6 +207,8 @@ export function useInternship() {
     error: computed(() => state.error),
     internship: computed(() => state.internship),
     hasInternship: computed(() => state.hasInternship),
+    lastClosed: computed(() => state.lastClosed),
+    declareRefusal: computed(() => state.declareRefusal),
     
     // Computed dérivés
     currentPhase,

@@ -5,6 +5,8 @@ import StatusBadge from '@/components/ui/StatusBadge.vue';
 import GradeEctsBadge from './GradeEctsBadge.vue';
 import ModulesTable from './ModulesTable.vue';
 import UECalculation from './UECalculation.vue';
+import { calculDeLUe, credits } from '@/components/results/credits.js';
+import { noteSur20 } from '@/components/results/note.js';
 
 const props = defineProps({
   ue: { type: Object, required: true },
@@ -19,16 +21,9 @@ const ueStatusForBadge = computed(() => {
 const ueLabelForBadge = computed(() => {
   if (props.ue.is_validated && props.ue.is_compensated) return 'Validée (compensation)';
   if (props.ue.is_validated) return 'Validée';
-  if (props.ue.has_floor_violation) return 'Échouée (plancher)';
+  if (props.ue.has_floor_violation) return 'Non validée (note éliminatoire)';
   return 'Non validée';
 });
-
-function formatNote(note) {
-  if (note === null || note === undefined || Number.isNaN(Number(note))) {
-    return '—';
-  }
-  return `${Number(note).toFixed(1).replace('.', ',')} /20`;
-}
 </script>
 
 <template>
@@ -49,7 +44,7 @@ function formatNote(note) {
           </div>
           <div class="flex items-center gap-3 mt-2 flex-wrap">
             <span class="text-sm font-bold text-ln-gray-900">
-              {{ formatNote(ue.ue_average) }}
+              {{ noteSur20(ue.ue_average) }}
             </span>
             <GradeEctsBadge
               v-if="ue.grade_ects"
@@ -57,7 +52,7 @@ function formatNote(note) {
               size="sm"
             />
             <span class="text-xs text-ln-gray-500">
-              {{ ue.ects_earned ?? '—' }} / {{ ue.ects_possible ?? '—' }} ECTS
+              {{ credits(ue.ects_earned) }} / {{ credits(ue.ects_possible) }} ECTS
             </span>
             <span v-if="ue.is_after_retake" class="text-[11px] text-ln-warning font-medium">
               Après rattrapage
@@ -82,7 +77,7 @@ function formatNote(note) {
         class="mt-2 text-xs text-ln-success font-medium flex items-center gap-1"
       >
         <span aria-hidden="true">ℹ</span>
-        Validée par décision de jury (Art. 25.3)
+        {{ ue.debt_mention || 'Validée par décision de jury (Art. 25.3)' }}
       </div>
 
       <!-- Floor violation notice — masquée si l'UE est validée par le jury :
@@ -93,7 +88,7 @@ function formatNote(note) {
         role="alert"
       >
         <span aria-hidden="true">⚠</span>
-        Module éliminatoire (&lt; {{ ue.compensation_floor || 6 }}/20) — compensation impossible (Art. 23.2)
+        Un module est sous {{ ue.compensation_floor || 6 }}/20 : aucune compensation n’est possible (Art. 23.2)
       </div>
 
       <!-- Not validated notice -->
@@ -103,7 +98,7 @@ function formatNote(note) {
         role="alert"
       >
         <span aria-hidden="true">⚠</span>
-        UE non validée — rattrapage obligatoire
+        UE non validée : la décision du jury dit la suite.
       </div>
     </div>
 
@@ -111,9 +106,9 @@ function formatNote(note) {
     <div v-if="ue.modules && ue.modules.length > 0" class="px-2 py-3">
       <ModulesTable
         :modules="ue.modules"
-        :compensation-floor="ue.compensation_floor"
+        :ue="ue"
       />
-      <UECalculation :formula="ue.calculation_formula" />
+      <UECalculation :formula="calculDeLUe(ue.modules, ue.ue_average)" />
     </div>
 
     <!-- Empty modules fallback -->

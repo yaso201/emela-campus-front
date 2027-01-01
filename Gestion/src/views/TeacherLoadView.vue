@@ -2,7 +2,7 @@
   <div>
     <header class="mb-4 flex flex-wrap items-start justify-between gap-5">
       <div>
-        <p class="mb-2 text-caption text-ln-gray-500">Répartition · Charge · <b class="font-semibold text-ln-gray-900">{{ load.teacher_name || '…' }}</b></p>
+        <p class="mb-2 text-caption text-ln-gray-500">Répartition · Charge · <b class="font-semibold text-ln-gray-900">{{ load.teacher_name || (teacherId ? '…' : 'Aucun enseignant') }}</b></p>
         <h1 class="text-h1 tracking-tight text-ln-gray-900">{{ load.teacher_name || 'Bilan de charge' }}</h1>
         <p class="mt-1 text-body-sm text-ln-gray-500">{{ subtitle }}</p>
       </div>
@@ -66,7 +66,7 @@
       <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[1fr_372px]">
         <section>
           <h4 class="mb-2 text-micro font-bold uppercase tracking-wider text-ln-gray-500">
-            Vos lignes — {{ load.program_label }} · {{ load.own_hours }} h
+            Lignes affichées{{ load.program_label ? ' — ' + load.program_label : '' }} · {{ load.own_hours }} h
           </h4>
           <DenseTable state="ready" :row-height="44" :skeleton-widths="[210, 110, 70, 78, 118]" max-height="none">
             <template #head>
@@ -85,7 +85,7 @@
                   <span class="ml-1.5 font-mono text-[11.5px] text-ln-gray-500">{{ l.module_code }}</span>
                   <span class="ml-1">{{ l.module_label }}</span>
                   <span v-if="l.shared_count" class="ml-1.5 inline-flex h-5 items-center rounded-[4px] bg-ln-blue-50 px-[7px] text-[11px] font-semibold text-ln-blue-700">
-                    mutualisé · compté une fois
+                    réalisé au prorata
                   </span>
                 </td>
                 <td :class="bodyTd">{{ l.group || 'Promotion' }}</td>
@@ -97,23 +97,25 @@
           </DenseTable>
 
           <h4 class="mb-2 mt-6 text-micro font-bold uppercase tracking-wider text-ln-gray-500">
-            Hors de votre filière · {{ load.elsewhere_hours }} h
+            Hors de votre périmètre · {{ load.elsewhere_hours }} h
           </h4>
           <!-- Rien à masquer : on le dit, plutôt que d'annoncer une zone vide. -->
           <p v-if="!load.elsewhere_hours" class="rounded-md-ln border border-dashed border-ln-gray-300 bg-ln-gray-50 p-4 text-caption leading-relaxed text-ln-gray-600">
-            Cet enseignant n'intervient que dans votre filière. Son engagé vous est donc
+            Toutes ses lignes sont affichées ci-dessus. Son engagé vous est donc
             <b class="font-semibold text-ln-gray-900">entièrement visible</b> — il n'y a aucune zone masquée.
           </p>
           <!-- Une zone masquée ANNONCÉE vaut mieux qu'un total inexpliqué. -->
           <div v-else class="flex items-start gap-3 rounded-md-ln border border-dashed border-ln-gray-300 bg-ln-gray-50 p-4 text-caption leading-relaxed text-ln-gray-600">
             <svg class="mt-0.5 h-[18px] w-[18px] flex-shrink-0 text-ln-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2" /><path d="M8 10V7.5a4 4 0 0 1 8 0V10" /></svg>
             <p>
-              <b class="font-semibold text-ln-gray-900">{{ plural(load.elsewhere_programs, 'filière') }} · {{ plural(load.elsewhere_lines, 'ligne') }} · {{ plural(load.elsewhere_hours, 'heure') }} engagées.</b>
-              Le détail ne vous est pas communiqué : il appartient aux responsables de ces filières et au
+              <b class="font-semibold text-ln-gray-900">{{ plural(load.elsewhere_lines, 'ligne') }} · {{ plural(load.elsewhere_hours, 'heure') }} engagées.</b>
+              Le détail ne vous est pas communiqué : il appartient aux responsables des autres filières et au
               directeur des études. Le total, lui, est complet — c'est lui qui vous dit si vous pouvez
               encore charger cet enseignant.
             </p>
           </div>
+
+          <SeancesTenues :enseignant="teacherId" />
         </section>
 
         <section class="overflow-hidden rounded-md-ln border border-ln-gray-200">
@@ -164,9 +166,11 @@ import { useRoute } from 'vue-router';
 import { DenseTable, StatusPill, StateBanner, headTh, bodyTd } from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
 import ActivityTag from './repartition/ActivityTag.vue';
+import SeancesTenues from './planning/SeancesTenues.vue';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
 import { getTeacherLoad } from '../api/service.js';
+import { enClair } from './structure/dates.js';
 
 const route = useRoute();
 const { params } = useAcademicContext();
@@ -192,8 +196,8 @@ const ownLines = computed(() => load.value.own_lines || []);
 const byActivity = computed(() => load.value.by_activity || []);
 const derogation = computed(() => load.value.derogation || null);
 
-const subtitle = computed(() =>
-  loadState.value !== 'ready' ? 'Chargement du bilan'
+const subtitle = computed(() => !teacherId.value ? 'Aucun enseignant choisi' :
+  loadState.value === 'empty' ? 'Aucun bilan à montrer' : loadState.value === 'error' ? 'Lecture impossible' : loadState.value !== 'ready' ? 'Chargement du bilan'
     : [load.value.quality, load.value.discipline, 'année ' + load.value.year_label].filter(Boolean).join(' · '));
 
 const totals = computed(() => {
@@ -229,7 +233,7 @@ const errorSafeguard = computed(() =>
   if (!d) return '';
   if (!d.motivated) return 'Dépassement de la norme — dérogation non motivée à ce jour.';
   const who = d.motivated_by ? ' par ' + d.motivated_by : '';
-  const when = d.motivated_on ? ' le ' + d.motivated_on : '';
+  const when = d.motivated_on ? ' le ' + enClair(d.motivated_on) : '';
   return 'Dérogation motivée' + when + who + '.';
 });
 

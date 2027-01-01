@@ -69,11 +69,8 @@ const statusMeta = computed(() =>
 );
 
 // ── Visibilité des sections conditionnelles ────────────────────────
-const showAgentResponse = computed(
-  () =>
-    currentRequest.value?.status === 'Répondu' &&
-    !!currentRequest.value?.response,
-);
+// S2 — MANDAT-41, lot 34 : la réponse reste lisible une fois la demande close, par son auteur ou seule après sept jours.
+const showAgentResponse = computed(() => Boolean(currentRequest.value?.response));
 
 const canCancel = computed(
   () => currentRequest.value?.status === 'Nouveau',
@@ -242,7 +239,7 @@ function goBack() {
         </div>
         <h2 class="text-xl font-bold text-ln-gray-900 mb-1">{{ currentRequest.subject }}</h2>
         <p class="text-sm text-ln-gray-600">
-          <span>{{ currentRequest.target_service }}</span>
+          <span>{{ currentRequest.service_label || currentRequest.target_service }}</span>
           <span v-if="currentRequest.category"> · {{ currentRequest.category }}</span>
           <span v-if="currentRequest.creation">
             · Soumise le {{ formatDateTime(currentRequest.creation) }}
@@ -273,20 +270,20 @@ function goBack() {
         </div>
       </section>
 
-      <!-- Section : réponse de l'agent (si Répondu) -->
+      <!-- Section : réponse du service (Répondu, puis Clos) -->
       <section v-if="showAgentResponse" class="border-t border-ln-gray-200 pt-4">
         <h2 class="text-xs font-semibold text-ln-gray-600 uppercase tracking-wider mb-2">
           Réponse du service
         </h2>
         <div class="bg-ln-gray-50 border border-ln-gray-200 rounded-md p-4">
           <p class="text-xs text-ln-gray-500 mb-2">
-            <strong>{{ currentRequest.target_service }}</strong>
+            <strong>{{ currentRequest.service_label || currentRequest.target_service }}</strong>
             <span v-if="currentRequest.responded_at">
               · {{ formatDateTime(currentRequest.responded_at) }}
             </span>
             <!-- MANDAT-16 (D-LIBELLES-COMPTE-AU-LIEU-DU-NOM-01) : le répondant par son nom ; une demande
                  ancienne n'en garde pas, le compte reste en repli. -->
-            <span v-if="currentRequest.responded_by"> · {{ currentRequest.responded_by_name || currentRequest.responded_by }}</span>
+            <span v-if="currentRequest.responded_by_name"> · {{ currentRequest.responded_by_name }}</span>
           </p>
           <p class="text-sm text-ln-gray-700 whitespace-pre-wrap">
             {{ currentRequest.response }}

@@ -21,18 +21,27 @@
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
 
     <div v-if="report" class="mb-4">
-      <BatchReport title="Validation des lignes" :report="report"
+      <BatchReport :title="titreRapport" :report="report"
                    ok-label="validées" ko-label="en échec" failures-first :retryable="false"
                    footnote="Une ligne au-delà de la norme sans motif est refusée ; elle se rejoue après motivation." />
       <button type="button" class="ln-btn-secondary mt-2" @click="report = null">Fermer le rapport</button>
     </div>
 
+    <!-- S2 — MANDAT-41, lot 36 : « À traiter » mène ici depuis n'importe quelle année ; la proposition qui attend peut être celle
+         de l'année suivante. -->
+    <StateBanner v-if="sansProposition && autresAnnees.length" variant="warning" lead="Une répartition attend pour une autre année.">
+      <span v-for="a in autresAnnees" :key="a.year" class="mr-3 inline-flex items-center gap-2">
+        {{ a.year }} : {{ a.count }} {{ a.count > 1 ? 'lignes proposées' : 'ligne proposée' }}
+        <button type="button" class="ln-btn-secondary h-7 px-2.5 text-caption" @click="setYear(a.year)">Passer à {{ a.year }}</button>
+      </span>
+    </StateBanner>
+
     <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[368px_1fr]">
       <WorkQueue title="Répartitions proposées" :items="queueItems" :selected-id="selectedId"
                  :total="queueItems.length"
                  :state="queueState === 'denied' ? 'loading' : queueState"
-                 state-title="Aucune répartition proposée"
-                 state-message="Les responsables de formation n'ont encore rien soumis pour cette année."
+                 :state-title="queueState === 'error' ? 'Lecture impossible' : 'Aucune répartition proposée'"
+                 :state-message="queueState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Les responsables de formation n’ont encore rien soumis pour cette année.'"
                  @select="choisir" @retry="loadQueue" />
 
       <section>
@@ -44,7 +53,7 @@
         <DenseTable :state="etatDetail" :row-height="36"
                     :expected-count="current.line_count" expected-label="lignes"
                     :skeleton-widths="[32, 196, 150, 66, 96, 132]" max-height="412px"
-                    :state-title="sansProposition || fileEnErreur ? 'Aucune proposition ouverte' : 'Aucune ligne dans cette proposition'"
+                    :state-title="fileEnErreur ? 'Lecture impossible' : sansProposition ? 'Aucune proposition ouverte' : 'Aucune ligne dans cette proposition'"
                     :state-message="fileEnErreur ? 'La file des répartitions n’a pas pu être lue (à gauche) : rien n’est ouvert ici.'
                       : sansProposition ? 'Les lignes d’une répartition proposée s’affichent ici, une fois la proposition choisie dans la file.' : undefined"
                     @retry="loadDetail">
@@ -76,7 +85,8 @@
                 <span class="ml-1.5 font-mono text-[11.5px] text-ln-gray-500">{{ line.module_code }}</span>
                 <span class="ml-1">{{ line.module_label }}</span>
               </td>
-              <td :class="bodyTd" class="!text-left">{{ line.teacher }}</td>
+              <td :class="bodyTd" class="!text-left">{{ line.teacher }}
+                <span v-if="line.group" class="block text-caption" :class="line.group_year ? 'text-ln-warning' : 'text-ln-gray-500'">{{ line.group }}{{ line.group_year ? ' — groupe de ' + line.group_year : '' }}</span></td>
               <td :class="bodyTd">{{ line.hours }} h</td>
               <td :class="bodyTd"><b v-if="line.over_norm" class="font-semibold">{{ line.engaged }} h</b><span v-else>{{ line.engaged }} h</span></td>
               <td :class="bodyTd" class="!text-left">
@@ -111,13 +121,13 @@
     <div v-if="returnOpen" class="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/30 p-6">
       <ReasonStep class="w-full max-w-2xl" name="service-return"
                   title="Renvoyer la répartition au responsable"
-                  subtitle="Un seul acte : la proposition repart chez le responsable de formation, qui retrouve ses lignes modifiables. La catégorie oriente son travail, elle ne change pas la nature du renvoi."
+                  subtitle="La proposition repart chez le responsable de formation, qui retrouve ses lignes modifiables. La catégorie lui dit quoi reprendre."
                   reason-label="Catégorie du motif"
                   :reason-groups="returnReasons"
                   detail-label="Précision"
-                  detail-hint="Le responsable reçoit la catégorie et la précision."
+                  detail-hint="Le responsable lit la catégorie et la précision sur ses lignes, dans « Ma filière »."
                   confirm-label="Renvoyer" :busy="busy"
-                  footnote="Renvoyer et rejeter sont le même acte serveur."
+                  footnote="Le motif reste attaché à chaque ligne renvoyée."
                   @cancel="returnOpen = false" @submit="submitReturn" />
     </div>
   </div>
@@ -144,12 +154,14 @@ import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
+import { enClair } from './structure/dates.js';
 import {
   listServiceProposals, getServiceProposal, validateServicePlan, returnServicePlan,
 } from '../api/service.js';
+import { motifEnClair } from './motif.js';
 
 const { can } = useSession();
-const { params } = useAcademicContext();
+const { params, setYear } = useAcademicContext();
 
 const queueRes = useResource(listServiceProposals);
 const detailRes = useResource((p) => getServiceProposal(p), { isEmpty: (d) => !d?.lines?.length });
@@ -161,6 +173,7 @@ const checked = reactive({});
 const returnOpen = ref(false);
 
 const queueItems = computed(() => queueRes.data.value?.items || []);
+const autresAnnees = computed(() => queueRes.data.value?.autres_annees || []);
 /**
  * Revue adversariale (lot 7) : le détail lu n'est montré — et n'ouvre d'acte — que s'il est celui de la proposition
  * CHOISIE et de l'année du CONTEXTE. `useResource` garde la donnée précédente pendant un chargement : sans ce
@@ -206,7 +219,7 @@ const subtitle = computed(() => {
   if (detailState.value === 'error') return 'Lecture impossible';
   if (!detailPret.value && detailState.value !== 'empty') return 'Chargement de la proposition';
   if (detailState.value === 'empty') return 'Aucune ligne proposée';
-  return [c.proposed_on ? 'Proposées le ' + c.proposed_on : null,
+  return [c.proposed_on ? 'Proposées le ' + enClair(c.proposed_on) : null,
     c.proposed_by ? 'par ' + c.proposed_by + ', responsable de formation' : null,
     c.total_hours ? c.total_hours + ' heures' : null].filter(Boolean).join(' · ');
 });
@@ -270,7 +283,7 @@ function submitDerogation({ reason, detail }) {
   const d = activeDerogation.value;
   if (!d) return;
   motivated[d.module_id] = true;
-  derogationReason.value = [reason, detail].filter(Boolean).join(' — ');
+  derogationReason.value = motifEnClair(derogationReasons, reason, detail);
   // La motivation lève needs_reason à l'écran ; elle sera PERSISTÉE à la
   // validation (derogation_reason porté par l'appel).
 }
@@ -283,6 +296,9 @@ const busy = ref(false);
 // MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture de la file et du détail.
 const { jouer } = useActe(busy);
 const report = ref(null);
+// S1 — MANDAT-39 (D-GESTION-RAPPORT-VALIDATION-ANONYME-01) : le rapport reste à l'écran quand la file passe à la
+// proposition suivante ; il garde le nom de celle qu'il a validée, pris au moment de l'acte.
+const titreRapport = computed(() => ['Validation des lignes', report.value?.proposition].filter(Boolean).join(' — '));
 
 /** Les lignes à valider : cochées ET non bloquées par un motif manquant. */
 const checkedNames = computed(() =>
@@ -295,10 +311,11 @@ async function validateAll() {
   actError.value = ''; pending.value = '';
   if (!detailPret.value) return;
   const names = checkedNames.value;
+  const proposition = current.value.program_label;
   if (!names.length) { pending.value = 'Aucune ligne cochée à valider.'; return; }
   const envoi = { names, ...(derogationReason.value ? { derogation_reason: derogationReason.value } : {}) };
   try {
-    await jouer(async () => { report.value = await validateServicePlan(envoi); }, relire);
+    await jouer(async () => { report.value = { ...await validateServicePlan(envoi), proposition }; }, relire);
   } catch (e) {
     actError.value = e.message || 'Validation refusée.';
   }
@@ -312,7 +329,7 @@ async function validateAll() {
 async function submitReturn({ reason, detail }) {
   actError.value = ''; pending.value = '';
   if (!detailPret.value) { returnOpen.value = false; return; }
-  const motif = [reason, detail].filter(Boolean).join(' — ');
+  const motif = motifEnClair(returnReasons, reason, detail);
   const names = (current.value.lines || []).map((l) => l.id);
   try {
     // Revue adversariale (lot 7) : le détail se relit aussi — les lignes renvoyées restaient affichées « À valider ».

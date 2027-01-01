@@ -20,7 +20,8 @@
     </header>
 
     <StateBanner v-if="done" variant="success" lead="Enregistré." :text="done" />
-    <StateBanner v-if="formError && !form" variant="error" lead="L'acte a échoué." :text="formError" />
+    <StateBanner v-if="ecart" variant="warning" lead="À vérifier." :text="ecart" />
+    <StateBanner v-if="formError && !form && !editing" variant="error" lead="L'acte a échoué." :text="formError" />
 
     <CharpenteForm v-if="form === 'program'" name="cat-program" title="Créer une filière"
                    subtitle="Une filière porte ses niveaux et ses parcours ; ses unités se composent ensuite dans l'éditeur de maquette."
@@ -39,14 +40,19 @@
                    :fields="PARCOURS_FIELDS" confirm-label="Créer le parcours" :error="formError" :busy="busy"
                    footnote="Le parcours naît en Brouillon ; ses unités se composent dans l'éditeur de maquette, puis il suit le cycle de validation."
                    @cancel="close" @submit="submitParcours($event)" />
+    <!-- S1 — MANDAT-40, lot 2 (B-6, B-7) : modifier un niveau, un parcours ; créer, modifier une MHC. -->
+    <CharpenteForm v-if="editing" :key="editing.key" :name="editing.key" :title="editing.title" :fields="editing.fields"
+                   :confirm-label="editing.confirm" :refusal-lead="editing.refusal" :modification="editing.modification"
+                   :footnote="editing.footnote" :error="formError" :busy="busy"
+                   @cancel="editing = null" @submit="submitEdit" />
 
-    <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[352px_1fr]">
+    <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[352px_minmax(0,1fr)]">
       <WorkQueue title="Filières" :items="queueItems" :selected-id="selectedId" :total="queueItems.length"
-                 :state="listState === 'denied' ? 'loading' : listState" state-title="Aucune filière"
-                 state-message="Le catalogue est vide. Une filière se crée ici ; ses niveaux et ses parcours s'y ajoutent ensuite."
+                 :state="listState === 'denied' ? 'loading' : listState" :state-title="listState === 'error' ? 'Lecture impossible' : 'Aucune filière'"
+                 :state-message="listState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Le catalogue est vide. Une filière se crée ici ; ses niveaux et ses parcours s’y ajoutent ensuite.'"
                  @select="selectedId = $event" @retry="loadList" />
 
-      <section v-if="program">
+      <section v-if="program" class="min-w-0">
         <StateBanner v-if="program.custom_catalogue_only" variant="info" lead="Programme de catalogue."
                      :text="catalogueSentence" />
         <StateBanner v-else-if="!program.custom_is_active" variant="warning" lead="Filière inactive."
@@ -81,10 +87,10 @@
           <button v-if="maquetteWritable" type="button" class="ln-btn-secondary ml-auto" @click="open('level')">+ Ajouter un niveau</button>
         </div>
         <DenseTable :state="detailRows('levels')" :row-height="40" max-height="280px"
-                    state-title="Aucun niveau"
-                    :state-message="maquetteWritable
+                    :state-title="detailRows('levels') === 'error' ? 'Lecture impossible' : 'Aucun niveau'"
+                    :state-message="detailRows('levels') === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : (maquetteWritable
                       ? 'Sans niveau, la filière n’accueille ni inscription ni maquette.'
-                      : 'Sans niveau, la filière n’accueille ni inscription ni maquette. Ses niveaux sont ajoutés par son responsable de formation ou par le responsable de la scolarité.'">
+                      : 'Sans niveau, la filière n’accueille ni inscription ni maquette. Ses niveaux sont ajoutés par son responsable de formation ou par le responsable de la scolarité.')">
           <template #head>
             <tr>
               <th :class="headTh" class="!text-left">Code</th>
@@ -92,6 +98,7 @@
               <th :class="headTh">Ordre</th>
               <th :class="headTh">Semestres</th>
               <th :class="headTh">Durée max.</th>
+              <th v-if="maquetteWritable" :class="headTh"><span class="sr-only">Actes</span></th>
             </tr>
           </template>
           <template #body>
@@ -101,6 +108,11 @@
               <td :class="bodyTd">{{ l.level_order }}</td>
               <td :class="bodyTd">{{ l.max_semesters }}</td>
               <td :class="bodyTd">{{ l.max_duration_years }} ans</td>
+              <td v-if="maquetteWritable" :class="bodyTd">
+                <button type="button" :disabled="busy" :aria-label="'Modifier ' + l.level_code + ''"
+                        class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
+                        @click="editLevel(l)">Modifier…</button>
+              </td>
             </tr>
           </template>
         </DenseTable>
@@ -112,8 +124,8 @@
                   @click="openParcours">+ Créer un parcours</button>
         </div>
         <DenseTable :state="detailRows('parcours')" :row-height="40" max-height="280px"
-                    state-title="Aucun parcours"
-                    state-message="Un parcours (majeure, mineure, option) regroupe des unités au choix ; la filière peut s'en passer.">
+                    :state-title="detailRows('parcours') === 'error' ? 'Lecture impossible' : 'Aucun parcours'"
+                    :state-message="detailRows('parcours') === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Un parcours (majeure, mineure, option) regroupe des unités au choix ; la filière peut s’en passer.'">
           <template #head>
             <tr>
               <th :class="headTh" class="!text-left">Code</th>
@@ -122,6 +134,7 @@
               <th :class="headTh">Choix</th>
               <th :class="headTh">ECTS</th>
               <th :class="headTh" class="!text-left">État</th>
+              <th v-if="maquetteWritable" :class="headTh"><span class="sr-only">Actes</span></th>
             </tr>
           </template>
           <template #body>
@@ -130,13 +143,60 @@
               <td :class="bodyTd" class="!text-left">{{ p.parcours_name }}</td>
               <td :class="bodyTd" class="!text-left">{{ p.parcours_type }}</td>
               <td :class="bodyTd">{{ p.choice_count }}</td>
-              <td :class="bodyTd">{{ p.total_ects }}</td>
+              <td :class="bodyTd">{{ credits(p.total_ects) }}</td>
               <td :class="bodyTd" class="!text-left">
                 <StatusPill :status="STATUS[p.validation_status] || 'brouillon'" :label="p.validation_status" />
+              </td>
+              <td v-if="maquetteWritable" :class="bodyTd">
+                <button type="button" :disabled="busy" :aria-label="'Modifier ' + p.parcours_code + ''"
+                        class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
+                        @click="editParcours(p)">Modifier…</button>
               </td>
             </tr>
           </template>
         </DenseTable>
+
+        <!-- S1 — MANDAT-40 (B-7) : les matières hors crédit de la filière. -->
+        <div class="mb-2 mt-6 flex items-center gap-3">
+          <h4 class="text-micro font-bold uppercase tracking-wider text-ln-gray-500">Matières hors crédit (MHC)</h4>
+          <button v-if="maquetteWritable" type="button" class="ln-btn-secondary ml-auto" :disabled="busy || !levels.length"
+                  @click="editMhc(null)">+ Créer une MHC</button>
+        </div>
+        <DenseTable :state="detailRows('mhc_modules')" :row-height="48" max-height="280px"
+                    :state-title="detailRows('mhc_modules') === 'error' ? 'Lecture impossible' : 'Aucune matière hors crédit'"
+                    :state-message="detailRows('mhc_modules') === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : (levels.length ? 'Une MHC (langue, certification, présence) ne donne pas de crédit ; obligatoire, elle bloque la validation du semestre.'
+                      : 'Une MHC se rattache à un niveau : ajoutez d’abord un niveau à la filière.')">
+          <template #head>
+            <tr>
+              <th :class="headTh" class="!text-left">Code</th>
+              <th :class="headTh" class="!text-left">Matière</th>
+              <th :class="headTh" class="!text-left">Nature et validation</th>
+              <th :class="headTh" class="!text-left">État</th>
+              <th v-if="maquetteWritable" :class="headTh"><span class="sr-only">Actes</span></th>
+            </tr>
+          </template>
+          <template #body>
+            <tr v-for="m in mhc" :key="m.name">
+              <td :class="bodyTd" class="!text-left font-mono text-[11.5px]">{{ m.mhc_code }}</td>
+              <td :class="bodyTd" class="!text-left">{{ m.mhc_name }}
+                <span class="block text-caption text-ln-gray-500">{{ nomDuNiveau(m.academic_level) }} · {{ m.academic_term }}</span>
+              </td>
+              <td :class="bodyTd" class="!text-left">{{ m.mhc_type }}{{ m.blocks_semester ? ', bloquante' : '' }}
+                <span class="block text-caption text-ln-gray-500">{{ m.validation_method }}</span>
+              </td>
+              <td :class="bodyTd" class="!text-left">
+                <StatusPill :status="STATUS[m.validation_status] || 'brouillon'" :label="m.validation_status || 'Brouillon'" />
+              </td>
+              <td v-if="maquetteWritable" :class="bodyTd">
+                <button type="button" :disabled="busy" :aria-label="'Modifier ' + m.mhc_code + ''"
+                        class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
+                        @click="editMhc(m)">Modifier…</button>
+              </td>
+            </tr>
+          </template>
+        </DenseTable>
+
+        <StagesPanel v-if="!program.custom_catalogue_only" :filiere="program.name" :nom="program.program_name" />
       </section>
     </div>
 
@@ -173,14 +233,17 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { WorkQueue, DenseTable, StatusPill, StateBanner, ReasonStep, headTh, bodyTd } from '../components/index.js';
 import CharpenteForm from './structure/CharpenteForm.vue';
 import StructureTabs from './structure/StructureTabs.vue';
+import StagesPanel from './structure/StagesPanel.vue';
 import { useSession } from '../composables/useSession.js';
 import { useResource } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
 import {
   listProgramCatalogue, getProgramDetail, createProgram, updateProgram, setProgramActive,
-  createAcademicLevel, createParcours,
+  createAcademicLevel, createParcours, getAcademicCalendar,
 } from '../api/charpente.js';
-import { getStructureTree } from '../api/structure.js';
+import { getStructureTree, updateAcademicLevel, updateParcours, createMhc, updateMhc } from '../api/structure.js';
+import { constat } from './structure/saisie.js';
+import { credits } from './notes/credits.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 
 const { can, scope } = useSession();
@@ -236,7 +299,7 @@ const queueItems = computed(() => programs.value.map((p) => ({
 })));
 
 const subtitle = computed(() => {
-  if (listState.value !== 'ready') return 'Chargement du catalogue';
+  if (listState.value !== 'ready') return listState.value === 'loading' ? 'Chargement du catalogue' : listState.value === 'error' ? 'Lecture impossible' : '';
   const n = all.value.filter((p) => !p.custom_catalogue_only).length;
   const c = all.value.length - n;
   return n + (n > 1 ? ' filières' : ' filière')
@@ -353,19 +416,152 @@ const PARCOURS_FIELDS = computed(() => [
     live: (f) => (Number(f.choice_count) > (f.ues || []).length
       ? { text: 'Le nombre de choix ne peut pas dépasser le nombre d’unités du parcours.', tone: 'error' } : null) },
 ]);
-async function openParcours() {
+async function openParcours() { await chargerUes(); open('parcours'); }
+async function chargerUes() {
   ueOptions.value = [];
   try {
     const tree = await getStructureTree({ program: program.value.name, academic_year: params.value.academic_year });
     ueOptions.value = (tree?.nodes || []).filter((n) => n.level === 2).map((n) => ({ value: n.id, label: n.label }));
   } catch { /* la liste vide le dit */ }
-  open('parcours');
 }
 function submitParcours(values) {
   return submit(createParcours, { ...values, ues: (values.ues || []).map((course_ue) => ({ course_ue })), program: program.value.name });
 }
 
-function open(which) { form.value = which; formError.value = ''; done.value = ''; }
+/* ── S1 — MANDAT-40, lot 2 (B-6, B-7) : modifier un niveau, un parcours ; créer, modifier une MHC. ── */
+const mhc = computed(() => detail.value?.mhc_modules || []);
+const nomDuNiveau = (n) => levels.value.find((l) => l.name === n)?.level_name || n;
+const editing = ref(null);
+// La relecture dément l'enregistrement, ou n'a pas abouti : l'acte, lui, n'a pas échoué.
+const ecart = ref('');
+/** Les champs d'une création, remplis des valeurs LUES ; le code se montre sans s'éditer. */
+const remplir = (fields, objet, code, hint) => fields.map((f) => (f.key === code
+  ? { ...f, fixed: true, required: false, initial: objet[code], hint } : { ...f, initial: objet[f.key] ?? undefined }));
+function ouvrirModification(m) {
+  open('');
+  editing.value = { confirm: 'Enregistrer', refusal: 'Modification refusée.', modification: true, envoyer: (v) => v,
+    lire: (o) => o, filiere: program.value.name, ...m };
+}
+function editLevel(l) {
+  ouvrirModification({
+    key: 'cat-level-edit', act: updateAcademicLevel, name: l.name, modified: l.modified, objet: 'Niveau ' + l.level_code, liste: 'levels',
+    title: 'Modifier le niveau ' + l.level_code, footnote: 'Le nombre de semestres borne la maquette du niveau.',
+    fields: remplir(LEVEL_FIELDS, l, 'level_code',
+      'Le code ne se modifie pas : les inscriptions, les unités et les groupes désignent le niveau par lui.'),
+  });
+}
+/** Les semestres des années non closes, celle du contexte en tête, et celui que l'objet porte déjà. */
+async function semestres(actuel) {
+  const annees = ((await getAcademicCalendar())?.years || []).filter((y) => !y.closed);
+  const ici = params.value.academic_year;
+  const noms = [...annees.filter((y) => y.name === ici), ...annees.filter((y) => y.name !== ici)]
+    .flatMap((y) => (y.terms || []).map((t) => ({ value: t.name, label: y.name + ' · ' + t.term_name })));
+  return actuel && !noms.some((t) => t.value === actuel) ? [{ value: actuel, label: actuel }, ...noms] : noms;
+}
+/** Ce qu'un formulaire doit lire avant de s'ouvrir : illisible, l'écran le dit et la fenêtre ne s'ouvre pas. Un autre
+ * geste entre-temps (une fenêtre ouverte, une autre filière) : la préparation est abandonnée, elle ne ferme rien. */
+let ouverture = 0;
+async function preparer(lectures) {
+  open('');
+  const demande = ouverture;
+  try {
+    const lu = await Promise.all(lectures());
+    return demande === ouverture ? lu : null;
+  } catch (e) {
+    if (demande === ouverture) formError.value = 'Le calendrier académique n’a pas pu être lu : réessayez. ' + (e.message || '');
+    return null;
+  }
+}
+async function editParcours(p) {
+  const lu = await preparer(() => [semestres(p.academic_term), chargerUes()]);
+  if (!lu) return;
+  const [termes] = lu;
+  const portees = p.ues || [];
+  // Une unité du parcours reste proposée même hors de l'année du contexte : absente de la liste, elle en sortirait sans un mot.
+  ueOptions.value = [...portees.filter((u) => !ueOptions.value.some((o) => o.value === u.course_ue))
+    .map((u) => ({ value: u.course_ue, label: u.course_ue + ' ' + (u.ue_name || '') })), ...ueOptions.value];
+  ouvrirModification({
+    key: 'cat-parcours-edit', act: updateParcours, name: p.name, modified: p.modified, objet: 'Parcours ' + p.parcours_code, liste: 'parcours',
+    title: 'Modifier le parcours ' + p.parcours_code,
+    footnote: 'Un parcours proposé ou validé repasse en Brouillon dès que son contenu change.',
+    fields: [
+      ...remplir(PARCOURS_FIELDS.value, { ...p, ues: portees.map((u) => u.course_ue) }, 'parcours_code',
+        'Le code ne se modifie pas : les choix des étudiants désignent le parcours par lui.'),
+      { key: 'academic_term', label: 'Semestre', type: 'select', options: termes, initial: p.academic_term || undefined,
+        hint: 'Sans semestre, le parcours ne paraît pas dans la maquette de l’année.' },
+    ],
+    // Une unité gardée part avec SA ligne (obligatoire, ordre, note) : seule la liste se choisit ici.
+    envoyer: (v) => ({ ...v, ues: v.ues.map((course_ue) => {
+      const ligne = portees.find((u) => u.course_ue === course_ue);
+      return ligne ? { course_ue, is_required: ligne.is_required, sequence: ligne.sequence, notes: ligne.notes } : { course_ue };
+    }) }),
+    lire: (o) => ({ ...o, ues: (o.ues || []).map((u) => u.course_ue ?? u).sort().join(', ') }),
+  });
+}
+const METHODES = ['Examen', 'Certification', 'Présence', 'Autre'];
+async function editMhc(m) {
+  const filiere = program.value.name;
+  const lu = await preparer(() => [semestres(m?.academic_term)]);
+  if (!lu) return;
+  const [termes] = lu;
+  const champs = [
+    { key: 'mhc_code', label: 'Code', required: true, placeholder: 'Ex. MHC-LIS-S1-O01',
+      live: (f) => (f.mhc_code && !/^MHC-[A-Z]{2,4}-S[0-9]+-[OF][0-9]{2}$/i.test(f.mhc_code.trim())
+        ? { text: 'Forme attendue : MHC-<sigle>-S<semestre>-O01 (obligatoire) ou F01 (facultative).', tone: 'error' } : null) },
+    { key: 'mhc_name', label: 'Intitulé', required: true, placeholder: 'Ex. Anglais — certification' },
+    { key: 'academic_level', label: 'Niveau', type: 'select', required: true,
+      options: levels.value.map((l) => ({ value: l.name, label: l.level_name })) },
+    { key: 'academic_term', label: 'Semestre', type: 'select', required: true, options: termes,
+      hint: termes.length ? '' : 'Aucun semestre dans une année ouverte : le calendrier académique les porte.' },
+    { key: 'mhc_type', label: 'Nature', type: 'select', required: true, options: ['Obligatoire', 'Facultatif'],
+      live: (f) => (f.mhc_type === 'Obligatoire' && !f.blocks_semester
+        ? { text: 'Une MHC obligatoire bloque le semestre : cochez la case ci-dessous.', tone: 'error' } : null) },
+    { key: 'blocks_semester', label: 'Bloque la validation du semestre', type: 'check',
+      hint: 'Non validée, elle empêche de valider le semestre.' },
+    { key: 'validation_method', label: 'Mode de validation', type: 'select', required: true, options: METHODES },
+    { key: 'validation_comment', label: 'Précision sur la validation', placeholder: 'Ex. TOEIC, 785 points' },
+  ];
+  ouvrirModification(m ? {
+    key: 'cat-mhc-edit', act: updateMhc, name: m.name, modified: m.modified, objet: 'MHC ' + m.mhc_code, liste: 'mhc_modules',
+    title: 'Modifier la MHC ' + m.mhc_code,
+    footnote: 'Proposée ou validée, elle repasse en Brouillon. Suivie par un étudiant, elle ne change plus de niveau ni de semestre.',
+    fields: remplir(champs, { ...m, blocks_semester: !!m.blocks_semester }, 'mhc_code',
+      'Le code ne se modifie pas : les inscriptions des étudiants désignent la MHC par lui.'),
+  } : {
+    key: 'cat-mhc', act: createMhc, objet: 'MHC', liste: 'mhc_modules', title: 'Créer une MHC — ' + program.value.program_name,
+    confirm: 'Créer la MHC', refusal: 'Création refusée.', modification: false, fields: champs,
+    footnote: 'Elle naît en Brouillon, puis suit le cycle de validation de la maquette.',
+    envoyer: (v) => ({ ...v, mhc_code: v.mhc_code.toUpperCase(), program: filiere }),
+  });
+}
+async function submitEdit(saisie) {
+  const m = editing.value;
+  if (!m) return;
+  formError.value = '';
+  const values = m.envoyer(saisie);
+  let nom = m.name;
+  try {
+    await jouer(async () => {
+      const out = await m.act({ name: m.name, values, modified: m.modified });
+      nom = out?.name || nom;
+      editing.value = null;
+    }, async () => {
+      if (selectedId.value !== m.filiere) return;
+      await detailRes.load({ program: m.filiere });
+      const objet = m.name ? m.objet : m.objet + ' ' + nom;
+      const lu = detailRes.state.value === 'ready' && detail.value?.name === m.filiere
+        ? (detail.value[m.liste] || []).find((x) => x.name === nom) : null;
+      const champs = m.fields.filter((f) => !f.fixed).map((f) => ({ key: f.key, label: f.label,
+        dire: f.type === 'check' ? (v) => (v ? 'oui' : 'non')
+          : (v) => String(v).split(f.type === 'multiselect' ? ', ' : '\n')
+            .map((x) => (f.options || []).find((o) => String(o.value ?? o) === x)?.label ?? x).join(', ') }));
+      const c = constat(objet, champs, m.lire(values), lu && m.lire(lu));
+      if (c.ok) done.value = c.texte; else ecart.value = c.texte;
+    });
+  } catch (e) { formError.value = e.message || 'Refusé.'; }
+}
+
+function open(which) { ouverture += 1; form.value = which; formError.value = ''; done.value = ''; ecart.value = ''; editing.value = null; }
 function close() { form.value = ''; }
 async function submit(act, payload) {
   formError.value = '';
@@ -382,7 +578,7 @@ async function loadList() {
   await listRes.load({});
   if (!program.value) selectedId.value = programs.value[0]?.name || null;
 }
-watch(selectedId, (id) => { done.value = ''; if (id) detailRes.load({ program: id }); });
+watch(selectedId, (id) => { ouverture += 1; done.value = ''; ecart.value = ''; editing.value = null; if (id) detailRes.load({ program: id }); });
 watch(showCatalogue, () => { if (!programs.value.some((p) => p.name === selectedId.value)) selectedId.value = programs.value[0]?.name || null; });
 onMounted(loadList);
 </script>

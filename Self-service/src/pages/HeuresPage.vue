@@ -2,14 +2,15 @@
 // HeuresPage — Heures effectuées par période (Zone A lecture)
 // NRM-039/040/041/042 — Sélection période et calcul total
 // Réf : D10-NRM-Enseignant.md §2.5
-import { ref, onMounted, watch } from 'vue';
+import { computed, ref, onMounted, watch } from 'vue';
 import { Clock, Calendar, ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import Card from '@/components/ui/Card.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import BlockError from '@/components/ui/BlockError.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
-import { toLocalIsoDate } from '@/utils/planning';
+import { periodeVoisine, toLocalIsoDate } from '@/utils/planning';
+import { fetchWithRefusal, readPayload, refusFromResponse } from '@/utils/refus.js';
 
 const periods = [
   { value: 'week', label: 'Semaine' },
@@ -20,6 +21,10 @@ const periods = [
 const selectedPeriod = ref('month');
 const referenceDate = ref(toLocalIsoDate(new Date()));
 const hours = ref(null);
+// S2 — MANDAT-41, lot 22 : « 12 h », « 1,5 h » ; l'écran écrivait « 12.0h ».
+const heures = (n) => `${Number(n || 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} h`;
+// Lot 37 : ce qui compte dans le service, par la règle du réalisé que lit la direction ; rien à dire quand tout compte.
+const horsService = computed(() => Math.round(((hours.value?.total_hours || 0) - (hours.value?.service_hours ?? hours.value?.total_hours ?? 0)) * 100) / 100);
 const sessions = ref([]);
 const loading = ref(true);
 const error = ref(null);
@@ -40,7 +45,7 @@ async function loadHours() {
     formData.append('period', selectedPeriod.value);
     formData.append('reference_date', referenceDate.value);
 
-    const response = await fetch(
+    const response = await fetchWithRefusal(
       '/api/method/portal_app.api.instructor_api.get_instructor_hours',
       {
         method: 'POST',
@@ -54,8 +59,8 @@ async function loadHours() {
       },
     );
 
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const json = await response.json();
+    if (!response.ok) throw await refusFromResponse(response);
+    const json = await readPayload(response);
     hours.value = json.message;
     sessions.value = json.message?.details || [];
   } catch (err) {
@@ -66,15 +71,7 @@ async function loadHours() {
 }
 
 function navigatePeriod(direction) {
-  const date = new Date(referenceDate.value);
-  if (selectedPeriod.value === 'week') {
-    date.setDate(date.getDate() + (direction * 7));
-  } else if (selectedPeriod.value === 'month') {
-    date.setMonth(date.getMonth() + direction);
-  } else if (selectedPeriod.value === 'year') {
-    date.setFullYear(date.getFullYear() + direction);
-  }
-  referenceDate.value = toLocalIsoDate(date);
+  referenceDate.value = periodeVoisine(selectedPeriod.value, referenceDate.value, direction);
 }
 
 function formatDate(dateStr) {
@@ -124,16 +121,18 @@ function formatTime(timeStr) {
           <button
             type="button"
             class="p-2 rounded-md-ln border border-ln-gray-200 hover:bg-ln-gray-50 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
+            aria-label="Période précédente"
             @click="navigatePeriod(-1)"
           >
             <ChevronLeft class="w-4 h-4" />
           </button>
-          <span class="text-sm font-medium text-ln-gray-900 min-w-[120px] text-center">
-            {{ hours?.period_label || '...' }}
+          <span class="text-sm font-medium text-ln-gray-900 min-w-[120px] text-center" role="status">
+            {{ hours?.period_label || '' }}
           </span>
           <button
             type="button"
             class="p-2 rounded-md-ln border border-ln-gray-200 hover:bg-ln-gray-50 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
+            aria-label="Période suivante"
             @click="navigatePeriod(1)"
           >
             <ChevronRight class="w-4 h-4" />
@@ -163,8 +162,11 @@ function formatTime(timeStr) {
           <div class="flex items-center gap-3">
             <Clock class="w-8 h-8 text-ln-blue-600" />
             <div>
-              <div class="text-2xl font-bold text-ln-blue-900">{{ hours?.total_hours?.toFixed(1) ?? '0.0' }}h</div>
-              <div class="text-xs text-ln-blue-600">Total heures</div>
+              <div class="text-2xl font-bold text-ln-blue-900">{{ heures(hours?.total_hours) }}</div>
+              <div class="text-xs text-ln-blue-600">Total des heures</div>
+              <div v-if="horsService > 0" class="text-xs text-ln-gray-700 mt-1">
+                dont {{ heures(horsService) }} hors service : une épreuve surveillée, ou une séance sans type d’activité, n’y entre pas
+              </div>
             </div>
           </div>
         </Card>
@@ -174,7 +176,7 @@ function formatTime(timeStr) {
             <Calendar class="w-8 h-8 text-ln-gray-500" />
             <div>
               <div class="text-2xl font-bold text-ln-gray-900">{{ hours?.session_count ?? 0 }}</div>
-              <div class="text-xs text-ln-gray-500">Séances</div>
+              <div class="text-xs text-ln-gray-500">{{ hours?.session_count > 1 ? 'Séances tenues' : 'Séance tenue' }}</div>
             </div>
           </div>
         </Card>
@@ -186,9 +188,9 @@ function formatTime(timeStr) {
             </div>
             <div>
               <div class="text-2xl font-bold text-ln-gray-900">
-                {{ ((hours?.total_hours ?? 0) / (hours?.session_count || 1)).toFixed(1) }}h
+                {{ heures((hours?.total_hours ?? 0) / (hours?.session_count || 1)) }}
               </div>
-              <div class="text-xs text-ln-gray-500">Moyenne/séance</div>
+              <div class="text-xs text-ln-gray-500">En moyenne par séance</div>
             </div>
           </div>
         </Card>
@@ -197,7 +199,7 @@ function formatTime(timeStr) {
       <!-- Liste des séances -->
       <Card title="Détail des séances">
         <div v-if="sessions.length === 0" class="py-8">
-          <EmptyState label="Aucune séance sur cette période" />
+          <EmptyState label="Aucune séance tenue sur cette période. Une séance compte quand la scolarité l’a dite tenue au planning." />
         </div>
         <div v-else class="space-y-2">
           <div
@@ -208,14 +210,14 @@ function formatTime(timeStr) {
             <div>
               <div class="font-medium text-ln-gray-900">{{ session.course_name }}</div>
               <div class="text-xs text-ln-gray-500">
-                {{ formatDate(session.date) }} · {{ session.student_group }}
+                {{ [formatDate(session.date), session.session_type, session.student_group].filter(Boolean).join(' · ') }}<template v-if="session.mutualized"> · cours commun, compté une fois</template><template v-if="session.in_service === false"> · hors service</template>
               </div>
             </div>
             <div class="text-right">
               <div class="font-medium text-ln-gray-900">
                 {{ formatTime(session.from_time) }} – {{ formatTime(session.to_time) }}
               </div>
-              <div class="text-xs text-ln-gray-500">{{ session.duration_hours }}h</div>
+              <div class="text-xs text-ln-gray-500">{{ heures(session.duration_hours) }}</div>
             </div>
           </div>
         </div>

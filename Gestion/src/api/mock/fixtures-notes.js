@@ -292,14 +292,13 @@ export function deliberationDashboard(params = {}) {
     name: requireName(params),
     status: 'En cours',
     program: 'L2 Génie logiciel',
+    program_label: 'Licence 2 Génie logiciel',
+    level_label: 'Licence 2',
     academic_year: YEAR,
     academic_term: 'T-2',
-    jury_members: [
-      { member_role: 'Président', user: 'S. Kouassi' },
-      { member_role: 'Membre', user: 'A. Hounsou' },
-      { member_role: 'Membre', user: 'E. Mensah' },
-    ],
-    rows: instructed.map((s) => ({ ...juryRow(s), undecided: !s.decision })),
+    rows: instructed.map((s) => ({ ...juryRow(s), undecided: !s.decision, missing_grades: [] })),
+    // S2 — MANDAT-41, lot 26 : les inscrits du niveau que le tableau ne montre pas.
+    out_of_table: params.include_undecided ? [{ student: 'ETU-25-0140', student_name: 'Estelle Dossa', missing_count: 6, academic_status: 'ACT', academic_status_label: 'Actif' }] : [],
   };
 }
 
@@ -317,6 +316,8 @@ function juryRow(s) {
       unjustified_absences: s.absences,
       modules_with_absence: s.modules_with_absence,
       threshold: 10,
+      // La forme du serveur (`_attendance_summary_from`).
+      total_sessions: 50, passage_absence_percent: s.absences * 2, passage_threshold_percent: 20,
     },
     // Le semestre délibéré, et le précédent : la synthèse porte les deux.
     // FORMES (MANDAT-10) : sans semestre précédent (aucune note en T-1), le serveur rend `{}` — le simulacre aussi.
@@ -451,14 +452,13 @@ export function submissionsForControl(params = {}) {
 export function adjustedModuleAverages(params = {}) {
   if (params.__empty) return [];
   return [
-    { course: 'MAT-118', course_name: 'Probabilités', student: 'ETU-24-0203',
-      student_name: 'Yasmine Toko', computed: 9.75, adjusted: 10.0,
-      reason: 'Épreuve de rattrapage tenue hors session, note reportée.',
-      adjusted_by: 'E. Mensah', adjusted_on: '2027-02-09' },
-    { course: 'INF-204', course_name: 'Programmation objet', student: 'ETU-24-0188',
-      student_name: 'Fabrice Ahodékon', computed: 6.2, adjusted: 6.5,
-      reason: 'Erreur de report sur la composante projet, corrigée.',
-      adjusted_by: 'E. Mensah', adjusted_on: '2027-02-10' },
+    // La forme du serveur (S2 — MANDAT-41, lot 8).
+    { parent: 'UER-1', course: 'MAT-118', module_code: 'MAT-118', course_name: 'Probabilités', student: 'ETU-24-0203', student_name: 'Yasmine Toko', academic_year: '2026-2027',
+      academic_term: '2026-2027 (S1)', proposed_average: 9.75, module_average: 10, adjustment_reason: 'Épreuve de rattrapage tenue hors session, note reportée.',
+      validated_by_name: 'E. Mensah', validated_at: '2027-02-09 10:12:00' },
+    { parent: 'UER-2', course: 'INF-204', module_code: 'INF-204', course_name: 'Programmation objet', student: 'ETU-24-0188', student_name: 'Fabrice Ahodékon', academic_year: '2026-2027',
+      academic_term: '2026-2027 (S1)', proposed_average: null, module_average: 6.5, adjustment_reason: 'Projet noté sur papier, saisi ici.',
+      validated_by_name: 'E. Mensah', validated_at: '2027-02-10 09:00:00' },
   ];
 }
 

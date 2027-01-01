@@ -10,7 +10,7 @@
       </div>
       <div class="ml-auto">
         <!-- Règle 3 (C-10, MANDAT-10) : l'acte n'est rendu qu'au porteur de `grant_role` (System Manager). -->
-        <button v-if="can('grant_role')" type="button" class="ln-btn-primary" @click="grant">Doter une personne…</button>
+        <button v-if="can('grant_role')" type="button" class="ln-btn-primary" :disabled="relecture" @click="grant">Doter une personne…</button>
       </div>
     </header>
 
@@ -30,8 +30,8 @@
 
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                title="Personne n’est dotée"
-                message="Aucune personne ne porte de rôle de gestion. C’est l’état d’un établissement qui n’a pas encore été configuré — et non un état stable."
+                :title="state === 'error' ? 'Lecture impossible' : 'Personne n’est dotée'"
+                :message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucune personne ne porte de rôle de gestion. C’est l’état d’un établissement qui n’a pas encore été configuré — et non un état stable.'"
                 :rows="5" :row-height="56" :skeleton-widths="[186, 150, 'auto', 220, 110]"
                 @retry="reload" />
 
@@ -80,6 +80,9 @@
                     {{ r }}
                   </span>
                 </span>
+                <!-- S1 — MANDAT-39 (lot 18, T4-01) : la lecture est celle du porteur de `grant_role`, comme la page. -->
+                <button v-if="can('grant_role')" type="button" class="mt-2 text-caption font-semibold text-ln-blue-700 underline"
+                        :aria-label="'Ce que ses rôles ouvrent — ' + p.name" @click="detail = p">Ce qu’ils ouvrent…</button>
               </td>
               <!-- ⚠️ `scope.kind` PORTE TOUT L'ÉCRAN, et `reason` est rédigé au
                    serveur. Une simple liste de filières obligerait l'écran à
@@ -91,17 +94,18 @@
                 </span>
               </td>
               <td :class="bodyTd" class="!text-left align-top text-caption text-ln-gray-500">
-                {{ p.granted_on }}
+                {{ momentLu(p.granted_on) }}
                 <!-- MANDAT-34 (D-LIBELLES-ROLES-NOM-01) : le nom de qui a attribué, le compte en repli. -->
-                <span class="block">par {{ p.granted_by_name || p.granted_by }}</span>
+                <!-- S1 — MANDAT-39 (D-ROLES-PAR-SANS-NOM-01) : une attribution d'avant le journal n'a ni date ni auteur. -->
+                <span v-if="p.granted_by_name || p.granted_by" class="block">par {{ p.granted_by_name || p.granted_by }}</span>
+                <span v-else class="block">Hors journal</span>
               </td>
             </tr>
           </tbody>
         </table>
         <p class="border-t border-ln-gray-200 bg-ln-gray-50 px-4 py-3 text-caption leading-relaxed text-ln-gray-600">
           <b class="font-semibold text-ln-gray-900">Fermé par défaut.</b> Un rôle cloisonnable sans
-          filière liée ne voit rien : le serveur ne compense pas ce vide par une portée implicite, il
-          le renvoie comme anomalie. Une liaison neutralisée par un cumul reste
+          filière liée ne voit rien : aucune filière ne lui est ouverte par défaut, et cette page le signale. Une liaison neutralisée par un cumul reste
           <b class="font-semibold text-ln-gray-900">enregistrée</b> et reprendra effet si le cumul
           cesse — d'où « annulée » plutôt que « aucune ».
         </p>
@@ -144,7 +148,7 @@
           <ul class="px-4 py-3">
             <li v-for="(j, i) in journal" :key="i"
                 class="mb-3 border-b border-ln-gray-100 pb-3 last:mb-0 last:border-b-0 last:pb-0">
-              <p class="text-caption tabular text-ln-gray-500">{{ j.at }} · {{ j.author }}</p>
+              <p class="text-caption tabular text-ln-gray-500">{{ momentLu(j.at) }} · {{ j.author }}</p>
               <p class="mt-0.5 text-body-sm text-ln-gray-900">
                 <b class="font-semibold">{{ j.target }}</b>
               </p>
@@ -165,9 +169,8 @@
           <p class="border-t border-ln-gray-200 bg-ln-gray-50 px-4 py-3 text-caption leading-relaxed text-ln-gray-600">
             L'attribution relève de l'<b class="font-semibold text-ln-gray-900">administration
             technique</b>. Le risque administrateur n'est pas traitable au niveau applicatif : celui
-            qui détient les accès système contournerait toute garde. Le journal reste comme
-            <b class="font-semibold text-ln-gray-900">trace</b>, pas comme garde — et son écriture
-            appartient au serveur, dans la même transaction que l'acte.
+            qui détient les accès système contournerait toute garde. Le journal garde
+            la <b class="font-semibold text-ln-gray-900">trace</b> de chaque attribution ; il n'empêche rien.
           </p>
         </section>
       </div>
@@ -178,9 +181,8 @@
             Les avertissements que la dotation devra rendre
           </h3>
           <p class="mt-0.5 text-caption leading-relaxed text-ln-gray-500">
-            Rédigés au serveur et repris tels quels. Ceux marqués « accusé exigé » font de la
-            confirmation une <b class="font-semibold text-ln-gray-700">donnée</b> — elle doit voyager
-            jusqu'au serveur et y être stockée, sinon elle n'aura existé que dans un navigateur.
+            Ceux marqués « accusé exigé » se confirment ; la confirmation est
+            <b class="font-semibold text-ln-gray-700">enregistrée</b> avec l'attribution.
           </p>
         </header>
         <ul class="px-4 py-3">
@@ -200,6 +202,7 @@
 
     <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" class="mt-4" />
 
+    <DetailRoles v-if="detail" :key="detail.person" :personne="detail" @cancel="detail = null" />
     <GrantPanel v-if="panelOpen" :options="grantOptions" @cancel="panelOpen = false" @done="onGranted" />
   </div>
 </template>
@@ -232,6 +235,8 @@ import { useRoute } from 'vue-router';
 import { StateBanner, StatusPill, headTh, bodyTd } from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
 import GrantPanel from './administration/GrantPanel.vue';
+import DetailRoles from './administration/DetailRoles.vue';
+import { filtrer, libellePortee, momentLu, typesPresents } from './administration/portee.js';
 import { useResource } from '../composables/useResource.js';
 import { useSession } from '../composables/useSession.js';
 import { listRoleGrants, listGrantAnomalies, listGrantJournal, listAssignableRoles } from '../api/roles.js';
@@ -246,13 +251,16 @@ const state = res.state;
 const pending = ref('');
 const filter = ref(null);
 const panelOpen = ref(false);
+const detail = ref(null);     // S1 — MANDAT-39 (lot 18) : la personne dont on lit les rôles
 const catalog = ref([]);      // rôles attribuables (listAssignableRoles)
 const programs = ref([]);     // filières (listStructureOptions)
 
 const data = computed(() => res.data.value || {});
-const items = computed(() => data.value.items || []);
+// S1 — MANDAT-39 (lot 18) : le filtre s'applique ici ; par type, il ne filtrait rien, et « Toutes » prenait le compte filtré.
+const tous = computed(() => data.value.items || []);
+const items = computed(() => filtrer(tous.value, anomalies.value, filter.value));
 const anomalies = computed(() => anomaliesRes.data.value?.items || []);
-const anomalyTypes = computed(() => anomaliesRes.data.value?.types || []);
+const anomalyTypes = computed(() => typesPresents(anomaliesRes.data.value));
 const anomalyCount = computed(() => anomalies.value.length);
 const journal = computed(() => journalRes.data.value?.items || []);
 const warnings = computed(() => Object.values(data.value.warnings || {}));
@@ -261,7 +269,7 @@ const warnings = computed(() => Object.values(data.value.warnings || {}));
 const fromDossier = computed(() => route.query.dossier || '');
 
 const subtitle = computed(() => {
-  if (state.value !== 'ready') return 'Chargement des dotations';
+  if (state.value !== 'ready') return { empty: 'Aucune personne dotée', error: 'Lecture impossible' }[state.value] || 'Chargement des dotations';
   return [
     data.value.count + ' personnes dotées',
     (data.value.profiles || []).length + ' profils disponibles',
@@ -277,12 +285,7 @@ const subtitle = computed(() => {
  */
 const SCOPE_PILLS = { nature: 'valide', liaison: 'valide', annulee: 'incomplete', nulle: 'anomalie' };
 function scopePill(kind) { return SCOPE_PILLS[kind] || 'brouillon'; }
-function scopeLabel(scope) {
-  if (scope.kind === 'nature') return 'Toutes filières — par nature';
-  if (scope.kind === 'liaison') return 'Cloisonnée sur ' + scope.program;
-  if (scope.kind === 'annulee') return 'Liaison ' + scope.program + ' — annulée par cumul';
-  return 'Portée nulle — ne voit rien';
-}
+const scopeLabel = libellePortee; // S1 — MANDAT-39 (lot 18)
 
 function typeLabel(kind) {
   return (anomalyTypes.value.find((t) => t.key === kind) || {}).label || kind;
@@ -300,7 +303,6 @@ function chipClass(key) {
 
 function setFilter(key) {
   filter.value = filter.value === key ? null : key;
-  reload();
 }
 
 /**
@@ -309,7 +311,7 @@ function setFilter(key) {
  * profils, le catalogue de rôles attribuables, les filières.
  */
 const grantOptions = computed(() => ({
-  targets: items.value.map((p) => ({
+  targets: tous.value.map((p) => ({
     user: p.person, name: p.name, roles: p.roles,
     scope: { programsList: p.scope?.programsList || [] },
   })),
@@ -319,12 +321,19 @@ const grantOptions = computed(() => ({
 }));
 
 function grant() { pending.value = ''; panelOpen.value = true; }
-function onGranted() { panelOpen.value = false; reload(); }
+/**
+ * S1 — MANDAT-39 (D-GESTION-DOTATION-RELECTURE-01) : la relecture rend sa promesse, et « Doter une personne… » attend
+ * qu'elle finisse. Rouvert pendant qu'elle courait, le panneau proposait de retirer les rôles d'avant la dotation.
+ */
+const relecture = ref(false);
+async function onGranted() {
+  panelOpen.value = false;
+  relecture.value = true;
+  try { await reload(); } finally { relecture.value = false; }
+}
 
 function reload() {
-  res.load({ filter: filter.value });
-  anomaliesRes.load({});
-  journalRes.load({});
+  return Promise.all([res.load({}), anomaliesRes.load({}), journalRes.load({})]);
 }
 onMounted(async () => {
   reload();

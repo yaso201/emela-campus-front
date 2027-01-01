@@ -88,8 +88,9 @@ export const getCohortOverview = (p) => call(GROUPS + 'get_cohort_overview', p);
  * vide et le serveur lève « Student Group Name is required »). */
 export const createGroup = (values) => call(GROUPS + 'create_group', { values });
 
-/** 🟢 `groups.py:63` — `update_group(name, values)`. */
-export const updateGroup = (p) => call(GROUPS + 'update_group', p);
+/** 🟢 `groups.py:60` — `update_group(name, values, modified)` → `{name, modified}`. `modified` : la version LUE
+ * (`list_groups`, `get_group`) ; le groupe a changé depuis → 409 (`VersionPerimee`), rien n'est écrit. */
+export const updateGroup = (p) => call(GROUPS + 'update_group', { name: p.name, values: p.values, modified: p.modified });
 
 /** 🟢 `groups.py:69` — `set_group_disabled(name, disabled)`. */
 export const setGroupDisabled = (p) => call(GROUPS + 'set_group_disabled', p);
@@ -146,6 +147,10 @@ export function phraseRetraitEnseignant(out, nom = '') {
   return out?.status === 'not_assigned'
     ? `${nom || 'Cet enseignant'} n’était déjà plus affecté au groupe : rien n’a changé.` : '';
 }
+
+/** S2 — MANDAT-41, lot 6 (DEC-394) — les étudiants partis encore membres d'un groupe [GA, EM], et leur retrait confirmé, un à un. */
+export const listDepartedMembers = () => call(GROUPS + 'list_departed_members', {});
+export const removeDepartedStudent = (p) => call(GROUPS + 'remove_departed_student', { student: p.student });
 
 /** 🟢 `groups.py:87` — `transfer_student(from_group, to_group, student)`. */
 export const transferStudent = (p) => call(GROUPS + 'transfer_student', p);
@@ -320,7 +325,23 @@ export const listIncompleteEnrollments = (p = {}) =>
  * n'a pas de source lue. Elle redevient un manque nommé plutôt qu'un affichage
  * adossé à rien.
  */
-export const listMoodleOrphans = (p) => call(ENROLL + 'list_moodle_orphans', p);
+/*
+ * S1 — MANDAT-40, lot 3 : le serveur rend une LISTE de lignes `{name, source_name, creation, pivots: {student, course,
+ * withdrawn_on, reason}}` ; l'onglet lit `{families: [{key, title, description, items}]}`. Sans cette mise en forme, il
+ * disait « Aucun orphelin » quel que soit le serveur, et le guichet y renvoie après chaque retrait.
+ */
+export function orphelinsMoodle(lignes) {
+  const items = (lignes || []).map((l) => {
+    const p = l.pivots || {};
+    const le = (p.withdrawn_on || l.creation || '').slice(0, 10).split('-').reverse().join('/');
+    return { id: l.name, subject: p.student || l.source_name, status: 'propose', status_label: 'À retirer de Moodle',
+      detail: ['Module ' + (p.course || 'inconnu'), le && 'retiré le ' + le, p.reason].filter(Boolean).join(' · ') };
+  });
+  return { families: items.length ? [{ key: 'moodle', title: 'Retraits à reporter dans Moodle', items,
+    description: 'L’étudiant est retiré du module ici ; son accès au cours Moodle se retire à la main.' }] : [] };
+}
+export const listMoodleOrphans = (p = {}) =>
+  call(ENROLL + 'list_moodle_orphans', { limit: p.limit || 200 }).then(orphelinsMoodle);
 
 /** 🟢 `enrollment_mgmt.py:55` — `run_pedagogical_enrollment(student)`. ÉCRITURE. */
 export const runPedagogicalEnrollment = (p) =>
@@ -329,6 +350,26 @@ export const runPedagogicalEnrollment = (p) =>
 /** 🟢 `enrollment_mgmt.py:19` — `create_program_enrollment(...)`. ÉCRITURE. */
 export const createProgramEnrollment = (p) =>
   call(ENROLL + 'create_program_enrollment', p);
+
+/*
+ * S1 — MANDAT-40, lot 3 · le guichet d'un étudiant existant (`views/inscriptions/GuichetPanel.vue`).
+ * 🟢 `get_student_enrollments(student)` : `{student: {name, student_name, program, program_label, academic_level,
+ * academic_level_label, academic_status, academic_status_label}, blocked_reason, program_enrollments: [{name, program,
+ * program_label, academic_year, academic_term, academic_level, academic_level_label, pathway, year_closed,
+ * courses: [{name, course, course_name, ue, ue_name}]}], mhc_enrollments: [{name, mhc_code, mhc_name, mhc_type,
+ * academic_term, status}]}`.
+ * 🟢 `list_enrollment_choices(program_enrollment)` : `{courses: [{course, course_name, ue, ue_name, academic_term, debt}],
+ * mhc: [{name, mhc_code, mhc_name, mhc_type, academic_term}]}`, ce qui n'est pas déjà pris.
+ */
+export const getStudentEnrollments = (p) => call(ENROLL + 'get_student_enrollments', { student: p.student });
+export const listEnrollmentChoices = (p) =>
+  call(ENROLL + 'list_enrollment_choices', { program_enrollment: p.program_enrollment });
+/** Rend `{name, groups_joined, groups_not_joined: [{group, reason}], groups_to_choose: [[groupes d'un même type]]}`. ÉCRITURE. */
+export const enrollStudentInCourse = (p) => call(ENROLL + 'enroll_student_in_course',
+  { student: p.student, course: p.course, program_enrollment: p.program_enrollment });
+/** Rend `{withdrawn, orphan_log, groups_left, groups_not_left: [{group, reason}]}`. ÉCRITURE. */
+export const withdrawCourseEnrollment = (p) => call(ENROLL + 'withdraw_course_enrollment',
+  { course_enrollment: p.course_enrollment, reason: p.reason });
 
 /* ─── S-16 · les refus du pont de l'admission et leur rejeu (MANDAT-20, L4-G, E5) ── */
 
@@ -428,3 +469,19 @@ export const getEnrollmentLog = (p) =>
 // (417 rédigé sinon — cliqué C1).
 // FORMES (C-3, MANDAT-10) : le paramètre est `integration_log` (un `log_name` partait dans le vide,
 // V-LEARN-F3-14) et le journal serveur est traduit en étapes par `enrollmentLogToView`.
+
+/*
+ * S1 — MANDAT-40, lot 15 · les réinscriptions (`views/inscriptions/ReinscriptionPanel.vue`) [GA, SM]. Les actes sont idempotents.
+ * La lecture : `{academic_year, previous_year, year_closed, terms, levels: {filière: [{name, level_name}]}, items: [{kind: 'leave' |
+ * 'deliberation', key, student, student_name, program, program_label, last_year, current_level, academic_status_label,
+ * suggested_level, level_note, blocked_reason, …}], reoriented: [{key, student, student_name, origin_label, target_label, …}]}`.
+ */
+const REENROLL = 'portal_app.api.academic.reenrollment.';
+/** 🟢 `enrollment_mgmt.list_reenrollments(academic_year)`. */
+export const listReenrollments = (p) => call(ENROLL + 'list_reenrollments', { academic_year: p.academic_year });
+/** 🟢 `reenrollment.reenroll_from_leave(leave_request, academic_year, academic_term, academic_level)`. ÉCRITURE. */
+export const reenrollFromLeave = (p) => call(REENROLL + 'reenroll_from_leave', p);
+/** 🟢 `reenrollment.reenroll_from_deliberation(student, academic_year, academic_term, academic_level, deliberation)`. ÉCRITURE. */
+export const reenrollFromDeliberation = (p) => call(REENROLL + 'reenroll_from_deliberation', p);
+/** 🟢 `reenrollment.activate_reoriented_student(reorientation)`. ÉCRITURE. */
+export const activateReorientedStudent = (p) => call(REENROLL + 'activate_reoriented_student', { reorientation: p.reorientation });

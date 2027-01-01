@@ -1,5 +1,5 @@
 <script setup>
-// PlanningEntry — entrée de planning avec 3 états visuels
+// PlanningEntry — entrée de planning avec 4 états visuels (S2 — MANDAT-41, E-41-18 : « En cours » se disait « Passé »)
 // Réf visuelle : specs-interfaces/mela_component_library_reference.html §PlanningEntry
 // Refactor C-002 : prop session unique, calcul interne du state
 import { computed } from 'vue';
@@ -14,7 +14,7 @@ const props = defineProps({
     type: Object,
     required: true,
     // Accepts two shapes:
-    //   get_planning_range: { title, date, from_time, to_time, room, subtitle, status }
+    //   get_planning_range: { title, date, from_time, to_time, room, subtitle, status, exam_label }
     //   get_my_planning:    { course_name, schedule_date, from_time, to_time, room, student_group, custom_planning_status }
   },
 });
@@ -29,6 +29,7 @@ const state = computed(() => {
 const barColor = computed(() => {
   const map = {
     upcoming: 'bg-ln-blue-900',
+    current: 'bg-ln-blue-600',
     past: 'bg-ln-gray-300',
     cancelled: 'bg-ln-error',
   };
@@ -40,6 +41,7 @@ const titleClass = computed(() => (state.value === 'cancelled' ? 'line-through' 
 
 const badgeConfig = computed(() => {
   if (state.value === 'upcoming') return { status: 'open', label: 'À venir' };
+  if (state.value === 'current') return { status: 'in-review', label: 'En cours' };
   if (state.value === 'cancelled') return { status: 'failed', label: 'Annulé' };
   return null;
 });
@@ -91,6 +93,8 @@ const courseTitle = computed(() => normalizedSession.value.title || 'Sans titre'
     ></div>
     <div class="flex-1 min-w-0">
       <div class="text-sm font-semibold text-ln-gray-900" :class="titleClass">
+        <span v-if="normalizedSession.exam_label"
+              class="mr-1.5 inline-flex rounded-full bg-ln-blue-900 px-2 py-0.5 text-[11px] font-bold text-white">{{ normalizedSession.exam_label }}</span>
         {{ courseTitle }}
       </div>
       <div class="text-xs text-ln-gray-600 mt-0.5">{{ scheduleDisplay }}</div>

@@ -3,10 +3,13 @@
     <header class="mb-4 flex flex-wrap items-start justify-between gap-5">
       <div>
         <p class="mb-2 text-caption text-ln-gray-500">Répartition · <b class="font-semibold text-ln-gray-900">Prévu / réalisé</b></p>
-        <h1 class="text-h1 tracking-tight text-ln-gray-900">Prévu contre réalisé — {{ data.program_label || '…' }}</h1>
+        <h1 class="text-h1 tracking-tight text-ln-gray-900">Prévu contre réalisé — {{ programLabel || '…' }}</h1>
         <p class="mt-1 text-body-sm text-ln-gray-500">{{ subtitle }}</p>
       </div>
-      <button type="button" class="ln-btn-secondary" @click="notBuilt">Exporter</button>
+      <div class="flex flex-wrap items-center gap-2">
+        <ProgramPicker />
+        <button type="button" class="ln-btn-secondary" @click="notBuilt">Exporter</button>
+      </div>
     </header>
 
     <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" />
@@ -21,9 +24,9 @@
 
     <DenseTable :state="state === 'denied' ? 'loading' : state" :row-height="36"
                 :expected-count="data.line_count" expected-label="lignes"
-                :skeleton-widths="[240, 150, 70, 78, 186, 86, 160]" max-height="none"
-                state-title="Aucun réalisé à ce jour"
-                state-message="Aucune séance tenue n'a encore été enregistrée pour cette filière."
+                :skeleton-widths="[240, 150, 70, 78, 186, 86]" max-height="none"
+                :state-title="state === 'error' ? 'Lecture impossible' : 'Aucun réalisé à ce jour'"
+                :state-message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucune séance tenue n’a encore été enregistrée pour cette filière.'"
                 @retry="reload">
       <template #head>
         <tr>
@@ -33,7 +36,6 @@
           <th :class="headTh">Réalisé</th>
           <th :class="headTh">Avancement</th>
           <th :class="headTh">Écart</th>
-          <th :class="headTh" class="!text-left">Séances</th>
         </tr>
       </template>
       <template #body>
@@ -44,7 +46,7 @@
             <span class="ml-1">{{ l.module_label }}</span>
             <span v-if="l.group" class="text-ln-gray-500"> — {{ l.group }}</span>
             <span v-if="l.shared_count" class="ml-1.5 inline-flex h-5 items-center rounded-[4px] bg-ln-blue-50 px-[7px] text-[11px] font-semibold text-ln-blue-700">
-              mutualisé · {{ l.shared_count }} filières
+              réalisé au prorata
             </span>
           </td>
           <td :class="bodyTd" class="!text-left">{{ l.teacher }}</td>
@@ -62,7 +64,6 @@
                  normal. Le ton reste neutre sauf pour un écart signalé serveur. -->
             <span class="font-semibold" :class="gapTone(l)">{{ gapLabel(l) }}</span>
           </td>
-          <td :class="bodyTd" class="!text-left !whitespace-normal text-caption text-ln-gray-500">{{ l.sessions_note }}</td>
         </tr>
       </template>
       <template #footbar>
@@ -104,11 +105,14 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { DenseTable, StateBanner, headTh, bodyTd } from '../components/index.js';
 import ActivityTag from './repartition/ActivityTag.vue';
+import ProgramPicker from './planning/ProgramPicker.vue';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
+import { useProgramScope } from '../composables/useProgramScope.js';
 import { useResource } from '../composables/useResource.js';
 import { getServiceProgress } from '../api/service.js';
 
 const { params } = useAcademicContext();
+const { program, label: programLabel, loaded, load: loadProgram } = useProgramScope();
 const res = useResource(getServiceProgress, { isEmpty: (d) => !d?.lines?.length });
 const state = res.state;
 const pending = ref('');
@@ -118,7 +122,8 @@ const lines = computed(() => data.value.lines || []);
 
 const subtitle = computed(() => {
   const d = data.value;
-  if (state.value !== 'ready') return 'Chargement du réalisé';
+  if (state.value === 'empty') return 'Aucune ligne validée pour cette filière';
+  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement du réalisé' : state.value === 'error' ? 'Lecture impossible' : '';
   return [d.planned_hours + ' h prévues', d.done_hours + ' h réalisées',
     d.computed_at_label ? 'arrêté au ' + d.computed_at_label : 'sans millésime — chiffre non opposable',
   ].join(' · ');
@@ -146,14 +151,19 @@ const notes = computed(() => {
     { lead: 'Les épreuves ne figurent pas dans ce tableau.',
       text: 'Les surveillances d’examen ne s’ajoutent pas au service réalisé : '
         + 'elles sont réputées incluses dans l’heure d’enseignement (décision de répartition).' },
-    { lead: 'Une ligne mutualisée porte le nombre de filières concernées.',
-      text: 'Ses heures sont comptées une seule fois, ici comme au bilan de charge — le total ne se retrouve pas en additionnant les tableaux de chaque filière.' },
+    { lead: '« Réalisé au prorata » : plusieurs lignes partagent le même module et la même activité.',
+      text: 'Le réalisé se répartit entre elles selon les heures prévues. Une séance mutualisée est comptée une seule fois, ici comme au bilan de charge — le total ne se retrouve pas en additionnant les tableaux de chaque filière.' },
   ];
 });
 
 function notBuilt() { pending.value = "L'export n'est pas encore branché au serveur. Rien n'a été produit."; }
-function reload() { res.load(params.value); }
+// D-GESTION-FILIERE-NON-FILTREE-01 : la filière part à la lecture ; aucun appel sans année ni sans filière (§5).
+function reload() {
+  if (!params.value.academic_year || (!program.value && !loaded.value)) return;
+  // Une portée lue et vide (aucune filière) se lit sans filière : le serveur dit ce qu'il en est.
+  res.load({ ...params.value, ...(program.value ? { program: program.value } : {}) });
+}
 
-onMounted(() => { if (params.value.academic_year) reload(); });  // pas d'appel sans contexte (§5)
-watch(params, reload);
+onMounted(async () => { await loadProgram().catch(() => {}); reload(); });
+watch([params, program], reload);
 </script>

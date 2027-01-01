@@ -1,7 +1,7 @@
 <script setup>
 // AttendanceBlock — bloc assiduité étudiant (Phase 5)
 // Backend : portal_app.api.cockpit.get_attendance_summary
-// Composants : DonutGauge + ProgressBar × 2 + ThresholdGauge
+// Composants : DonutGauge + ProgressBar × 2
 // Réf visuelle : specs-interfaces/mela_cockpit_with_micro_charts.html §Assiduité
 import { computed } from 'vue';
 import { useFrappeCall } from '@/composables/useFrappeCall';
@@ -9,7 +9,6 @@ import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import BlockError from '@/components/ui/BlockError.vue';
 import DonutGauge from '@/components/ui/viz/DonutGauge.vue';
 import ProgressBar from '@/components/ui/viz/ProgressBar.vue';
-import ThresholdGauge from '@/components/ui/viz/ThresholdGauge.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
 
 const attendance = useFrappeCall('portal_app.api.cockpit.get_attendance_summary');
@@ -17,19 +16,19 @@ const attendance = useFrappeCall('portal_app.api.cockpit.get_attendance_summary'
 const payload = computed(() => attendance.data?.payload || null);
 const hasData = computed(() => payload.value?.has_data === true);
 
-const thresholdStatus = computed(() => {
-  const rate = payload.value?.unjustified_rate ?? 0;
-  if (rate < 10) return 'validated';
-  if (rate < 15) return 'compensated';
-  return 'blocked';
-});
-
-const thresholdLabel = computed(() => {
-  const rate = payload.value?.unjustified_rate ?? 0;
-  if (rate < 10) return `${rate}% — sous le seuil`;
-  if (rate < 15) return `${rate}% — attention`;
-  return `${rate}% — seuil critique`;
-});
+// S2 — MANDAT-41 (E-41-24) : les seuils de l'article 9.2 se comptent en séances non excusées du semestre, comme le courrier que l'étudiant
+// reçoit ; la carte les disait en pourcentage. Hors d'un semestre, le serveur ne rend pas de compte, et la carte ne s'affiche pas.
+const seances = computed(() => payload.value?.term_unjustified ?? null);
+/** La jauge va de 0 à 20 séances, cinq points par séance : ses zones finissent à 10 et à 15. */
+const position = computed(() => Math.min(100, seances.value * 5));
+const niveau = computed(() => (seances.value > 15 ? 2 : seances.value > 10 ? 1 : 0));
+const thresholdStatus = computed(() => ['validated', 'compensated', 'blocked'][niveau.value]);
+const thresholdLabel = computed(() => `${seances.value} séance${seances.value > 1 ? 's' : ''}`);
+const suite = computed(() => [
+  'Au-delà de 10 séances : avertissement écrit. Au-delà de 15 : conseil de discipline.',
+  'Seuil de 10 séances passé : avertissement écrit. Au-delà de 15 : conseil de discipline.',
+  'Seuil de 15 séances passé : convocation en conseil de discipline.',
+][niveau.value]);
 </script>
 
 <template>
@@ -106,21 +105,23 @@ const thresholdLabel = computed(() => {
         </div>
       </div>
 
-      <!-- Carte 3 : Seuils d'alerte (ThresholdGauge) -->
-      <div class="bg-white rounded-lg border border-ln-gray-200 p-5">
-        <div class="text-xs text-ln-gray-500 mb-3">Seuils d'alerte</div>
-        <ThresholdGauge
-          :value="payload.unjustified_rate"
-          :thresholds="[
-            { at: 0, label: '0%' },
-            { at: 50, label: '10%' },
-            { at: 75, label: '15%' },
-            { at: 100, label: '20%' },
-          ]"
-          :aria-label="`Taux absences non justifiées ${payload.unjustified_rate} pourcent`"
-        />
+      <!-- Carte 3 : les seuils de l'article 9.2. La jauge se dessine ici : chaque repère tombe sous son seuil. -->
+      <div v-if="seances !== null" class="bg-white rounded-lg border border-ln-gray-200 p-5">
+        <div class="text-xs text-ln-gray-500 mb-3">Absences non justifiées ce semestre</div>
+        <div role="meter" aria-valuemin="0" aria-valuemax="20" :aria-valuenow="Math.min(20, seances)" :aria-valuetext="thresholdLabel"
+             aria-label="Absences non justifiées ce semestre">
+          <div class="relative flex h-2">
+            <span class="w-1/2 rounded-l-sm bg-ln-success/25"></span><span class="w-1/4 bg-ln-warning/30"></span><span class="w-1/4 rounded-r-sm bg-ln-error/30"></span>
+            <span class="absolute -top-1 h-4 w-1 -translate-x-1/2 rounded-xs bg-ln-gray-900" :style="{ left: position + '%' }" aria-hidden="true"></span>
+          </div>
+          <div class="relative mt-1.5 h-4 text-[10px] text-ln-gray-600" aria-hidden="true">
+            <span class="absolute left-0">0</span><span class="absolute left-1/2 -translate-x-1/2">10</span>
+            <span class="absolute left-3/4 -translate-x-1/2">15</span><span class="absolute right-0">20 séances</span>
+          </div>
+        </div>
         <div class="mt-3">
           <StatusBadge :status="thresholdStatus" :label="thresholdLabel" />
+          <p class="mt-2 text-xs leading-snug text-ln-gray-600">{{ suite }}</p>
         </div>
       </div>
     </div>

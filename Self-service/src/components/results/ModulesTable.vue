@@ -1,18 +1,13 @@
 <script setup>
 // ModulesTable — table détaillée des modules d'une UE (Art. 19, 23)
 import ModuleStatusBadge from './ModuleStatusBadge.vue';
+import { credits } from '@/components/results/credits.js';
+import { etatDuModule, noteSur20 } from '@/components/results/note.js';
 
 const props = defineProps({
   modules: { type: Array, default: () => [] },
-  compensationFloor: { type: Number, default: 6.0 },
+  ue: { type: Object, default: () => ({}) },
 });
-
-function formatNote(note) {
-  if (note === null || note === undefined || Number.isNaN(Number(note))) {
-    return '—';
-  }
-  return `${Number(note).toFixed(1).replace('.', ',')} /20`;
-}
 </script>
 
 <template>
@@ -54,24 +49,24 @@ function formatNote(note) {
         >
           <td class="px-3 py-2.5 border-b border-ln-gray-100">
             <div class="text-sm font-medium text-ln-gray-900">{{ mod.module_name || '—' }}</div>
-            <div class="text-xs text-ln-gray-500 mt-0.5">{{ mod.module_code || '' }}</div>
+            <div v-if="mod.module_code && mod.module_code !== mod.module_name" class="text-xs text-ln-gray-500 mt-0.5">{{ mod.module_code }}</div>
             <div v-if="mod.is_retake_result" class="text-[11px] text-ln-blue-700 mt-0.5">
               Rattrapage
               <span v-if="mod.original_grade !== null && mod.original_grade !== undefined">
-                (avant : {{ formatNote(mod.original_grade) }})
+                (avant : {{ noteSur20(mod.original_grade) }})
               </span>
             </div>
           </td>
           <td class="px-3 py-2.5 border-b border-ln-gray-100 text-right text-sm text-ln-gray-700 whitespace-nowrap">
-            {{ mod.coefficient !== null && mod.coefficient !== undefined ? mod.coefficient : '—' }}
+            {{ credits(mod.coefficient) }}
           </td>
           <td class="px-3 py-2.5 border-b border-ln-gray-100 text-right text-sm text-ln-gray-700 whitespace-nowrap font-medium">
-            {{ formatNote(mod.module_average) }}
+            {{ noteSur20(mod.module_average) }}
           </td>
           <td class="px-3 py-2.5 border-b border-ln-gray-100">
             <ModuleStatusBadge
-              :status="mod.status || 'unknown'"
-              :label="mod.status_label || '—'"
+              :status="etatDuModule(mod, ue).ton"
+              :label="etatDuModule(mod, ue).mot"
               size="sm"
             />
           </td>

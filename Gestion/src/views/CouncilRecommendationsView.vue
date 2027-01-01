@@ -10,11 +10,16 @@
       </div>
       <div class="ml-auto flex items-center gap-2">
         <button type="button" class="ln-btn-secondary" @click="exportList">Exporter la liste</button>
-        <button v-if="can('hold:council')" type="button" class="ln-btn-primary" @click="addOpen = true">
+        <button v-if="can('hold:council') && !sansSemestre" type="button" class="ln-btn-primary" @click="addOpen = true">
           Ajouter une préconisation…
         </button>
       </div>
     </header>
+
+    <!-- S1 — MANDAT-39 (D-GESTION-RELECTURE-MUETTE-01) : le succès se dit, dans une région toujours montée. -->
+    <div ref="message" role="status" aria-live="polite" class="scroll-mt-28">
+      <StateBanner v-if="fait" variant="success" lead="Enregistré." :text="fait" />
+    </div>
 
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" class="mb-4" />
 
@@ -29,8 +34,8 @@
     </StateBanner>
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                title="Aucune préconisation sur cette année"
-                message="Aucune séance n’a rendu de préconisation. Le jury lira une colonne vide, et c’est une information exacte."
+                :title="state === 'error' ? 'Lecture impossible' : sansSemestre ? 'Aucun semestre choisi' : 'Aucune préconisation sur cette année'"
+                :message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : sansSemestre ? 'Choisissez le semestre dans le bandeau du contexte : les préconisations se lisent par semestre.' : 'Aucune séance n’a rendu de préconisation. Le jury lira une colonne vide, et c’est une information exacte.'"
                 :rows="4" :row-height="72" :skeleton-widths="[260, 180, 'auto']"
                 @retry="reload" />
 
@@ -52,7 +57,7 @@
             Contrats sans constat
           </span>
         </div>
-        <div>
+        <div v-if="data.days_to_jury != null">
           <span class="block text-h2 tabular text-ln-gray-900">{{ data.days_to_jury }} j</span>
           <span class="text-caption text-ln-gray-500">Avant le jury du {{ data.jury_date }}</span>
         </div>
@@ -99,7 +104,7 @@
             <div class="px-4 py-3">
               <p class="text-body-sm leading-relaxed text-ln-gray-700">{{ p.body }}</p>
               <p v-if="p.finding" class="mt-2 rounded-sm-ln bg-ln-gray-50 px-3 py-2 text-caption leading-relaxed text-ln-gray-700">
-                <b class="font-semibold text-ln-gray-900">Constat posé le {{ p.finding.posted_on }}
+                <b class="font-semibold text-ln-gray-900">Constat posé{{ p.finding.posted_on ? ' le ' + enClair(p.finding.posted_on) : '' }}
                   par {{ p.finding.posted_by }} — {{ p.finding.verdict }}.</b>
                 <template v-if="p.finding.text">« {{ p.finding.text }} »</template>
               </p>
@@ -112,14 +117,14 @@
                   <dt class="text-caption text-ln-gray-500">Clôture</dt>
                   <dd class="text-body-sm font-semibold text-ln-gray-900">{{ closesLabel(p.kind) }}</dd>
                 </div>
-                <div>
+                <div v-if="p.rendered_on">
                   <dt class="text-caption text-ln-gray-500">Rendue le</dt>
-                  <dd class="text-body-sm font-semibold text-ln-gray-900">{{ p.rendered_on }}</dd>
+                  <dd class="text-body-sm font-semibold text-ln-gray-900">{{ enClair(p.rendered_on) }}</dd>
                 </div>
                 <div v-if="p.due_on">
                   <dt class="text-caption text-ln-gray-500">Échéance</dt>
                   <dd class="text-body-sm font-semibold text-ln-gray-900">
-                    {{ p.due_on }}<span v-if="p.days_left" class="font-normal text-ln-gray-500"> — dans {{ p.days_left }} j</span>
+                    {{ enClair(p.due_on) }}<span v-if="p.days_left" class="font-normal text-ln-gray-500"> — dans {{ p.days_left }} j</span>
                   </dd>
                 </div>
                 <div v-if="isMissing(p)">
@@ -145,7 +150,7 @@
             <header class="border-b border-ln-warning-bg bg-ln-warning-bg px-4 py-3">
               <h3 class="text-[15px] font-semibold text-ln-gray-900">Constat de fin de semestre</h3>
               <p class="mt-0.5 text-caption leading-relaxed text-ln-warning">
-                Contrat de {{ firstMissing.student_name }} — échéance le {{ firstMissing.due_on }}.
+                Contrat de {{ firstMissing.student_name }}{{ firstMissing.due_on ? ' — échéance le ' + enClair(firstMissing.due_on) : '' }}.
                 Sans ce constat, le contrat reste une intention : le jury lira « non constaté ».
               </p>
             </header>
@@ -261,7 +266,7 @@
  *
  * 🔴 `list_council_preconisations` n'est pas tranché : voir `api/council.js`.
  */
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { StateBanner, StatusPill } from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
 import PreconisationForm from './council/PreconisationForm.vue';
@@ -273,6 +278,7 @@ import {
   listCouncilPreconisations, postPreconisationFinding, closePreconisation,
   addCouncilPreconisation, CONTRACT_FINDINGS,
 } from '../api/council.js';
+import { enClair } from './structure/dates.js';
 
 // ⚠️ Le verdict est le Select SERVEUR (Academic Preconisation.finding, au pluriel) —
 // jamais un libellé de mon choix : « Partiellement » seul faisait un 417.
@@ -281,12 +287,21 @@ const VERDICTS = CONTRACT_FINDINGS;
 const { can } = useSession();
 const { params } = useAcademicContext();
 const res = useResource(listCouncilPreconisations, { isEmpty: (d) => !d?.items?.length });
-const state = res.state;
+// D-GESTION-SEMESTRE-AUTRE-ANNEE-01 : sans semestre, rien ne se lit et l'écran le dit — ni l'autre année, ni un chargement
+// sans fin, ni une lecture sans semestre (le serveur rendrait toutes les années).
+const sansSemestre = computed(() => !params.value.term);
+const state = computed(() => (sansSemestre.value ? 'empty' : res.state.value));
 const pending = ref('');
 const actError = ref('');
 const busy = ref(false);
 // MANDAT-33 (lot E, Q-33-10, VERDICT-MANDAT-33-STOP-E) : chaque acte tient son drapeau jusqu'à la fin de la relecture.
 const { jouer } = useActe(busy);
+// S1 — MANDAT-39 : le succès du dernier acte ; il tombe à l'acte suivant et au changement de contexte.
+const fait = ref('');
+const message = ref(null);
+/** Le semestre a changé pendant l'acte : le succès ne se dit pas au-dessus d'une autre liste. */
+function dire(semestre, phrase) { if (params.value.term === semestre) fait.value = phrase; }
+watch(fait, async (f) => { if (f) { await nextTick(); message.value?.scrollIntoView?.({ block: 'nearest' }); } });
 const filter = ref(null);
 const verdict = ref(null);
 const appreciation = ref('');
@@ -301,11 +316,11 @@ const items = computed(() => data.value.items || []);
 const complete = computed(() => !!verdict.value && appreciation.value.trim().length > 0);
 
 const subtitle = computed(() => {
-  if (state.value !== 'ready') return 'Chargement des préconisations';
+  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement des préconisations' : state.value === 'error' ? 'Lecture impossible' : '';
   return [
-    data.value.count + ' préconisations',
-    data.value.missing_findings + ' contrats sans constat',
-    'toutes lisibles par le jury du ' + data.value.jury_date,
+    data.value.count + (data.value.count > 1 ? ' préconisations' : ' préconisation'),
+    data.value.missing_findings + (data.value.missing_findings > 1 ? ' contrats' : ' contrat') + ' sans constat',
+    data.value.days_to_jury == null ? 'toutes lisibles par le jury' : 'toutes lisibles par le jury du ' + data.value.jury_date,
   ].join(' · ');
 });
 
@@ -344,14 +359,16 @@ function open(p) {
 async function postFinding() {
   const p = firstMissing.value;
   if (!p || !complete.value) return;
-  actError.value = '';
+  actError.value = ''; fait.value = '';
   const finding = verdict.value;
+  const { term } = params.value;
   const note = appreciation.value.trim();
   try {
     await jouer(async () => {
       await postPreconisationFinding({ name: p.name, finding });
       await closePreconisation({ name: p.name, closure_note: note });
       verdict.value = null; appreciation.value = '';
+      dire(term, p.student_name + ' : le constat est posé, le contrat est clos.');
     }, reload);
   } catch (e) { actError.value = e.message || 'Le constat a échoué.'; }
 }
@@ -362,20 +379,25 @@ async function submitClose({ detail }) {
   const p = closeTarget.value;
   closeTarget.value = null; closeNote.value = '';
   if (!p) return;
-  actError.value = '';
+  const { term } = params.value;
+  actError.value = ''; fait.value = '';
   try {
-    await jouer(() => closePreconisation({ name: p.name, closure_note: detail }), reload);
+    await jouer(async () => {
+      await closePreconisation({ name: p.name, closure_note: detail });
+      dire(term, p.student_name + ' : la préconisation est close.');
+    }, reload);
   } catch (e) { actError.value = e.message || 'La clôture a échoué.'; }
 }
 
 // Ajouter une préconisation (add_preconisation) — DE. kind ∈ Select serveur.
 async function submitAdd(payload) {
-  addError.value = '';
+  addError.value = ''; actError.value = ''; fait.value = '';
   const envoi = { ...payload, academic_term: params.value.term };
   try {
     await jouer(async () => {
       await addCouncilPreconisation(envoi);
       addOpen.value = false;
+      dire(envoi.academic_term, 'La préconisation « ' + payload.kind + ' » est ajoutée.');
     }, reload);
   } catch (e) { addError.value = e.message || 'L’ajout a échoué.'; }
 }
@@ -392,5 +414,5 @@ function reload() { return res.load({ ...params.value, kind: filter.value }); }
 // recharge quand il arrive. (Les signatures serveur du conseil sont
 // positionnelles : un appel sans terme fait 500, pas un vide.)
 onMounted(() => { if (params.value.term) reload(); });
-watch(params, reload);
+watch(params, () => { fait.value = ''; if (params.value.term) reload(); });
 </script>

@@ -1,6 +1,6 @@
 <template>
   <AppShell :nav-groups="navGroups" :bottom-items="bottomItems" :current="current"
-            :user="person" :roles="roles" :has-personal-space="spaces.personal"
+            :user="person" :roles="roles.map(nomDuRole)" :has-personal-space="spaces.personal"
             :unread="counts.overdue > 0" :rail="rail" :compact="compact"
             @navigate="go" @switch-space="switchSpace" @search="search" @logout="logout" @toggle-nav="compactNavOpen = !compactNavOpen">
     <template #context>
@@ -13,42 +13,51 @@
          des vues tombent d'eux-mêmes — leur composant se démonte. Celui-ci non. -->
     <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" />
 
-    <!-- RÈGLE 5, portée une fois : un refus de droit rend le refus expliqué à
-         la place de la page, où que le refus soit né. Aucune vue n'y pense. -->
-    <template v-if="denial">
-      <AccessDenied :title="denialTitle" :message="denial.message"
-                    :until-label="denialUntil" :allowed="denialAllowed"
-                    :missing-channel="denialChannel" />
-      <!-- MANDAT-33 (D-GESTION-CONTEXTE-REFUS-SESSION-01) : un refus de la SESSION ou du CONTEXTE se relit d'ici (après
-           une reconnexion dans un autre onglet, par exemple) ; changer d'écran le relit aussi. -->
-      <p v-if="denial.globalDenial" class="mt-3 flex flex-wrap items-center gap-3 text-body-sm text-ln-gray-700">
-        Reconnexion faite dans un autre onglet ?
-        <button type="button" class="ln-btn-secondary min-h-[44px]" :disabled="relecture" @click="relireRefus">
-          {{ relecture ? 'Relecture…' : 'Relire la session' }}
-        </button>
+    <!-- S1 — MANDAT-39 (D-GESTION-RELECTURE-MUETTE-01) : l'écran gardé pendant une relecture la dit, sans bouger la page. -->
+    <div role="status" aria-live="polite" class="pointer-events-none fixed bottom-20 right-4 z-30 md:bottom-4">
+      <p v-if="relectureDite" class="rounded-sm-ln border border-ln-gray-200 bg-white px-3 py-2 text-caption text-ln-gray-700 shadow-elevated">
+        Mise à jour de l’écran…
       </p>
-    </template>
-
-    <!-- MANDAT-33 (D-GESTION-APPEL-SANS-CONTEXTE-01) : la vue attend la session et le contexte (lus, refusés ou en
-         échec dit). Avant, elle était montée avant eux et lisait sans année, sans semestre ou sans filière. -->
-    <div v-else-if="!coquillePrete" data-etat="chargement" role="status" aria-live="polite"
-         class="rounded-md-ln border border-ln-gray-200 p-4">
-      <span class="ln-skeleton block h-2.5 w-1/3 rounded-full"></span>
-      <span class="ln-skeleton mt-4 block h-2.5 w-2/3 rounded-full"></span>
-      <p class="mt-4 text-caption text-ln-gray-600">Lecture de votre session et de l’année en cours…</p>
     </div>
 
-    <!-- MANDAT-33 (relecture du lot A) : une session qui n'a pas pu s'ouvrir (serveur muet, panne) SE DIT, avec sa
-         reprise — sinon la vue montait sans droits ni portée, et la navigation se vidait sans un mot. -->
-    <div v-else-if="sessionEnEchec" data-etat="erreur" role="alert"
-         class="rounded-md-ln border border-ln-error/20 bg-ln-error-bg px-6 py-8 text-center">
-      <p class="text-body-sm text-ln-gray-900">{{ phraseSession }}</p>
-      <button type="button" class="ln-btn-secondary mt-3 min-h-[44px]" :disabled="relecture" @click="relireSession">
-        {{ relecture ? 'Relecture…' : 'Réessayer' }}
-      </button>
-    </div>
+    <div :aria-busy="relectureDite">
+      <!-- RÈGLE 5, portée une fois : un refus de droit rend le refus expliqué à
+           la place de la page, où que le refus soit né. Aucune vue n'y pense. -->
+      <template v-if="denial">
+        <AccessDenied :title="denialTitle" :message="denial.message"
+                      :until-label="denialUntil" :allowed="denialAllowed"
+                      :missing-channel="denialChannel" />
+        <!-- MANDAT-33 (D-GESTION-CONTEXTE-REFUS-SESSION-01) : un refus de la SESSION ou du CONTEXTE se relit d'ici (après
+             une reconnexion dans un autre onglet, par exemple) ; changer d'écran le relit aussi. -->
+        <p v-if="denial.globalDenial" class="mt-3 flex flex-wrap items-center gap-3 text-body-sm text-ln-gray-700">
+          Reconnexion faite dans un autre onglet ?
+          <button type="button" class="ln-btn-secondary min-h-[44px]" :disabled="relecture" @click="relireRefus">
+            {{ relecture ? 'Relecture…' : 'Relire la session' }}
+          </button>
+        </p>
+      </template>
 
-    <router-view v-else />
+      <!-- MANDAT-33 (D-GESTION-APPEL-SANS-CONTEXTE-01) : la vue attend la session et le contexte (lus, refusés ou en
+           échec dit). Avant, elle était montée avant eux et lisait sans année, sans semestre ou sans filière. -->
+      <div v-else-if="!coquillePrete" data-etat="chargement" role="status" aria-live="polite"
+           class="rounded-md-ln border border-ln-gray-200 p-4">
+        <span class="ln-skeleton block h-2.5 w-1/3 rounded-full"></span>
+        <span class="ln-skeleton mt-4 block h-2.5 w-2/3 rounded-full"></span>
+        <p class="mt-4 text-caption text-ln-gray-600">Lecture de votre session et de l’année en cours…</p>
+      </div>
+
+      <!-- MANDAT-33 (relecture du lot A) : une session qui n'a pas pu s'ouvrir (serveur muet, panne) SE DIT, avec sa
+           reprise — sinon la vue montait sans droits ni portée, et la navigation se vidait sans un mot. -->
+      <div v-else-if="sessionEnEchec" data-etat="erreur" role="alert"
+           class="rounded-md-ln border border-ln-error/20 bg-ln-error-bg px-6 py-8 text-center">
+        <p class="text-body-sm text-ln-gray-900">{{ phraseSession }}</p>
+        <button type="button" class="ln-btn-secondary mt-3 min-h-[44px]" :disabled="relecture" @click="relireSession">
+          {{ relecture ? 'Relecture…' : 'Réessayer' }}
+        </button>
+      </div>
+
+      <router-view v-else />
+    </div>
 
     <!-- MANDAT-14 (C7) : la recherche du bandeau est BRANCHÉE — étudiants et personnel, par le serveur.
          Un étudiant trouvé ouvre ses actes de gestion ; aucun écran n'invente un « dossier étudiant ». -->
@@ -93,19 +102,21 @@ import { useRoute, useRouter } from 'vue-router';
 import { AppShell, ContextBar, AccessDenied, StateBanner } from './components/index.js';
 import PeopleSearch from './components/PeopleSearch.vue';
 import { NAV, BOTTOM_KEYS } from './nav.js';
+import { nomDuRole } from './views/dossiers/roles.js';
 import { useSession } from './composables/useSession.js';
 import { closeSession } from './api/session.js';
 import {
   useAcademicContext, coquilleReglee, relireApresRefus, sessionFailurePhrase,
 } from './composables/useAcademicContext.js';
-import { denial, clearDenial } from './composables/useResource.js';
+import { denial, clearDenial, relectureEnCours } from './composables/useResource.js';
 import { workQueueCounts } from './api/queues.js';
+import { useCompteurs } from './composables/useCompteurs.js';
 
 const route = useRoute();
 const router = useRouter();
 const { person, roles, spaces, open, can, ready: sessionReady, failure: sessionFailure } = useSession();
 const {
-  year, term, note, params, ready: ctxReady, load: loadCtx, setYear, setTerm, years, terms,
+  year, term, note, params, ready: ctxReady, load: loadCtx, setYear, setTerm, years, yearTerms,
   candidateTerms, needsTermChoice, failure: ctxFailure, denied: ctxDenied,
 } = useAcademicContext();
 
@@ -113,7 +124,15 @@ const {
 const coquillePrete = computed(() => coquilleReglee({
   sessionPrete: sessionReady.value, sessionEchec: !!sessionFailure.value,
   contextePret: ctxReady.value, contexteEchec: !!ctxFailure.value, contexteRefuse: ctxDenied.value,
-}));
+}) && !detour.value);
+/** S1 — MANDAT-39 : la file « À traiter » n'est servie qu'au personnel de gestion et à l'administration des accès. L'assistante de
+ *  scolarité, qui n'a que les présences, arrive sur son écran, et la barre ne lui propose pas une file que le serveur refuse. */
+const FILE = '/a-traiter';
+const litLaFile = computed(() => can('read:structure') || can('grant_role'));
+const accueil = computed(() => (litLaFile.value ? FILE
+  : NAV.flatMap((g) => g.items).find((i) => !i.hidden && i.need && can(i.need))?.path || FILE));
+const detour = computed(() => sessionReady.value && route.path === FILE && accueil.value !== FILE);
+watch(detour, (oui) => { if (oui) router.replace(accueil.value); }, { immediate: true });
 /** MANDAT-33 : la session n'a pas pu s'ouvrir, et ce n'est pas un refus (qui se dit par `AccessDenied`). */
 const sessionEnEchec = computed(() => !sessionReady.value && !!sessionFailure.value && !denial.value);
 const phraseSession = computed(() => sessionFailurePhrase(sessionFailure.value));
@@ -127,7 +146,17 @@ async function relireRefus() {
   try { await relireApresRefus(open, () => sessionReady.value); } finally { relecture.value = false; }
 }
 
-const counts = ref({ total: 0, by_domain: {}, overdue: 0 });
+// S1 — MANDAT-39 : une relecture brève ne se dit pas, elle clignoterait à chaque acte. `aria-busy` suit le même délai : la
+// zone porte les annonces des écrans, et occupée au moment même d'un succès, elle le ferait taire.
+const relectureDite = ref(false);
+let minuterie;
+watch(relectureEnCours, (court) => {
+  clearTimeout(minuterie);
+  if (court) minuterie = setTimeout(() => { relectureDite.value = true; }, 400);
+  else relectureDite.value = false;
+});
+
+const { counts, relire: relireLesPastilles, relireSiAncien } = useCompteurs(workQueueCounts);   // S2 — MANDAT-42, lot 19 : relues après chaque acte
 const width = ref(window.innerWidth);
 const compactNavOpen = ref(false);
 
@@ -135,7 +164,7 @@ onMounted(async () => {
   window.addEventListener('resize', () => { width.value = window.innerWidth; });
   // MANDAT-33 : `allSettled` — un échec de la session se dit (`sessionEnEchec`), il ne rejette plus sans être capté.
   await Promise.allSettled([open(), loadCtx()]);
-  try { counts.value = await workQueueCounts({}); } catch { /* les pastilles ne bloquent aucun écran */ }
+  await relireLesPastilles();
 });
 
 /** Le bandeau d'acte non branché — effacé au changement de route, voir ci-dessous. */
@@ -158,6 +187,7 @@ const pending = ref('');
  */
 watch(() => route.fullPath, () => {
   clearDenial();
+  relireSiAncien();   // S2 — MANDAT-42, lot 19
   pending.value = '';
   // MANDAT-33 (D-GESTION-CONTEXTE-REFUS-SESSION-01) : un refus GLOBAL n'est plus définitif — la session et le contexte
   // sont relus ; lus, le refus tombe et la vue revient (sans refus global, l'appel ne fait rien).
@@ -187,7 +217,8 @@ const navGroups = computed(() =>
     title: group.title,
     items: group.items
       .filter((item) => !item.hidden)                     // déclarée pour le routeur, pas pour la barre
-      .filter((item) => !item.need || can(item.need))     // règle 3 : non rendu, jamais grisé
+      .filter((item) => !item.need || can(item.need) || (!!item.ouNeed && can(item.ouNeed)))     // règle 3 : non rendu, jamais grisé
+      .filter((item) => item.path !== FILE || litLaFile.value || accueil.value === FILE)
       .map((item) => ({
         ...item,
         count: item.countKey ? counts.value[item.countKey] || 0 : counts.value.by_domain?.[item.key] || 0,
@@ -199,7 +230,7 @@ const bottomItems = computed(() =>
   navGroups.value.flatMap((g) => g.items).filter((i) => BOTTOM_KEYS.includes(i.key)));
 
 function go(key) {
-  if (key === 'home') return router.push('/a-traiter');
+  if (key === 'home') return router.push(accueil.value);
   if (key === 'notifications') return;
   const target = NAV.flatMap((g) => g.items).find((i) => i.key === key);
   if (target) router.push(target.path);
@@ -218,8 +249,9 @@ function pick(which) {
     const i = years.value.findIndex((y) => y.id === year.value?.id);
     setYear(years.value[(i + 1) % years.value.length]?.id);
   } else {
-    const i = terms.value.findIndex((t) => t.id === term.value?.id);
-    setTerm(terms.value[(i + 1) % terms.value.length]?.id);
+    // D-GESTION-SEMESTRE-AUTRE-ANNEE-01 : on tourne dans les semestres de l'année choisie, jamais au-delà.
+    const i = yearTerms.value.findIndex((t) => t.id === term.value?.id);
+    setTerm(yearTerms.value[(i + 1) % yearTerms.value.length]?.id);
   }
 }
 /**

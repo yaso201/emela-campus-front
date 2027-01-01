@@ -42,10 +42,10 @@
             </p>
             <p v-if="candidatesState === 'loading'" class="mt-2 text-caption text-ln-gray-500">Chargement des candidats…</p>
             <p v-else-if="candidatesState === 'error'" class="mt-2 rounded-sm-ln bg-ln-error-bg p-3 text-caption text-ln-error">
-              Les candidats de ce semestre ne se lisent pas. Le constat peut s'ouvrir sur un matricule saisi.
+              Les candidats de ce semestre ne se lisent pas. Le constat peut s'ouvrir sur un étudiant cherché ci-dessous.
             </p>
             <p v-else-if="!candidates.length" class="mt-2 rounded-sm-ln bg-ln-gray-50 p-3 text-caption text-ln-gray-600">
-              Aucun candidat signalé pour ce semestre. Un constat peut quand même s'ouvrir sur un matricule saisi.
+              Aucun candidat signalé pour ce semestre. Un constat peut quand même s'ouvrir sur un étudiant cherché ci-dessous.
             </p>
             <ul v-else class="mt-2 divide-y divide-ln-gray-100 rounded-sm-ln border border-ln-gray-200">
               <li v-for="c in candidates" :key="c.student" class="flex items-start gap-3 px-3 py-2">
@@ -131,13 +131,14 @@ const GROUNDS = {
   ],
 };
 
-const kind = ref(new URLSearchParams(location.search).get('nature') || 'abandon');
+// Le lien d'un autre écran arrive dans le fragment (`#/dossiers?ouvrir=…&nature=discipline&motif=…`) ou dans l'adresse.
+const lien = (cle) => new URLSearchParams(location.search).get(cle) || new URLSearchParams((location.hash || '').split('?')[1] || '').get(cle) || '';
+const kind = ref(KINDS.some((k) => k.key === lien('nature')) ? lien('nature') : 'abandon');
 const term = ref(props.termId);
 // MANDAT-14 (C7) : un étudiant désigné depuis la recherche du bandeau (`?ouvrir=`) arrive prérempli.
-const initialStudent = new URLSearchParams(location.search).get('ouvrir')
-  || new URLSearchParams((location.hash.split('?')[1]) || '').get('ouvrir') || '';
+const initialStudent = lien('ouvrir');
 const student = ref(initialStudent);
-const ground = ref('');
+const ground = ref(GROUNDS[kind.value].includes(lien('motif')) ? lien('motif') : '');
 const details = ref('');
 const candidates = ref([]);
 const candidatesState = ref('idle');

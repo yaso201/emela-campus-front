@@ -13,6 +13,11 @@
       </div>
     </header>
 
+    <!-- S1 — MANDAT-39 (D-GESTION-RELECTURE-MUETTE-01) : le succès se dit, dans une région toujours montée. -->
+    <div ref="message" role="status" aria-live="polite" class="scroll-mt-28">
+      <StateBanner v-if="fait" variant="success" lead="Enregistré." :text="fait" />
+    </div>
+
     <StateBanner variant="info" lead="Rien ne se déclenche seul.">
       Franchir un seuil ne produit ni avertissement, ni convocation, ni inscription au dossier. Le
       système compte et affiche ; <b class="font-semibold">l'acte appartient à quelqu'un</b>, et tant
@@ -20,8 +25,8 @@
     </StateBanner>
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                title="Aucun seuil franchi"
-                message="Aucun étudiant n’atteint le premier seuil sur ce semestre. C’est l’état normal d’un semestre sans décrochage."
+                :title="state === 'error' ? 'Lecture impossible' : sansSemestre ? 'Aucun semestre choisi' : 'Aucun seuil franchi'"
+                :message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : sansSemestre ? 'Choisissez le semestre dans le bandeau du contexte : les seuils d’absence se comptent par semestre.' : 'Aucun étudiant n’atteint le premier seuil sur ce semestre. C’est l’état normal d’un semestre sans décrochage.'"
                 :rows="5" :row-height="56" :skeleton-widths="[180, 'auto', 220]"
                 @retry="reload" />
 
@@ -48,15 +53,15 @@
               <span class="block font-mono text-[11.5px] text-ln-gray-500">{{ row.student }}</span>
             </span>
             <span class="min-w-[280px] flex-1 text-caption leading-relaxed text-ln-gray-600">
-              {{ row.program_label }} · <b class="font-semibold text-ln-gray-900">{{ row.sessions }} séances</b>
-              / {{ row.modules }} modules · dernière absence le {{ row.last_absence }}
+              {{ row.program_label ? row.program_label + ' · ' : '' }}<b class="font-semibold text-ln-gray-900">{{ row.sessions }} séances</b>
+              {{ [row.modules != null && '/ ' + row.modules + ' modules', row.last_absence && '· dernière absence le ' + enClair(row.last_absence)].filter(Boolean).join(' ') }}
               <!-- ⚠️ LE FAIT QUI JUSTIFIE DEUX ACTES PLUTÔT QU'UN. Il est écrit en
                    clair : sans lui, on croirait à un doublon d'interface. -->
               <b v-if="!row.first_pronounced && row.level === 2" class="block font-semibold text-ln-error">
                 Aucun avertissement prononcé — les deux seuils sont franchis, et le premier reste dû.
               </b>
               <span v-else-if="row.first_pronounced_on" class="block text-ln-gray-500">
-                Avertissement du premier seuil prononcé le {{ row.first_pronounced_on }}
+                Avertissement du premier seuil prononcé le {{ enClair(row.first_pronounced_on) }}
               </span>
             </span>
             <span class="ml-auto flex flex-wrap items-center gap-2">
@@ -67,10 +72,14 @@
                    `v-show`, donc présent au DOM et à l'arbre d'accessibilité). -->
               <!-- MANDAT-33 (lot E, Q-33-10) : la liste reste à l'écran pendant sa relecture ; ses boutons sont tenus
                    par le drapeau de l'acte, jusqu'à la ligne relue (l'avertissement d'un étudiant déjà averti). -->
-              <button v-for="a in row.acts.filter((x) => x !== 'avertissement' || can('hold:council'))" :key="a"
+              <button v-for="a in row.acts.filter((x) => x !== 'convocation' && (x !== 'avertissement' || can('hold:council')))" :key="a"
                       type="button" :disabled="busy"
                       class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 bg-white px-2.5 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                       @click="doAct(row, a)">{{ ACTS[a] }}</button>
+              <!-- Règlement des études, 9.2 : au-delà de quinze séances, le conseil de DISCIPLINE. Le dossier s'ouvre par le
+                   formulaire de « Dossiers », prérempli ; rien ne part d'ici. -->
+              <router-link v-if="row.acts.includes('convocation') && can('instruct:dossiers')" class="text-caption font-semibold"
+                           :to="{ path: '/dossiers', query: { ouvrir: row.student, nature: 'discipline', motif: 'Absentéisme excessif' } }">{{ ACTS.convocation }}</router-link>
             </span>
           </li>
         </ul>
@@ -85,12 +94,11 @@
         <b class="font-semibold text-ln-gray-900">toutes séances confondues</b>, sur le semestre.
         Un justificatif accepté retire la séance du compte et peut faire repasser un étudiant sous le
         seuil. Un avertissement déjà prononcé, lui,
-        <b class="font-semibold text-ln-gray-900">subsiste</b>. Le nombre de modules concernés est
-        affiché pour la lecture ; il n'entre dans aucun seuil.
+        <b class="font-semibold text-ln-gray-900">subsiste</b>.
       </p>
     </template>
 
-    <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" class="mt-4" />
+    <StateBanner v-if="actError && !pronounceTarget" variant="error" lead="L'acte a échoué." :text="actError" class="mt-4" />
     <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" class="mt-4" />
 
     <!-- Prononcer l'avertissement (motif obligatoire) — PRONONCER, jamais déclencher. -->
@@ -101,7 +109,7 @@
           <h3 class="text-[17px] font-semibold text-ln-gray-900">Prononcer l'avertissement — {{ pronounceTarget.student_name }}</h3>
           <p class="mt-1 text-body-sm leading-normal text-ln-gray-500">
             L'acte appartient au directeur des études : franchir le seuil ne l'a pas produit.
-            Il devient une préconisation, rejoint le dossier et sera lu par le jury.
+            Il devient une préconisation, rejoint le dossier et sera lu par le jury. L'étudiant en reçoit la notification.
           </p>
         </header>
         <div class="p-5">
@@ -111,6 +119,8 @@
           <textarea id="pr-note" v-model="pronounceNote" rows="3"
                     class="mt-2 w-full rounded-sm-ln border border-ln-gray-300 p-3 text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600"
                     placeholder="Ce qui fonde l’avertissement…"></textarea>
+          <!-- S2 — MANDAT-41 : le refus se lit dans la fenêtre ; il s'affichait derrière elle. -->
+          <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" class="mt-3" />
         </div>
         <footer class="flex items-center gap-3 border-t border-ln-gray-200 bg-ln-gray-50 px-5 py-4">
           <button type="button" class="ln-btn-secondary ml-auto" @click="pronounceTarget = null; pronounceNote = ''">Annuler</button>
@@ -144,7 +154,7 @@
  *
  * 🔴 `list_absence_thresholds` n'est pas tranché : voir `api/council.js`.
  */
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { StateBanner, StatusPill } from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
 import { useSession } from '../composables/useSession.js';
@@ -152,11 +162,12 @@ import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
 import { listAbsenceThresholds, pronounceAbsenceWarning } from '../api/council.js';
+import { enClair } from './structure/dates.js';
 
 /** Le libellé de chaque acte dérivé. Une seule table, ici. */
 const ACTS = {
   avertissement: 'Prononcer l’avertissement…',
-  convocation: 'Retenir pour la séance',
+  convocation: 'Ouvrir un dossier disciplinaire…',
   seance: 'Ouvrir la séance',
   preconisation: 'Voir la préconisation',
 };
@@ -166,12 +177,21 @@ const { params } = useAcademicContext();
 const res = useResource(listAbsenceThresholds, {
   isEmpty: (d) => !(d?.blocks || []).some((b) => b.items.length),
 });
-const state = res.state;
+// D-GESTION-SEMESTRE-AUTRE-ANNEE-01 : sans semestre, rien ne se lit et l'écran le dit — ni l'autre année, ni un chargement
+// sans fin, ni une lecture sans semestre (le serveur rendrait toutes les années).
+const sansSemestre = computed(() => !params.value.term);
+const state = computed(() => (sansSemestre.value ? 'empty' : res.state.value));
 const pending = ref('');
 const actError = ref('');
 const busy = ref(false);
 // MANDAT-33 (lot E, Q-33-10, VERDICT-MANDAT-33-STOP-E) : l'acte tient son drapeau jusqu'à la fin de la relecture.
 const { jouer } = useActe(busy);
+// S1 — MANDAT-39 : le succès du dernier acte ; il tombe à l'acte suivant et au changement de contexte.
+const fait = ref('');
+const message = ref(null);
+/** Le semestre a changé pendant l'acte : le succès ne se dit pas au-dessus d'une autre liste. */
+function dire(semestre, phrase) { if (params.value.term === semestre) fait.value = phrase; }
+watch(fait, async (f) => { if (f) { await nextTick(); message.value?.scrollIntoView?.({ block: 'nearest' }); } });
 // Prononcer l'avertissement (motif obligatoire) — DE.
 const pronounceTarget = ref(null);
 const pronounceNote = ref('');
@@ -180,30 +200,24 @@ const data = computed(() => res.data.value || {});
 const blocks = computed(() => data.value.blocks || []);
 
 const subtitle = computed(() => {
-  if (state.value !== 'ready') return 'Chargement des signaux';
+  if (sansSemestre.value) return 'Aucun semestre choisi';
+  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement des signaux' : state.value === 'error' ? 'Lecture impossible' : '';
   const first = blocks.value.find((b) => b.level === 1);
   const second = blocks.value.find((b) => b.level === 2);
   const due = (second?.items || []).filter((r) => !r.first_pronounced).length;
   return [
-    (first?.count || 0) + ' étudiants au premier seuil',
+    (first?.count || 0) + ((first?.count || 0) > 1 ? ' étudiants' : ' étudiant') + ' au premier seuil',
     (second?.count || 0) + ' au second',
     due ? due + ' dont l’avertissement du premier reste dû' : null,
-    'sur ' + data.value.programs + ' filières',
+    data.value.programs ? 'sur ' + data.value.programs + ' filières' : null,
   ].filter(Boolean).join(' · ');
 });
 
 function doAct(row, key) {
+  fait.value = '';
   if (key === 'seance' || key === 'preconisation') {
     pending.value = ACTS[key] + ' pour ' + row.student_name + ' mène à un écran de la grappe 8 '
       + 'dont la lecture n’est pas tranchée. Rien n’a été modifié.';
-    return;
-  }
-  if (key === 'convocation') {
-    // « Retenir pour la séance » = inclusion à la CRÉATION de la séance (arbitrage A1) :
-    // il n'existe pas d'acte unitaire de rétention au serveur. Depuis l'écran des
-    // candidats, « Préparer la séance » matérialise la rétention.
-    pending.value = 'Retenir pour la séance se fait à la préparation de la séance (écran des '
-      + 'candidats) : il n’existe pas d’acte unitaire de rétention. Rien n’a été modifié ici.';
     return;
   }
   // avertissement → pronounce_absence_warning (add_preconisation, kind imposé) — DE.
@@ -220,6 +234,7 @@ async function submitPronounce() {
     await jouer(async () => {
       await pronounceAbsenceWarning(envoi);
       pronounceTarget.value = null; pronounceNote.value = '';
+      dire(envoi.term, row.student_name + ' : l’avertissement est prononcé.');
     }, reload);
   } catch (e) { actError.value = e.message || 'L’avertissement a échoué.'; }
 }
@@ -236,5 +251,5 @@ function reload() { return res.load({ ...params.value }); }
 // recharge quand il arrive. (Les signatures serveur du conseil sont
 // positionnelles : un appel sans terme fait 500, pas un vide.)
 onMounted(() => { if (params.value.term) reload(); });
-watch(params, reload);
+watch(params, () => { fait.value = ''; if (params.value.term) reload(); });
 </script>

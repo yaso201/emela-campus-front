@@ -18,6 +18,10 @@ import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
 import { callAttendanceApi } from '@/components/attendance/api.js';
+import GesteNote from '@/components/attendance/GesteNote.vue';
+import {
+  couleurGravite, couleurStatut, ditDetails, ditMoment, libelleGravite, libelleSignal, libelleStatut, pluriel,
+} from '@/components/attendance/pilotage.js';
 
 const filters = reactive({
   status: 'Open',
@@ -187,83 +191,57 @@ async function saveSettings() {
   }
 }
 
-async function decide(row, action) {
-  const notes = window.prompt('Notes de décision');
-  if (!notes?.trim()) return;
-  let escalatedTo = '';
-  if (action === 'Escalate') {
-    escalatedTo = window.prompt('Utilisateur Responsable Formation') || '';
-    if (!escalatedTo.trim()) return;
-  }
+const GESTES = {
+  'False Positive': { titre: 'Classer en faux positif', verbe: 'Classer', fait: 'classée en faux positif' },
+  Warning: { titre: 'Donner un avertissement', verbe: 'Avertir', fait: 'close par un avertissement' },
+  Escalate: { titre: 'Escalader la revue', verbe: 'Escalader', fait: 'escaladée' },
+  Close: { titre: 'Clôturer la revue', verbe: 'Clôturer', fait: 'clôturée' },
+};
+const geste = ref(null);   // { row, action } : la décision en cours de saisie
 
+async function decide({ note, elu }) {
+  const { row, action } = geste.value;
   deciding.value = `${row.name}:${action}`;
   error.value = '';
-  success.value = '';
   try {
-    const result = await callApi('attendance_app.lanem_attendance.api.attendance_antifraud.decide_antifraud_review', {
-      review: row.name,
-      action,
-      notes,
-      escalated_to: escalatedTo,
+    await callApi('attendance_app.lanem_attendance.api.attendance_antifraud.decide_antifraud_review', {
+      review: row.name, action, notes: note, escalated_to: elu,
     });
-    success.value = `${row.name} · ${result.status}`;
+    geste.value = null;
     await loadDashboard();
+    success.value = `Revue ${row.name} ${GESTES[action].fait}.`;
   } catch (err) {
+    geste.value = null;
     error.value = err.message;
   } finally {
     deciding.value = '';
   }
 }
 
-function canAct(row) {
-  return row.status === 'Open' || row.status === 'Escalated';
-}
-
-function isDeciding(row, action) {
-  return deciding.value === `${row.name}:${action}`;
+// La détection tourne chaque nuit ; à la main, elle relit les trente derniers jours.
+const detecting = ref(false);
+async function detecter() {
+  detecting.value = true;
+  error.value = '';
+  try {
+    const r = await callApi('attendance_app.lanem_attendance.api.attendance_antifraud.run_attendance_antifraud_detection', { days: 30 });
+    await Promise.all([loadDashboard(), loadStatistics()]);
+    success.value = `Trente derniers jours relus : ${pluriel(r.created, 'revue ouverte', 'revues ouvertes')}, ${pluriel(r.existing, 'signal déjà connu', 'signaux déjà connus')}.`;
+  } catch (err) {
+    error.value = err.message;
+  } finally {
+    detecting.value = false;
+  }
 }
 
 function formatCount(value) {
   return Number(value || 0).toLocaleString('fr-FR');
 }
 
-function formatDate(value) {
-  if (!value) return 'N/A';
-  return new Intl.DateTimeFormat('fr-FR', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  }).format(new Date(value.replace(' ', 'T')));
-}
-
-function statusVisual(status) {
-  if (status === 'Open') return 'open';
-  if (status === 'Escalated') return 'compensated';
-  if (status === 'Warning Issued') return 'compensated';
-  if (status === 'False Positive') return 'validated';
-  if (status === 'Closed') return 'closed';
-  return 'pending';
-}
-
-function severityVisual(severity) {
-  if (severity === 'Critical') return 'failed';
-  if (severity === 'Warning') return 'compensated';
-  return 'pending';
-}
-
-function patternLabel(value) {
-  return String(value || '').replaceAll('_', ' ');
-}
-
 function rowsOrEmpty(value) {
   return Array.isArray(value) ? value : [];
 }
 
-function detailSummary(row) {
-  const details = row.details || {};
-  const entries = Object.entries(details).slice(0, 3);
-  if (!entries.length) return 'Aucun détail';
-  return entries.map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : value}`).join(' · ');
-}
 </script>
 
 <template>
@@ -272,9 +250,10 @@ function detailSummary(row) {
       <div>
         <h1 class="text-2xl font-bold text-ln-gray-900">Revue antifraude</h1>
         <p class="mt-1 text-sm text-ln-gray-600">
-          Anomalies détectées, tri opérationnel et escalade Responsable Formation.
+          Anomalies détectées, triées et décidées ici.
         </p>
       </div>
+      <div class="flex flex-wrap gap-2">
       <button
         type="button"
         class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md-ln border border-ln-gray-200 bg-white px-4 py-2 text-sm font-semibold text-ln-gray-700 hover:border-ln-blue-500 hover:text-ln-blue-900 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
@@ -284,19 +263,25 @@ function detailSummary(row) {
         <RefreshCw class="h-4 w-4" :class="{ 'motion-safe:animate-spin': loading }" />
         Actualiser
       </button>
+      <button v-if="dashboard?.can_run_detection" type="button" :disabled="detecting || loading" @click="detecter"
+        class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md-ln bg-ln-blue-800 px-4 py-2 text-sm font-semibold text-white hover:bg-ln-blue-900 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25">
+        <Search class="h-4 w-4" />
+        {{ detecting ? 'Détection…' : 'Lancer la détection' }}
+      </button>
+      </div>
     </header>
 
     <AlertBlock
       v-if="hasCritical"
       severity="warning"
-      title="Anomalies critiques"
+      title="Revues critiques"
       :description="`${formatCount(summary.critical)} ${summary.critical >= 2 ? 'revues critiques' : 'revue critique'} dans le périmètre affiché.`"
     />
 
     <AlertBlock
       v-if="success"
       severity="success"
-      title="Décision enregistrée"
+      title="C’est fait"
       :description="success"
     />
 
@@ -316,7 +301,7 @@ function detailSummary(row) {
             class="mt-2 min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
           >
             <option v-for="option in statusOptions" :key="option || 'all-status'" :value="option">
-              {{ option || 'Tous' }}
+              {{ option ? libelleStatut(option) : 'Tous' }}
             </option>
           </select>
         </label>
@@ -327,18 +312,18 @@ function detailSummary(row) {
             class="mt-2 min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
           >
             <option v-for="option in severityOptions" :key="option || 'all-severity'" :value="option">
-              {{ option || 'Toutes' }}
+              {{ option ? libelleGravite(option) : 'Toutes' }}
             </option>
           </select>
         </label>
         <label class="block">
-          <span class="text-sm font-semibold text-ln-gray-900">Pattern</span>
+          <span class="text-sm font-semibold text-ln-gray-900">Signal</span>
           <select
             v-model="filters.pattern_type"
             class="mt-2 min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 focus:border-ln-blue-500 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
           >
             <option v-for="option in patternOptions" :key="option || 'all-patterns'" :value="option">
-              {{ option ? patternLabel(option) : 'Tous' }}
+              {{ option ? libelleSignal(option) : 'Tous' }}
             </option>
           </select>
         </label>
@@ -428,16 +413,16 @@ function detailSummary(row) {
               <div class="mt-1 text-2xl font-bold text-ln-success">{{ statSummary.false_positive_percent || 0 }}%</div>
             </article>
             <article class="rounded-md-ln border border-ln-gray-200 p-3">
-              <div class="text-xs font-semibold uppercase text-ln-gray-500">Signaux fingerprint</div>
+              <div class="text-xs font-semibold uppercase text-ln-gray-500">Signaux d’appareil</div>
               <div class="mt-1 text-2xl font-bold text-ln-warning">{{ formatCount(statSummary.fingerprint_signal_reviews) }}</div>
             </article>
           </div>
           <div class="grid gap-4 md:grid-cols-2">
             <div>
-              <h3 class="text-xs font-semibold uppercase text-ln-gray-500">Par pattern</h3>
+              <h3 class="text-xs font-semibold uppercase text-ln-gray-500">Par signal</h3>
               <div class="mt-2 divide-y divide-ln-gray-100">
                 <div v-for="item in rowsOrEmpty(statistics.by_pattern).slice(0, 6)" :key="item.key" class="flex items-center justify-between gap-3 py-2 text-sm">
-                  <span class="truncate text-ln-gray-700">{{ patternLabel(item.key) }}</span>
+                  <span class="truncate text-ln-gray-700">{{ libelleSignal(item.key) }}</span>
                   <span class="font-semibold text-ln-gray-900">{{ formatCount(item.count) }}</span>
                 </div>
               </div>
@@ -446,7 +431,7 @@ function detailSummary(row) {
               <h3 class="text-xs font-semibold uppercase text-ln-gray-500">Par statut</h3>
               <div class="mt-2 divide-y divide-ln-gray-100">
                 <div v-for="item in rowsOrEmpty(statistics.by_status)" :key="item.key" class="flex items-center justify-between gap-3 py-2 text-sm">
-                  <span class="truncate text-ln-gray-700">{{ item.key }}</span>
+                  <span class="truncate text-ln-gray-700">{{ libelleStatut(item.key) }}</span>
                   <span class="font-semibold text-ln-gray-900">{{ formatCount(item.count) }}</span>
                 </div>
               </div>
@@ -487,7 +472,7 @@ function detailSummary(row) {
           <AlertBlock
             severity="info"
             title="Signal faible"
-            description="Le fingerprint sert uniquement au tri manuel des revues. Aucune sanction automatique n'est déclenchée par ces seuils."
+            description="L’empreinte de l’appareil sert seulement à trier les revues. Aucune sanction ne part de ces seuils."
           />
           <div class="grid gap-3 sm:grid-cols-2">
             <label v-for="item in settingItems" :key="item.key" class="block">
@@ -539,7 +524,7 @@ function detailSummary(row) {
         v-else-if="rows.length === 0"
         icon="ShieldAlert"
         label="Aucune revue"
-        description="Aucune anomalie antifraude ne correspond aux filtres."
+        description="Aucun signal ne correspond aux filtres. La détection tourne chaque nuit."
       />
 
       <div v-else class="hidden overflow-x-auto md:block">
@@ -557,32 +542,32 @@ function detailSummary(row) {
             <tr v-for="row in rows" :key="row.name">
               <td class="px-4 py-3 align-top">
                 <div class="text-sm font-semibold text-ln-gray-900">{{ row.name }}</div>
-                <div class="text-xs text-ln-gray-500">{{ patternLabel(row.pattern_type) }}</div>
-                <div class="mt-1 text-xs text-ln-gray-500">{{ formatDate(row.detected_at) }}</div>
+                <div class="text-xs text-ln-gray-500">{{ libelleSignal(row.pattern_type) }}</div>
+                <div class="mt-1 text-xs text-ln-gray-500">{{ ditMoment(row.detected_at) }}</div>
               </td>
               <td class="px-4 py-3 align-top">
-                <div class="text-sm font-semibold text-ln-gray-900">{{ row.student_name || row.student_id || 'Sans étudiant' }}</div>
-                <div class="text-xs text-ln-gray-500">{{ row.session_id || row.attendance_session || 'Sans séance' }}</div>
-                <div class="text-xs text-ln-gray-500">{{ row.student_group || 'Sans groupe' }}</div>
+                <div class="text-sm font-semibold text-ln-gray-900">{{ row.student_name || row.student_id || 'Pas d’étudiant' }}</div>
+                <div class="text-xs text-ln-gray-500">{{ row.session_id || row.attendance_session || 'Pas de séance' }}</div>
+                <div class="text-xs text-ln-gray-500">{{ row.student_group || 'Pas de groupe' }}</div>
               </td>
               <td class="px-4 py-3 align-top">
                 <div class="space-y-2">
-                  <StatusBadge :status="severityVisual(row.severity)" :label="row.severity" size="sm" />
-                  <StatusBadge :status="statusVisual(row.status)" :label="row.status" size="sm" />
+                  <StatusBadge :status="couleurGravite(row.severity)" :label="libelleGravite(row.severity)" size="sm" />
+                  <StatusBadge :status="couleurStatut(row.status)" :label="libelleStatut(row.status)" size="sm" />
                 </div>
               </td>
               <td class="max-w-[360px] px-4 py-3 align-top text-sm text-ln-gray-700">
-                <div class="line-clamp-3">{{ detailSummary(row) }}</div>
+                <div class="line-clamp-3">{{ ditDetails(row.details) }}</div>
                 <div v-if="row.escalated_to" class="mt-1 text-xs text-ln-gray-500">Escalade : {{ row.escalated_to }}</div>
               </td>
               <td class="px-4 py-3 align-top">
-                <div v-if="canAct(row)" class="flex justify-end gap-1.5">
+                <div v-if="row.actions?.length" class="flex justify-end gap-1.5">
                   <button
                     type="button"
                     class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-success hover:border-ln-success focus:outline-none focus:ring-2 focus:ring-ln-success/25"
                     :disabled="!!deciding"
-                    aria-label="Faux positif"
-                    @click="decide(row, 'False Positive')"
+                    aria-label="Faux positif" title="Faux positif"
+                    @click="geste = { row, action: 'False Positive' }"
                   >
                     <XCircle class="h-4 w-4" />
                   </button>
@@ -590,17 +575,18 @@ function detailSummary(row) {
                     type="button"
                     class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-warning hover:border-ln-warning focus:outline-none focus:ring-2 focus:ring-ln-warning/25"
                     :disabled="!!deciding"
-                    aria-label="Warning"
-                    @click="decide(row, 'Warning')"
+                    aria-label="Donner un avertissement" title="Donner un avertissement"
+                    @click="geste = { row, action: 'Warning' }"
                   >
-                    <AlertTriangle class="h-4 w-4" :class="{ 'motion-safe:animate-pulse': isDeciding(row, 'Warning') }" />
+                    <AlertTriangle class="h-4 w-4" />
                   </button>
                   <button
                     type="button"
                     class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-blue-800 hover:border-ln-blue-700 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
                     :disabled="!!deciding"
-                    aria-label="Escalader"
-                    @click="decide(row, 'Escalate')"
+                    aria-label="Escalader" title="Escalader"
+                    v-if="row.actions.includes('Escalate')"
+                    @click="geste = { row, action: 'Escalate' }"
                   >
                     <Send class="h-4 w-4" />
                   </button>
@@ -608,13 +594,13 @@ function detailSummary(row) {
                     type="button"
                     class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md-ln border border-ln-gray-200 bg-white text-ln-gray-700 hover:border-ln-gray-500 focus:outline-none focus:ring-2 focus:ring-ln-gray-300"
                     :disabled="!!deciding"
-                    aria-label="Clôturer"
-                    @click="decide(row, 'Close')"
+                    aria-label="Clôturer" title="Clôturer"
+                    @click="geste = { row, action: 'Close' }"
                   >
                     <CheckCircle2 class="h-4 w-4" />
                   </button>
                 </div>
-                <span v-else class="text-xs text-ln-gray-500">Traité</span>
+                <span v-else class="text-xs text-ln-gray-500">{{ row.status === 'Open' || row.status === 'Escalated' ? 'Lecture seule' : 'Traitée' }}</span>
               </td>
             </tr>
           </tbody>
@@ -626,34 +612,34 @@ function detailSummary(row) {
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
               <h3 class="truncate text-sm font-semibold text-ln-gray-900">{{ row.name }}</h3>
-              <p class="text-xs text-ln-gray-500">{{ patternLabel(row.pattern_type) }}</p>
+              <p class="text-xs text-ln-gray-500">{{ libelleSignal(row.pattern_type) }}</p>
             </div>
             <div class="flex flex-col items-end gap-1">
-              <StatusBadge :status="severityVisual(row.severity)" :label="row.severity" size="sm" />
-              <StatusBadge :status="statusVisual(row.status)" :label="row.status" size="sm" />
+              <StatusBadge :status="couleurGravite(row.severity)" :label="libelleGravite(row.severity)" size="sm" />
+              <StatusBadge :status="couleurStatut(row.status)" :label="libelleStatut(row.status)" size="sm" />
             </div>
           </div>
           <div class="grid grid-cols-2 gap-3 text-sm">
             <div>
               <div class="text-xs text-ln-gray-500">Étudiant</div>
-              <div class="font-semibold text-ln-gray-900">{{ row.student_name || row.student_id || 'N/A' }}</div>
+              <div class="font-semibold text-ln-gray-900">{{ row.student_name || row.student_id || '—' }}</div>
             </div>
             <div>
               <div class="text-xs text-ln-gray-500">Séance</div>
-              <div class="font-semibold text-ln-gray-900">{{ row.session_id || row.attendance_session || 'N/A' }}</div>
+              <div class="font-semibold text-ln-gray-900">{{ row.session_id || row.attendance_session || '—' }}</div>
             </div>
             <div class="col-span-2">
               <div class="text-xs text-ln-gray-500">Détails</div>
-              <div class="text-ln-gray-700">{{ detailSummary(row) }}</div>
+              <div class="text-ln-gray-700">{{ ditDetails(row.details) }}</div>
             </div>
           </div>
-          <div v-if="canAct(row)" class="grid grid-cols-4 gap-2">
+          <div v-if="row.actions?.length" class="grid grid-cols-4 gap-2">
             <button
               type="button"
               class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-success"
               :disabled="!!deciding"
-              aria-label="Faux positif"
-              @click="decide(row, 'False Positive')"
+              aria-label="Faux positif" title="Faux positif"
+              @click="geste = { row, action: 'False Positive' }"
             >
               <XCircle class="h-4 w-4" />
             </button>
@@ -661,8 +647,8 @@ function detailSummary(row) {
               type="button"
               class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-warning"
               :disabled="!!deciding"
-              aria-label="Warning"
-              @click="decide(row, 'Warning')"
+              aria-label="Donner un avertissement" title="Donner un avertissement"
+              @click="geste = { row, action: 'Warning' }"
             >
               <AlertTriangle class="h-4 w-4" />
             </button>
@@ -670,8 +656,9 @@ function detailSummary(row) {
               type="button"
               class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-blue-800"
               :disabled="!!deciding"
-              aria-label="Escalader"
-              @click="decide(row, 'Escalate')"
+              aria-label="Escalader" title="Escalader"
+                    v-if="row.actions.includes('Escalate')"
+              @click="geste = { row, action: 'Escalate' }"
             >
               <Send class="h-4 w-4" />
             </button>
@@ -679,8 +666,8 @@ function detailSummary(row) {
               type="button"
               class="inline-flex min-h-[44px] items-center justify-center rounded-md-ln border border-ln-gray-200 text-ln-gray-700"
               :disabled="!!deciding"
-              aria-label="Clôturer"
-              @click="decide(row, 'Close')"
+              aria-label="Clôturer" title="Clôturer"
+              @click="geste = { row, action: 'Close' }"
             >
               <CheckCircle2 class="h-4 w-4" />
             </button>
@@ -688,5 +675,10 @@ function detailSummary(row) {
         </article>
       </div>
     </section>
+
+    <GesteNote v-if="geste" :key="geste.row.name + geste.action" :titre="GESTES[geste.action].titre" :verbe="GESTES[geste.action].verbe"
+      :phrase="`${libelleSignal(geste.row.pattern_type)}. ${geste.row.student_name || geste.row.session_id || ''}`"
+      :choix="geste.action === 'Escalate' ? dashboard.escalation_users || [] : null" :occupe="!!deciding"
+      @valider="decide" @fermer="geste = null" />
   </div>
 </template>

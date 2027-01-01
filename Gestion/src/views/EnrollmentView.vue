@@ -21,6 +21,13 @@
     <!-- MANDAT-14 (G-M1, C4) : les inscriptions aux MHC, à statuer (étape 5). -->
     <MhcPanel v-if="tab === 'mhc'" />
 
+    <!-- S1 — MANDAT-40, lot 3 (C-11, C-12) : le guichet d'un étudiant existant. -->
+    <GuichetPanel v-else-if="tab === 'guichet'" />
+    <!-- S1 — MANDAT-40, lot 4 (B-8) : les choix de parcours. -->
+    <ChoixPanel v-else-if="tab === 'choix'" />
+    <!-- S1 — MANDAT-40, lot 15 (T4-03) : retours de congé, passages délibérés, réorientés. -->
+    <ReinscriptionPanel v-else-if="tab === 'reinscriptions'" />
+
     <!-- ══ Une inscription et son rapport ligne à ligne ══════════════════ -->
     <template v-else-if="tab === 'report'">
       <StateBanner variant="info" lead="Une inscription est une cascade, pas un acte.">
@@ -34,12 +41,12 @@
            BADGE AVEC, qui est la raison d'être de cet onglet. -->
       <BlockState v-if="reportShownState !== 'ready'"
                   :state="reportShownState === 'denied' ? 'loading' : reportShownState"
-                  title="Aucune inscription à afficher"
-                  :message="shownLog
-                    ? 'Ce journal d’inscription n’a pas pu être lu.'
+                  :title="reportShownState === 'error' ? 'Lecture impossible' : 'Aucune inscription à afficher'"
+                  :message="reportShownState === 'error'
+                    ? shownLog ? 'Ce journal d’inscription n’a pas pu être lu.' : 'La file des reprises n’a pas pu être lue. Réessayez.'
                     : 'Aucune inscription en échec : la file des reprises est vide. Cet onglet s’ouvre sur le dernier journal qu’elle désigne.'"
                   :rows="5" :skeleton-widths="[24, 240, 200]" :row-height="40"
-                  @retry="loadReport">
+                  @retry="shownLog ? loadReport() : loadReplays()">
         <template #action>
           <button type="button" class="ln-btn-secondary" @click="tab = 'replay'">Voir les reprises</button>
         </template>
@@ -97,8 +104,7 @@
     <template v-else-if="tab === 'replay'">
       <StateBanner variant="warning" lead="La reprise réutilise ce qui existe déjà.">
         Rejouer une inscription partielle ne recrée ni l'étudiant, ni son inscription au programme :
-        elle reprend la cascade là où elle s'est arrêtée. <b class="font-semibold">Aucune
-        duplication</b> — c'est écrit dans la fonction serveur.
+        elle reprend la cascade là où elle s'est arrêtée. <b class="font-semibold">Rien n'est créé deux fois.</b>
       </StateBanner>
 
       <!-- C-4 (MANDAT-10) : l'encart « cet écran n'est pas branché » est retiré — la reprise est branchée
@@ -258,15 +264,16 @@
 
     <!-- ══ Les orphelins ══════════════════════════════════════════════════ -->
     <template v-else>
-      <StateBanner variant="info" lead="Deux natures, une seule liste.">
-        Un étudiant sans groupe n'apparaît à aucune feuille de présence. Un groupe sans enseignant n'a
-        aucun titulaire de présence. Ni l'un ni l'autre n'est une erreur — les deux sont des trous que
-        personne ne voit sans cette liste.
+      <!-- S1 — MANDAT-40, lot 3 : le serveur ne connaît que les retraits à reporter dans Moodle ; l'écran ne promet plus
+           les étudiants sans groupe ni les groupes sans enseignant, que rien ne lit. -->
+      <StateBanner variant="info" lead="Un retrait ne passe pas tout seul dans Moodle.">
+        Un étudiant retiré d'un module garde son accès au cours Moodle tant que personne ne l'y retire. Cette liste dit
+        ce qui reste à faire là-bas.
       </StateBanner>
 
       <BlockState v-if="orphansState !== 'ready'" :state="orphansState === 'denied' ? 'loading' : orphansState"
-                  title="Aucun orphelin"
-                  message="Chaque étudiant inscrit porte un groupe, chaque groupe porte un enseignant."
+                  :title="orphansState === 'error' ? 'La liste ne se lit pas' : 'Aucun orphelin'"
+                  :message="orphansState === 'error' ? orphansRes.error.value?.message : 'Aucun retrait de module n’attend d’être reporté dans Moodle.'"
                   :rows="4" :skeleton-widths="[210, 260, 140]" :row-height="42"
                   @retry="loadOrphans">
         <template #action>
@@ -292,10 +299,6 @@
           <span class="min-w-0 flex-1 text-caption text-ln-gray-500">{{ o.detail }}</span>
           <span class="flex flex-shrink-0 items-center gap-3">
             <StatusPill :status="o.status" :label="o.status_label" />
-            <router-link :to="{ name: 'groups' }"
-                         class="inline-flex h-[26px] items-center rounded-sm-ln border border-ln-gray-300 px-2.5 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400">
-              Ouvrir les groupes
-            </router-link>
           </span>
         </div>
       </section>
@@ -336,6 +339,9 @@ import {
   replayEnrollment, runPedagogicalEnrollment,
 } from '../api/groups.js';
 import MhcPanel from './groupes/MhcPanel.vue';
+import GuichetPanel from './inscriptions/GuichetPanel.vue';
+import ChoixPanel from './inscriptions/ChoixPanel.vue';
+import ReinscriptionPanel from './inscriptions/ReinscriptionPanel.vue';
 
 const { can } = useSession();
 const { params } = useAcademicContext();
@@ -407,7 +413,7 @@ const refusedLog = computed(() => {
  */
 const reportShownState = computed(() => {
   if (shownLog.value) return reportState.value;
-  return replayState.value === 'loading' ? 'loading' : 'empty';
+  return ['loading', 'error'].includes(replayState.value) ? replayState.value : 'empty';
 });
 const orphanFamilies = computed(() => orphansRes.data.value?.families || []);
 
@@ -456,6 +462,9 @@ const refused = computed(() => refusedRes.data.value || null);
 const refusedContract = computed(() => toContract(refused.value?.lines));
 
 const tabs = computed(() => [
+  // S1 — MANDAT-40 : l'onglet n'existe que pour qui inscrit (la scolarité ; l'EM pour les MHC).
+  ...(can('write:groups') || can('decide:mhc') ? [{ key: 'guichet', label: 'Guichet' }, { key: 'choix', label: 'Choix de parcours' }] : []),
+  ...(can('write:groups') ? [{ key: 'reinscriptions', label: 'Réinscriptions' }] : []),
   { key: 'report', label: 'Rapport d’inscription' },
   // Revue adversariale (MANDAT-20) : le badge compte TOUT ce que l'onglet porte — les reprises et les refus du pont.
   // Un badge « 0 » devant trois refus à rejouer disait au gestionnaire qu'il n'avait rien à faire.
@@ -467,11 +476,14 @@ const tabs = computed(() => [
 ]);
 
 const subtitle = computed(() => {
+  if (tab.value === 'guichet') return 'Inscrire un étudiant existant à une filière, à un module, à une MHC ; le retirer d’un module';
+  if (tab.value === 'choix') return 'Les options retenues par chaque étudiant, et celles qui restent à poser';
+  if (tab.value === 'reinscriptions') return 'Retours de congé, passages délibérés et réorientés attendus en ' + (params.value.academic_year || 'cette année');
   if (tab.value === 'mhc') return 'Étape 5 — statuer sur les inscriptions aux MHC du semestre';
   if (tab.value === 'replay') return 'Journaux échoués ou partiels — la reprise ne duplique rien';
-  if (tab.value === 'orphans') return 'Étudiants sans groupe, groupes sans enseignant';
+  if (tab.value === 'orphans') return 'Retraits de module à reporter dans Moodle';
   return report.value ? 'Journal ' + report.value.log_name + ' · cascade en ' + (report.value.lines || []).length + ' étapes'
-    : 'Chargement du rapport';
+    : reportShownState.value === 'loading' ? 'Chargement du rapport' : 'La cascade d’une inscription, étape par étape';
 });
 
 function notBuilt(what) { pending.value = what + " — cet acte n'est pas encore branché au serveur. Rien n'a été enregistré."; }
@@ -553,11 +565,11 @@ function etatBloc(state, res, vide, titreErreur) {
 }
 const replayBloc = computed(() => etatBloc(replayState, replayRes, {
   title: 'Aucune inscription à reprendre',
-  message: 'Aucune inscription en échec ni partielle n’attend de reprise. Ce n’est pas un écran vide : c’est une liste vide.',
+  message: 'Aucune inscription en échec ni partielle n’attend de reprise.',
 }, 'Les inscriptions à reprendre ne se lisent pas'));
 const refusalsBloc = computed(() => etatBloc(refusalsState, refusalsRes, {
   title: 'Aucun refus du pont',
-  message: 'Aucun envoi de l’admission n’attend d’être rejoué. Ce n’est pas un écran vide : c’est une liste vide.',
+  message: 'Aucun envoi de l’admission n’attend d’être rejoué.',
 }, 'Les refus du pont ne se lisent pas'));
 
 const replayFor = ref(null);
@@ -645,6 +657,8 @@ function loadOrphans() { orphansRes.load(params.value); }
 
 // La file d'abord : c'est elle qui nomme les journaux. Les deux lectures suivent.
 onMounted(() => { loadReplays(); loadOrphans(); });
+// S1 — MANDAT-40, lot 3 : un retrait fait au guichet allonge cette liste ; l'onglet se relit donc à chaque ouverture.
+watch(tab, (t) => { if (t === 'orphans') loadOrphans(); });
 
 /**
  * ⚠️ LA SÉLECTION NE SURVIT PAS AU CHANGEMENT DE CONTEXTE.

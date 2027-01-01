@@ -1,7 +1,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { useProfileStore } from '@/stores/profile';
-import { useEvals } from '@/composables/useEvals';
+import { consequence, moment, sujet, useEvals } from '@/composables/useEvals';
 import BlockError from '@/components/ui/BlockError.vue';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
@@ -15,6 +16,8 @@ const showQuestionnaire = ref(false);
 const currentCampaign = ref(null);
 const currentQuestionnaire = ref(null);
 const answers = ref({});
+const fait = ref('');
+const route = useRoute();
 
 const campaigns = computed(() => evals.campaigns.value || []);
 const isStudent = computed(() => profile.profile === 'student');
@@ -26,6 +29,9 @@ watch(
     if (status === 'loaded' && currentProfile === 'student') {
       try {
         await evals.loadCampaigns();
+        // Un avis ou l'accueil mènent à une évaluation précise : `?campaign=…`. Elle s'ouvre, si elle attend encore une réponse.
+        const visee = campaigns.value.find((c) => c.name === route.query.campaign && c.completion_status !== 'Soumise');
+        if (visee) await openQuestionnaire(visee);
       } catch {
         // evals.error already populated by the composable
       }
@@ -80,6 +86,7 @@ async function openQuestionnaire(campaign) {
   currentQuestionnaire.value = null;
   questionnaireError.value = null;
   submitError.value = null;
+  fait.value = '';
   showQuestionnaire.value = true;
 
   try {
@@ -124,8 +131,10 @@ async function submitEvaluation() {
 
   try {
     await evals.submitResponse(currentCampaign.value.name, answers.value);
-    await evals.loadCampaigns();
+    const { course_name: module, subject } = currentCampaign.value;
     closeQuestionnaire();
+    fait.value = `« ${module} »${subject ? `, ${subject}` : ''} : votre réponse est enregistrée.`;
+    await evals.loadCampaigns().catch(() => {});   // la réponse est partie : `evals.error` dit que la liste, elle, ne se relit pas
   } catch (error) {
     submitError.value = error;
   }
@@ -137,7 +146,7 @@ async function submitEvaluation() {
     <header>
       <h1 class="text-2xl font-bold text-ln-gray-900 mb-1">Évaluations pédagogiques</h1>
       <p class="text-sm text-ln-gray-600">
-        Répondez aux campagnes teaching_eval ouvertes avant la clôture.
+        Répondez aux évaluations ouvertes avant leur clôture.
       </p>
     </header>
 
@@ -191,6 +200,8 @@ async function submitEvaluation() {
           />
         </div>
 
+        <p v-if="fait" role="status" class="rounded-md-ln bg-ln-success-bg px-4 py-3 text-sm text-ln-success">{{ fait }}</p>
+
         <section
           v-for="campaign in campaigns"
           :key="campaign.name"
@@ -209,18 +220,11 @@ async function submitEvaluation() {
                   {{ campaign.completion_status }}
                 </span>
               </div>
-              <p class="text-sm text-ln-gray-600 mt-2">
-                {{ campaign.campaign_type }} · Groupe {{ campaign.student_group }}
+              <p v-if="sujet(campaign)" class="text-sm font-semibold text-ln-gray-900 mt-1">{{ sujet(campaign) }}</p>
+              <p class="text-sm text-ln-gray-600 mt-1">
+                {{ [moment(campaign), campaign.student_group].filter(Boolean).join(' · ') }} · jusqu’au {{ formatDate(campaign.end_date) }}
               </p>
-              <p class="text-xs text-ln-gray-500 mt-1">
-                Fenêtre ouverte du {{ formatDate(campaign.start_date) }} au {{ formatDate(campaign.end_date) }}
-              </p>
-              <p
-                v-if="campaign.blocking_mode"
-                class="text-xs text-ln-gray-500 mt-1"
-              >
-                Mode résultats : {{ campaign.blocking_mode }}
-              </p>
+              <p v-if="consequence(campaign)" class="text-sm text-ln-gray-700 mt-1">{{ consequence(campaign) }}</p>
             </div>
 
             <div class="flex items-center gap-3">
@@ -256,8 +260,9 @@ async function submitEvaluation() {
                 {{ currentQuestionnaire?.questionnaire_name || 'Questionnaire d’évaluation' }}
               </h2>
               <p class="text-sm text-ln-gray-600 mt-1">
-                {{ currentCampaign?.course_name || currentCampaign?.course || 'Campagne en cours' }}
+                {{ [currentCampaign?.course_name || currentCampaign?.course, sujet(currentCampaign)].filter(Boolean).join(' · ') }}
               </p>
+              <p class="text-sm text-ln-gray-600 mt-1">L’enseignant lit des résultats groupés, jamais qui a répondu.</p>
             </div>
             <button
               type="button"

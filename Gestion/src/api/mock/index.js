@@ -26,6 +26,40 @@ import * as K from './fixtures-charpente.js';
 import * as L from './fixtures-l4c.js';
 // MANDAT-16 (L4-E) : les reliquats.
 import * as R from './fixtures-l4e.js';
+// S1 — MANDAT-40 : les modifications de structure, gardées le temps de la page.
+import * as S1 from './structure-s1.js';
+import * as S1I from './structure-inscriptions.js';
+import { lireStages, poserStages } from './stages.js';
+import * as STG from './stages-suivi.js'; // S1 — MANDAT-40, lot 26
+import * as OBL from './obligatoires.js'; // S1 — MANDAT-40, lot 35
+import * as QUEST from './questionnaires.js'; // S1 — MANDAT-40, lot 48
+import { leverBlocages, listerBlocages } from './blocages.js'; // S1 — MANDAT-40, lot 32
+import { serviceRealized } from './charge.js';
+import { arreterEspace, listerEspaces, relierEspace } from './moodle.js';
+import * as DIP from './diplomation.js';
+import { mutualisation } from './mutualisation.js';
+import { rouvrirAcces, suspensionsActives, suspensionsARouvrir } from './suspensions.js';
+import { avecPieces, delivrer, documentsDe, revoquerPiece, traiterDemande } from './documents.js';
+import * as SIGNATAIRES from './signataires.js'; // S2 — MANDAT-41, lot 4
+import * as JURY from './jury.js'; // S2 — MANDAT-41, lot 5
+import * as SUPPORT from './support.js'; // S2 — MANDAT-41, lot 6
+import * as PILOTAGE from './pilotage.js'; // S2 — MANDAT-41, lot 10
+import * as S1R from './referentiel.js';
+import * as S1P from './structure-plans.js';
+import * as SOCLE from './socle.js'; // S1 — MANDAT-39
+import * as ABSENCES from './socle-absences.js'; // S1 — MANDAT-39 (lot 15)
+import * as ENVOIS from './socle-notifications.js'; // S1 — MANDAT-39 (lot 17)
+import * as CODES from './socle-codes.js'; // S1 — MANDAT-39 (lot 19)
+import * as BOITIERS from './socle-boitiers.js'; // S1 — MANDAT-39 (lot 23)
+import * as PERIMETRES from './socle-perimetres.js'; // S1 — MANDAT-39 (lot 24)
+import { detailDesRoles } from './socle-roles.js'; // S1 — MANDAT-39 (lot 18)
+import * as EPREUVES from './exams.js'; // S1 — MANDAT-39
+import * as MOYENNES from './grades.js'; // S1 — MANDAT-39
+import * as SUPERVISION from './supervision.js'; // S2 — MANDAT-42, lot 1
+import * as COMPTES from './accounts.js'; // S2 — MANDAT-42, lot 2
+import * as VERIFICATION from './verification.js'; // S2 — MANDAT-42, lot 3
+import * as SYSTEMES from './supervision-acces.js'; // S2 — MANDAT-42, lot 6
+import * as HORS from './students.js'; // S2 — MANDAT-42, lot 7
 
 
 const LATENCY = 260;
@@ -135,7 +169,7 @@ function s18Dossier(p = {}) {
     return { ...closed, domain: closed.kind, status: closed.status, decider_role: closed.decider_role, machine: {},
       detail: { decision_reason: closed.decision_reason, decision_on: closed.last_change_on, [field]: closed.decided_by },
       detail_labels: { [field]: closed.decided_by_name || closed.decided_by },
-      available_acts: [], blocked_acts: [], waiting_for_roles: [] };
+      available_acts: [], blocked_acts: [], waiting_for_roles: [], waiting_note: null };
   }
   const item = (D.dossiers({}).items || []).find((i) => i.name === p.name);
   if (!item) throw Object.assign(new Error('Dossier introuvable : ' + p.name + '.'), { status: 404 });
@@ -150,6 +184,7 @@ function s18Dossier(p = {}) {
       ({ act, method: 'portal_app.api.academic.' + method, outcomes, requires_reason })),
     blocked_acts: mine.filter((a) => a.blocked).map(({ act, blocked }) => ({ act, reason: blocked })),
     waiting_for_roles: [...new Set(spec.acts.filter((a) => !a.blocked).flatMap((a) => a.roles))],
+    waiting_note: null,
   };
 }
 
@@ -205,12 +240,101 @@ function s17Session(p = {}) {
 }
 const SA = 'portal_app.api.academic.service_allocation.';
 
+// S1 — MANDAT-39
+const SO = 'portal_app.api.academic.socle.';
+
 const HANDLERS = {
+  // ─── S1 — MANDAT-39 · le socle ───
+  [SO + 'list_rooms']: (p) => SOCLE.listRooms(p),
+  [SO + 'create_room']: (p) => SOCLE.createRoom(p),
+  [SO + 'update_room']: (p) => SOCLE.updateRoom(p),
+  [SO + 'list_departments']: (p) => SOCLE.listDepartments(p),
+  [SO + 'create_department']: (p) => SOCLE.createDepartment(p),
+  [SO + 'update_department']: (p) => SOCLE.updateDepartment(p),
+  [SO + 'list_staff_accounts']: (p) => SOCLE.listStaffAccounts(p),
+  [SO + 'get_staff_options']: (p) => SOCLE.getStaffOptions(p),
+  [SO + 'create_staff_account']: (p) => SOCLE.createStaffAccount(p),
+  [SO + 'apply_staff_profile']: (p) => SOCLE.applyStaffProfile(p),
+  [SO + 'resend_invitation']: (p) => SOCLE.resendInvitation(p),
+  [SO + 'set_staff_account_enabled']: (p) => SOCLE.setStaffAccountEnabled(p),
+  [SO + 'list_teachers']: (p) => SOCLE.listTeachers(p),
+  [SO + 'create_teacher']: (p) => SOCLE.createTeacher(p),
+  [SO + 'search_attachable_people']: (p) => SOCLE.searchAttachablePeople(p),
+  [SO + 'attach_teacher']: (p) => SOCLE.attachTeacher(p),
+  [SO + 'update_teacher']: (p) => SOCLE.updateTeacher(p),
+  [SO + 'set_teacher_active']: (p) => SOCLE.setTeacherActive(p),
+  [SO + 'resend_teacher_invitation']: (p) => SOCLE.resendTeacherInvitation(p),
+  [SO + 'get_school']: (p) => SOCLE.getSchool(p),
+  [SO + 'update_school']: (p) => SOCLE.updateSchool(p),
+  [SO + 'create_school']: (p) => SOCLE.createSchool(p),
+  [SO + 'list_attendance_sessions']: (p) => SOCLE.listAttendanceSessions(p),
+  [SO + 'list_replacement_candidates']: (p) => SOCLE.listReplacementCandidates(p),
+  [SO + 'list_planned_sessions']: (p) => SOCLE.listPlannedSessions(p),
+  [SO + 'create_attendance_sessions']: (p) => SOCLE.createAttendanceSessions(p),
+  // ─── fin S1 — MANDAT-39 ───
+  // ─── S1 — MANDAT-39 · lot 13 ───
+  'attendance_app.lanem_attendance.api.teacher_pin.reset_pin': (p) => SOCLE.resetTeacherPin(p),
+  'attendance_app.lanem_attendance.api.attendance_replacement.assign_replacement_teacher': (p) => SOCLE.assignReplacementTeacher(p),
+  // ─── S1 — MANDAT-39 · lot 15 ───
+  'portal_app.api.academic.absence_justification.get_absence_justification_dashboard': (p) => ABSENCES.listAbsenceRequests(p),
+  'portal_app.api.academic.absence_justification.get_my_justifications': (p) => ABSENCES.listStudentJustifications(p),
+  'portal_app.api.academic.absence_justification.review_justification': (p) => ABSENCES.reviewJustification(p),
+  'portal_app.api.academic.absence_justification.create_justification': (p) => ABSENCES.createJustification(p),
+  'portal_app.api.academic.absence_justification.submit_justification': (p) => ABSENCES.submitJustification(p),
+  'portal_app.api.academic.absence_justification.cancel_justification': (p) => ABSENCES.cancelJustification(p),
+  'portal_app.api.academic.absence_justification.run_absence_requalification': (p) => ABSENCES.applyAbsenceDeadlines(p),
+  // ─── S1 — MANDAT-39 · lot 16 ───
+  'attendance_app.lanem_attendance.api.attendance_threshold_review.get_leave_threshold_reviews': (p) => ABSENCES.listThresholdReviews(p),
+  'attendance_app.lanem_attendance.api.attendance_threshold_review.decide_leave_threshold_review': (p) => ABSENCES.decideThresholdReview(p),
+  'attendance_app.lanem_attendance.api.attendance_threshold_review.create_leave_threshold_reviews': (p) => ABSENCES.computeThresholdReviews(p),
+  'attendance_app.lanem_attendance.api.attendance_summary.get_attendance_summary': (p) => ABSENCES.getAttendanceSummary(p),
+  // ─── S1 — MANDAT-39 · lot 17 ───
+  'portal_app.api.messaging.notifications_admin.list_failed_notifications': () => ENVOIS.listFailedNotifications(),
+  'portal_app.api.messaging.rappels.list_sent_reminders': (p) => ENVOIS.listSentReminders(p), // S2 — MANDAT-41
+  'portal_app.api.messaging.notifications_admin.replay_notification': (p) => ENVOIS.replayNotification(p),
+  // ─── S1 — MANDAT-39 · lot 22 ───
+  [GC + 'receive_submission']: (p) => ({ name: p && p.name, status: 'Reçue' }),
+  // ─── S1 — MANDAT-39 · lot 19 ───
+  'portal_app.api.academic.structure_reconciliation.get_reconciliation_reports': (p) => CODES.getReconciliationReports(p),
+  'portal_app.api.academic.structure_reconciliation.run_reconciliation': () => CODES.runReconciliation(),
+  // ─── S1 — MANDAT-39 · lot 23 ───
+  'attendance_app.lanem_attendance.api.attendance_infra.get_attendance_infra_readiness': () => BOITIERS.getAttendanceInfraReadiness(),
+  // ─── S1 — MANDAT-39 · lot 24 ───
+  [SO + 'list_attendance_scopes']: () => PERIMETRES.listAttendanceScopes(),
+  [SO + 'update_attendance_scope']: (p) => PERIMETRES.updateAttendanceScope(p),
+  // ─── S2 — MANDAT-42 ───
+  'portal_app.api.identity.same_person.list_records_to_link': () => COMPTES.listRecordsToLink(),
+  'portal_app.api.identity.same_person.link_same_person': (p) => COMPTES.linkSamePerson(p),
+  'portal_app.api.integrations.supervision.get_supervision': () => SUPERVISION.getSupervision(),
+  'portal_app.api.integrations.supervision.get_supervision_flux': (p) => SUPERVISION.getSupervisionFlux(p),
+  'portal_app.api.integrations.supervision.relancer_flux': (p) => SUPERVISION.relancerFlux(p),
+  'portal_app.api.external.clients.get_external_clients': () => SYSTEMES.getExternalClients(),
+  'portal_app.api.external.clients.create_external_client': (p) => SYSTEMES.createExternalClient(p),
+  'portal_app.api.external.clients.change_external_client_key': (p) => SYSTEMES.changeExternalClientKey(p),
+  'portal_app.api.external.clients.set_external_client_active': (p) => SYSTEMES.setExternalClientActive(p),
+  'portal_app.api.external.clients.get_offline_access': () => SYSTEMES.getOfflineAccess(),
+  'portal_app.api.external.clients.grant_offline_access': (p) => SYSTEMES.grantOfflineAccess(p),
+  'portal_app.api.external.clients.revoke_offline_access': (p) => SYSTEMES.revokeOfflineAccess(p),
+  'portal_app.api.academic.student_accounts.list_student_accounts': (p) => COMPTES.listStudentAccounts(p),
+  'portal_app.api.academic.student_accounts.open_student_account': (p) => COMPTES.openStudentAccount(p),
+  'portal_app.api.academic.student_accounts.invite_student': (p) => COMPTES.inviteStudent(p),
+  'portal_app.api.academic.student_accounts.invite_waiting_students': (p) => COMPTES.inviteWaitingStudents(p),
+  'portal_app.api.academic.student_accounts.link_existing_student_accounts': (p) => COMPTES.linkExistingStudentAccounts(p),
+  'portal_app.api.external.verification_reviews.list_reviews': (p) => VERIFICATION.listReviews(p),
+  'portal_app.api.external.verification_reviews.get_review': (p) => VERIFICATION.getReview(p),
+  'portal_app.api.external.verification_reviews.answer_review': (p) => VERIFICATION.answerReview(p),
+  'portal_app.api.academic.student_creation.list_students_outside_admission': () => HORS.listStudentsOutsideAdmission(),
+  'portal_app.api.academic.student_creation.create_student_outside_admission': (p) => HORS.createStudentOutsideAdmission(p),
+  'portal_app.api.bff.portal_services.list_portal_services': () => HORS.listPortalServices(),
+  'portal_app.api.bff.portal_services.save_portal_service': (p) => HORS.savePortalService(p),
+  // ─── fin S2 — MANDAT-42 ───
   // AN-09 (M3) : fermeture de session — cœur Frappe, no-op en simulacre.
   logout: (p) => ({}),
   // ─── MANDAT-14 (L4-C) · lectures neuves ─────────────────────────────────
   'portal_app.api.academic.people_search.search_people': (p) => L.searchPeople(p),
   'portal_app.api.academic.reorientation.list_target_terms': (p) => L.targetTerms(p),
+  // S1 — MANDAT-40, lot 16 : réservé à la commission et à la direction (`?as=ga` lit le dossier sans ce panneau).
+  'portal_app.api.academic.reorientation.get_mutualization_rate': (p) => mutualisation(p, readerRoles()),
   [MG + 'list_mhc_enrollments']: () => L.mhcEnrollments(),
   // ─── MANDAT-16 (L4-E) · les reliquats ───────────────────────────────────
   'portal_app.api.academic.ue_debt.list_debts': () => R.listDebts(),
@@ -243,9 +367,7 @@ const HANDLERS = {
     return { academic_year: p.academic_year, action: Number(p.early_closure) ? 'Clôture anticipée' : 'Clôture',
       new_current_year: p.new_current_year };
   },
-  // MANDAT-14 (G-M4, Q10) : délivrer et refuser une demande de relevé.
-  'portal_app.api.academic.document_requests.fulfill_document_request': (p) =>
-    ({ request: p.name, status: 'Émise', issued_document: 'AID-2026-00140' }),
+  // MANDAT-14 (G-M4, Q10) : refuser une demande de relevé (l'émission : lot 4 de MANDAT-41, plus bas).
   'portal_app.api.academic.document_requests.refuse_document_request': (p) => {
     if (!(p.refusal_reason || '').trim()) {
       throw Object.assign(new Error('Un refus SE MOTIVE (refusal_reason).'), { code: 'VALIDATION' });
@@ -262,7 +384,7 @@ const HANDLERS = {
   'portal_app.api.academic.chassis.get_academic_context': () => (
     query('ctx') === 'plusieurs'
       ? { ...F.academicContext,
-        terms: [...F.academicContext.terms, { id: 'T-S5-COM', label: 'S5 — parcours COM', parity: 'impair' }],
+        terms: [...F.academicContext.terms, { id: 'T-S5-COM', label: 'S5 — parcours COM', parity: 'impair', academic_year: 'AY-2026' }],
         current: { year: 'AY-2026', term: null }, candidates: ['T-1', 'T-S5-COM'],
         note: 'Année académique 2026-2027 — plusieurs semestres sont en cours aujourd’hui : choisissez celui de votre travail.' }
       : F.academicContext),
@@ -321,6 +443,7 @@ const HANDLERS = {
   [SA + 'list_service_lines']: (p) => F.serviceLines(p).map((r) => ({ ...r, modified: r.modified || MOCK_MODIFIED })),
   [SA + 'get_service_reconciliation']: (p) => F.serviceReconciliation(p),
   [SA + 'get_instructor_service_summary']: (p) => F.teacherLoad(p),
+  [SA + 'get_service_realized']: (p) => serviceRealized(p),
   [SA + 'list_service_signals']: (p) => F.serviceSignals(p),
   // (get_service_progress : l'adaptateur compose list_service_lines + reconciliation)
   // Actes M2 g3 — mock + point d'appel ENSEMBLE. Réponses en FORME SERVEUR
@@ -335,18 +458,29 @@ const HANDLERS = {
   [SA + 'carry_over_service_lines']: () => svcCarryReport(),
 
   // ─── Grappe 4 · groupes et inscriptions ─────────────────────────────────
-  [GR + 'list_groups']: (p) => G.groups(p),
-  [GR + 'get_group']: (p) => G.group(p),
+  // MANDAT-40 (dettes) : un groupe porte sa version, comme au serveur ; `update_group` refuse une version périmée.
+  [GR + 'list_groups']: (p) => G.groups(p).map((g) => ({ ...g, modified: MOCK_MODIFIED })),
+  [GR + 'get_group']: (p) => { const g = G.group(p); return g && { ...g, modified: MOCK_MODIFIED }; },
   [GR + 'list_group_candidates']: (p) => G.groupCandidates(p),
   [GR + 'get_cohort_overview']: (p) => G.cohortOverview(p),
   [GR + 'get_student_groups']: (p) => G.studentGroupsOf(p),
   // Actes M2 g4 — forme serveur inline (create + batch peuplement + désactivation).
-  [GR + 'create_group']: (p) => ({ name: 'SG-MOCK-0001', student_group_name: (p.values || {}).student_group_name }),
+  [GR + 'create_group']: (p) => {
+    const v = p.values || {};
+    if (!v.course && (v.group_based_on === 'Course' || ['TD', 'TP'].includes(v.custom_group_type))) {
+      throw Object.assign(new Error('Choisissez le module : un groupe par module, de TD ou de TP se rattache à un module.'), { status: 417 });
+    }
+    return { name: 'SG-MOCK-0001', student_group_name: v.student_group_name };
+  },
   [GR + 'add_students_to_group']: (p) => grpAddReport(p),
   [GR + 'deactivate_students_in_group']: (p) => ({ deactivated: (p.students || []) }),
   // MANDAT-12 (M1) — S-7 et les actes du détail d'un groupe, forme serveur.
   [GR + 'list_assignable_instructors']: (p) => G.assignableInstructors(p),
-  [GR + 'update_group']: (p) => ({ name: p.name }),
+  [GR + 'update_group']: (p) => {
+    gardeDeVersion(p && p.modified, "Ce groupe a été modifié par quelqu'un d'autre depuis que vous l'avez ouvert : "
+      + "votre modification n'est pas enregistrée. Relisez-le, puis recommencez.");
+    return { name: p.name, modified: MOCK_MODIFIED };
+  },
   [GR + 'set_group_disabled']: (p) => ({ name: p.name, disabled: p.disabled }),
   [GR + 'transfer_student']: (p) => ({ status: 'transferred', student: p.student, from_group: p.from_group, to_group: p.to_group }),
   [GR + 'assign_instructor']: (p) => ({ group: p.group, status: 'assigned' }),
@@ -401,6 +535,9 @@ const HANDLERS = {
   [PL + 'assign_instructor']: (p) => ({ instructor: p.instructor, rows: (p.schedules || []).map((s) => ({ schedule: s, status: 'assigned' })) }),
   // Acte M2 g5 — changement de statut (dont annulation). Forme serveur inline.
   [PL + 'set_schedule_status']: (p) => ({ name: p && p.name, custom_status: p && p.status }),
+  // S2 — MANDAT-41, lot 37 : les séances finies, dites tenues.
+  [PL + 'mark_schedules_held']: (p) => ({ total: (p.schedules || []).length, succeeded_count: (p.schedules || []).length, failed_count: 0,
+    succeeded: (p.schedules || []).map((s) => ({ schedule: s, status: 'held' })), failed: [], retry_ids: [] }),
   [PL + 'get_instructor_day_load']: (p) => P.instructorDayLoad(p),
   [PL + 'list_tp_requalification_candidates']: (p) => P.tpRequalification(p),
   [EX + 'list_exam_schedules']: (p) => P.examSchedules(p),
@@ -409,7 +546,7 @@ const HANDLERS = {
   [PL + 'list_exam_options']: (p) => P.examOptions(p),
   [EX + 'create_exam_schedule']: (p) => {
     const v = typeof (p || {}).values === 'string' ? JSON.parse(p.values) : ((p || {}).values || {});
-    return { name: 'EXAM-MOCK-0001', program: 'L2 Génie logiciel', academic_year: v.academic_year || null,
+    return { name: 'EXAM-MOCK-0001', program: 'L2-GL', academic_year: v.academic_year || null,
       academic_term: v.academic_term || null };
   },
   [EX + 'populate_exam_students_from_group']: (p) => N.examPopulateReport(p),
@@ -421,15 +558,22 @@ const HANDLERS = {
   [GC + 'integrate_submission']: (p) => ({ name: p && p.name, status: 'Intégrée' }),
   [GC + 'reject_submission']: (p) => ({ name: p && p.name, status: 'Renvoyée' }),
   [DL + 'create_deliberation']: (p) => ({ name: 'DELIB-MOCK-0001', status: 'Brouillon' }),
-  [DL + 'add_jury_member']: (p) => ({ name: p && p.deliberation, jury_members: 3 }),
   [DL + 'start_deliberation']: (p) => ({ name: p && p.name, status: 'En cours' }),
   [DL + 'add_decision']: (p) => ({ name: 'DEC-MOCK-0001', decision: p && p.decision }),
+  [DL + 'withdraw_decision']: (p) => ({ name: p.deliberation, student: p.student, student_name: p.student }),   // S2 — MANDAT-41, lot 13
   [DL + 'apply_jury_ue_decision']: (p) => ({ ue_result: p && p.ue_result, kind: p && p.kind }),
-  [DL + 'close_deliberation']: (p) => ({ name: p && p.name, status: 'Clôturée', pv_attachment: '/mock/pv.md' }),
+  [DL + 'close_deliberation']: (p) => JURY.clore(p),
   [EX + 'remove_exam_students']: (p) => ({ total: 1, succeeded_count: 1, failed_count: 0, succeeded: [{ student: 'ETU-MOCK' , status: 'removed' }], failed: [], retry_ids: [] }),
 
   [MG + 'list_adjusted_module_averages']: (p) => N.adjustedModuleAverages(p),
-  [DL + 'get_deliberation_dashboard']: (p) => N.deliberationDashboard(p),
+  // S2 — MANDAT-41, lot 5 (DEC-392) : le jury, sa présidence, sa séance. `?as=director` montre la clôture.
+  [DL + 'get_deliberation_dashboard']: (p) => ({ ...N.deliberationDashboard(p), ...JURY.duTableau(readerRoles()) }),
+  'portal_app.api.academic.jury.get_jury_options': (p) => JURY.options(p),
+  'portal_app.api.academic.jury.set_jury': (p) => JURY.composer(p),
+  'portal_app.api.academic.jury.designate_representative': (p) => (p.kind === 'graduation' ? DIP.ecrire.representer(p, JURY.designer(p, readerRoles())) : JURY.designer(p, readerRoles())),
+  'portal_app.api.academic.jury.issue_deliberation_minutes': () => JURY.etablir(),
+  'portal_app.api.academic.jury.get_graduation_session': (p) => JURY.seance(p, DIP.trouver(p.name)),
+  'portal_app.api.academic.jury.issue_graduation_minutes': (p) => JURY.etablirDiplome(p, DIP.trouver(p.name)),
   [DL + 'list_deliberations']: (p) => N.listDeliberations(p),
   // 🟢 Le manque du roster est COMBLÉ (stabilisation §3.2) : le module d'appel
   // consomme le drapeau du dashboard — la clé nue a disparu avec lui.
@@ -452,10 +596,10 @@ const HANDLERS = {
   'portal_app.api.academic.abandonment.create_abandonment_finding': () => ({ name: 'ABD-2026-012', status: 'Brouillon' }),
   'portal_app.api.academic.discipline.create_disciplinary_case': () => ({ name: 'DIS-2026-021', status: 'Brouillon' }),
   'portal_app.api.academic.chassis.list_stalled_dossiers': (p) => D.awaitingOtherDecider(p),
-  'portal_app.api.academic.discipline.list_active_suspensions': (p) => D.activeSuspensions(p),
-  'portal_app.api.academic.discipline.list_suspensions_needing_moodle_reactivation':
-    (p) => D.suspensionsNeedingReactivation(p),
-  'portal_app.api.academic.status_cause.get_my_status_cause': (p) => D.statusCause(p),
+  // S1 — MANDAT-40, lot 23 : à la forme du serveur.
+  'portal_app.api.academic.discipline.list_active_suspensions': (p) => suspensionsActives(p),
+  'portal_app.api.academic.discipline.list_suspensions_needing_moodle_reactivation': (p) => suspensionsARouvrir(p),
+  'portal_app.api.academic.discipline.reactivate_moodle_after_expiry': (p) => rouvrirAcces(p),
 
   // ─── Grappe 8 · conseil pédagogique ─────────────────────────────────────
   // 🔴 AUCUN de ces chemins n'est tranché : la carte des surfaces ne porte pas
@@ -484,16 +628,82 @@ const HANDLERS = {
   // ─── Grappe 9 · documents et clôture ────────────────────────────────────
   // 🔴 Même statut. Le code de vérification NAÎT de l'émission : la fixture rend
   // `verification_code: null` avant l'acte, et ce n'est pas un oubli.
-  'portal_app.api.academic.document_requests.list_document_requests': (p) => Z.documentRequests(p),
-  get_document_request: (p) => Z.documentRequest(p),
+  'portal_app.api.academic.document_requests.list_document_requests': (p) => avecPieces(Z.documentRequests(p)),
+  'portal_app.api.academic.academic_documents.revoke_document': (p) => revoquerPiece(p),
+  'portal_app.api.academic.academic_documents.get_my_documents': (p) => documentsDe(p),
+  'portal_app.api.academic.academic_documents.issue_document': (p) => delivrer(p),
+  // S2 — MANDAT-41, lot 4 : les signataires, et l'émission d'une demande.
+  'portal_app.api.academic.document_requests.fulfill_document_request': (p) => traiterDemande(p, Z.documentRequest(p)),
+  // S2 — MANDAT-41, lot 6 (DEC-394).
+  'portal_app.api.helpdesk.file_support.list_support_queue': (p) => SUPPORT.lister(p, readerRoles()),
+  'portal_app.api.helpdesk.file_support.get_support_item': (p) => SUPPORT.lire(p, readerRoles()),
+  'portal_app.api.helpdesk.file_support.take_support_request': (p) => SUPPORT.prendre(p, readerRoles()),
+  'portal_app.api.helpdesk.file_support.answer_support_request': (p) => SUPPORT.repondre(p, readerRoles()),
+  'portal_app.api.helpdesk.file_support.transfer_support_request': (p) => SUPPORT.transmettre(p, readerRoles()),
+  'portal_app.api.helpdesk.annuaire_support.get_support_directory': (p) => SUPPORT.annuaire(p, readerRoles()),
+  'portal_app.api.helpdesk.annuaire_support.save_support_service': (p) => SUPPORT.regler(p, readerRoles()),
+  [GR + 'list_departed_members']: (p) => SUPPORT.listerPartis(p),
+  [GR + 'remove_departed_student']: (p) => SUPPORT.retirerParti(p),
+  'portal_app.api.academic.structure.save_mandatory_document_quiz': (p) => OBL.ecrireLeQuiz(p, readerRoles()),
+  'portal_app.api.academic.graduation.revoke_graduation_document': (p) => DIP.ecrire.revoke_graduation_document(p, readerRoles()),
+  // S2 — MANDAT-41, lot 10 : les indicateurs, et les campagnes d'évaluation.
+  'insights_app.lanem_insights.api.kpi_trends.list_kpis_paginated': (p) => PILOTAGE.listKpis(p, readerRoles()),
+  'insights_app.lanem_insights.api.kpi_trends.get_kpi_trend': (p) => PILOTAGE.kpiTrend(p, readerRoles()),
+  'insights_app.lanem_insights.api.kpi_trends.refresh_kpis': (p) => PILOTAGE.refreshKpis(p, readerRoles()),
+  'teaching_eval.eval_core.api.campagnes.list_campaigns': (p) => PILOTAGE.listCampaigns(p, readerRoles()),
+  'teaching_eval.eval_core.api.campagnes.get_campaign': (p) => PILOTAGE.getCampaign(p, readerRoles()),
+  'teaching_eval.eval_core.api.campagnes.set_campaign_status': (p) => PILOTAGE.setCampaignStatus(p, readerRoles()),
+  'teaching_eval.eval_core.api.campagnes.set_exemption': (p) => PILOTAGE.setExemption(p, readerRoles()),
+  'teaching_eval.eval_core.api.campagnes.remove_exemption': (p) => PILOTAGE.removeExemption(p, readerRoles()),
+  'teaching_eval.eval_core.api.campagnes.set_comment_review': (p) => PILOTAGE.setCommentReview(p, readerRoles()),
+  'teaching_eval.eval_core.api.campagnes.publish_comments': (p) => PILOTAGE.publishComments(p, readerRoles()),
+  'teaching_eval.eval_core.api.insights_export.get_te_kpis': (p) => PILOTAGE.getSummary(p, readerRoles()),
+  'teaching_eval.eval_core.api.integration_sync.run_full_sync': () => PILOTAGE.runFullSync(readerRoles()),
+  'teaching_eval.eval_core.api.integration_sync.sync_student_to_eval': (p) => PILOTAGE.syncStudent(p, readerRoles()),
+  'portal_app.api.documents.signatories.list_signatories': () => SIGNATAIRES.lister(readerRoles()),
+  'portal_app.api.documents.signatories.save_signatory': (p) => SIGNATAIRES.enregistrer(p, readerRoles()),
+  'portal_app.api.documents.signatories.get_issuance_options': (p) => SIGNATAIRES.choix(p),
   // MANDAT-16 (G-E6) : la forme du serveur.
   'portal_app.api.academic.year_closure.get_year_status': (p) => R.yearStatus(p),
   'portal_app.api.academic.year_closure.reopen_academic_year': (p) => R.reopenYear(p),
 
   // ─── Grappe 10 · diplomation ────────────────────────────────────────────
   // 🟢 RF-G-01 — chemins réels confrontés et posés (graduation.py, mêmes noms).
-  'portal_app.api.academic.graduation.list_graduation_dossiers': (p) => Z.graduationDossiers(p),
-  'portal_app.api.academic.graduation.get_graduation_dossier': (p) => Z.graduationDossier(p),
+  // S1 — MANDAT-40, lot 19 : la liste a sa mémoire, les actes l'écrivent (`?as=direction` pour ceux du jury).
+  // S1 — MANDAT-40, lot 35 : les documents obligatoires.
+  'portal_app.api.academic.structure.list_mandatory_documents': (p) => OBL.lister(p, readerRoles()),
+  'portal_app.api.academic.structure.get_mandatory_document': (p) => OBL.lire(p),
+  'portal_app.api.academic.structure.save_mandatory_document': (p) => OBL.enregistrer(p, readerRoles()),
+  'portal_app.api.academic.structure.move_mandatory_document': (p) => OBL.mener(p, readerRoles()),
+  // S1 — MANDAT-40, lot 48 : les questionnaires d'évaluation des enseignements.
+  'portal_app.api.academic.structure.list_evaluation_questionnaires': (p) => QUEST.lister(p, readerRoles()),
+  'portal_app.api.academic.structure.save_evaluation_questionnaire': (p) => QUEST.enregistrer(p, readerRoles()),
+  'portal_app.api.academic.structure.use_evaluation_questionnaire': (p) => QUEST.servir(p, readerRoles()),
+  // S1 — MANDAT-40, lot 32 : les blocages financiers.
+  'portal_app.api.finance.financial_blocking.list_financial_blocks': () => listerBlocages(),
+  'portal_app.api.finance.financial_blocking.manual_unblock': (p) => leverBlocages(p),
+  // S1 — MANDAT-40, lot 26 : les stages.
+  'internship_app.api.suivi.list_internships': (p) => STG.lister(p, readerRoles()),
+  'internship_app.api.suivi.resend_company_link': (p) => STG.renvoyer(p, readerRoles()),
+  'internship_app.api.lifecycle.submit_final_report': (p) => STG.deposer(p, readerRoles()),
+  'internship_app.api.lifecycle.schedule_defense': (p) => STG.planifier(p, readerRoles()),
+  'internship_app.api.lifecycle.cancel_internship': (p) => STG.annuler(p, readerRoles()),
+  'internship_app.api.evaluation.request_company_evaluation': (p) => STG.demander(p, readerRoles()),
+  'internship_app.api.evaluation.preview_internship_grade': (p) => STG.apercu(p, readerRoles()),
+  'internship_app.api.evaluation.finalize_internship_grade': (p) => STG.noter(p, readerRoles()),
+  // S2 — MANDAT-41, lot 8 : la fiche seule, sous la forme de la liste
+  'portal_app.api.academic.document_requests.get_document_request': (p) => Z.documentRequest(p),
+  'portal_app.api.academic.graduation.get_graduation_dossier': (p) => DIP.lister({}, readerRoles()).dossiers.find((d) => d.name === p.name),
+  'portal_app.api.academic.ue_debt.get_debt': (p) => R.listDebts().items.find((d) => d.name === p.name),
+  'portal_app.api.academic.graduation.list_graduation_dossiers': (p) => DIP.lister(p, readerRoles()),
+  'portal_app.api.academic.graduation.create_graduation_dossier': (p) => DIP.ecrire.create_graduation_dossier(p, readerRoles()),
+  'portal_app.api.academic.graduation.attest_national_exam': (p) => DIP.ecrire.attest_national_exam(p, readerRoles()),
+  'portal_app.api.academic.graduation.present_eligibility': (p) => DIP.ecrire.present_eligibility(p, readerRoles()),
+  'portal_app.api.academic.graduation.open_graduation_jury': (p) => DIP.ecrire.open_graduation_jury(p, readerRoles()),
+  'portal_app.api.academic.graduation.decide_graduation': (p) => DIP.ecrire.decide_graduation(p, readerRoles()),
+  'portal_app.api.academic.graduation.reopen_after_adjournment': (p) => DIP.ecrire.reopen_after_adjournment(p, readerRoles()),
+  'portal_app.api.academic.graduation.award_felicitations': (p) => DIP.ecrire.award_felicitations(p, readerRoles()),
+  'portal_app.api.academic.graduation.issue_graduation_document': (p) => DIP.ecrire.issue_graduation_document(p, readerRoles()),
 
   // ─── Grappe 11 · attribution des rôles ──────────────────────────────────
   // 🔴 Le trou T5 : les rôles existent depuis F3-V0, rien ne permet de les
@@ -511,6 +721,8 @@ const HANDLERS = {
   'portal_app.api.identity.role_administration.remove_role': (p) => raApplied(p),
   'portal_app.api.identity.role_administration.add_scope': (p) => raApplied(p),
   'portal_app.api.identity.role_administration.remove_scope': (p) => raApplied(p),
+  // ─── S1 — MANDAT-39 · lot 18 ───
+  'portal_app.api.identity.role_administration.get_user_roles_detail': (p) => detailDesRoles(p, Z.roleGrants(), raCatalog().roles),
 
   // ─── Étapes 1 et 2 · charpente (MANDAT-10, E3', maquette) ───────────────
   // Proposés (⏳ E3') : la lecture du calendrier, les fériés, l'année courante.
@@ -527,6 +739,93 @@ const HANDLERS = {
   [ST + 'set_program_active']: (p) => K.echo.active(p),
   [ST + 'create_academic_level']: (p) => K.echo.level(p),
   [ST + 'create_parcours']: (p) => K.echo.parcours(p),
+
+  // ─── S1 — MANDAT-40 · lot 1 : les écrans relisent ce qu'ils ont enregistré ──────────────────────────────────────
+  // Ces lignes remplacent celles de la grappe 2 (la dernière clé d'un objet gagne) : même forme, avec la mémoire.
+  [ST + 'get_internship_config']: (p) => lireStages(p),
+  [ST + 'save_internship_config']: (p) => poserStages(p),
+  [ST + 'get_maquette_validation_status']: (p) => ({ program: p.program, academic_term: p.academic_term, counts: {},
+    by_doctype: { 'Course UE': [], Parcours: [], 'MHC Module': [{ name: 'MHC-ANG-3', academic_term: p.academic_term, validation_status: 'Brouillon' }] } }),
+  [ST + 'get_ue_shared_programs']: (p) => {
+    const actives = (F.ueDetail({ ...p, ue: S1.ueDOrigine(p.ue) }).shared_programs || []).filter((x) => x.is_active);
+    return { ue: p.ue, is_mutualized: !!actives.length, programs: actives.map((x, i) => ({ program: x.program,
+      responsables: i ? [] : [{ user: 'k.bio@lanem.test', full_name: 'Koffi Bio' }] })) };
+  },
+  [ST + 'get_structure_tree']: (p) => S1.arbreGarde(arbreAuSemestreCourant(F.structureTree(p))),
+  [ST + 'get_ue']: (p) => {
+    const d = F.ueDetail({ ...p, ue: S1.ueDOrigine(p.ue) });
+    return S1.ueGardee({ ...d, modified: MOCK_MODIFIED, modules: (d.modules || []).map((m) => ({ ...m, modified: MOCK_MODIFIED })) });
+  },
+  [ST + 'get_module']: (p) => S1.moduleGarde(moduleLu(S1.moduleDOrigine(p.course))),
+  'portal_app.api.academic.chassis.get_unit_usage': (p) => F.ueDownstreamUsage({ ...p, ue: S1.ueDOrigine(p.ue) }),
+  [ST + 'update_ue']: (p) => {
+    gardeDeVersion(p && p.modified, "Cette unité a été modifiée par quelqu'un d'autre depuis que vous l'avez ouverte : "
+      + 'relisez-la, puis refaites votre modification.');
+    return S1.modifierUe(p, (ue) => F.ueDownstreamUsage({ ue }).lock.locked);
+  },
+  [ST + 'update_module']: (p) => {
+    gardeDeVersion(p && p.modified, PHRASE_VERSION_MODULE);
+    return S1.modifierModule(p, MOCK_MODIFIED);
+  },
+  [ST + 'get_academic_calendar']: (p) => S1.calendrierGarde(K.academicCalendar(p)),
+  [ST + 'update_academic_year']: (p) => S1.modifierAnnee(p, K.academicCalendar({})),
+  [ST + 'update_academic_term']: (p) => S1.modifierSemestre(p),
+  // Lot 2 : niveau, parcours, MHC.
+  [ST + 'get_program']: (p) => S1.ficheGardee(K.programDetail(p), !!p.__empty),
+  [ST + 'update_academic_level']: (p) => S1.modifierNiveau(p),
+  [ST + 'update_parcours']: (p) => S1.modifierParcours(p),
+  [ST + 'create_mhc']: (p) => S1.creerMhc(p),
+  [ST + 'update_mhc']: (p) => S1.modifierMhc(p),
+  // Lot 3 : le guichet des inscriptions.
+  [EN + 'get_student_enrollments']: (p) => S1I.inscriptionsDe(p),
+  [EN + 'list_enrollment_choices']: (p) => S1I.choixDe(p),
+  [EN + 'create_program_enrollment']: (p) => S1I.inscrireProgramme(p),
+  [EN + 'enroll_student_in_course']: (p) => S1I.inscrireModule(p),
+  [EN + 'withdraw_course_enrollment']: (p) => S1I.retirerModule(p),
+  [EN + 'enroll_student_in_mhc']: (p) => S1I.inscrireMhc(p),
+  [EN + 'run_pedagogical_enrollment']: (p) => S1I.completer(p),
+  [EN + 'list_moodle_orphans']: (p) => S1I.orphelins(p),
+  // Lot 15 : les réinscriptions.
+  [EN + 'list_reenrollments']: (p) => S1I.reinscriptions(p),
+  'portal_app.api.academic.reenrollment.reenroll_from_leave': (p) => S1I.reinscrire(p),
+  'portal_app.api.academic.reenrollment.reenroll_from_deliberation': (p) => S1I.reinscrire(p),
+  'portal_app.api.academic.reenrollment.activate_reoriented_student': (p) => S1I.constaterRentree(p),
+  // Lot 4 : sites, partenaires, choix de parcours.
+  [ST + 'list_sites']: (p) => S1R.listerSites(p),
+  [ST + 'create_site']: (p) => S1R.creerSite(p),
+  [ST + 'update_site']: (p) => S1R.modifierSite(p),
+  [ST + 'list_partners']: (p) => S1R.listerPartenaires(p),
+  [ST + 'create_partner']: (p) => S1R.creerPartenaire(p),
+  [ST + 'update_partner']: (p) => S1R.modifierPartenaire(p),
+  [ST + 'list_path_choices']: (p) => S1R.listerChoix(p),
+  [ST + 'create_path_choice']: (p) => S1R.poserChoix(p),
+  [ST + 'update_path_choice']: (p) => S1R.changerChoix(p),
+  // Lot 22 : les espaces Moodle.
+  [ST + 'list_moodle_spaces']: (p) => listerEspaces(p, p.__empty ? {} : S1.arbreGarde(F.structureTree({}))),
+  [ST + 'link_moodle_space']: (p) => relierEspace(p),
+  [ST + 'unlink_moodle_space']: (p) => arreterEspace(p),
+  // Lot 11 : les plans de groupes ; écrivent le RF et l'EM (le lecteur par défaut porte l'EM).
+  [ST + 'list_group_plans']: (p) => S1P.listerPlans(p, p.__empty ? {} : S1.arbreGarde(F.structureTree({})),
+    readerRoles().some((r) => ['Responsable de formation', 'Education Manager'].includes(r))),
+  [ST + 'create_group_plan']: (p) => S1P.creerPlan(p, S1.arbreGarde(F.structureTree({}))),
+  [ST + 'update_group_plan']: (p) => S1P.modifierPlan(p, S1.arbreGarde(F.structureTree({}))),
+
+  // ─── S1 — MANDAT-39 · lot 7 : les épreuves et les moyennes de module se relisent après l'acte ───
+  [EX + 'list_exam_schedules']: (p) => P.examSchedules(p).map(EPREUVES.relire),
+  [EX + 'get_exam_schedule']: (p) => EPREUVES.relire(N.examSchedule(p)),
+  'portal_app.api.academic.s1_evaluations.list_exam_candidates': (p) => EPREUVES.listExamCandidates(p),
+  [EX + 'add_exam_students']: (p) => EPREUVES.addExamStudents(p),
+  [EX + 'update_exam_schedule']: (p) => EPREUVES.updateExamSchedule(p),
+  [EX + 'check_exam_move']: (p) => EPREUVES.checkExamMove(p),   // S2 — MANDAT-41 (DEC-393)
+  'portal_app.api.academic.s1_evaluations.list_module_averages': (p) => MOYENNES.listModuleAverages(p),
+  'portal_app.api.academic.s1_evaluations.get_module_averages': (p) => MOYENNES.getModuleAverages(p),
+  [MG + 'validate_module_average']: (p) => MOYENNES.validateModuleAverage(p),
+  // ─── S1 — MANDAT-39 · lot 8 : demandes de modification de note, échéances de saisie ───
+  'portal_app.api.academic.s1_evaluations.list_modification_requests': (p) => MOYENNES.listModificationRequests(p),
+  [GC + 'decide_modification']: (p) => MOYENNES.decideModification(p),
+  'portal_app.api.academic.s1_evaluations.list_module_deadlines': (p) => MOYENNES.listModuleDeadlines(p),
+  [GC + 'set_module_deadline']: (p) => MOYENNES.setModuleDeadline(p),
+  // ─── fin S1 — MANDAT-39 ───
 };
 
 /* ── Acte de peuplement de groupe (M2 g4) — rapport de masse, forme serveur ── */

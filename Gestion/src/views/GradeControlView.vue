@@ -1,8 +1,9 @@
 <template>
   <div>
-    <!-- MANDAT-14 (G-M3, C6) : deux onglets — le contrôle des soumissions, et la note de rattrapage (étape 11). -->
-    <div class="mb-4 inline-flex overflow-hidden rounded-sm-ln border border-ln-gray-300" role="tablist" aria-label="Notes">
-      <button v-for="o in [{ k: 'controle', l: 'Contrôle des soumissions' }, { k: 'rattrapage', l: 'Rattrapage' }]" :key="o.k"
+    <!-- MANDAT-14 (G-M3, C6) : le contrôle des soumissions, et la note de rattrapage (étape 11).
+         S1 — MANDAT-39, lots 7 et 8 : la moyenne de module, les demandes de modification, les échéances de saisie. -->
+    <div v-if="onglets.length > 1" class="mb-4 inline-flex max-w-full flex-wrap overflow-hidden rounded-sm-ln border border-ln-gray-300" role="tablist" aria-label="Notes">
+      <button v-for="o in onglets" :key="o.k"
               type="button" role="tab" :aria-selected="onglet === o.k" class="h-[32px] px-3 text-caption font-semibold"
               :class="onglet === o.k ? 'bg-ln-blue-900 text-white' : 'bg-white text-ln-gray-700'" @click="onglet = o.k">{{ o.l }}</button>
     </div>
@@ -14,6 +15,30 @@
       </header>
       <RetakePanel />
     </template>
+    <template v-else-if="onglet === 'moyennes'">
+      <header class="mb-4">
+        <p class="mb-2 text-caption text-ln-gray-500">Notes · <b class="font-semibold text-ln-gray-900">Moyennes de module</b></p>
+        <h1 class="text-h1 tracking-tight text-ln-gray-900">Moyennes de module</h1>
+        <p class="mt-1 text-body-sm text-ln-gray-500">Le calcul propose, vous validez : une moyenne ne compte dans l’UE qu’une fois validée ici.</p>
+      </header>
+      <MoyennesPanel />
+    </template>
+    <template v-else-if="onglet === 'demandes'">
+      <header class="mb-4">
+        <p class="mb-2 text-caption text-ln-gray-500">Notes · <b class="font-semibold text-ln-gray-900">Demandes de modification</b></p>
+        <h1 class="text-h1 tracking-tight text-ln-gray-900">Demandes de modification de note</h1>
+        <p class="mt-1 text-body-sm text-ln-gray-500">Un enseignant demande à corriger une note déjà intégrée. Il est prévenu de votre décision.</p>
+      </header>
+      <DemandesPanel :demandee="lien.onglet === 'demandes' ? lien.numero : ''" @moyennes="onglet = 'moyennes'" />
+    </template>
+    <template v-else-if="onglet === 'echeances'">
+      <header class="mb-4">
+        <p class="mb-2 text-caption text-ln-gray-500">Notes · <b class="font-semibold text-ln-gray-900">Échéances de saisie</b></p>
+        <h1 class="text-h1 tracking-tight text-ln-gray-900">Échéances de saisie</h1>
+        <p class="mt-1 text-body-sm text-ln-gray-500">Le dernier jour où un enseignant soumet ses notes, module par module.</p>
+      </header>
+      <EcheancesPanel />
+    </template>
     <template v-else>
     <header class="mb-4 flex flex-wrap items-start justify-between gap-5">
       <div>
@@ -21,16 +46,21 @@
           À traiter · <b class="font-semibold text-ln-gray-900">Contrôle des notes</b>
         </p>
         <h1 class="text-h1 tracking-tight text-ln-gray-900">
-          {{ current ? current.course + ' ' + current.course_name : 'Contrôle des notes' }}
+          {{ current ? titreDuModule(current) : 'Contrôle des notes' }}
         </h1>
         <p class="mt-1 text-body-sm text-ln-gray-500">{{ subtitle }}</p>
       </div>
       <div v-if="current && fileDuContexte" class="flex flex-wrap items-center gap-2">
-        <!-- M3 g6 : le CTA suit la MACHINE serveur (Reçue → En traitement →
+        <!-- M3 g6 : le CTA suit la MACHINE serveur (Soumise → Reçue → En traitement →
              Intégrée/Rejetée) — le renvoi n'est possible qu'en traitement. -->
         <button v-if="can('control:grades') && current.status === 'En traitement'" type="button"
                 class="ln-btn-secondary" :disabled="busy" @click="returnOpen = true">
           Renvoyer…
+        </button>
+        <!-- S1, MANDAT-39 lot 22 : la réception est un pas de la machine (DEC-294) ; sans ce geste, un dépôt restait « Soumise ». -->
+        <button v-if="can('control:grades') && current.status === 'Soumise'" type="button"
+                class="ln-btn-primary" :disabled="busy" @click="runReceive">
+          Accuser réception
         </button>
         <button v-if="can('control:grades') && current.status === 'Reçue'" type="button"
                 class="ln-btn-primary" :disabled="busy" @click="runProcess">
@@ -47,21 +77,27 @@
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
 
     <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[368px_1fr]">
-      <WorkQueue title="Soumissions en attente" :items="queueItems" :selected-id="selectedId"
+      <div>
+      <!-- S2 — MANDAT-41, lot 21 : ce qui attend la scolarité, à part de ce qu'elle a déjà traité ; les deux se mêlaient sous « en attente ». -->
+      <div class="mb-3 inline-flex overflow-hidden rounded-sm-ln border border-ln-gray-300" role="group" aria-label="Soumissions montrées">
+        <button v-for="o in [{ v: false, l: 'À contrôler' }, { v: true, l: 'Traitées' }]" :key="o.l" type="button" :aria-pressed="traitees === o.v" :disabled="busy"
+                class="h-[32px] px-3 text-caption font-semibold" :class="traitees === o.v ? 'bg-ln-blue-900 text-white' : 'bg-white text-ln-gray-700'" @click="montrer(o.v)">{{ o.l }}</button>
+      </div>
+      <WorkQueue :title="traitees ? 'Soumissions traitées' : 'Soumissions en attente'" :items="queueItems" :selected-id="selectedId"
                  :total="queueItems.length"
-                 :state="queueState === 'denied' ? 'loading' : queueState"
-                 state-title="Aucune soumission à contrôler"
-                 state-message="Les enseignants n'ont rien soumis, ou tout a été intégré. Ce n'est pas un écran vide : c'est une file vide."
+                 :state="queueState === 'denied' ? 'loading' : queueState === 'ready' && !queueItems.length ? 'empty' : queueState"
+                 :state-title="queueState === 'error' ? 'Lecture impossible' : traitees ? 'Aucune soumission traitée' : 'Aucune soumission à contrôler'"
+                 :state-message="queueState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : traitees ? 'Les soumissions intégrées ou renvoyées se rangent ici.' : 'Les enseignants n’ont rien soumis, ou tout est déjà traité.'"
                  @select="selectedId = $event" @retry="reload" />
+      </div>
 
       <section v-if="current">
         <!-- ⚠️ L'échéance a DEUX règles, et l'écran dit laquelle s'applique. -->
-        <StateBanner :variant="late ? 'warning' : 'info'"
+        <StateBanner v-if="!current.submission_deadline" lead="Aucune échéance n’est connue pour cette soumission." />
+        <StateBanner v-else :variant="late ? 'warning' : 'info'"
                      :lead="late ? 'Soumise après l’échéance.' : 'Soumise dans les délais.'">
-          Échéance du <b class="font-semibold">{{ current.submission_deadline }}</b>, posée explicitement
-          sur la composante. Sans échéance explicite, elle retomberait sur la
-          <b class="font-semibold">dernière séance planifiée</b> du module — une échéance absente n'est
-          donc pas une absence d'échéance.
+          Échéance du <b class="font-semibold">{{ enClair(current.submission_deadline) }}</b> : la date posée sur la composante
+          ou, sans elle, la <b class="font-semibold">dernière séance réalisée</b> du module plus le délai de saisie.
         </StateBanner>
 
         <div class="mb-4 flex flex-wrap items-stretch gap-6 rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 px-5 py-4">
@@ -79,8 +115,8 @@
         <DenseTable :state="detailState === 'denied' ? 'loading' : detailState" :row-height="40"
                     :expected-count="current.student_count" expected-label="notes"
                     :skeleton-widths="[186, 74, 150, 'auto']" max-height="380px"
-                    state-title="Aucune note dans cette soumission"
-                    state-message="La soumission existe mais ne porte aucune ligne. L'enseignant l'a peut-être envoyée par erreur."
+                    :state-title="detailState === 'error' ? 'Lecture impossible' : 'Aucune note dans cette soumission'"
+                    :state-message="detailState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'La soumission existe mais ne porte aucune ligne. L’enseignant l’a peut-être envoyée par erreur.'"
                     @retry="reload">
           <template #head>
             <tr>
@@ -99,7 +135,7 @@
               </td>
               <td :class="[bodyTd, 'font-semibold',
                            l.proposed_grade === null ? 'italic text-ln-error' : '']">
-                {{ l.proposed_grade === null ? 'absent' : l.proposed_grade.toFixed(2) }}
+                {{ l.proposed_grade === null ? 'absent' : deuxChiffres(l.proposed_grade) }}
               </td>
               <td :class="bodyTd">{{ l.unexcused_absences }} / {{ l.attendance_rows }} séances</td>
               <td :class="bodyTd" class="!text-left !whitespace-normal !leading-snug text-[12.5px] text-[var(--ln-warning-ink)]">
@@ -119,14 +155,14 @@
 
         <ReasonStep v-if="returnOpen" class="mt-4" name="grade-return"
                     title="Renvoyer la soumission"
-                    subtitle="Un seul acte : la soumission repart chez l'enseignant, qui retrouve sa saisie ouverte. La catégorie oriente son travail — elle ne change pas la nature du renvoi."
+                    subtitle="La soumission repart chez l'enseignant, qui retrouve sa saisie ouverte. La catégorie lui dit quoi reprendre."
                     reason-label="Catégorie du motif"
                     :reason-groups="returnReasons"
                     detail-label="Précision"
                     detail-hint="L'enseignant reçoit la catégorie et la précision."
                     confirm-label="Renvoyer"
                     :modal="false"
-                    footnote="Renvoyer et rejeter sont le même acte serveur : un point d'entrée, un motif obligatoire."
+                    footnote="L'enseignant est prévenu, avec ce motif."
                     @cancel="returnOpen = false" @submit="submitReturn" />
       </section>
 
@@ -169,14 +205,26 @@ import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource, memeContexte } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
-import { listSubmissionsForControl, processSubmission, integrateSubmission, rejectSubmission } from '../api/grades.js';
+import { lienDirect } from '../composables/useFiche.js';
+import { enClair } from './structure/dates.js';
+import { motifEnClair } from './motif.js';
+import { listSubmissionsForControl, receiveSubmission, processSubmission, integrateSubmission, rejectSubmission } from '../api/grades.js';
 import RetakePanel from './notes/RetakePanel.vue';
-// MANDAT-14 (G-M3) : l'onglet du rattrapage ; `?onglet=rattrapage` l'ouvre directement.
-const onglet = ref(new URLSearchParams(location.search).get('onglet') === 'rattrapage' ? 'rattrapage' : 'controle');
-
+import MoyennesPanel from './notes/MoyennesPanel.vue';
+import DemandesPanel from './notes/DemandesPanel.vue';
+import EcheancesPanel from './notes/EcheancesPanel.vue';
+// MANDAT-14 (G-M3) : `?onglet=rattrapage` (ou un autre, S1 — MANDAT-39) ouvre l'onglet directement.
+// S2 — MANDAT-41, lot 6 (Q-39-16) : chaque onglet a son droit ; le Program Manager n'a que les demandes de modification.
+const ONGLETS = [{ k: 'controle', l: 'Contrôle des soumissions' }, { k: 'moyennes', l: 'Moyennes de module' }, { k: 'demandes', l: 'Demandes de modification' },
+  { k: 'rattrapage', l: 'Rattrapage' }, { k: 'echeances', l: 'Échéances de saisie' }];
+const demande = new URLSearchParams(location.search).get('onglet');
 const { can } = useSession();
+const onglets = computed(() => ONGLETS.filter((o) => can(o.k === 'demandes' ? 'decide:grade_changes' : 'control:grades')));
+const onglet = ref((onglets.value.find((o) => o.k === demande) || onglets.value[0])?.k || 'controle');
 const { params } = useAcademicContext();
-const res = useResource(listSubmissionsForControl, { isEmpty: (d) => !d?.length });
+// S1, MANDAT-39 lot 22 : le serveur rend aussi les brouillons ; l'enseignant n'a encore rien soumis, ils ne se contrôlent pas.
+const lireDepots = async (p) => (await listSubmissionsForControl(p) || []).filter((d) => d.status !== 'Brouillon');
+const res = useResource(lireDepots, { isEmpty: (d) => !d?.length });
 const queueState = res.state;
 
 const selectedId = ref(null);
@@ -200,20 +248,28 @@ const detailState = computed(() =>
  * `renvoyee`.
  */
 const STATUS_TONE = {
-  Reçue: 'propose', 'En traitement': 'brouillon', Intégrée: 'valide', Rejetée: 'renvoyee',
+  Soumise: 'a_instruire', Reçue: 'propose', 'En traitement': 'brouillon', Intégrée: 'valide', Rejetée: 'renvoyee',
 };
 
-const queueItems = computed(() => submissions.value.map((s) => ({
+// S2 — MANDAT-41, lot 21 : deux files. La soumission ouverte le reste quand son état change : on lit ce que l'on vient de faire.
+const traitees = ref(false);
+const estTraitee = (s) => ['Intégrée', 'Rejetée'].includes(s.status);
+const montrees = computed(() => submissions.value.filter((s) => estTraitee(s) === traitees.value));
+function montrer(v) { if (v !== traitees.value) { traitees.value = v; selectedId.value = montrees.value[0]?.name || null; } }
+const titreDuModule = (s) => [s.module_code, s.course_name || s.course].filter(Boolean).join(' — ');
+const deuxChiffres = (n) => Number(n).toFixed(2).replace('.', ',');
+
+const queueItems = computed(() => montrees.value.map((s) => ({
   id: s.name,
-  title: s.course + ' · ' + component(s.evaluation_component),
-  subtitle: s.instructor + ' · ' + plural(s.student_count, 'note'),
+  title: (s.course_name || s.course) + ' · ' + component(s.evaluation_component),
+  subtitle: [s.student_group, s.instructor_name || s.instructor, plural(s.student_count, 'note')].filter(Boolean).join(' · '),
   status: flagCount(s) ? 'suspendue' : (STATUS_TONE[s.status] || 'brouillon'),
-  statusLabel: flagCount(s) ? plural(flagCount(s), 'signalement') : s.status,
+  statusLabel: flagCount(s) ? plural(flagCount(s), 'signalement') : s.status === 'Rejetée' ? 'Renvoyée' : s.status,
   due: s.submitted_at ? 'soumise le ' + s.submitted_at.slice(8, 10) + '/' + s.submitted_at.slice(5, 7) : null,
   overdue: isLate(s),
 })));
 
-const COMPONENTS = { CC: 'contrôle continu', TP: 'travaux pratiques', PJ: 'projet', DE: 'épreuve écrite' };
+const COMPONENTS = { CC: 'contrôle continu', TP: 'travaux pratiques', PJ: 'projet', DE: 'examen final' };
 function component(c) { return COMPONENTS[c] || c; }
 
 const late = computed(() => current.value && isLate(current.value));
@@ -251,7 +307,7 @@ const stats = computed(() => {
     ? graded.reduce((a, l) => a + l.proposed_grade, 0) / graded.length : null;
   return [
     { value: s.student_count, label: 'Notes soumises', tone: 'text-ln-gray-900' },
-    { value: avg === null ? '—' : avg.toFixed(2), label: 'Moyenne', tone: 'text-ln-gray-900' },
+    { value: avg === null ? '—' : deuxChiffres(avg), label: 'Moyenne', tone: 'text-ln-gray-900' },
     { value: flagCount(s), label: 'Lignes signalées',
       tone: flagCount(s) ? 'text-ln-warning' : 'text-ln-gray-900' },
     { value: lines.value.filter((l) => l.proposed_grade === 0).length, label: 'Zéros',
@@ -261,9 +317,11 @@ const stats = computed(() => {
 
 const subtitle = computed(() => {
   const s = current.value;
+  if (queueState.value === 'empty') return 'Aucune soumission à contrôler.';
+  if (queueState.value === 'error') return 'Lecture impossible : la file des soumissions ne se lit pas.';
   if (queueState.value !== 'ready') return 'Chargement des soumissions';
-  if (!s) return plural(submissions.value.length, 'soumission') + ' en file';
-  return ['Soumise le ' + s.submitted_at, 'par ' + s.instructor,
+  if (!s) return traitees.value ? plural(montrees.value.length, 'soumission') + ' traitée' + (montrees.value.length > 1 ? 's' : '') : montrees.value.length ? plural(montrees.value.length, 'soumission') + ' en file' : 'Aucune soumission à contrôler.';
+  return ['Soumise le ' + String(s.submitted_at || '').slice(0, 10).split('-').reverse().join('/'), 'par ' + (s.instructor_name || s.instructor), s.student_group,
     plural(s.student_count, 'note'),
     flagCount(s) ? plural(flagCount(s), 'ligne') + ' signalée' + (flagCount(s) > 1 ? 's' : '') : null,
   ].filter(Boolean).join(' · ');
@@ -284,6 +342,12 @@ const busy = ref(false);
 // MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture — un second
 // « Renvoyer » sur l'ancien statut renotifiait l'enseignant (le contrôleur accepte la transition vers le même statut).
 const { jouer } = useActe(busy);
+async function runReceive() {
+  actError.value = ''; pending.value = '';
+  const name = current.value.name;
+  try { await jouer(() => receiveSubmission({ name }), reload); }
+  catch (e) { actError.value = e.message || 'Accusé de réception refusé.'; }
+}
 async function runProcess() {
   actError.value = ''; pending.value = '';
   const name = current.value.name;
@@ -299,7 +363,7 @@ async function runIntegrate() {
 async function submitReturn({ reason, detail }) {
   returnOpen.value = false;
   actError.value = ''; pending.value = '';
-  const motif = [reason, detail].filter(Boolean).join(' — ');
+  const motif = motifEnClair(returnReasons, reason, detail);   // l'enseignant le lit
   const name = current.value.name;
   try { await jouer(() => rejectSubmission({ name, reason: motif }), reload); }
   catch (e) { actError.value = e.message || 'Renvoi refusé.'; }
@@ -311,6 +375,7 @@ function notBuilt(what) {
 }
 
 function reload() {
+  if (!can('control:grades') && onglets.value.length) return undefined; // Q-39-16 : qui ne décide que des demandes ne lit pas les dépôts.
   // include_attendance=1 : le croisement est l'objet même de cet écran.
   return res.load({ ...params.value, include_attendance: 1 });
 }
@@ -319,5 +384,15 @@ onMounted(reload);
 // MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : un changement de contexte ferme la soumission ouverte — elle est d'une
 // autre année ; la file relue rouvre la première de la nouvelle.
 watch(params, () => { selectedId.value = null; reload(); });
-watch(submissions, (s) => { if (s.length && !selectedId.value) selectedId.value = s[0].name; });
+// S2 — MANDAT-41, lot 8 : « À traiter » mène à la soumission (`?numero=`), ou à la demande, dans son onglet.
+const lien = lienDirect();
+if (ONGLETS.some((o) => o.k === lien.onglet)) onglet.value = lien.onglet;
+let visee = onglet.value === 'controle' ? String(lien.numero || '') : '';
+watch(submissions, (s) => {
+  if (!s.length || selectedId.value) return;
+  const cible = s.find((x) => x.name === visee);
+  if (cible) traitees.value = estTraitee(cible);
+  selectedId.value = (cible || montrees.value[0])?.name || null;
+  visee = '';
+});
 </script>

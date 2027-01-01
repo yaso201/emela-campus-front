@@ -23,14 +23,23 @@ export const SIDE_NAV_ITEMS = [
   { to: '/', label: 'Accueil', icon: 'home', profiles: ALL },
   { to: '/planning', label: 'Planning', icon: 'calendar', profiles: ['student', 'instructor'] },
   { to: '/results', label: 'Résultats', icon: 'chart', profiles: ['student'] },
+  // S1 — MANDAT-39, lot 21 (E-39-20)
+  { to: '/mes-presences', label: 'Mes présences', icon: 'calendar', profiles: ['student'] },
   { to: '/evals', label: 'Évaluations', icon: 'star', profiles: ['student'] },
   { to: '/documents', label: 'Documents', icon: 'file-text', profiles: ['student', 'dossier'] },
+  // S2 — MANDAT-42, lot 3 (DEC-390, E-42-4)
+  { to: '/partage', label: 'Partage de mes pièces', icon: 'shield-check', profiles: ['student', 'dossier'] },
   // MANDAT-14 (E-M1, Q20) : « Mes démarches » remplace « Congé académique » ; le congé y a sa carte.
   { to: '/demarches', label: 'Mes démarches', icon: 'file-text', profiles: ['student', 'dossier'] },
   { to: '/internship', label: 'Stage', icon: 'briefcase', profiles: ['student'] },
   // MANDAT-14 (E-M9, P7) : l'espace de l'enseignant a ses entrées — ses modules (notes, statistiques), ses heures.
+  // S2 — MANDAT-42, lot 7 (E-42-7)
+  { to: '/appel', label: 'Faire l’appel', icon: 'user', profiles: ['instructor'] },
   { to: '/modules', label: 'Mes modules', icon: 'file-text', profiles: ['instructor'] },
   { to: '/hours', label: 'Mes heures', icon: 'calendar', profiles: ['instructor'] },
+  // S1 — MANDAT-39, lot 20 (T4-41)
+  { to: '/evaluations-recues', label: 'Mes évaluations', icon: 'star', profiles: ['instructor'] },
+  { to: '/stages-suivis', label: 'Stages suivis', icon: 'briefcase', profiles: ['instructor'] },
   { to: '/insights', label: 'Pilotage', icon: 'bar-chart', profiles: ['director'] },
   // P16 (PC1B) : les libellés en français (« Leaves », « PDF attendance » ne s'affichent plus).
   { to: '/attendance-leaves', label: 'Absences justifiées', icon: 'file-text', profiles: PRESENCES, attendancePage: 'leaves' },
@@ -43,7 +52,7 @@ export const SIDE_NAV_ITEMS = [
   { to: '/attendance-pdfs', label: 'Feuilles de présence', icon: 'file-text', profiles: PRESENCES, attendancePage: 'pdfs' },
   { to: '/attendance-compliance', label: 'Conformité des présences', icon: 'shield-check', profiles: PRESENCES, attendancePage: 'compliance' },
   { to: '/attendance-observability', label: 'Santé des présences', icon: 'activity', profiles: PRESENCES, attendancePage: 'observability' },
-  { to: '/support', label: 'Support', icon: 'help-circle', profiles: ALL },
+  { to: '/support', label: 'Aide', icon: 'help-circle', profiles: ALL },
   { to: '/notifications', label: 'Notifications', icon: 'bell', profiles: ALL },
   { to: '/account', label: 'Mon compte', icon: 'user', profiles: ALL },
 ];

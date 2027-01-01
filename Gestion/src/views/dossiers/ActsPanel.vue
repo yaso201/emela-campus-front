@@ -15,6 +15,8 @@
           <div v-if="DECIDES.has(a.act) && a.outcomes?.length" class="mt-2">
             <label :for="'act-out-' + a.act" class="text-caption font-semibold text-ln-gray-700">Issue</label>
             <select :id="'act-out-' + a.act" v-model="outcome" class="mt-1 h-10 w-full rounded-sm-ln border border-ln-gray-300 bg-white px-2 text-body-sm">
+              <!-- S1, lot 61 : l'issue se choisit. La première, « Approuvée », était prise d'avance : deux clics la prononçaient. -->
+              <option v-if="a.outcomes.length > 1" value="" disabled>Choisir…</option>
               <option v-for="o in a.outcomes" :key="o" :value="o">{{ o }}</option>
             </select>
           </div>
@@ -57,10 +59,10 @@
                   <!-- C9 (PC1C) : rien n'est prérempli — une liste lue s'ouvre sur un choix vide. P22 : une liste qui
                        dépend d'un autre champ (`after`) attend ce champ, et le dit. -->
                   <option v-if="f.choices" value="" disabled>{{ f.after && !values[f.after] ? f.afterHint
-                    : optionsOf(f).length ? 'Choisir…' : 'Aucune valeur lue' }}</option>
+                    : optionsOf(f).length ? 'Choisir…' : f.empty || 'Aucune valeur lue' }}</option>
                   <option v-for="o in optionsOf(f)" :key="o.value" :value="o.value">{{ o.label }}</option>
                 </select>
-                <input v-else :id="'act-f-' + f.key" v-model="values[f.key]" :type="f.type || 'text'" :min="f.min"
+                <input v-else :id="'act-f-' + f.key" v-model="values[f.key]" :type="f.type || 'text'" :min="f.min" :step="f.step"
                        :max="f.maxFrom ? choices[f.maxFrom] : f.max"
                        class="mt-1 h-10 w-full rounded-sm-ln border border-ln-gray-300 px-2 text-body-sm" />
               </template>
@@ -72,15 +74,18 @@
               </p>
             </div>
           </template>
-          <div v-if="a.requires_reason" class="mt-2">
-            <label :for="'act-r-' + a.act" class="text-caption font-semibold text-ln-gray-700">Motif <span class="text-ln-error">obligatoire</span></label>
+          <div v-if="a.requires_reason || MOTIF_LIBRE.has(a.act)" class="mt-2">
+            <label :for="'act-r-' + a.act" class="text-caption font-semibold text-ln-gray-700">Motif
+              <span v-if="a.requires_reason" class="text-ln-error">obligatoire</span>
+              <span v-if="NOTIFIE.has(a.act)" class="font-normal text-ln-gray-500"> (l’étudiant le reçoit)</span>
+              <span v-if="!a.requires_reason" class="font-normal text-ln-gray-500">(facultatif, l’étudiant le lit)</span></label>
             <textarea :id="'act-r-' + a.act" v-model="reason" rows="3"
                       class="mt-1 w-full rounded-sm-ln border border-ln-gray-300 p-2 text-body-sm" />
           </div>
-          <div class="mt-3 flex justify-end gap-2">
+          <div class="mt-3 flex flex-wrap justify-end gap-2">
             <button type="button" class="ln-btn-secondary" @click="openAct = null">Annuler</button>
-            <button type="button" class="ln-btn-primary" :disabled="(a.requires_reason && !reason.trim()) || missing(a.act) || busy"
-                    @click="emit('act', { act: a, outcome: DECIDES.has(a.act) ? outcome : '', reason: reason.trim(),
+            <button type="button" class="ln-btn-primary" :disabled="(a.requires_reason && !reason.trim()) || sansIssue(a) || missing(a.act) || busy"
+                    @click="emit('act', { act: a, libelle: LABEL[a.act] || a.act, outcome: DECIDES.has(a.act) ? outcome : '', reason: reason.trim(),
                                           values: Object.fromEntries((FIELDS[a.act] || []).filter(shown).map((f) => [f.key, values[f.key]])) })">
               {{ LABEL[a.act] || a.act }}
             </button>
@@ -105,15 +110,17 @@
  *   blocked — [{act, reason}] : `blocked_acts` de S-18 (la phrase du serveur) ;
  *   waitingRoles — [rôle] : qui le dossier attend ;
  *   busy — un acte est en cours.
- * Événement : act({ act, outcome, reason, values }).
+ * Événement : act({ act, libelle, outcome, reason, values }).
  */
 import { computed, reactive, ref, watch } from 'vue';
 import PeopleSearch from '../../components/PeopleSearch.vue';
 import { listTargetTerms } from '../../api/dossiers.js';
+import { nomDuRole } from './roles.js';
 
 const props = defineProps({
   available: { type: Array, default: () => [] },   // [{ act, method, outcomes[], requires_reason }]
   blocked: { type: Array, default: () => [] },     // [{ act, reason }]
+  waitingNote: { type: String, default: '' },   // S2 — MANDAT-41, lot 32 : ce qu'attend un dossier où aucun rôle n'a d'acte (`waiting_note`)
   waitingRoles: { type: Array, default: () => [] },   // noms de rôles (chaînes) — S-18 `waiting_for_roles`
   busy: { type: Boolean, default: false },
   // MANDAT-12 (M9) : les listes que la vue lit pour un acte (années, semestres, niveaux d'accueil) —
@@ -168,7 +175,7 @@ watch(() => values.covers_academic_term, (v) => { if (v) semestreRetire.value = 
 // Le libellé d'un acte (vocabulaire d'écran) ; ses issues et l'exigence du motif viennent du SERVEUR.
 const LABEL = {
   instructCoaRequest: 'Instruire la demande', decideCoaRequest: 'Décider', arbitrateCoaRequest: 'Arbitrer',
-  reactivateFromCoa: 'Réactiver l’étudiant', instructLeaveReturnRequest: 'Instruire le retour',
+  reactivateFromCoa: 'Réactiver l’étudiant', liftFutureLeave: 'Lever le congé avant son premier jour', instructLeaveReturnRequest: 'Instruire le retour',
   decideLeaveReturnRequest: 'Décider le retour', startReorientationCommission: 'Ouvrir la commission',
   addCommissionMember: 'Ajouter un membre de la commission', addCreditRecognition: 'Saisir une reconnaissance d’acquis',
   decideReorientation: 'Décider la réorientation', recordReorientationNotification: 'Tracer la notification',
@@ -184,8 +191,12 @@ const LABEL = {
  * d'arrivée de l'acte : l'envoyer comme `decision` à `pronounce_disciplinary_suspension`, `convoke_…`, etc.
  * serait un paramètre que leur signature ne connaît pas (le serveur répond 500).
  */
+// S2 — MANDAT-41, lot 29 : ces décisions portent un motif que le serveur enregistre et transmet ; l'écran ne permettait pas de l'écrire.
+const MOTIF_LIBRE = new Set(['decideCoaRequest', 'decideLeaveReturnRequest']);
 const DECIDES = new Set(['decideCoaRequest', 'arbitrateCoaRequest', 'decideLeaveReturnRequest',
   'decideReorientation', 'decideSuspensionAppeal']);
+// S2 — MANDAT-41, lot 32 : ces trois motifs partent à l'étudiant avec la décision (Art. 38.2, 39.4).
+const NOTIFIE = new Set(['refuseResignation', 'pronounceAbandonment', 'dismissAbandonment']);
 // Les champs propres à un acte — la signature de son verbe serveur, rien de plus.
 const FIELDS = {
   addCommissionMember: [
@@ -198,7 +209,7 @@ const FIELDS = {
   ],
   addCreditRecognition: [
     { key: 'source_label', label: 'Acquis reconnu', required: true },
-    { key: 'credits_recognized', label: 'Crédits (ECTS)', type: 'number', required: true },
+    { key: 'credits_recognized', label: 'Crédits (ECTS)', type: 'number', min: 0, step: 0.5, required: true },
     { key: 'basis', label: 'Fondement', required: true },
     // MANDAT-14 (X1) : le semestre couvert, et la totalité. La totalité exige le semestre (le serveur le refuse
     // sinon, par sa phrase) ; seule une ligne qui porte les deux tient les MHC obligatoires pour validés.
@@ -238,11 +249,14 @@ const FIELDS = {
   // MANDAT-14 (P22) : l'année, puis le NIVEAU, puis le semestre — la liste des semestres dépend du niveau (C9 : seuls
   // ceux où la filière visée offre au moins une UE à ce niveau ; un autre serait refusé par le serveur).
   decideReorientation: [
-    { key: 'target_academic_year', label: 'Année d’accueil', choices: 'years', when: 'Acceptée', required: true },
+    { key: 'target_academic_year', label: 'Année d’accueil', choices: 'years', when: 'Acceptée', required: true,
+      empty: 'Aucune année ouverte' },
     { key: 'target_level', label: 'Niveau d’accueil (filière visée)', choices: 'levels', when: 'Acceptée', required: true,
+      empty: 'La filière visée n’a aucun niveau',
       hint: 'L’acceptation inscrit l’étudiant dans la filière visée : la décision et l’inscription sont un seul acte.' },
     { key: 'target_academic_term', label: 'Semestre d’accueil', choices: 'level_terms', when: 'Acceptée', required: true,
       after: 'target_level', afterHint: 'Choisir d’abord le niveau d’accueil',
+      empty: 'La filière visée n’offre aucun semestre à ce niveau, cette année',
       hint: 'Les semestres où la filière visée offre au moins une UE à ce niveau. Un autre serait refusé par le serveur, qui nomme les possibles.' },
   ],
 };
@@ -267,13 +281,15 @@ function missing(act) {
   return (FIELDS[act] || []).some((f) => f.required && shown(f)
     && (f.type === 'seat' ? !(values[f.key]?.member_user || '').trim() : (values[f.key] === undefined || values[f.key] === '')));
 }
+/** Une décision à plusieurs issues attend que l'une soit choisie. */
+const sansIssue = (a) => DECIDES.has(a.act) && a.outcomes?.length > 1 && !outcome.value;
 const intro = computed(() => (props.available.length
   ? 'Ce que la procédure permet à votre rôle, à ce statut. Le serveur fait foi à l’acte.'
   : 'Rien ne vous revient à ce statut.'));
 const waiting = computed(() => (props.waitingRoles.length
-  ? 'Le dossier attend : ' + props.waitingRoles.join(', ') + '.' : 'Le dossier n’attend plus aucun acte.'));
+  ? 'Le dossier attend : ' + props.waitingRoles.map(nomDuRole).join(', ') + '.' : props.waitingNote || 'Le dossier n’attend plus aucun acte.'));
 function start(a) {
-  openAct.value = a.act; outcome.value = (a.outcomes || [])[0] || ''; reason.value = '';
+  openAct.value = a.act; outcome.value = a.outcomes?.length === 1 || !DECIDES.has(a.act) ? a.outcomes?.[0] || '' : ''; reason.value = '';
   for (const k of Object.keys(values)) delete values[k];
   for (const k of Object.keys(picked)) delete picked[k];
   for (const f of FIELDS[a.act] || []) {

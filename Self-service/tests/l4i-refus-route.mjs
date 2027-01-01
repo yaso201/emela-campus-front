@@ -67,7 +67,7 @@ test('E1 : le profil « dossier » reçoit l\'accès réduit, jamais « réserv�
       assert.equal(r.sentence, ROUTE_REFUSAL_SENTENCES.reduced);
     }
   }
-  assert.equal(reduits, 16, 'les seize routes ouvertes aux étudiants et fermées au profil « dossier » (DEC-366)');
+  assert.equal(reduits, 18, 'les dix-huit routes ouvertes aux étudiants et fermées au profil « dossier » (DEC-366)');
 });
 
 test('E1 : un profil illisible n\'est jamais un refus', () => {

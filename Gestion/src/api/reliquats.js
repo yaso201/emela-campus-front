@@ -12,6 +12,8 @@ import { call, uploadFile } from './client.js';
 const U = 'portal_app.api.academic.ue_debt.';
 
 export const listDebts = (p) => call(U + 'list_debts', { academic_year: p && p.year, status: p && p.status });
+/** S2 — MANDAT-41, lot 8 : un reliquat seul, sous la forme de la liste. */
+export const getDebt = (p) => call(U + 'get_debt', { name: p.name });
 export const listDebtCandidates = (p) => call(U + 'list_debt_candidates', { deliberation: p.deliberation });
 // Revue du lot 7 : les jurys CLOS qui portent un PRE ou un PCO, sous la garde des lectures des reliquats — la liste
 // générique des délibérations (`deliberation.list_deliberations`) n'est pas ouverte au gestionnaire académique.

@@ -1,5 +1,5 @@
 <script setup>
-// RetourCongePage — le retour de congé (MANDAT-14, E-M2 ; Art. 37.6). La lecture dit le congé approuvé à reprendre
+// RetourCongePage — le retour de congé (MANDAT-14, E-M2 ; Art. 37.4). La lecture dit le congé approuvé à reprendre
 // (par sa période, P16) et la date de reprise la plus proche (`open.earliest_resume_date`) ; elle rend les actes de
 // chaque demande (soumettre, annuler) ou la phrase qui les refuse. Les décisions sont lues, jamais calculées.
 import { computed, onMounted, reactive, ref } from 'vue';
@@ -23,9 +23,10 @@ async function create() {
   busy.value = 'create';
   error.value = '';
   try {
-    const draft = await perform(open.value, { leave_request: open.value.leave_request,
-      resume_date: form.resume_date, message: form.message });
-    success.value = `Demande de retour ${draft.name} créée : vérifiez-la, puis soumettez-la.`;
+    // S2 — MANDAT-41, lot 29 : d'un seul geste ; une demande refusée (préavis, second dépôt) laissait un brouillon.
+    await perform(open.value, { leave_request: open.value.leave_request,
+      resume_date: form.resume_date, message: form.message, submit: 1 });
+    success.value = 'Demande de retour soumise : la scolarité l’instruit, puis le directeur des études décide.';
     form.resume_date = '';
     form.message = '';
     await load();
@@ -48,7 +49,7 @@ async function act({ act: a, params }) {
     </RouterLink>
     <header>
       <h1 class="text-2xl font-bold text-ln-gray-900">Retour de congé</h1>
-      <p class="text-sm text-ln-gray-500 mt-1">Demander à reprendre vos études à la fin, ou avant la fin, de votre congé académique (Art. 37.6).</p>
+      <p class="text-sm text-ln-gray-500 mt-1">Demander à reprendre vos études à la fin, ou avant la fin, de votre congé académique (Art. 37.4).</p>
     </header>
 
     <div v-if="error" class="flex items-start gap-2 rounded-md border border-ln-error/30 bg-ln-error-bg p-3 text-sm text-ln-error" role="alert">
@@ -72,7 +73,8 @@ async function act({ act: a, params }) {
       <div v-if="row.instructed_on || row.decision_on" class="rounded-md bg-ln-gray-50 p-3 text-sm text-ln-gray-700 space-y-1">
         <!-- Q18 : la personne par son nom, jamais par son compte. -->
         <p v-if="row.instructed_on">Instruite par {{ row.instructed_by_name || 'la scolarité' }} le {{ formatDate(row.instructed_on) }}.</p>
-        <p v-if="row.decision_on">Décision du {{ formatDate(row.decision_on) }} : {{ row.decision_reason }}</p>
+        <p v-if="row.decision_on">Décision du {{ formatDate(row.decision_on) }} : {{ row.status.toLowerCase() }}.</p>
+        <p v-if="row.decision_reason">Motif : {{ row.decision_reason }}</p>
       </div>
       <p v-else-if="row.status === 'Soumise'" class="text-sm text-ln-gray-500">En attente d’instruction par la scolarité.</p>
       <ActesServeur :available="row.available_acts" :blocked="row.blocked_acts" :busy="busy"
@@ -100,7 +102,7 @@ async function act({ act: a, params }) {
         <div class="sm:col-span-2 flex justify-end">
           <button type="submit" :disabled="!canCreate || busy === 'create'"
                   class="rounded-md bg-ln-blue-800 px-4 py-2 text-sm font-semibold text-white min-h-[44px] disabled:opacity-60">
-            Créer la demande (brouillon)
+            Soumettre la demande
           </button>
         </div>
       </form>

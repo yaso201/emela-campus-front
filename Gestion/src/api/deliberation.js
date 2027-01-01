@@ -111,5 +111,6 @@ export const listDeliberationRoster = async (p) => {
   const items = ((d && d.rows) || []).map(deliberationRowToView);
   return { count: items.length,
            instructed: items.filter((r) => r.decision).length,
+           hors_du_tableau: (d && d.out_of_table) || [],   // S2 — MANDAT-41, lot 26
            items };
 };

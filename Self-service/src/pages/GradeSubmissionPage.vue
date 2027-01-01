@@ -11,6 +11,7 @@ import EmptyState from '@/components/ui/EmptyState.vue';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import BlockError from '@/components/ui/BlockError.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
+import { composante, etatDe, lireListe, note, phraseHorsModule, phraseSansNote, seCorrigeParDemande } from '@/components/results/suiviNotes.js'; // S2 — MANDAT-41, lots 8 et 21 : les statuts du serveur
 import GradeModificationModal from '@/components/ui/GradeModificationModal.vue';
 // MANDAT-24 (E5, X1) : chaque échec se dit en une phrase française par le décodage commun — un refus 417 de la
 // soumission garde la phrase du serveur (jamais « HTTP 417 »), le réseau coupé n'affiche pas « Failed to fetch ».
@@ -24,7 +25,12 @@ const courseName = ref('');
 const groups = ref([]);
 const selectedGroup = ref('');
 const selectedComponent = ref('CC');
-const EVALUATION_COMPONENTS = ['CC', 'TP', 'PJ', 'DE'];
+// S2 — MANDAT-41, lot 21 : les composantes de la maquette, avec leur poids, dès que le serveur les a rendues ; les quatre sinon.
+const composantes = ref(['CC', 'TP', 'PJ', 'DE'].map((c) => ({ component: c })));
+// La dernière saisie de ce groupe pour cette composante : brouillon, partie au contrôle, ou renvoyée avec son motif.
+const saisie = ref(null);
+const horsModule = ref([]); // S2 — MANDAT-41, lot 40 : du groupe, pas du module ; le serveur les nomme
+const fait = ref('');
 const groupsLoading = ref(false);
 const groupsError = ref(null);
 
@@ -97,6 +103,7 @@ async function loadClassList() {
   if (!selectedGroup.value) return;
   loading.value = true;
   error.value = null;
+  fait.value = '';
   try {
     const formData = new URLSearchParams();
     formData.append('course', courseId.value);
@@ -122,11 +129,17 @@ async function loadClassList() {
     const data = json.message;
     courseName.value = data.course_name;
     deadline.value = data.submission_deadline;
-    students.value = data.students || [];
-    grades.value = {};
-    students.value.forEach((s) => {
-      grades.value[s.student_id] = s.proposed_grade || '';
-    });
+    const lue = lireListe(data);
+    students.value = lue.etudiants;
+    grades.value = lue.notes;
+    saisie.value = lue.saisie;
+    horsModule.value = data.not_enrolled || [];
+    if (lue.composantes.length) composantes.value = lue.composantes;
+    // Le module n'a pas cette composante : la première des siennes.
+    if (lue.composantes.length && !lue.composantes.some((c) => c.component === selectedComponent.value)) {
+      selectedComponent.value = lue.composantes[0].component;
+      await loadClassList();
+    }
   } catch (err) {
     error.value = err.message;
   } finally {
@@ -172,32 +185,26 @@ const isDeadlinePassed = computed(() => {
 
 const deadlineFormatted = computed(() => {
   if (!deadline.value) return '';
-  return new Date(deadline.value).toLocaleDateString('fr-FR', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  // S2 — MANDAT-41, lot 21 : un jour, sans heure (« à 00:00 » fermait la saisie un jour trop tôt aux yeux de l'enseignant).
+  return new Date(String(deadline.value).slice(0, 10) + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 });
 
 const hasDraftData = computed(() => {
   return Object.values(grades.value).some((g) => g !== '');
 });
 
+// Partie au contrôle, la saisie se relit sans se modifier : une correction se demande.
+const partie = computed(() => seCorrigeParDemande(saisie.value?.status));
+const fermee = computed(() => isDeadlinePassed.value || partie.value);
+const sansNote = computed(() => (partie.value ? students.value.filter((s) => (grades.value[s.student_id] ?? '') === '').map((s) => s.student_name) : []));
+
 const canSubmit = computed(() => {
-  if (isDeadlinePassed.value) return false;
+  if (fermee.value) return false;
   return students.value.every((s) => {
     const grade = parseFloat(grades.value[s.student_id]);
     return !isNaN(grade) && grade >= 0 && grade <= 20;
   });
 });
-
-function validateGrade(value) {
-  const num = parseFloat(value);
-  if (isNaN(num)) return '';
-  return Math.min(20, Math.max(0, num)).toFixed(1);
-}
 
 function _gradePayload() {
   return JSON.stringify(
@@ -234,7 +241,9 @@ async function saveDraft() {
     );
 
     if (!response.ok) throw await refusFromResponse(response);
+    await loadClassList();
     await loadSubmissions();
+    if (!error.value) fait.value = 'Brouillon enregistré. Les notes vous attendent ici ; la scolarité ne les voit pas encore.';
   } catch (err) {
     error.value = err.message;
   } finally {
@@ -275,7 +284,9 @@ async function submitGrades() {
     );
 
     if (!response.ok) throw await refusFromResponse(response);
+    await loadClassList();
     await loadSubmissions();
+    if (!error.value) fait.value = 'Notes soumises. La scolarité les contrôle.';
   } catch (err) {
     error.value = err.message;
   } finally {
@@ -302,7 +313,8 @@ async function loadModRequests() {
     );
     if (!response.ok) return;
     const json = await response.json();
-    modRequests.value = Array.isArray(json.message) ? json.message : [];
+    // S2 — MANDAT-41, lot 33 : le serveur rend `{ requests }` ; la page attendait une liste, et l'encadré ne s'affichait jamais.
+    modRequests.value = json.message?.requests || [];
   } catch {
     // Ne pas bloquer l'affichage
   }
@@ -315,6 +327,7 @@ function openModModal(sub) {
 
 async function onModSubmitted() {
   await loadModRequests();
+  fait.value = 'Demande envoyée. La scolarité vous répond ; sa décision se lit ici et dans vos notifications.';
 }
 
 async function downloadCsv() {
@@ -395,6 +408,7 @@ async function importCsv(event) {
       } else {
         await loadClassList();
         await loadSubmissions();
+        if (!error.value) fait.value = 'Fichier importé, en brouillon. Relisez les notes, puis soumettez-les.';
       }
     } catch (err) {
       csvImportError.value = err.message;
@@ -445,8 +459,9 @@ async function importCsv(event) {
     <Card v-else title="Sélection">
       <div class="flex flex-wrap gap-4 items-end">
         <div class="flex-1 min-w-[200px]">
-          <label class="block text-xs font-semibold text-ln-gray-600 uppercase mb-1">Groupe</label>
+          <label for="saisie-groupe" class="block text-xs font-semibold text-ln-gray-600 uppercase mb-1">Groupe</label>
           <select
+            id="saisie-groupe"
             v-model="selectedGroup"
             class="w-full border border-ln-gray-200 rounded-md-ln py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
             @change="loadClassList"
@@ -458,13 +473,14 @@ async function importCsv(event) {
           </select>
         </div>
         <div>
-          <label class="block text-xs font-semibold text-ln-gray-600 uppercase mb-1">Composante</label>
+          <label for="saisie-composante" class="block text-xs font-semibold text-ln-gray-600 uppercase mb-1">Composante</label>
           <select
+            id="saisie-composante"
             v-model="selectedComponent"
             class="border border-ln-gray-200 rounded-md-ln py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25"
             @change="loadClassList"
           >
-            <option v-for="c in EVALUATION_COMPONENTS" :key="c" :value="c">{{ c }}</option>
+            <option v-for="c in composantes" :key="c.component" :value="c.component">{{ composante(c.component) }}{{ c.weight_percent ? ` · ${String(c.weight_percent).replace('.', ',')} %` : '' }}</option>
           </select>
         </div>
       </div>
@@ -476,6 +492,22 @@ async function importCsv(event) {
       title="Erreur"
       :message="error"
     />
+
+    <!-- S2 — MANDAT-41, lot 21 : ce qui vient d'être fait, et où en est cette saisie. -->
+    <p v-if="fait" role="status" class="flex items-center gap-2 rounded-md-ln border border-ln-success/30 bg-ln-success-bg p-3 text-sm text-ln-gray-900">
+      <CheckCircle class="w-4 h-4 flex-shrink-0 text-ln-success" aria-hidden="true" />{{ fait }}
+    </p>
+    <p v-if="!loading && partie" class="rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 p-3 text-sm text-ln-gray-900">
+      Ces notes sont parties à la scolarité ({{ etatDe('submission', saisie.status)[1].toLowerCase() }}). Pour les corriger, choisissez « Demander modification » dans « Mes soumissions ».
+      <span v-if="sansNote.length" class="mt-1 block">{{ phraseSansNote(sansNote) }}</span>
+    </p>
+    <div v-else-if="!loading && saisie?.status === 'Rejetée'" role="alert" class="rounded-md-ln border border-ln-warning/40 bg-ln-warning-bg p-3 text-sm text-ln-gray-900">
+      <p class="font-semibold">La scolarité vous renvoie ces notes.</p>
+      <p class="mt-1">{{ saisie.rejected_reason }}</p>
+      <p class="mt-1">Corrigez-les, puis soumettez-les de nouveau.</p>
+    </div>
+
+    <p v-if="!loading && selectedGroup && horsModule.length" role="status" class="rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 p-3 text-sm text-ln-gray-900">{{ phraseHorsModule(horsModule) }}</p>
 
     <!-- Loading liste de classe -->
     <div v-if="loading" class="space-y-4">
@@ -515,8 +547,8 @@ async function importCsv(event) {
                     type="number"
                     min="0"
                     max="20"
-                    step="0.5"
-                    :disabled="isDeadlinePassed"
+                    step="any"
+                    :disabled="fermee"
                     class="w-full text-center border border-ln-gray-200 rounded-md-ln py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 focus:border-ln-blue-500 disabled:bg-ln-gray-100 disabled:cursor-not-allowed"
                     placeholder="—"
                   />
@@ -531,7 +563,7 @@ async function importCsv(event) {
       <div class="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          :disabled="saving || !hasDraftData || isDeadlinePassed"
+          :disabled="saving || !hasDraftData || fermee"
           class="inline-flex items-center gap-2 px-4 py-2 border border-ln-gray-200 rounded-md-ln text-sm font-medium text-ln-gray-700 hover:bg-ln-gray-50 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 disabled:opacity-50 disabled:cursor-not-allowed"
           @click="saveDraft"
         >
@@ -542,7 +574,7 @@ async function importCsv(event) {
 
         <button
           type="button"
-          :disabled="submitting || !canSubmit || isDeadlinePassed"
+          :disabled="submitting || !canSubmit"
           class="inline-flex items-center gap-2 px-4 py-2 bg-ln-blue-900 text-white rounded-md-ln text-sm font-medium hover:bg-ln-blue-700 focus:outline-none focus:ring-2 focus:ring-ln-blue-500/25 disabled:opacity-50 disabled:cursor-not-allowed"
           @click="openConfirmModal"
         >
@@ -568,7 +600,7 @@ async function importCsv(event) {
             type="file"
             accept=".csv"
             class="hidden"
-            :disabled="csvImporting"
+            :disabled="csvImporting || fermee"
             @change="importCsv"
           />
         </label>
@@ -586,6 +618,10 @@ async function importCsv(event) {
       </div>
     </div>
 
+    <Card v-else-if="selectedGroup && !error" class="py-8">
+      <EmptyState :label="horsModule.length ? 'Aucun étudiant de ce groupe ne suit ce module' : 'Ce groupe n\'a aucun étudiant actif'" />
+    </Card>
+
     <!-- Mes soumissions -->
     <Card title="Mes soumissions" v-if="submissions.length > 0">
       <div class="space-y-3">
@@ -595,24 +631,25 @@ async function importCsv(event) {
           class="flex items-center justify-between py-3 px-4 border border-ln-gray-200 rounded-md-ln"
         >
           <div class="flex items-center gap-3">
-            <CheckCircle v-if="sub.status === 'Soumise'" class="w-5 h-5 text-ln-success" />
+            <CheckCircle v-if="seCorrigeParDemande(sub.status)" class="w-5 h-5 text-ln-success" />
             <Save v-else class="w-5 h-5 text-ln-gray-500" />
             <div>
               <div class="font-medium text-ln-gray-900">
-                {{ sub.evaluation_component }} — {{ sub.status }}
+                {{ composante(sub.evaluation_component) }}
               </div>
               <div class="text-xs text-ln-gray-500">
-                {{ sub.student_group }} · {{ sub.student_count }} étudiants
+                {{ sub.student_group }} · {{ sub.student_count }} {{ sub.student_count >= 2 ? 'étudiants' : 'étudiant' }}
               </div>
+              <p v-if="sub.status === 'Rejetée'" class="mt-1 text-sm text-ln-gray-900">{{ sub.rejected_reason || 'La scolarité vous renvoie ces notes.' }}</p>
             </div>
           </div>
           <div class="flex items-center gap-2">
             <StatusBadge
-              :status="sub.status === 'Soumise' ? 'validated' : 'pending'"
-              :label="sub.status"
+              :status="etatDe('submission', sub.status)[0]"
+              :label="etatDe('submission', sub.status)[1]"
             />
             <button
-              v-if="sub.status === 'Soumise' || sub.status === 'Approuvée'"
+              v-if="seCorrigeParDemande(sub.status)"
               type="button"
               class="inline-flex items-center gap-1 px-2.5 py-1 text-xs border border-ln-gray-200 rounded-md text-ln-gray-600 hover:bg-ln-gray-50"
               @click="openModModal(sub)"
@@ -636,12 +673,13 @@ async function importCsv(event) {
           <div>
             <span class="font-medium text-ln-gray-900">{{ req.student_name }}</span>
             <span class="text-ln-gray-500 ml-2">
-              {{ req.evaluation_component }} · {{ req.current_grade }}/20 → {{ req.requested_grade }}/20
+              {{ composante(req.evaluation_component) }} · {{ note(req.current_grade) }} → {{ note(req.requested_grade) }}
             </span>
+            <p v-if="req.decision_reason" class="mt-1 text-ln-gray-900">{{ req.decision_reason }}</p>
           </div>
           <StatusBadge
-            :status="req.status === 'Approuvée' ? 'success' : req.status === 'Refusée' ? 'error' : 'pending'"
-            :label="req.status"
+            :status="etatDe('modification_request', req.status)[0]"
+            :label="etatDe('modification_request', req.status)[1]"
           />
         </div>
       </div>
@@ -663,8 +701,8 @@ async function importCsv(event) {
             <p class="text-sm text-ln-gray-600 mt-1">
               Vous êtes sur le point de soumettre les notes du groupe
               <strong class="text-ln-gray-900">{{ selectedGroup }}</strong>
-              pour la composante <strong class="text-ln-gray-900">{{ selectedComponent }}</strong>.
-              Cette action est <strong class="text-ln-error">irréversible</strong>.
+              ({{ composante(selectedComponent).toLowerCase() }}).
+              Ensuite, <strong class="text-ln-gray-900">vous ne les modifiez plus vous-même</strong> : une correction se demande à la scolarité.
             </p>
           </div>
         </div>

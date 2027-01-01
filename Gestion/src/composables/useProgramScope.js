@@ -25,7 +25,7 @@
 import { computed, ref, shallowRef } from 'vue';
 import { useSession } from './useSession.js';
 import { listStructureOptions } from '../api/structure.js';
-import { scopeFailure } from './useResource.js';
+import { denial, scopeFailure } from './useResource.js';
 import { isDenied } from '../api/client.js';
 
 // MANDAT-24 (E2, Q-24-2) : la phrase d'une liste des filières illisible — l'écran qui l'attend la dit.
@@ -79,8 +79,12 @@ export function useProgramScope() {
         started = null;   // un échec ne se garde pas : la lecture suivante réessaie
         // MANDAT-24 (E2, Q-24-2) : l'échec SE DIT à l'écran qui attend la filière (`scopeFailure`, effacé au changement
         // de route) ; et la promesse rejette TOUJOURS — `ExamView` compte sur ce rejet pour dire l'erreur dans son
-        // formulaire. Un refus n'est pas un échec de lecture : il reste à la couche d'appel.
-        if (!isDenied(e)) {
+        // formulaire. Un refus n'est pas un échec de lecture.
+        // S2 — MANDAT-42, lot 22 : il se dit à la place de la page, comme celui d'une ressource (`useResource`). Personne ne le disait : les
+        // écrans attendent leur filière pour lire, et restaient sur « Chargement… ».
+        if (isDenied(e)) {
+          if (!denial.value?.globalDenial) denial.value = e;
+        } else {
           scopeFailure.value = { title: 'Filières illisibles', phrase: FILIERES_ILLISIBLES, retry: () => load().catch(() => {}) };
         }
         throw e;

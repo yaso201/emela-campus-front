@@ -15,6 +15,9 @@ import BlockError from '@/components/ui/BlockError.vue';
 import SemesterBlock from '@/components/results/SemesterBlock.vue';
 // MANDAT-16 (E-E1) : ce qu'il reste à valider (les reliquats ouverts de l'étudiant).
 import ReliquatsBlock from '@/components/results/ReliquatsBlock.vue';
+import { noteSur20 } from '@/components/results/note.js';
+import { composante } from '@/components/results/suiviNotes.js';
+import { formatDate } from '@/composables/useDemarche';
 
 const profile = useProfileStore();
 
@@ -75,21 +78,13 @@ const tempLabel = computed(() =>
 const showTempSection = computed(() =>
   isStudent.value && !profile.isLoading && !profile.isGuest
 );
-
-// ── Helpers ──────────────────────────────────────────────────────────
-function formatNote(note) {
-  if (note === null || note === undefined || Number.isNaN(Number(note))) {
-    return '—';
-  }
-  return `${Number(note).toFixed(1).replace('.', ',')} /20`;
-}
 </script>
 
 <template>
   <div class="flex flex-col gap-6">
     <header>
       <h1 class="text-2xl font-bold text-ln-gray-900 mb-1">Résultats</h1>
-      <p class="text-sm text-ln-gray-600">Consultation de vos résultats officiels et suivi temporaire des notes.</p>
+      <p class="text-sm text-ln-gray-600">Vos résultats officiels, après le jury, et les notes en cours de validation.</p>
     </header>
     <!-- MANDAT-16 (E-E1) : ce qu'il reste à valider — pour un profil étudiant chargé seulement. -->
     <ReliquatsBlock v-if="profile.status === 'loaded' && profile.profile === 'student'" />
@@ -230,13 +225,13 @@ function formatNote(note) {
                     <div class="text-xs text-ln-gray-500">{{ item.ue_name || '' }}</div>
                   </td>
                   <td class="px-3 py-3 border-b border-ln-gray-100 text-xs text-ln-gray-600">
-                    {{ item.evaluation_component || '—' }}
+                    {{ item.evaluation_component ? composante(item.evaluation_component) : '—' }}
                   </td>
                   <td class="px-3 py-3 border-b border-ln-gray-100 text-sm text-ln-gray-700 whitespace-nowrap">
-                    {{ formatNote(item.grade) }}
+                    {{ noteSur20(item.grade) }}
                   </td>
                   <td class="px-3 py-3 border-b border-ln-gray-100 text-xs text-ln-gray-500 whitespace-nowrap">
-                    {{ item.integrated_at ? item.integrated_at.substring(0, 10) : '—' }}
+                    {{ formatDate(item.integrated_at) }}
                   </td>
                 </tr>
               </tbody>

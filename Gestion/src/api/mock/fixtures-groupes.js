@@ -209,8 +209,9 @@ export function cohortOverview(params = {}) {
 export function studentGroupsOf(params = {}) {
   if (params.__empty) return [];
   return GROUPS.filter((g) => membersOf(g.name).some((s) => s.student === params.student))
-    .map((g) => ({ name: g.name, student_group_name: g.student_group_name,
-                   custom_group_type: g.custom_group_type }));
+    .map((g) => ({ name: g.name, student_group_name: g.student_group_name, custom_group_type: g.custom_group_type,
+                   course: g.course || null, academic_year: g.academic_year || '2026-2027', disabled: 0,
+                   active: membersOf(g.name).find((s) => s.student === params.student).active }));
 }
 
 /**

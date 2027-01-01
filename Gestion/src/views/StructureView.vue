@@ -16,6 +16,13 @@
 
     <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" />
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
+    <!-- S1 (D-BACK-REECRITURE-SANS-VERSION-AUTRES-01) : un collègue a modifié l'unité ; on la relit avant de recommencer. -->
+    <p v-if="actError && uePerimee === selectedUeId" class="mb-4">
+      <button type="button" class="ln-btn-secondary min-h-[44px]" :disabled="busy" @click="reprendreUe">Relire l'unité</button>
+      <span class="ml-3 text-caption text-ln-gray-600">Votre saisie est remplacée par ce qui est enregistré.</span>
+    </p>
+    <StateBanner v-if="ecart" variant="warning" lead="À vérifier." :text="ecart" />
+    <StateBanner v-if="done" variant="success" lead="Enregistré." :text="done" />
 
     <UeForm v-if="createOpen" :program="program" :term-label="termLabel"
             :options="{ levels: tree.data.value?.levels || [] }" :error="createError" :busy="busy"
@@ -27,9 +34,10 @@
 
     <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[352px_1fr]">
       <TreeEditor :nodes="nodes" :selected-id="selectedId" :add-actions="addActions"
-                  :state="treeState === 'denied' ? 'loading' : treeState"
-                  state-title="Aucune structure pour cette année"
-                  state-message="La maquette de cette filière n'a pas encore été créée. Elle se crée unité par unité."
+                  :state="rienTrouve ? 'empty' : treeState === 'denied' ? 'loading' : treeState"
+                  :state-title="rienTrouve ? 'Aucun résultat' : treeState === 'error' ? 'Lecture impossible' : 'Aucune structure pour cette année'"
+                  :state-message="rienTrouve ? 'Aucune unité ni aucun module de cette année ne porte « ' + filtre.trim() + ' ».' : treeState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'La maquette de cette filière n’a pas encore été créée. Elle se crée unité par unité.'"
+                  @filter="filtre = $event"
                   max-height="560px"
                   @select="select" @toggle="toggle" @add="add" @expand-all="expandAll" @retry="loadTree" />
 
@@ -92,8 +100,7 @@
               <div class="mr-auto">
                 <h3 class="text-[14px] font-semibold text-ln-gray-900">Composer un module dans l'unité</h3>
                 <p class="mt-0.5 text-caption text-ln-gray-500">
-                  Les modules rattachés à cette unité. Un module rattaché à une autre unité ne s'y compose pas — le
-                  serveur le refuse, la liste ne le propose pas.
+                  Les modules rattachés à cette unité. Un module déjà rattaché à une autre unité n'est pas proposé.
                 </p>
               </div>
               <button type="button" class="ln-btn-secondary" @click="catalogueOpen = false">Fermer</button>
@@ -102,14 +109,14 @@
                  squelette pendant la lecture (jamais la liste de l'unité d'avant, dont les boutons auraient composé
                  un module d'ailleurs), le vide nommé, l'erreur et « Réessayer ». -->
             <BlockState v-if="catalogueState !== 'ready'" :state="catalogueState === 'denied' ? 'loading' : catalogueState"
-                        :rows="3" class="m-4" title="Aucun module rattaché à cette unité"
-                        message="Un module se compose dans l'unité qui le porte : créez-le d'abord (+ Créer un module), ou vérifiez son rattachement."
+                        :rows="3" class="m-4" :title="catalogueState === 'error' ? 'Lecture impossible' : 'Aucun module rattaché à cette unité'"
+                        :message="catalogueState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Un module se compose dans l’unité qui le porte : créez-le d’abord (+ Créer un module), ou vérifiez son rattachement.'"
                         @retry="catalogueRes.load({ ue: selectedUeId })" />
             <ul v-else class="px-4 py-2">
               <li v-for="m in catalogue" :key="m.course" class="flex flex-wrap items-center gap-3 border-b border-ln-gray-100 py-2 text-caption last:border-0">
                 <span class="font-mono text-[11.5px] text-ln-gray-500">{{ m.module_code }}</span>
                 <span class="text-ln-gray-900">{{ m.course_name }}</span>
-                <span class="text-ln-gray-500">· coefficient {{ m.coefficient }} · {{ m.module_nature }}</span>
+                <span class="text-ln-gray-500">· coefficient {{ credits(m.coefficient) }} · {{ m.module_nature }}</span>
                 <StatusPill v-if="m.attached" class="ml-auto" status="valide" label="Composé" />
                 <button v-else type="button" class="ln-btn-secondary !h-[28px] !px-3 ml-auto" :disabled="busy"
                         @click="attach(m)">Composer</button>
@@ -128,7 +135,7 @@
           </div>
           <DenseTable :state="detailState === 'denied' ? 'loading' : detailState" :row-height="44"
                       :skeleton-widths="[220, 56, 56, 56, 64]" max-height="none"
-                      state-title="Aucun module" state-message="Cette unité n'a pas encore de module.">
+                      :state-title="detailState === 'error' ? 'Lecture impossible' : 'Aucun module'" :state-message="detailState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Cette unité n’a pas encore de module.'">
             <template #head>
               <tr>
                 <th :class="headTh" class="!text-left">Module</th>
@@ -154,6 +161,10 @@
                     <button v-if="can('write:modules')" type="button"
                             class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                             :disabled="busy" @click="openModule(m)">Modifier…</button>
+                    <!-- S2 — MANDAT-42, lot 32 : sans poids d'épreuve, aucune moyenne. -->
+                    <button v-if="can('write:modules')" type="button" :aria-label="'Poids des épreuves, ' + m.label"
+                            class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
+                            :disabled="busy" @click="poidsDe = m">Poids…</button>
                     <button v-if="can('write:structure')" type="button"
                             class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                             :disabled="busy" @click="detachTarget = m">Retirer…</button>
@@ -178,14 +189,13 @@
           <h4 class="mb-3 border-b border-ln-gray-200 pb-2 text-micro font-bold uppercase tracking-wider text-ln-gray-500">
             Mutualisation — filières partenaires
           </h4>
-          <DenseTable :state="partnersState" :row-height="44" :skeleton-widths="[240, 200, 96, 96]" max-height="none"
-                      state-title="Unité non mutualisée"
-                      state-message="Cette unité n'est servie que par cette filière. Une modification de volume n'engage personne d'autre.">
+          <DenseTable :state="partnersState" :row-height="44" :skeleton-widths="[240, 240, 96]" max-height="none"
+                      :state-title="partnersState === 'error' ? 'Lecture impossible' : 'Unité non mutualisée'"
+                      :state-message="partnersState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Cette unité n’est servie que par cette filière. Une modification de volume n’engage personne d’autre.'">
             <template #head>
               <tr>
                 <th :class="headTh" class="!text-left">Filière</th>
                 <th :class="headTh" class="!text-left">Responsable de formation</th>
-                <th :class="headTh">Depuis</th>
                 <th :class="headTh">État</th>
               </tr>
             </template>
@@ -193,11 +203,10 @@
               <tr v-for="p in partners" :key="p.id">
                 <td :class="bodyTd" class="!text-left">{{ p.program }}</td>
                 <td :class="bodyTd" class="!text-left">
-                  {{ p.owner || '—' }}
-                  <span v-if="p.email" class="ml-1 font-mono text-[11.5px] text-ln-gray-500">{{ p.email }}</span>
-                  <span v-else-if="p.owner === null" class="ml-1 text-caption text-ln-gray-500">responsable non renseigné</span>
+                  <span v-for="r in p.responsables || []" :key="r.user" class="block">{{ r.full_name || r.user }}
+                    <span class="ml-1 font-mono text-[11.5px] text-ln-gray-500">{{ r.user }}</span></span>
+                  <span v-if="!p.responsables?.length" class="text-caption text-ln-gray-500">{{ sansResponsable(p) }}</span>
                 </td>
-                <td :class="bodyTd">{{ p.since }}</td>
                 <td :class="bodyTd"><StatusPill :status="p.active ? 'valide' : 'brouillon'" :label="p.active ? 'Active' : 'Retirée'" /></td>
               </tr>
             </template>
@@ -217,6 +226,7 @@
     <ModuleForm v-if="moduleForm" :key="moduleFormKey" :ue-label="selectedUe?.label || ''" :initial="moduleForm.initial"
                 :error="moduleError" :busy="busy" :perimee="modulePerime" :relecture="relectureModule" :relu="moduleRelu"
                 @cancel="moduleForm = null" @submit="submitModule" @relire="relireModule" />
+    <PoidsForm v-if="poidsDe" :key="poidsDe.id" :module="poidsDe" @fermer="poidsDe = null" @pose="poidsPoses" />
 
     <!-- Renvoi au brouillon : un acte à motif, jamais un champ en bas de page -->
     <div v-if="reasonOpen" class="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/30 p-6">
@@ -229,7 +239,7 @@
                   detail-placeholder="Ce qui doit être revu avant une nouvelle proposition…"
                   detail-hint="Le motif reste attaché à la maquette et lisible par le responsable de formation."
                   confirm-label="Renvoyer au brouillon" :busy="busy"
-                  footnote="Un seul acte serveur : la catégorie oriente le travail, elle ne change pas la nature du renvoi."
+                  footnote="La catégorie dit quoi reprendre."
                   @cancel="reasonOpen = false" @submit="submitDraft" />
     </div>
   </div>
@@ -261,7 +271,8 @@ import { useProgramScope } from '../composables/useProgramScope.js';
 import { useResource, memeContexte } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
 import {
-  getStructureTree, getUe, getUeDownstreamUsage, getModuleForm, etatDuSemestre,
+  getStructureTree, getUe, getUeDownstreamUsage, getModuleForm, etatDuSemestre, semestreComplet,
+  getMaquetteValidationStatus, getUeSharedPrograms,
   createUe, updateUe, proposeMaquette, validateMaquette, returnMaquetteToDraft,
   listUeModuleCatalogue, createModule, updateModule, attachModuleToUe, detachModuleFromUe,
 } from '../api/structure.js';
@@ -269,26 +280,36 @@ import { versionPerimee } from '../api/service.js';
 import ProgramPicker from './planning/ProgramPicker.vue';
 import BlockState from '../components/internal/BlockState.vue';
 import ModuleForm from './structure/ModuleForm.vue';
+import PoidsForm from './structure/PoidsForm.vue';
 import UeForm from './structure/UeForm.vue';
 import StructureTabs from './structure/StructureTabs.vue';
+import { enClair } from './structure/dates.js';
+import { credits } from './notes/credits.js';
+import { filtrerArbre } from './structure/filtreArbre.js';
+import { ACTIVITES, CAPACITES, constat, heuresPlates, resynchroniser } from './structure/saisie.js';
+import { motifEnClair } from './motif.js';
 
 const { can } = useSession();
 const { params, term } = useAcademicContext();
 const { program, load: loadProgram } = useProgramScope();
 const termLabel = computed(() => term.value?.label || params.value.term || '');
 
-const ACTIVITIES = [
-  { key: 'cm', label: 'CM' }, { key: 'td', label: 'TD' },
-  { key: 'tp', label: 'TP' }, { key: 'pj', label: 'PJ' },
-];
+// S1 — MANDAT-40, lot 12 : TA et Autres se montrent quand une unité en prévoit ; tus, ils manquaient au total.
+const ACTIVITIES = computed(() => ACTIVITES.map((t) => ({ key: t.toLowerCase(), label: t }))
+  .filter((c) => !['ta', 'autres'].includes(c.key) || modules.value.some((m) => Number(m.volumes?.[c.key]))));
 
 const tree = useResource(getStructureTree, { isEmpty: (d) => !d?.nodes?.length });
 const detail = useResource((p) => getUe(p.ue), { isEmpty: (d) => !d });
 const usage = useResource((p) => getUeDownstreamUsage(p.ue), { isEmpty: () => false });
+// S1 — MANDAT-40, lot 20 (T4-06, T4-07) : l'état des MHC et des parcours du semestre, et qui prévenir d'une unité partagée.
+const etats = useResource(getMaquetteValidationStatus, { localDenial: true, isEmpty: () => false });
+const partage = useResource((p) => getUeSharedPrograms(p.ue), { localDenial: true, isEmpty: () => false });
 
 const selectedId = ref(null);
 const collapsed = reactive({});
 const form = reactive({ code: '', label: '' });
+/** S1 — MANDAT-40 : l'unité lue et la dernière valeur lue de chaque champ (`resynchroniser`). */
+const ueLue = { cle: null, code: '', label: '' };
 const reasonOpen = ref(false);
 
 /** Les états, exposés au patron comme refs de premier niveau. */
@@ -316,9 +337,12 @@ function hiddenByCollapse(node) {
   }
   return false;
 }
+// S2 — MANDAT-42, lot 29 (A-42-65) : la case « Filtrer l'arbre… » n'était branchée à rien. Un résultat se montre même sous un nœud replié.
+const filtre = ref('');
+const rienTrouve = computed(() => tree.state.value === 'ready' && !!filtre.value.trim() && !nodes.value.length);
 const nodes = computed(() =>
-  allNodes.value
-    .filter((n) => !hiddenByCollapse(n))
+  filtrerArbre(allNodes.value, filtre.value)
+    .filter((n) => filtre.value.trim() || !hiddenByCollapse(n))
     .map((n) => ({ ...n, children: parentIds.value.has(n.id), expanded: !collapsed[n.id] })));
 
 const selected = computed(() => (tree.data.value?.nodes || []).find((n) => n.id === selectedId.value) || null);
@@ -349,26 +373,36 @@ const selectedModuleId = computed(() =>
   selected.value && selected.value.level === 3 ? selected.value.id : null);
 const maquette = computed(() => tree.data.value?.maquette || { state: 'brouillon' });
 const modules = computed(() => detail.data.value?.modules || []);
-const partners = computed(() => detail.data.value?.partners || []);
+const partners = computed(() => {
+  const lus = partage.state.value === 'ready' && memeContexte(partage.dataParams.value, { ue: selectedUeId.value }) ? partage.data.value.programs || [] : null;
+  return (detail.data.value?.partners || []).map((p) => ({ ...p, responsables: lus ? lus.find((x) => x.program === p.program)?.responsables || [] : null }));
+});
+/** « Personne » et « pas lu » ne se confondent pas : une unité partagée se modifie en sachant qui prévenir. */
+const sansResponsable = (p) => (!p.active ? '—' : p.responsables ? 'aucun responsable lié à cette filière'
+  : ['error', 'denied'].includes(partage.state.value) ? 'responsables illisibles' : '…');
+watch(() => detail.data.value, (d) => { if (selectedUeId.value && d?.partners?.some((p) => p.active)) partage.load({ ue: selectedUeId.value }); });
 const maquetteState = computed(() => maquette.value.state);
 const partnersState = computed(() =>
   detail.state.value !== 'ready' ? 'loading' : (partners.value.length ? 'ready' : 'empty'));
 
 const subtitle = computed(() => {
   const d = tree.data.value;
-  if (!d) return 'Chargement de la maquette';
+  if (!d) return tree.state.value === 'error' ? 'Lecture impossible' : 'Chargement de la maquette';
   // Le plafond se lit à côté du total déclaré : sans lui, « 27 crédits » ne dit
   // pas s'il reste de la place, et c'est précisément ce que le responsable
   // cherche à savoir en juillet.
-  const credits = d.ects == null ? null
-    : d.ects_cap ? d.ects + ' crédits déclarés sur ' + d.ects_cap
-      : d.ects + ' crédits';
-  return [d.program_label, credits,
+  // S2 — MANDAT-42, lot 29 (A-42-66) : le plafond est celui d'UN semestre. Le total est donc celui du semestre de l'unité ouverte ;
+  // celui de l'année entière se lisait « 60 crédits déclarés sur 30 ».
+  const semestre = allNodes.value.find((n) => n.id === selectedUe.value?.parent);
+  const declares = !semestre || semestre.credits == null ? null
+    : semestre.label + ' : ' + credits(semestre.credits) + ' crédits portés par la filière'
+      + (d.ects_cap ? ', sur ' + credits(d.ects_cap) : '') + (semestre.options ? ', toutes options comprises' : '');
+  return [d.program_label, declares,
     partners.value.length ? 'mutualisée avec ' + partners.value.filter((p) => p.active).length + ' filières' : null]
     .filter(Boolean).join(' · ');
 });
 const panelSubtitle = computed(() =>
-  maquette.value.validated_on ? 'Validée le ' + maquette.value.validated_on : 'Brouillon');
+  maquette.value.validated_on ? 'Validée le ' + enClair(maquette.value.validated_on) : 'Brouillon');
 
 /** Verrouillé par défaut : la réponse LIBÈRE, elle ne restreint pas. */
 const usageLocked = computed(() => {
@@ -392,7 +426,7 @@ const usageSentence = computed(() => {
 // date écrite en dur — « 2 juillet 2026 » s'affichait quelle que soit la maquette.
 const validatedLead = computed(() => {
   const on = tree.data.value?.maquette?.validated_on;
-  return on ? 'Maquette validée le ' + String(on).slice(0, 10) + '.' : 'Maquette validée.';
+  return on ? 'Maquette validée le ' + enClair(on) + '.' : 'Maquette validée.';
 });
 const lockSentence = computed(() =>
   'La validation n\'a rien figé par elle-même : ce sont les inscriptions et les notes qui verrouillent un code. ' +
@@ -408,7 +442,7 @@ const dirty = computed(() =>
   !!selectedUeId.value && (form.code !== (detail.data.value?.code || '') || form.label !== (detail.data.value?.label || '')));
 
 const ueTotal = computed(() => modules.value.reduce((sum, m) => sum + moduleTotal(m), 0));
-function moduleTotal(m) { return ACTIVITIES.reduce((s, c) => s + (Number(m.volumes?.[c.key]) || 0), 0); }
+function moduleTotal(m) { return ACTIVITIES.value.reduce((s, c) => s + (Number(m.volumes?.[c.key]) || 0), 0); }
 
 /**
  * MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : l'arbre montré est-il celui de l'année et de la filière du contexte ?
@@ -424,7 +458,10 @@ const arbreDuContexte = computed(() => memeContexte(tree.dataParams.value, {
  * contexte, ou ne contient pas ce semestre. Avant tout chargement, l'agrégat retombait sur « brouillon » : « Proposer »
  * était offert dès le montage.
  */
-const semestre = computed(() => (arbreDuContexte.value ? etatDuSemestre(tree.data.value, params.value.term) : null));
+const etatsDuContexte = computed(() => (etats.state.value === 'ready'
+  && memeContexte(etats.dataParams.value, { program: program.value, academic_term: params.value.term }) ? etats.data.value : null));
+const semestre = computed(() => (arbreDuContexte.value
+  ? semestreComplet(etatDuSemestre(tree.data.value, params.value.term), etatsDuContexte.value) : null));
 /** MANDAT-33 : le détail montré est-il celui de l'unité choisie ? (« Enregistrer » visait l'unité choisie avec le
  * libellé saisi sur la précédente, pendant la lecture de la nouvelle.) */
 const detailDuChoix = computed(() => memeContexte(detail.dataParams.value, { ue: selectedUeId.value }));
@@ -451,7 +488,7 @@ const attribution = computed(() => {
   const s = semestre.value;
   const t = s ? s.trace : maquette.value;
   if (t && t.proposed_by) {
-    return 'Proposée le ' + t.proposed_on + ' par <b class="font-semibold text-ln-gray-900">' + t.proposed_by + '</b>';
+    return 'Proposée le ' + enClair(t.proposed_on) + ' par <b class="font-semibold text-ln-gray-900">' + (t.proposed_by_name || t.proposed_by) + '</b>';
   }
   // F3-FORMES arb.4 : l'existant n'est JAMAIS reconstitué — l'écran le dit,
   // plutôt qu'un vide qui ressemblerait à un oubli.
@@ -462,7 +499,9 @@ const actionHint = computed(() => {
   const portee = semestre.value && actions.value.some((a) => a.visible)
     ? 'Ces actes portent sur tout le semestre de travail (' + termLabel.value + '), pas sur la seule unité ouverte. '
     : '';
-  return portee + (maquetteState.value === 'valide'
+  const reste = semestre.value?.ailleurs?.length ? 'Hors des unités : ' + semestre.value.ailleurs.join(', ') + '. '
+    : ['error', 'denied'].includes(etats.state.value) ? 'L’état des MHC et des parcours ne se lit pas. ' : '';
+  return portee + reste + (maquetteState.value === 'valide'
     ? 'Une maquette validée sert de référence aux inscriptions, à la répartition et au planning.'
     : '');
 });
@@ -494,6 +533,12 @@ function expandAll() { Object.keys(collapsed).forEach((k) => { collapsed[k] = fa
  */
 const pending = ref('');
 const actError = ref('');
+// S1 : l'enregistrement de l'unité a été refusé parce qu'elle a changé depuis sa lecture (409) : laquelle.
+const uePerimee = ref('');
+// S1 — MANDAT-40 : ce qui a été enregistré, tel que RELU au serveur.
+const done = ref('');
+// La relecture dément l'enregistrement, ou n'a pas abouti : l'acte, lui, n'a pas échoué.
+const ecart = ref('');
 const busy = ref(false);
 // MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture de l'arbre ou du détail.
 const { jouer } = useActe(busy);
@@ -513,7 +558,7 @@ function add() {
 }
 /** La vue AJOUTE les clés de contexte (program, academic_term) — le formulaire n'en fabrique aucune. */
 async function submitUe(values) {
-  createError.value = '';
+  createError.value = ''; done.value = ''; ecart.value = '';
   if (!arbreDuContexte.value || !params.value.term) return;
   const envoi = { values: { ...values, program: program.value, academic_term: params.value.term } };
   try {
@@ -522,19 +567,52 @@ async function submitUe(values) {
 }
 
 async function save() {
-  actError.value = ''; pending.value = '';
+  actError.value = ''; pending.value = ''; done.value = ''; ecart.value = '';
+  uePerimee.value = '';
   const ue = selectedUeId.value;
   if (!ue || !detailDuChoix.value) return;
-  const envoi = { ue, values: { ue_name: form.label } };
+  // S1 — MANDAT-40 (D-GESTION-UE-CODE-PERDU-01) : un code modifié PART — avant, seul l'intitulé partait, et le code saisi
+  // disparaissait sous un succès. Le serveur renomme l'unité, ou refuse en disant pourquoi. Il rend le code en capitales.
+  const tape = { code: form.code, label: form.label };
+  const codeLu = detail.data.value?.code || '';
+  const saisie = { code: tape.code.trim() === codeLu ? codeLu : tape.code.trim().toUpperCase(), label: tape.label.trim() };
+  const envoi = { ue, values: { ue_name: saisie.label, ...(saisie.code !== codeLu ? { ue_code: saisie.code } : {}) },
+    ...(versionSaisie ? { modified: versionSaisie } : {}) };
+  let nom = ue;
   try {
     // La relecture porte aussi le détail : sans elle, le formulaire restait « modifié » après l'enregistrement.
-    await jouer(() => updateUe(envoi), () => Promise.all([loadTree(), relireUe(ue)]));
-  } catch (e) { actError.value = e.message || 'Enregistrement refusé.'; }
+    await jouer(async () => {
+      const out = await updateUe(envoi);
+      nom = out?.name || ue;
+      // Ce qui part est enregistré : la relecture peut le remplacer (capitales, espaces). Une frappe arrivée depuis reste.
+      if (ueLue.cle === ue) Object.assign(ueLue, tape);
+    }, async () => {
+      await loadTree();
+      if (selectedId.value === ue && nom !== ue) { ueLue.cle = nom; selectedId.value = nom; }
+      await relireUe(nom);
+      const lu = memeContexte(detail.dataParams.value, { ue: nom }) && detailState.value === 'ready' ? detail.data.value : null;
+      const c = constat('Unité ' + nom, [{ key: 'code', label: 'Code' }, { key: 'label', label: 'Intitulé' }], saisie, lu);
+      if (selectedUeId.value !== nom) return;
+      if (c.ok) done.value = c.texte; else ecart.value = c.texte;
+    });
+  } catch (e) { actError.value = e.message || 'Enregistrement refusé.'; if (versionPerimee(e)) uePerimee.value = ue; }
 }
+/** « Relire l'unité » : le formulaire repart de ce qui est enregistré, sous la version relue. */
+async function reprendreUe() {
+  const ue = selectedUeId.value;
+  await jouer(async () => {
+    await loadTree();
+    if (selectedUeId.value === ue) { ueLue.cle = null; await relireUe(ue); }
+    if (detailState.value === 'ready') { actError.value = ''; uePerimee.value = ''; }
+  });
+}
+
+/** Proposer, valider ou renvoyer change la version des unités du semestre : l'unité ouverte se relit avec l'arbre. */
+async function relireArbreEtUe() { await loadTree(); if (selectedUeId.value) await relireUe(selectedUeId.value); }
 
 async function act(key) {
   if (key === 'draft') { if (semestre.value?.renvoyable) reasonOpen.value = true; return; }
-  actError.value = ''; pending.value = '';
+  actError.value = ''; pending.value = ''; done.value = ''; ecart.value = '';
   const s = semestre.value;
   if (!s || (key === 'propose' && !s.proposable) || (key === 'validate' && !s.validable)) return;
   const base = { program: program.value, academic_term: params.value.term };
@@ -542,17 +620,17 @@ async function act(key) {
     await jouer(async () => {
       if (key === 'propose') await proposeMaquette(base);
       else if (key === 'validate') await validateMaquette(base);
-    }, loadTree);
+    }, relireArbreEtUe);
   } catch (e) { actError.value = e.message || 'Transition refusée.'; }
 }
 
 async function submitDraft({ reason, detail }) {
-  actError.value = '';
+  actError.value = ''; done.value = ''; ecart.value = '';
   if (!semestre.value?.renvoyable) { reasonOpen.value = false; return; }
-  const motif = [reason, detail].filter(Boolean).join(' — ');
+  const motif = motifEnClair(draftReasons, reason, detail);
   const envoi = { program: program.value, academic_term: params.value.term, reason: motif };
   try {
-    await jouer(async () => { await returnMaquetteToDraft(envoi); reasonOpen.value = false; }, loadTree);
+    await jouer(async () => { await returnMaquetteToDraft(envoi); reasonOpen.value = false; }, relireArbreEtUe);
   } catch (e) { reasonOpen.value = false; actError.value = e.message || 'Renvoi refusé.'; }
 }
 function openHistory() { notBuilt('Historique de l’unité'); }
@@ -564,6 +642,7 @@ const addActions = computed(() => (can('write:structure') ? [{ key: 'ue', label:
 // rend l'arbre de TOUTES les années. Rend la relecture, que `jouer` attend.
 function loadTree() {
   if (!program.value || !params.value.academic_year) return undefined;
+  if (params.value.term) etats.load({ program: program.value, academic_term: params.value.term });
   return tree.load({ ...params.value, program: program.value });
 }
 function loadUsage() { if (selectedUeId.value) usage.load({ ue: selectedUeId.value }); }
@@ -573,7 +652,7 @@ onMounted(async () => { await loadProgram(); loadTree(); });
 // qui visait l'autre maquette (création, renvoi, module, composition, retrait) ; l'arbre relu rouvre sa première unité.
 watch([params, program], () => {
   selectedId.value = null;
-  createOpen.value = false; reasonOpen.value = false; moduleForm.value = null;
+  createOpen.value = false; reasonOpen.value = false; moduleForm.value = null; poidsDe.value = null;
   catalogueOpen.value = false; detachTarget.value = null;
   loadTree();
 });
@@ -589,6 +668,7 @@ watch(() => tree.data.value, (d) => {
 // dans la même unité ne recharge rien.
 watch(selectedUeId, (id) => {
   if (!id) return;
+  if (!busy.value) { done.value = ''; ecart.value = ''; }
   catalogueOpen.value = false; detachTarget.value = null;
   detail.load({ ue: id });
   usage.load({ ue: id });
@@ -612,6 +692,9 @@ const moduleFormKey = ref(0);
 // MANDAT-33 (C2) : la version que `update_module` a rendue, par module — un second enregistrement, avant ou sans la
 // relecture du détail, part de celle-ci (la plus récente des deux), pas d'une version que le serveur a déjà dépassée.
 const versionsRendues = reactive({});
+const CHAMPS_MODULE = [{ key: 'label', label: 'Intitulé' }, { key: 'coefficient', label: 'Coefficient' },
+  { key: 'nature', label: 'Nature' }, ...CAPACITES.map((key) => ({ key, label: 'Capacité ' + key.slice(-2).toUpperCase() })),
+  ...ACTIVITES.map((t) => ({ key: 'h_' + t, label: 'Heures ' + t, dire: (h) => h + ' h' }))];
 const versionLaPlusRecente = (m) => [m.modified, versionsRendues[m.id]].filter(Boolean).sort().pop();
 function openCatalogue() { catalogueOpen.value = true; catalogueRes.load({ ue: selectedUeId.value }); }
 /**
@@ -622,7 +705,7 @@ function openCatalogue() { catalogueOpen.value = true; catalogueRes.load({ ue: s
 const relireUe = (ue) => (selectedUeId.value === ue ? detail.load({ ue }) : undefined);
 const relireCatalogue = (ue) => (selectedUeId.value === ue && catalogueOpen.value ? catalogueRes.load({ ue }) : undefined);
 async function moduleAct(fn, after) {
-  actError.value = '';
+  actError.value = ''; done.value = ''; ecart.value = '';
   try { await jouer(fn, after); }
   catch (e) { actError.value = e.message || 'Acte refusé.'; }
 }
@@ -644,25 +727,49 @@ function openModule(m) {
   moduleFormKey.value += 1;
 }
 async function submitModule(values) {
-  moduleError.value = ''; modulePerime.value = false; moduleRelu.value = false;
+  moduleError.value = ''; modulePerime.value = false; moduleRelu.value = false; done.value = ''; ecart.value = '';
   const m = moduleForm.value && moduleForm.value.initial;
   const ue = selectedUeId.value;
   if (!m && !ue) return;
+  let nom = '';
   try {
     await jouer(async () => {
       if (m) {
         // MANDAT-33 (contrat de MANDAT-35) : la version lue part au premier niveau ; la rendue est gardée.
         const out = await updateModule({ course: m.id, values, modified: m.modified });
-        if (out && out.modified) versionsRendues[m.id] = out.modified;
+        // S1 — MANDAT-40 : un module renommé change de nom au serveur — la version suit le nom rendu.
+        nom = out?.name || m.id;
+        if (out && out.modified) versionsRendues[nom] = out.modified;
       } else {
-        await createModule({ course_name: values.course_name, ue, values });
+        const out = await createModule({ course_name: values.course_name, ue, values });
+        nom = out?.name || '';
       }
       moduleForm.value = null;
-    }, () => (ue ? relireUe(ue) : undefined));
+    }, async () => {
+      // L'arbre porte le nom des modules : il se relit avec l'unité. La sélection suit le module renommé.
+      await loadTree();
+      if (m && nom !== m.id && selectedId.value === m.id) selectedId.value = nom;
+      if (ue) await relireUe(ue);
+      if (!nom || selectedUeId.value !== ue) return;
+      const lu = detailState.value === 'ready' ? modules.value.find((x) => x.id === nom) : null;
+      const relu = lu || await getModuleForm(nom).catch(() => null);
+      const c = constat('Module ' + nom, CHAMPS_MODULE, {
+        label: values.course_name.trim(), coefficient: values.custom_coefficient, nature: values.custom_module_nature,
+        ...Object.fromEntries(CAPACITES.filter((c) => (values[c] ?? null) !== (m?.[c] ?? null)).map((c) => [c, values[c]])),
+        ...(values.hours ? heuresPlates(values.hours, Object.keys(values.hours)) : {}),
+      }, relu && { ...relu, ...heuresPlates(relu.volumes) });
+      if (c.ok) done.value = c.texte; else ecart.value = c.texte;
+    });
   } catch (e) {
     moduleError.value = e.message || 'Enregistrement refusé.';
     modulePerime.value = !!m && versionPerimee(e);
   }
+}
+/** S2 — MANDAT-42, lot 32 : les poids posés ; « Modifier… » repart de la version que le serveur vient de rendre. */
+const poidsDe = ref(null);
+function poidsPoses({ id, modified, texte }) {
+  poidsDe.value = null; actError.value = ''; ecart.value = ''; done.value = texte;
+  if (modified) versionsRendues[id] = modified;
 }
 /** MANDAT-33 (C2) : « Relire », après un 409 — le formulaire repart des valeurs et de la version relues. */
 async function relireModule() {
@@ -680,8 +787,17 @@ async function relireModule() {
     modulePerime.value = true;
   } finally { relectureModule.value = false; }
 }
+// S1 — MANDAT-40 (D-GESTION-LIBELLE-REECRIT-01) : toute relecture de l'unité (un module créé, composé, retiré) réécrivait
+// le code et l'intitulé en cours de saisie. La relecture de la MÊME unité ne touche plus un champ que l'on a modifié.
+// La version envoyée est celle des valeurs SAISIES. Une relecture qui apporte une autre valeur d'un champ modifié ne
+// l'avance pas : l'enregistrement se refuserait, au lieu d'effacer la valeur d'un autre sans le dire.
+let versionSaisie = null;
+let conflit = false;
 watch(() => detail.data.value, (d) => {
-  form.code = d?.code || '';
-  form.label = d?.label || '';
+  const meme = ueLue.cle === (detail.dataParams.value?.ue || null);
+  const modifies = meme && d ? ['code', 'label'].filter((k) => form[k] !== ueLue[k]) : [];
+  conflit = modifies.length > 0 && (conflit || modifies.some((k) => (d[k] || '') !== ueLue[k]));
+  if (!conflit) versionSaisie = d?.modified || null;
+  resynchroniser(form, ueLue, detail.dataParams.value?.ue || null, d, ['code', 'label']);
 });
 </script>

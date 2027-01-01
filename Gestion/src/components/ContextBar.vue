@@ -1,6 +1,6 @@
 <template>
   <div class="sticky top-14 z-[29] flex min-h-11 items-center gap-4 border-b border-ln-gray-200 bg-ln-gray-50 px-5 text-body-sm">
-    <span class="text-micro font-semibold uppercase tracking-wider text-ln-gray-500">Contexte</span>
+    <span class="hidden text-micro font-semibold uppercase tracking-wider text-ln-gray-500 sm:inline">Contexte</span>
 
     <!-- MANDAT-24 (E2) : un contexte illisible se dit — plus de squelette perpétuel — et se relit d'un geste. -->
     <template v-if="failure">
@@ -22,20 +22,24 @@
     </template>
 
     <template v-else>
-      <button ref="annee" type="button" class="ln-ctx-pick" @click="emit('pick', 'year')">
-        {{ yearLabel }} <span class="text-[10px] text-ln-gray-400">▾</span>
-      </button>
-      <button v-if="term" type="button" class="ln-ctx-pick" @click="emit('pick', 'term')">
-        {{ term.label }} <span class="text-[10px] text-ln-gray-400">▾</span>
-      </button>
-      <!-- MANDAT-12 (M8, Q8 b) : plusieurs semestres en cours — le serveur n'en choisit aucun ; le
-           lecteur choisit, et son choix vit dans l'adresse comme tout contexte. -->
-      <span v-else-if="candidates.length" class="inline-flex items-center gap-2 rounded-sm-ln bg-ln-warning-bg px-2.5 py-1 text-caption text-[var(--ln-warning-ink)]"
-            role="group" aria-label="Choisir le semestre">
-        <b class="font-semibold">Plusieurs semestres en cours :</b>
-        <button v-for="t in candidates" :key="t.id" type="button" class="ln-ctx-pick !h-[26px]" @click="emit('choose', t.id)">{{ t.label }}</button>
-      </span>
-      <p v-if="note" class="ml-auto truncate text-caption text-ln-gray-500">{{ note }}</p>
+      <!-- S2 — MANDAT-41, lot 19 : deux vraies listes. « S1 ▾ » passait au semestre suivant à chaque clic ; et sans semestre, un bouton
+           par semestre : quatorze le 12 janvier, les derniers hors de l'écran. -->
+      <select ref="annee" class="ln-ctx-pick shrink-0" aria-label="Année académique" :value="year?.id || ''" @change="setYear($event.target.value)">
+        <option v-if="!year" value="" disabled>Choisir l’année…</option>
+        <option v-for="y in years" :key="y.id" :value="y.id">Année {{ y.label }}</option>
+      </select>
+      <!-- MANDAT-12 (M8, Q8 b) : plusieurs semestres en cours — le serveur n'en choisit aucun ; le lecteur choisit, et son choix vit dans
+           l'adresse comme tout contexte. -->
+      <select v-if="yearTerms.length" class="ln-ctx-pick min-w-0" :class="!term && 'border-ln-warning bg-ln-warning-bg text-[var(--ln-warning-ink)]'"
+              aria-label="Semestre" :value="term?.id || ''" @change="setTerm($event.target.value)">
+        <option v-if="!term" value="" disabled>Choisir le semestre…</option>
+        <template v-if="enCours.length">
+          <optgroup label="En cours aujourd’hui"><option v-for="t in enCours" :key="t.id" :value="t.id">{{ t.label }}</option></optgroup>
+          <optgroup v-if="autres.length" label="Autres semestres de l’année"><option v-for="t in autres" :key="t.id" :value="t.id">{{ t.label }}</option></optgroup>
+        </template>
+        <template v-else><option v-for="t in yearTerms" :key="t.id" :value="t.id">{{ t.label }}</option></template>
+      </select>
+      <p v-if="note" class="ml-auto hidden min-w-0 truncate text-caption text-ln-gray-500 lg:block" :title="note">{{ note }}</p>
     </template>
   </div>
 </template>
@@ -46,14 +50,15 @@
  * par tout écran. Réf : lot 1 §1. La filière N'EST PAS un contexte : elle est
  * un filtre d'écran, parce qu'un responsable n'en a qu'une et qu'un
  * gestionnaire les manipule toutes à la fois.
- * Props : year · term · note · loading
- * Événement : pick('year'|'term')
+ * Props : year · term · note · loading. L'année et le semestre se choisissent ici, au module partagé (`setYear`, `setTerm`).
  */
 import { computed, nextTick, ref } from 'vue';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 
 // MANDAT-24 (E2) : l'échec et le refus du contexte se lisent au module partagé (la coquille, `App.vue`, ne change pas).
-const { failure, denied, retry: relire } = useAcademicContext();
+const { failure, denied, retry: relire, years, yearTerms, candidateTerms, plusieursEnCours, setYear, setTerm } = useAcademicContext();
+const enCours = computed(() => (plusieursEnCours.value ? candidateTerms.value : []));
+const autres = computed(() => yearTerms.value.filter((t) => !enCours.value.includes(t)));
 const retrying = ref(false);
 const sansReponse = ref('');
 const annee = ref(null);
@@ -73,14 +78,12 @@ async function retry() {
   }
 }
 
-const props = defineProps({
+defineProps({
   year: { type: Object, default: null },
   term: { type: Object, default: null },
   note: { type: String, default: '' },
   loading: { type: Boolean, default: false },
-  candidates: { type: Array, default: () => [] },   // [{ id, label }] — MANDAT-12 (Q8 b) : semestres à choisir
+  candidates: { type: Array, default: () => [] },   // [{ id, label }] — donnés encore par la coquille (`App.vue`) ; la liste se lit au module partagé
 });
-const emit = defineEmits(['pick', 'choose']);
-
-const yearLabel = computed(() => (props.year ? 'Année ' + props.year.label : 'Année —'));
+defineEmits(['pick', 'choose']);   // la coquille les écoute encore ; le choix ne passe plus par elle
 </script>

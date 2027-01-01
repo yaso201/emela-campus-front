@@ -47,6 +47,8 @@ export const PERMISSIONS = [
 
   // Notes et délibération
   'control:grades', 'deliberate', 'close:deliberation',
+  // S2 — MANDAT-41, lot 5 (DEC-392) : la page se lit par ceux qui instruisent et ceux qui siègent ; clore revient à la présidence du jury.
+  'read:deliberation',
   // MANDAT-14 (C15) : les inscriptions aux MHC (étape 5) — l'EM, le GA et le DE
   // les lisent (garde MHC_READ_ROLES ; Q5 et P12 du verdict PC1), l'EM seul
   // décide (MHC_DECISION_ROLES). Lire n'est pas décider : deux clés.
@@ -81,6 +83,38 @@ export const PERMISSIONS = [
   // et personnel) — le personnel de gestion (garde PEOPLE_SEARCH_ROLES), un RF
   // dans la portée de sa filière.
   'read:people',
+
+  // S1 — MANDAT-39 (lot 13) : lire les séances de présence et y désigner un remplaçant (garde REPLACEMENT_ROLES).
+  'assign:replacement',
+  // Lot 14 : créer la séance de présence d'une séance du planning (garde CREATION_ROLES, le DocPerm « create »).
+  'create:attendance',
+  // Lot 15 : instruire les absences justifiées (garde ABSENCE_DECISION_ROLES).
+  'decide:absences',
+  // Lot 19 : comparer les codes des filières (garde RUN_ROLES de structure_reconciliation).
+  'run:reconciliation',
+  // Lot 23 : lire l'état des clés des boîtiers de présence (garde INFRA_READ_ROLES).
+  'read:attendance_infra',
+  // Lot 24 : déclarer les groupes d'un responsable de programme (garde PERIMETRE_ROLES, le DocPerm d'écriture).
+  'create:attendance_scope',
+
+  // S1 — MANDAT-40 (lot 32) : lever un blocage financier, et lire ceux qui sont actifs (garde ROLES_DE_LA_DEROGATION).
+  'lift:financial_block',
+  // S1 — MANDAT-40 (lot 35) : lire les documents obligatoires (EM, Quality Manager, Director) ; les actes viennent du serveur.
+  'read:mandatory_documents',
+  // S1 — MANDAT-40 (lot 48) : lire les questionnaires d'évaluation et choisir lequel sert (EM, Quality Manager) ; la rédaction vient du serveur.
+  'read:questionnaires',
+
+  // S2 — MANDAT-41 (lot 4, DEC-395) : tenir la liste des signataires des pièces, au Directeur (garde TENEURS).
+  'write:signatories',
+  // Lot 6 (DEC-394) : lire les stages (EM, Director ; garde LECTEURS de `internship_app.api.suivi`) ; répondre aux demandes de support
+  // (les rôles que l'annuaire des services charge d'un service ; garde REPONDANTS).
+  'read:internships', 'answer:support',
+  // Lot 6, droits : décider des demandes de modification de note, dans ses filières pour le Program Manager (Q-39-16) ; lire les réorientations
+  // de ses filières, au Responsable de formation (Q-40-14).
+  'decide:grade_changes', 'read:reorientations',
+  // S2 — MANDAT-41 (lot 10) : lire les indicateurs (EM, RF, Quality Manager, Director) ; suivre les campagnes d'évaluation (les mêmes, et GA).
+  'read:indicators',
+  'read:campaigns',
 ];
 
 /** Pour une recherche en temps constant, dans l'audit comme à l'exécution. */

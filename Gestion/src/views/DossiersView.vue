@@ -3,10 +3,10 @@
     <header class="mb-4 flex flex-wrap items-start justify-between gap-5">
       <div>
         <p class="mb-2 text-caption text-ln-gray-500">
-          Dossiers · <b class="font-semibold text-ln-gray-900">{{ current ? current.kind_label : 'Six procédures' }}</b>
+          Dossiers · <b class="font-semibold text-ln-gray-900">{{ current ? current.kind_label : reorientationSeule ? 'Réorientations' : 'Six procédures' }}</b>
         </p>
         <h1 class="text-h1 tracking-tight text-ln-gray-900">
-          {{ current ? current.student_name : 'Dossiers' }}
+          {{ current ? current.student_name : reorientationSeule ? 'Réorientations' : 'Dossiers' }}
         </h1>
         <p class="mt-1 text-body-sm text-ln-gray-500">{{ subtitle }}</p>
       </div>
@@ -25,14 +25,17 @@
 
     <StateBanner v-if="pending" variant="warning" lead="Acte non disponible." :text="pending" />
     <StateBanner v-if="opened" variant="success" lead="Dossier ouvert." :text="opened" />
+    <StateBanner v-if="fait" variant="success" lead="Enregistré." :text="fait" />
     <!-- Revue de code MANDAT-12 (moyen 2), R3 : le serveur dit quand une procédure a atteint sa borne de lecture ;
          l'écran le répète, il ne le tait pas. -->
     <StateBanner v-if="truncated.length" variant="warning" lead="Liste peut-être incomplète."
-                 :text="'Le serveur a atteint sa borne de lecture pour : ' + truncated.join(', ') + '. Les dossiers les plus anciens de ces procédures peuvent manquer à la liste.'" />
-    <OpenDossierForm v-if="openForm" :terms="terms" :term-id="termId" :busy="busy" :error="openError"
+                 :text="'Il y a trop de dossiers pour tout montrer : ' + truncated.join(', ') + '. Les plus anciens de ces procédures peuvent manquer à la liste.'" />
+    <OpenDossierForm v-if="openForm" :terms="yearTerms || []" :term-id="termId" :busy="busy" :error="openError"
                      @cancel="openForm = false" @submit="onOpen" />
 
-    <div class="mb-3 flex flex-wrap items-center gap-2">
+    <SuspensionsPanel v-if="!reorientationSeule" :acte-en-cours="busy" @ouvrir="(n) => { numero = n; openByNumber(); }" />
+
+    <div v-if="!reorientationSeule" class="mb-3 flex flex-wrap items-center gap-2">
       <button v-for="f in filters" :key="f.key" type="button"
               class="inline-flex h-[30px] items-center gap-1.5 rounded-sm-ln border px-3 text-caption font-medium"
               :class="f.key === kind ? 'border-ln-blue-900 bg-ln-blue-900 font-semibold text-white' : 'border-ln-gray-300 text-ln-gray-700'"
@@ -52,7 +55,7 @@
       </div>
       <form class="flex flex-wrap items-center gap-2 sm:ml-auto" @submit.prevent="openByNumber">
         <label for="dossier-numero" class="text-caption font-semibold text-ln-gray-700">Ouvrir par numéro</label>
-        <input id="dossier-numero" v-model="numero" type="text" placeholder="CNG-2026-007"
+        <input id="dossier-numero" v-model="numero" type="text" :placeholder="reorientationSeule ? 'REOR-2026-00007' : 'COA-2026-00007'"
                class="h-[30px] w-[160px] rounded-sm-ln border border-ln-gray-300 px-2 font-mono text-caption" />
         <button type="submit" class="ln-btn-secondary" :disabled="!numero.trim()">Ouvrir</button>
       </form>
@@ -61,22 +64,22 @@
 
     <!-- D-FRONT-LARGEURS-ETROITES-01 : `grid-cols-1` borne la colonne unique en étroit (minmax(0, 1fr)) — sans
          elle, la colonne implicite prenait la largeur du plus long texte de la file. -->
-    <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[368px_1fr]">
+    <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[368px_minmax(0,1fr)]">
       <WorkQueue :title="closedMode ? 'Dossiers clos' : 'Dossiers ouverts'" :items="queueItems" :selected-id="selectedId"
                  :total="queueItems.length"
                  :state="listState === 'denied' ? 'loading' : listState"
-                 state-title="Aucun dossier"
-                 state-message="Aucun dossier ouvert pour ce filtre. Ce n'est pas un écran vide : c'est une file vide."
-                 @select="selectedId = $event" @retry="reload" />
+                 :state-title="listState === 'error' ? 'Lecture impossible' : 'Aucun dossier'"
+                 :state-message="listState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucun dossier ouvert pour ce filtre.'"
+                 @select="selectedId = $event; fait = ''" @retry="reload" />
 
       <section v-if="current">
         <!-- Le fil, DÉRIVÉ du patron de la procédure -->
-        <ProcedureChain :steps="current.chain" class="mb-4" />
+        <ProcedureChain :steps="fil" class="mb-4" />
 
         <!-- MANDAT-12 (K-d de la PC1B) : l'appel, l'arbitrage, la commission, le contradictoire et la
              rétractation se lisent dans les faits du dossier (`detail`, S-18) — plus de bandeau ni de
              panneau lisant des champs que le serveur ne rend pas. -->
-        <div class="grid items-start gap-5 lg:grid-cols-[1fr_340px]">
+        <div class="grid grid-cols-1 items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_320px]">
           <div>
             <!-- L'identité du dossier -->
             <section class="mb-4 overflow-hidden rounded-md-ln border border-ln-gray-200">
@@ -105,8 +108,14 @@
                         safeguard="Rien n'a été enregistré." @retry="detailRes.load({ name: selectedId })" />
             <template v-else>
               <FactsPanel :detail="detailOf.detail" :labels="detailOf.detail_labels || {}" />
-              <ActsPanel :available="detailOf.available_acts" :blocked="detailOf.blocked_acts"
-                         :waiting-roles="detailOf.waiting_for_roles" :busy="busy" :choices="choices" @act="onAct" />
+              <MutualisationPanel v-if="current.kind === 'reorientation' && detailOf.detail?.origin_program && detailOf.detail?.target_program"
+                                  :key="detailOf.name" :origine="detailOf.detail.origin_program" :visee="detailOf.detail.target_program"
+                                  :constat="detailOf.detail.mutualization_term || null" />
+              <!-- S2 — MANDAT-41, lot 6 (Q-40-14) : le responsable de formation lit la réorientation, il n'y agit pas. -->
+              <!-- S2 — MANDAT-41, lot 29 : la clé referme le formulaire quand l'acte est enregistré ou le dossier changé. Il gardait ses
+                   valeurs : un second clic ajoutait deux fois le même membre, ou les mêmes crédits. -->
+              <ActsPanel v-if="!reorientationSeule" :key="detailOf.name + '·' + faits" :available="detailOf.available_acts" :blocked="detailOf.blocked_acts"
+                         :waiting-roles="detailOf.waiting_for_roles" :waiting-note="detailOf.waiting_note || ''" :busy="busy" :choices="choices" @act="onAct" />
             </template>
             <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" />
           </div>
@@ -125,7 +134,7 @@
                 <p class="mb-2 mt-3 border-t border-ln-gray-100 pt-3 text-caption text-ln-gray-500">Décision</p>
                 <p class="text-body-sm text-ln-gray-900">
                   {{ decisionActor || 'à prendre' }}
-                  <span class="block text-caption text-ln-gray-500">{{ detailOf?.decider_role || current.decider_role }}</span>
+                  <span class="block text-caption text-ln-gray-500">{{ nomsDesRoles(detailOf?.decider_role || current.decider_role) }}</span>
                 </p>
                 <router-link v-if="can('read:stalled_dossiers')" :to="{ name: 'awaiting-decider' }" class="mt-3 block text-caption font-semibold text-ln-blue-600">
                   Les dossiers dont le seul décideur a instruit
@@ -149,7 +158,7 @@
 
       <section v-else class="rounded-md-ln border border-dashed border-ln-gray-300 px-6 py-8 text-center">
         <h4 class="text-h3 text-ln-gray-900">Choisissez un dossier</h4>
-        <p class="mx-auto mt-1.5 max-w-md text-body-sm leading-relaxed text-ln-gray-500">
+        <p v-if="!reorientationSeule" class="mx-auto mt-1.5 max-w-md text-body-sm leading-relaxed text-ln-gray-500">
           Les six procédures partagent un patron : créer, déposer, instruire, décider, notifier. Ce
           qu'une procédure ajoute — un arbitrage, une commission, un contradictoire, un appel — est
           nommé sur son dossier.
@@ -186,7 +195,10 @@ import {
 import BlockState from '../components/internal/BlockState.vue';
 import FactsPanel from './dossiers/FactsPanel.vue';
 import ActsPanel from './dossiers/ActsPanel.vue';
+import MutualisationPanel from './dossiers/MutualisationPanel.vue';
 import OpenDossierForm from './dossiers/OpenDossierForm.vue';
+import { nomsDesRoles } from './dossiers/roles.js';
+import SuspensionsPanel from './dossiers/SuspensionsPanel.vue'; // S1 — MANDAT-40, lot 23
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
 import { useSession } from '../composables/useSession.js';
@@ -194,12 +206,16 @@ import { listDossiers, getDossier } from '../api/dossiers-read.js';
 import { getProgramDetail } from '../api/charpente.js';
 import * as DOS from '../api/dossiers.js';
 
-const { params, years, terms, term } = useAcademicContext();
+// S2 — MANDAT-41, lot 32 : un constat porte sur un semestre de l'année choisie ; la liste de toutes les années montrait deux fois « S1 ».
+const { params, years, terms, term, yearTerms } = useAcademicContext();
 const termId = computed(() => term.value?.id || null);
 const { can } = useSession();
 const res = useResource(listDossiers, { isEmpty: (d) => !d?.items?.length });
 const listState = res.state;
 const truncated = computed(() => res.data.value?.may_be_truncated || []);
+
+// S2 — MANDAT-41, lot 6 (Q-40-14) : le Responsable de formation lit les réorientations de ses filières, et rien d'autre.
+const reorientationSeule = computed(() => !can('read:dossiers') && can('read:reorientations'));
 
 const kind = ref('all');
 const selectedId = ref(null);
@@ -246,6 +262,15 @@ function person(d, field) {
   if (!d) return null;
   return d.detail_labels?.[field] || d.detail?.[field] || d[field] || null;
 }
+
+/** S1, lot 61 : le fil du dossier OUVERT porte ses dates (celui de la liste n'en a pas) ; une personne y paraît par son nom. */
+const fil = computed(() => {
+  const d = detailOf.value;
+  return (d?.chain || current.value?.chain || []).map((s) => {
+    const champ = Object.keys(d?.detail || {}).find((k) => k.endsWith('_by') && d.detail[k] === s.actor);
+    return { ...s, actor: champ ? person(d, champ) : s.actor, date: s.date ? frDate(s.date) : '' };
+  });
+});
 
 /**
  * Le décideur : d'abord le FAIT de décision du dossier (son champ varie avec la procédure — `decision_by`
@@ -322,10 +347,10 @@ const NOTES = {
 };
 
 const subtitle = computed(() => {
-  if (listState.value !== 'ready') return 'Chargement des dossiers';
+  if (listState.value !== 'ready') return listState.value === 'loading' ? 'Chargement des dossiers' : '';
   const c = current.value;
-  if (!c) return plural(items.value.length, 'dossier') + ' ouvert' + (items.value.length > 1 ? 's' : '')
-    + ' · six procédures';
+  if (!c) return plural(items.value.length, 'dossier') + (closedMode.value ? ' clos' : ' ouvert' + (items.value.length > 1 ? 's' : ''))
+    + (reorientationSeule.value ? ' · vos filières, départs et arrivées' : ' · six procédures');
   return [c.name, c.ground, c.status].filter(Boolean).join(' · ');
 });
 
@@ -346,7 +371,7 @@ const REASON_KEY = {
   arbitrateCoaRequest: 'arbitration_reason', refuseResignation: 'refusal_reason',
   pronounceAbandonment: 'pronounce_reason', dismissAbandonment: 'dismiss_reason',
   pronounceDisciplinarySuspension: 'pronounce_reason', closeWithoutSanction: 'closure_reason',
-  decideSuspensionAppeal: 'appeal_reason', liftSuspension: 'lift_reason',
+  decideSuspensionAppeal: 'appeal_reason', liftSuspension: 'lift_reason', liftFutureLeave: 'reason',
 };
 const actError = ref('');
 const busy = ref(false);
@@ -381,7 +406,8 @@ watch(() => [detailOf.value?.detail?.target_program, params.value?.academic_year
   } catch { if (mine === targetSeq) targetTerms.value = []; }
 }, { immediate: true });
 const choices = computed(() => ({
-  years: years.value.map((y) => ({ value: y.id, label: y.label })),
+  // S1, lot 60 : l'année d'accueil d'une réorientation inscrit l'étudiant ; une année close ne reçoit plus d'inscription.
+  years: years.value.filter((y) => !y.closed).map((y) => ({ value: y.id, label: y.label })),
   terms: terms.value.map((t) => ({ value: t.id, label: t.label })),
   levels: levels.value,
   target_terms: targetTerms.value,
@@ -423,24 +449,31 @@ async function onOpen({ kind: k, values }) {
   finally { busy.value = false; }
 }
 
-async function onAct({ act, outcome, reason, values }) {
+// S2 — MANDAT-41, lot 29 : l'acte enregistré se dit ; un dossier qui se clôt quittait la liste sans un mot.
+const fait = ref('');
+const faits = ref(0);
+async function onAct({ act, libelle, outcome, reason, values }) {
   const fn = DOS[act.act];
   if (!fn) { pending.value = 'Aucune fonction d’appel pour ' + act.act + '. Rien n’a été enregistré.'; return; }
   const payload = { name: selectedId.value, ...shapeValues(act.act, values) };
   if (outcome) payload[OUTCOME_KEY[act.act] || 'decision'] = outcome;
   if (reason) payload[REASON_KEY[act.act] || 'decision_reason'] = reason;
+  const dossier = selectedId.value;
   actError.value = '';
   pending.value = '';
+  fait.value = '';
+  opened.value = '';
   // Revue adversariale MANDAT-12 (bas) : le panneau reste occupé jusqu'au détail relu — les actes d'avant l'acte ne
   // restent pas cliquables pendant ce délai (un second clic aurait rejoué une levée, par exemple).
-  try { busy.value = true; await fn(payload); reload(); await detailRes.load({ name: selectedId.value }); }
+  try { busy.value = true; await fn(payload); faits.value += 1; fait.value = `${libelle || 'Acte'}${outcome ? ' : ' + outcome : ''} (${dossier}).`; reload(); await detailRes.load({ name: selectedId.value }); }
   catch (e) { actError.value = e.message || 'Acte refusé.'; }
   finally { busy.value = false; }
 }
 
 // MANDAT-14 (G-M6, C8) : ouverts ou clos ; l'ouverture par numéro lit le dossier par son nom (clos compris).
 const closedMode = ref(new URLSearchParams(location.search).get('clos') === '1');
-const numero = ref(new URLSearchParams(location.search).get('numero') || '');
+// Lot 63 : « À traiter » ouvre le dossier par son nom — le routeur porte la requête dans le fragment.
+const numero = ref(new URLSearchParams(location.search).get('numero') || new URLSearchParams(location.hash.split('?')[1] || '').get('numero') || '');
 const numeroError = ref('');
 function setClosed(v) { closedMode.value = v; kind.value = 'all'; selectedId.value = null; reload(); }
 async function openByNumber() {

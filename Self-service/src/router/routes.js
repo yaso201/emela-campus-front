@@ -40,6 +40,13 @@ export const routes = [
     component: () => import('@/pages/ResultsPage.vue'),
     meta: { label: 'Résultats', icon: 'chart', requiresProfile: ['student'] },
   },
+  // S1 — MANDAT-39, lot 21 (E-39-20) : ses présences, séance par séance
+  {
+    path: '/mes-presences',
+    name: 'student-attendance',
+    component: () => import('@/pages/MesPresencesPage.vue'),
+    meta: { label: 'Mes présences', icon: 'calendar', requiresProfile: ['student'] },
+  },
   {
     path: '/evals',
     name: 'evals',
@@ -51,6 +58,13 @@ export const routes = [
     name: 'documents',
     component: () => import('@/pages/DocumentsPage.vue'),
     meta: { label: 'Documents', icon: 'file-text', requiresProfile: ['student', 'dossier'] },
+  },
+  // S2 — MANDAT-42, lot 3 (DEC-390) : l'étudiant montre une pièce à un tiers. L'accès réduit garde ce droit (DEC-333).
+  {
+    path: '/partage',
+    name: 'partage',
+    component: () => import('@/pages/PartagePage.vue'),
+    meta: { label: 'Partage de mes pièces', icon: 'file-text', requiresProfile: ['student', 'dossier'] },
   },
   {
     path: '/notifications',
@@ -76,6 +90,13 @@ export const routes = [
     component: () => import('@/pages/InternshipPage.vue'),
     meta: { label: 'Stage', icon: 'briefcase', requiresProfile: ['student'] },
   },
+  // S1, MANDAT-40, lot 25 : le tuteur académique lit les stages qu'il suit, et y signe la convention.
+  {
+    path: '/stages-suivis',
+    name: 'stages-suivis',
+    component: () => import('@/components/stage/StagesSuivis.vue'),
+    meta: { label: 'Stages suivis', icon: 'briefcase', requiresProfile: ['instructor'] },
+  },
   {
     path: '/insights',
     name: 'insights',
@@ -85,6 +106,20 @@ export const routes = [
   // MANDAT-18 (E4, Q5, Q6) : chaque route de présences porte `attendancePage` ; le routeur la fait passer par sa porte
   // (`router/index.js`), qui ne charge la page que si le serveur l'ouvre au compte. En janvier : Absences justifiées,
   // Corrections, Présences papier, Seuils d'absence ; les indicateurs et les cinq pages de pilotage après MES-1.
+  // S2 — MANDAT-42, lot 4 (Q-39-17, Q-39-18) : l'appel de la séance, par son enseignant ou celui qui le remplace.
+  {
+    path: '/appel',
+    name: 'attendance-roll',
+    component: () => import('@/components/attendance/AppelSeance.vue'),
+    meta: { label: 'Faire l’appel', icon: 'check-square', requiresProfile: ['instructor'] },
+  },
+  // S2 — MANDAT-42, lot 7 : la carte a la même adresse qu'avant (`/app-emela/student-card`), dans l'espace.
+  {
+    path: '/student-card',
+    name: 'student-card',
+    component: () => import('@/components/compte/CarteEtudiante.vue'),
+    meta: { label: 'Ma carte étudiante', icon: 'id-card', requiresProfile: ['student'] },
+  },
   {
     path: '/attendance-paper',
     name: 'attendance-paper',
@@ -186,6 +221,13 @@ export const routes = [
     name: 'instructor-hours',
     component: () => import('@/pages/HeuresPage.vue'),
     meta: { label: 'Mes heures', requiresProfile: ['instructor'] },
+  },
+  // S1 — MANDAT-39, lot 20 (T4-41) : les résultats publiés de ses évaluations
+  {
+    path: '/evaluations-recues',
+    name: 'instructor-evaluations',
+    component: () => import('@/pages/EvaluationsRecuesPage.vue'),
+    meta: { label: 'Mes évaluations', icon: 'star', requiresProfile: ['instructor'] },
   },
   {
     path: '/modules/:course/submit',

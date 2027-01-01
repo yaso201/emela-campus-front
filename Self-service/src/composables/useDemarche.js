@@ -74,6 +74,15 @@ export function useDemarche(method, itemsKey = 'items') {
 }
 
 /** P16 : une date au format français — « 23 nov. 2026 », « 1er déc. 2026 » ; jamais « 2026-11-23 ». */
+/** S2 — MANDAT-41, lot 32 : ce que l'étudiant a à faire sur un dossier. Seule une mise en demeure sans réponse lui DEMANDE un geste ;
+ *  un brouillon à déposer, une rétractation ou un appel lui sont PERMIS ; une annulation n'est ni l'un ni l'autre. */
+export function geste(dossier) {
+  const acte = (dossier?.available_acts || []).map((a) => a.act).find((a) => !a.startsWith('cancel'));
+  if (!acte) return null;
+  if (acte !== 'recordAbandonmentResponse') return { act: acte, demande: false };
+  return dossier.response_received_on ? null : { act: acte, demande: true };
+}
+
 export function formatDate(value) {
   if (!value) return '—';
   const date = new Date(String(value).length === 10 ? `${value}T12:00:00` : value);

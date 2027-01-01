@@ -95,7 +95,7 @@
         </tbody>
       </table>
       <p v-if="data.may_be_truncated" class="border-t border-ln-gray-200 bg-ln-gray-50 px-4 py-2 text-caption text-ln-gray-600">
-        Le serveur rend 200 inscriptions au plus : filtrez par état.
+        La liste montre 200 inscriptions au plus : filtrez par état.
       </p>
     </div>
   </div>
@@ -121,7 +121,7 @@ const res = useResource(listMhcEnrollments, { isEmpty: (d) => !d?.items?.length 
 // MANDAT-33 (relecture G4 du lot D, constat 2) : sans semestre, aucune lecture ne part — l'écran le dit, au lieu d'un
 // squelette sans fin (annoncé « Chargement en cours » pour toujours).
 const sansSemestre = computed(() => !params.value?.term);
-const state = computed(() => (sansSemestre.value && res.state.value === 'loading' ? 'empty' : res.state.value));
+const state = computed(() => (sansSemestre.value ? 'empty' : res.state.value));
 // Conception (lot 7 bis) : en erreur, le bloc dit l'erreur et la phrase du serveur — pas la phrase de l'état vide.
 const erreur = computed(() => res.error.value?.message || 'La lecture a échoué.');
 

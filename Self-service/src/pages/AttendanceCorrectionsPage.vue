@@ -5,10 +5,12 @@
 // Décider une demande et confirmer une correction de la scolarité se font dans la page, jamais par une boîte du
 // navigateur (M14).
 import { computed, onMounted, reactive, ref } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
 import { CheckCircle2, FilePlus2, KeyRound, Lock, Paperclip, RefreshCw, Search, Upload, X, XCircle } from 'lucide-vue-next';
 import { callAttendanceApi, uploadPrivateFile } from '@/components/attendance/api.js';
 import { lienDePiece } from '@/components/attendance/format.js';
+import { seancesAContester } from '@/components/attendance/historique.js';
+import { useProfileStore } from '@/stores/profile';
 import AlertBlock from '@/components/ui/AlertBlock.vue';
 import BlockError from '@/components/ui/BlockError.vue';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
@@ -57,10 +59,10 @@ const pin = computed(() => dashboard.value?.pin || null);
 const correctionWindow = computed(() => dashboard.value?.window || null);
 const pinUsable = computed(() => Boolean(pin.value?.has_pin && pin.value?.status === 'Active' && !pin.value?.locked_until));
 
-const ticketStatusOptions = ['', 'Submitted', 'Under Review', 'Escalated', 'Approved', 'Rejected'];
+const ticketStatusOptions = ['All', 'Submitted', 'Under Review', 'Escalated', 'Approved', 'Rejected'];
 // Les libellés en français (la valeur envoyée reste celle du serveur).
 const TICKET_LABELS = {
-  '': 'Toutes',
+  All: 'Toutes',
   Submitted: 'Envoyées',
   'Under Review': 'En examen',
   Escalated: 'Transmises',
@@ -71,6 +73,25 @@ const requestedStatusOptions = [
   { value: 'Present', label: 'Présent' },
   { value: 'Leave', label: 'Absence justifiée' },
 ];
+// S2 — MANDAT-42, lot 27 (A-42-60) : l'étudiant choisit parmi SES absences ; ni référence, ni matricule, ni filtre du personnel.
+const profil = useProfileStore();
+const route = useRoute();
+const estEtudiant = computed(() => profil.profile === 'student');
+const historique = ref(null);
+const seances = computed(() => seancesAContester(historique.value, tickets.value));
+
+async function lireMesAbsences() {
+  historique.value = await callApi('attendance_app.lanem_attendance.api.attendance_reconciliation.get_attendance_history');
+  ticketForm.student = historique.value?.student_id || '';
+  if (seances.value.some((s) => s.seance === route.query.seance)) ticketForm.attendance_session = route.query.seance;
+}
+
+async function ouvrir() {
+  if (estEtudiant.value) filters.ticket_status = 'All';
+  await loadDashboard();
+  if (estEtudiant.value && dashboard.value) await lireMesAbsences().catch((err) => { error.value = err.message; });
+}
+
 const PRESENCE = { Present: 'présent', Leave: 'absence justifiée', Absent: 'absent' };
 
 const inputClass = 'mt-2 min-h-[44px] w-full rounded-md-ln border border-ln-gray-200 px-3 py-2 text-sm text-ln-gray-900 '
@@ -86,7 +107,7 @@ const dangerClass = 'inline-flex min-h-[44px] items-center justify-center gap-2 
   + 'focus:ring-2 focus:ring-ln-error/25';
 const labelClass = 'text-sm font-semibold text-ln-gray-900';
 
-onMounted(loadDashboard);
+onMounted(ouvrir);
 
 // MANDAT-18 (E4) : l'appelant unique des pages de présences ; un refus du serveur est UNE PHRASE.
 function callApi(method, params = {}) {
@@ -200,6 +221,7 @@ async function createTicket() {
     ticketForm.reason = '';
     ticketForm.evidence_ref = '';
     ticketUploadedFilename.value = '';
+    if (estEtudiant.value) ticketForm.attendance_session = '';
     await loadDashboard();
     success.value = result?.message || 'Demande de modification envoyée : la scolarité va décider.';
   } catch (err) {
@@ -293,6 +315,11 @@ function formatCount(value) {
   return Number(value || 0).toLocaleString('fr-FR');
 }
 
+// S2 — MANDAT-42, lot 27 (A-42-61) : par la demande, pas par l'adresse du fichier, qui refusait la scolarité.
+function adresseDeLaPiece(ticket) {
+  return `/api/method/attendance_app.lanem_attendance.api.attendance_corrections.download_request_evidence?request_name=${encodeURIComponent(ticket.name)}`;
+}
+
 function nomDePiece(url) {
   return String(url || '').split('/').pop() || 'Pièce jointe';
 }
@@ -310,7 +337,10 @@ function ticketStatusVisual(status) {
     <header class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
       <div>
         <h1 class="text-2xl font-bold text-ln-gray-900">Corrections de présence</h1>
-        <p class="mt-1 text-sm text-ln-gray-600">
+        <p v-if="estEtudiant" class="mt-1 text-sm text-ln-gray-600">
+          Vous avez été noté absent à tort ? Demandez une correction : la scolarité décide, et vous lisez sa réponse ici.
+        </p>
+        <p v-else class="mt-1 text-sm text-ln-gray-600">
           {{ correctionWindow?.note || 'Jusqu’à J+7, l’enseignant corrige ses séances ; de J+8 à J+14, la scolarité corrige. Une demande de modification se dépose ici.' }}
         </p>
       </div>
@@ -341,7 +371,7 @@ function ticketStatusVisual(status) {
       :retry="loadDashboard"
     />
 
-    <section class="rounded-md-ln border border-ln-gray-200 bg-white p-4">
+    <section v-if="!estEtudiant" class="rounded-md-ln border border-ln-gray-200 bg-white p-4">
       <form class="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_180px_130px_auto]" @submit.prevent="filtrer">
         <label class="block">
           <span :class="labelClass">Étudiant</span>
@@ -354,7 +384,7 @@ function ticketStatusVisual(status) {
         <label class="block">
           <span :class="labelClass">Demandes</span>
           <select v-model="filters.ticket_status" :class="inputClass">
-            <option v-for="option in ticketStatusOptions" :key="option || 'toutes'" :value="option">
+            <option v-for="option in ticketStatusOptions" :key="option" :value="option">
               {{ TICKET_LABELS[option] }}
             </option>
           </select>
@@ -378,7 +408,7 @@ function ticketStatusVisual(status) {
       <BlockSkeleton v-for="idx in 3" :key="idx" :lines="3" :show-title="false" />
     </div>
 
-    <section v-else-if="dashboard" class="grid gap-4 md:grid-cols-3">
+    <section v-else-if="dashboard && !estEtudiant" class="grid gap-4 md:grid-cols-3">
       <article class="rounded-md-ln border border-ln-gray-200 bg-white p-4">
         <div class="text-xs font-semibold uppercase text-ln-gray-500">Par l’enseignant, jusqu’à J+7</div>
         <div class="mt-2 text-2xl font-bold text-ln-gray-900">{{ formatCount(summary.teacher_queue) }}</div>
@@ -545,15 +575,25 @@ function ticketStatusVisual(status) {
         <FilePlus2 class="h-4 w-4 text-ln-blue-800" />
         <h2 class="text-sm font-semibold text-ln-gray-900">Nouvelle demande de modification</h2>
       </div>
-      <p class="mb-3 text-sm text-ln-gray-600">
+      <p v-if="estEtudiant" class="mb-3 text-sm text-ln-gray-600">
+        {{ seances.length ? 'Choisissez la séance, dites ce qui s’est passé, joignez une pièce : elle est obligatoire.' : 'Aucune absence à contester.' }}
+      </p>
+      <p v-else class="mb-3 text-sm text-ln-gray-600">
         Choisissez « Demander une modification » sur une ligne pour remplir la séance et l’étudiant.
       </p>
-      <form class="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_180px_minmax(0,1fr)_auto]" @submit.prevent="createTicket">
-        <label class="block">
+      <form v-if="!estEtudiant || seances.length" class="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_180px_minmax(0,1fr)_auto]" @submit.prevent="createTicket">
+        <label v-if="estEtudiant" class="block md:col-span-2">
+          <span :class="labelClass">Séance</span>
+          <select v-model="ticketForm.attendance_session" :class="inputClass" required>
+            <option value="" disabled>Choisir…</option>
+            <option v-for="s in seances" :key="s.seance" :value="s.seance">{{ s.libelle }}</option>
+          </select>
+        </label>
+        <label v-if="!estEtudiant" class="block">
           <span :class="labelClass">Séance (référence)</span>
           <input v-model="ticketForm.attendance_session" type="text" :class="inputClass" />
         </label>
-        <label class="block">
+        <label v-if="!estEtudiant" class="block">
           <span :class="labelClass">Étudiant (matricule)</span>
           <input v-model="ticketForm.student" type="text" :class="inputClass" placeholder="E…" />
         </label>
@@ -574,7 +614,7 @@ function ticketStatusVisual(status) {
           </button>
         </div>
       </form>
-      <div class="mt-3 flex flex-wrap items-center gap-2">
+      <div v-if="!estEtudiant || seances.length" class="mt-3 flex flex-wrap items-center gap-2">
         <input
           ref="ticketFileInput"
           type="file"
@@ -601,13 +641,13 @@ function ticketStatusVisual(status) {
 
     <section v-if="dashboard" class="overflow-hidden rounded-md-ln border border-ln-gray-200 bg-white">
       <div class="border-b border-ln-gray-100 px-4 py-3">
-        <h2 class="text-sm font-semibold text-ln-gray-900">Demandes de modification</h2>
+        <h2 class="text-sm font-semibold text-ln-gray-900">{{ estEtudiant ? 'Mes demandes' : 'Demandes de modification' }}</h2>
       </div>
       <EmptyState
         v-if="tickets.length === 0"
         icon="Inbox"
         label="Aucune demande de modification"
-        description="Aucune demande ne correspond aux filtres."
+        :description="estEtudiant ? 'Vos demandes et la réponse de la scolarité s’afficheront ici.' : 'Aucune demande ne correspond aux filtres.'"
       />
       <div v-else class="divide-y divide-ln-gray-100">
         <article v-for="ticket in tickets" :key="ticket.name" :data-demande="ticket.name" class="grid gap-3 p-4 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-start">
@@ -623,10 +663,11 @@ function ticketStatusVisual(status) {
               Présence « {{ ticket.current_status_label }} » ; demandée : « {{ ticket.requested_status_label }} ».
             </p>
             <p class="mt-1 text-sm text-ln-gray-900">« {{ ticket.reason }} »</p>
+            <p v-if="ticket.decision_reason" class="mt-1 text-sm text-ln-gray-900" data-reponse>Réponse de la scolarité : « {{ ticket.decision_reason }} »</p>
             <p v-if="ticket.evidence_ref" class="mt-1 text-xs text-ln-gray-500">
               <a
                 v-if="lienDePiece(ticket.evidence_ref)"
-                :href="lienDePiece(ticket.evidence_ref)"
+                :href="adresseDeLaPiece(ticket)"
                 target="_blank"
                 rel="noopener"
                 class="inline-flex min-h-[32px] items-center gap-1 font-semibold text-ln-blue-800 hover:underline"

@@ -47,6 +47,14 @@
                      @relire="ouvrirLigne(formError && formError.relireId, 'Version enregistrée relue : refaites votre modification.')"
                      @ouvrir="(id) => ouvrirLigne(id, 'La ligne existante est ouverte : modifiez-la plutôt que d’en ajouter une seconde.')" />
 
+    <!-- S2 — MANDAT-41, lot 36 : la reprise annuelle copie le groupe de l'année d'avant ; le planning cherche la ligne par le
+         groupe de la séance, et ne la trouve pas. -->
+    <StateBanner v-if="groupesDAvant.length" variant="warning"
+                 :lead="groupesDAvant.length > 1 ? groupesDAvant.length + ' lignes portent un groupe d’une autre année.' : '1 ligne porte un groupe d’une autre année.'">
+      Le planning de {{ plan.year_label }} ne proposera pas leur enseignant. Tant qu'une ligne est en brouillon, ouvrez-la avec
+      « Modifier » et choisissez un groupe de {{ plan.year_label }}, ou la promotion entière.
+    </StateBanner>
+
     <StateBanner variant="info" lead="Un module se partage.">
       Le cours magistral à l'un, les travaux dirigés à l'autre : plusieurs lignes par module sont la
       règle. Une heure vaut une heure — aucune conversion. La couverture se lit
@@ -71,12 +79,11 @@
              (large, défilante), sa phrase était coupée par le cadre. -->
         <div v-if="deleteLine" class="mb-3 rounded-md-ln border border-ln-gray-300 bg-ln-warning-bg p-4" role="alertdialog">
           <p class="text-body-sm font-semibold text-[var(--ln-warning-ink)]">
-            Supprimer la ligne {{ String(deleteLine.activity || '').toUpperCase() }} · {{ deleteLine.code }} — {{ deleteLine.teacher || 'à attribuer' }}
+            Supprimer la ligne {{ String(deleteLine.activity || '').toUpperCase() }} · {{ deleteLine.code }} — {{ deleteLine.teacher_name || 'à attribuer' }}
             · {{ deleteLine.group || 'Promotion' }} · {{ deleteLine.hours }} h ?
           </p>
           <p class="mt-1 text-caption leading-relaxed text-[var(--ln-warning-ink)]">
-            Elle est en brouillon : elle n'a jamais été proposée, rien n'en dépend. Une ligne proposée ou validée ne se
-            supprime pas — le serveur le refuse.
+            Elle est en brouillon : elle n'a jamais été proposée, rien n'en dépend. Une ligne proposée ou validée ne se supprime pas.
           </p>
           <div class="mt-3 flex flex-wrap gap-2">
             <button type="button" class="ln-btn-secondary" @click="deleteTarget = null">Annuler</button>
@@ -87,14 +94,16 @@
         <DenseTable :state="planState === 'denied' ? 'loading' : planState" :row-height="36"
                     :expected-count="plan.count" expected-label="lignes"
                     :skeleton-widths="[216, 150, 118, 74, 150, 44]" max-height="720px"
-                    state-title="Aucune ligne de service"
-                    state-message="La répartition de cette filière n'a pas commencé. Chaque ligne nomme un module, un type d'activité, un groupe et un volume."
+                    :state-title="planState === 'error' ? 'Lecture impossible' : 'Aucune ligne de service'"
+                    :state-message="planState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : aucunModulePret ? 'Aucun module n’est prêt à être réparti. Il faut ses heures par type, saisies par la scolarité dans Structure, puis son plan de groupes.' : 'La répartition de cette filière n’a pas commencé. Chaque ligne nomme un module, un type d’activité, un groupe et un volume.'"
                     @retry="loadAll">
           <template #empty-action>
             <button v-if="can('write:service') && plan.can_carry_over && planDuContexte" type="button" class="ln-btn-secondary"
                     :disabled="busy" @click="carry">
               Reprendre les lignes de {{ plan.previous_year_label }}
             </button>
+            <!-- S2 — MANDAT-42, lot 29 (A-42-64) : l'écran vide mène au préalable. -->
+            <router-link v-if="aucunModulePret" :to="{ name: 'group-plans' }" class="ln-btn-secondary">Ouvrir les plans de groupes</router-link>
           </template>
 
           <template #head>
@@ -115,7 +124,7 @@
                   {{ ue.code }}
                 </td>
                 <td colspan="5" class="h-[30px] border-b border-ln-blue-200 bg-ln-blue-50 px-3 text-[11.5px] font-bold uppercase tracking-wide text-ln-blue-900">
-                  {{ ue.label }} · {{ ue.ects }} ECTS
+                  {{ ue.label }}<template v-if="ue.ects"> · {{ credits(ue.ects) }} ECTS</template>
                   <span v-if="ue.shared" class="normal-case tracking-normal text-ln-blue-700">— mutualisée avec {{ ue.shared }} filières</span>
                 </td>
               </tr>
@@ -129,13 +138,14 @@
                     <span class="ml-1">{{ mod.label }}</span>
                   </td>
                   <td :class="bodyTd" class="!text-left">
-                    <span v-if="line.teacher">{{ line.teacher }}</span>
+                    <span v-if="line.teacher">{{ line.teacher_name }}</span>
                     <!-- F3-PROV : la ligne sans enseignant EST un brouillon réel
                          (enregistrée — l'enseignant est exigé à la PROPOSITION,
                          plus à la création). L'état inventé du front a disparu. -->
                     <span v-else class="text-ln-warning">à attribuer</span>
                   </td>
-                  <td :class="bodyTd">{{ line.group || 'Promotion' }}</td>
+                  <td :class="bodyTd">{{ line.group || 'Promotion' }}
+                    <span v-if="line.group_year" class="block text-caption text-ln-warning">groupe de {{ line.group_year }}</span></td>
                   <td :class="bodyTd">{{ line.hours }} h</td>
                   <td :class="bodyTd">
                     <template v-if="line.teacher">
@@ -162,6 +172,15 @@
                               class="h-[26px] rounded-sm-ln border border-ln-gray-300 px-2 text-caption font-semibold text-ln-gray-700 disabled:cursor-not-allowed disabled:border-ln-gray-200 disabled:text-ln-gray-400"
                               aria-label="Supprimer la ligne" :disabled="busy" @click="deleteTarget = line.id">Supprimer…</button>
                     </span>
+                  </td>
+                </tr>
+
+                <!-- S2 — MANDAT-41, lot 36 : le motif du renvoi. Il s'écrivait à l'envoi et ne se lisait nulle part : le
+                     responsable retrouvait ses lignes en brouillon sans savoir quoi reprendre. -->
+                <tr v-for="motif in renvois(mod)" :key="mod.id + motif" class="bg-ln-warning-bg">
+                  <td :class="stuckTd" class="!h-auto !bg-ln-warning-bg"></td>
+                  <td colspan="5" class="whitespace-normal border-b border-ln-gray-100 px-3 py-2 text-caption leading-relaxed text-[var(--ln-warning-ink)]">
+                    <b class="font-semibold">Renvoyé par la direction des études :</b> {{ motif }}
                   </td>
                 </tr>
 
@@ -261,6 +280,7 @@ import ActivityTag from './repartition/ActivityTag.vue';
 import CoveragePanel from './repartition/CoveragePanel.vue';
 import ServiceLineForm from './repartition/ServiceLineForm.vue';
 import ProgramPicker from './planning/ProgramPicker.vue';
+import { credits } from './notes/credits.js';
 import { useSession } from '../composables/useSession.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useProgramScope } from '../composables/useProgramScope.js';
@@ -289,6 +309,8 @@ const filter = ref('all');
 
 const plan = computed(() => planRes.data.value || {});
 const coverage = computed(() => coverageRes.data.value || {});
+/** S2 — MANDAT-42, lot 29 (A-42-64) : un module entre dans la répartition quand ses heures et son plan de groupes existent. */
+const aucunModulePret = computed(() => coverageRes.state.value === 'empty');
 const groups = computed(() => plan.value.groups || []);
 const teachers = computed(() => plan.value.teachers || []);
 
@@ -331,14 +353,17 @@ const visibleGroups = computed(() => {
 
 const subtitle = computed(() => {
   const p = plan.value;
-  if (planState.value !== 'ready') return 'Chargement de la répartition';
-  return [p.year_label, (p.module_count || 0) + ' modules', (p.count || 0) + ' lignes',
+  if (planState.value !== 'ready') return { empty: 'Aucun module à répartir', error: 'Lecture impossible' }[planState.value] || 'Chargement de la répartition';
+  return [p.year_label, (p.module_count || 0) + (p.module_count > 1 ? ' modules' : ' module'), (p.count || 0) + (p.count > 1 ? ' lignes' : ' ligne'),
     p.covered_modules != null ? p.covered_modules + ' modules couverts sur ' + p.module_count : null,
     // F3-PROV : le total « posé sans titulaire » se DIT (données serveur)
     p.unassigned_draft_hours > 0
       ? p.unassigned_draft_hours + ' h posées sans titulaire' : null]
     .filter(Boolean).join(' · ');
 });
+const groupesDAvant = computed(() => allLines.value.filter((l) => l.group_year));
+/** Les motifs de renvoi d'un module, chacun une fois : un renvoi pose le même motif sur toutes ses lignes. */
+function renvois(mod) { return [...new Set((mod.lines || []).map((l) => l.return_reason).filter(Boolean))]; }
 const stateNote = computed(() =>
   plan.value.state === 'brouillon'
     ? "Aucune ligne n'est encore proposée — tout est modifiable."
@@ -404,11 +429,14 @@ function oublierLecture() { lectureSeq += 1; lectureLigne.value = null; }
 const formOptions = computed(() => {
   const courseSet = new Set();
   for (const ue of groups.value) for (const m of (ue.modules || [])) courseSet.add(m.code);
-  const groupSet = new Set();
+  // Lot 64 (E-43) : tout enseignant actif et tout groupe de la filière — avant, seuls ceux qu'une ligne portait déjà : la
+  // répartition d'une filière neuve ne pouvait pas commencer. Ceux des lignes restent offerts (un enseignant parti, un groupe clos).
+  const groupSet = new Set(plan.value.group_choices || []);
   for (const l of allLines.value) if (l.group) groupSet.add(l.group);
+  const parId = new Map([...(plan.value.teacher_choices || []), ...teachers.value].map((t) => [t.id, t.name]));
   return {
     courses: [...courseSet],
-    teachers: teachers.value.map((t) => ({ id: t.id, name: t.name })),
+    teachers: [...parId].map(([id, name]) => ({ id, name })),
     groups: [...groupSet],
   };
 });

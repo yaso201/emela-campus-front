@@ -13,6 +13,7 @@
 import { computed } from 'vue';
 import { useFrappeCall } from '@/composables/useFrappeCall';
 import BlockError from '@/components/ui/BlockError.vue';
+import { credits } from '@/components/results/credits.js';
 
 const resource = useFrappeCall('portal_app.api.academic.ue_debt.get_my_debts');
 const items = computed(() => resource.data?.items || []);
@@ -43,7 +44,7 @@ const reste = (n) => (n === 0 ? 'c’est le dernier jour' : `dans ${n} jour${n >
     <ul class="mt-3 space-y-3">
       <li v-for="d in items" :key="d.name" class="rounded-md border border-ln-gray-200 bg-white p-3">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
-          <p class="text-sm font-semibold text-ln-gray-900">{{ d.ue_label }} <span class="font-normal text-ln-gray-500">· {{ d.ects_credits }} crédits<template v-if="annees.length > 1"> · {{ d.academic_year }}</template></span></p>
+          <p class="text-sm font-semibold text-ln-gray-900">{{ d.ue_label }} <span class="font-normal text-ln-gray-500">· {{ credits(d.ects_credits) }} crédits<template v-if="annees.length > 1"> · {{ d.academic_year }}</template></span></p>
           <span class="rounded px-2 py-0.5 text-xs font-semibold"
                 :class="d.status === 'Résultat saisi' ? 'bg-ln-blue-50 text-ln-blue-700' : 'bg-ln-warning-bg text-ln-warning'">
             {{ d.status_label }}</span>

@@ -27,24 +27,29 @@
         <StateBanner v-if="optionsError" variant="error" compact lead="Options indisponibles." :text="optionsError" />
 
         <template v-if="mode !== 'instructor'">
+          <!-- S2 — MANDAT-41, lot 3 (DEC-393) : la séance d'une épreuve se déplace par l'épreuve. -->
+          <p v-if="epreuve" class="rounded-sm-ln border border-ln-blue-200 bg-ln-blue-50 px-3 py-2.5 text-body-sm text-ln-gray-900" data-seance="epreuve">
+            Séance de l’épreuve <b class="font-semibold">{{ epreuve }}</b> : sa date, ses heures et sa salle se changent sur l’épreuve, et la séance suit.
+            <a v-if="lienEpreuve" :href="lienEpreuve" class="font-semibold text-ln-blue-600">Ouvrir l’épreuve</a>
+            <template v-else>Le responsable de formation, l’Education Manager ou le Program Manager peut le faire.</template>
+          </p>
           <!-- MANDAT-14 (D-FRONT-LARGEURS-ETROITES-01) : une colonne en étroit, trois en large. -->
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label for="ses-date" class="text-body-sm font-semibold text-ln-gray-900">Date</label>
-              <input id="ses-date" v-model="form.schedule_date" type="date" :class="field" @change="reload" />
+              <input id="ses-date" v-model="form.schedule_date" type="date" :class="field" :disabled="!!epreuve" @change="reload" />
             </div>
             <div>
               <label for="ses-from" class="text-body-sm font-semibold text-ln-gray-900">Début</label>
-              <input id="ses-from" v-model="form.from_time" type="time" step="1800" :class="field" @change="reload" />
+              <input id="ses-from" v-model="form.from_time" type="time" step="1800" :class="field" :disabled="!!epreuve" @change="reload" />
             </div>
             <div>
               <label for="ses-to" class="text-body-sm font-semibold text-ln-gray-900">Fin</label>
-              <input id="ses-to" v-model="form.to_time" type="time" step="1800" :class="field" @change="reload" />
+              <input id="ses-to" v-model="form.to_time" type="time" step="1800" :class="field" :disabled="!!epreuve" @change="reload" />
             </div>
           </div>
-          <p class="-mt-2 text-caption text-ln-gray-500">Durée en multiples de trente minutes, alignée sur la demi-heure — validation serveur.</p>
-          <StateBanner v-if="options?.group_busy" variant="warning" lead="Le groupe a déjà une séance sur ce créneau."
-                       text="Le serveur refusera le chevauchement à l'enregistrement." />
+          <p class="-mt-2 text-caption text-ln-gray-500">Durée en multiples de trente minutes, à l'heure ou à la demi-heure.</p>
+          <p v-if="horsSemestre" class="text-body-sm text-ln-gray-900" role="status">Cette date est hors du semestre choisi, « {{ term.label || term.id }} ». Vérifiez-la avant d’enregistrer.</p>
 
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
@@ -65,10 +70,10 @@
 
           <div>
             <label for="ses-room" class="text-body-sm font-semibold text-ln-gray-900">Salle</label>
-            <select id="ses-room" v-model="form.room" :class="field">
+            <select id="ses-room" v-model="form.room" :class="field" :disabled="!!epreuve">
               <option value="" disabled>—</option>
               <option v-for="r in options?.rooms || []" :key="r.name" :value="r.name">
-                {{ r.room_name }} · {{ r.seating_capacity }} places{{ r.busy ? ' — occupée sur ce créneau' : '' }}
+                {{ r.room_name }}{{ r.seating_capacity ? ' · ' + r.seating_capacity + ' places' : '' }}{{ r.busy ? ' — occupée sur ce créneau' : '' }}
               </option>
             </select>
           </div>
@@ -77,67 +82,85 @@
         <div>
           <label for="ses-instr" class="text-body-sm font-semibold text-ln-gray-900">Enseignant</label>
           <select id="ses-instr" v-model="form.instructor" :class="field">
-            <option value="">{{ suggested ? 'Celui de la répartition — ' + suggested : '—' }}</option>
+            <option value="">{{ suggested ? 'Celui de la répartition — ' + (noms[suggested] || suggested) : '—' }}</option>
             <option v-for="i in options?.instructors || []" :key="i.instructor" :value="i.instructor">
-              {{ i.instructor_name }} · {{ i.instructor_type }}{{ i.busy ? ' — déjà en séance sur ce créneau' : '' }}
+              {{ i.instructor_name }}{{ i.instructor_type ? ' · ' + i.instructor_type : '' }}{{ i.busy ? ' — déjà en séance sur ce créneau' : '' }}
             </option>
           </select>
           <p class="mt-1.5 text-caption leading-snug text-ln-gray-500">
             <template v-if="suggested">
-              La ligne de service validée propose <b class="font-semibold text-ln-gray-700">{{ suggested }}</b> pour ce
+              La ligne de service validée propose <b class="font-semibold text-ln-gray-700">{{ noms[suggested] || suggested }}</b> pour ce
               module et ce type. En choisir un autre n'est jamais refusé : l'écart est enregistré.
             </template>
+            <template v-else-if="estEpreuve(form.custom_session_type)">Choisissez qui la surveille : une épreuve n'a pas de ligne de service.</template>
             <template v-else-if="form.course && form.custom_session_type">
               <b class="font-semibold text-ln-gray-700">Aucune ligne de service</b> ne propose d'enseignant pour ce module
-              et ce type : choisissez-en un. Une séance sans enseignant est refusée par le serveur.
+              et ce type : choisissez-en un. Une séance a toujours un enseignant.
             </template>
           </p>
         </div>
 
+        <SessionChecks :seance="{ ...form, instructor: form.instructor || suggested, avant: initial }" :noms="noms" :exclude="mode === 'create' ? null : initial?.name" @verdict="juger" />
+        <!-- S2 — MANDAT-41, lot 2 (DEC-389, R6) : un groupe au-delà du plan se confirme. -->
+        <label v-if="supplement" class="flex items-start gap-3 rounded-sm-ln border border-ln-warning px-3 py-2.5 text-body-sm text-ln-gray-900">
+          <input v-model="confirme" type="checkbox" class="mt-0.5 h-4 w-4 flex-none" data-seance="supplement" />
+          <span>{{ supplement }} Je confirme ce groupe supplémentaire.</span>
+        </label>
         <StateBanner v-if="error" variant="error" lead="Enregistrement refusé." :text="error" />
       </div>
 
       <footer class="flex items-center gap-3 border-t border-ln-gray-200 bg-ln-gray-50 px-5 py-4">
         <p class="mr-auto text-caption text-ln-gray-500">{{ FOOT[mode] }}</p>
         <button type="button" class="ln-btn-secondary" @click="emit('cancel')">Annuler</button>
-        <button type="button" class="ln-btn-primary" :disabled="!complete || busy" @click="submit">{{ CONFIRM[mode] }}</button>
+        <button type="button" class="ln-btn-primary" :disabled="!complete || retenu || busy" @click="submit">{{ CONFIRM[mode] }}</button>
       </footer>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { StateBanner } from '../../components/index.js';
-import { listScheduleOptions } from '../../api/planning.js';
+import { estEpreuve, listScheduleOptions } from '../../api/planning.js';
 import { listGroups } from '../../api/groups.js';
+import SessionChecks from './SessionChecks.vue';
+import { heure } from '../notes/epreuve.js';
+import { horsDuSemestre } from './semaine.js';
 
 const props = defineProps({
   mode: { type: String, default: 'create' },       // create | edit | instructor
   program: { type: String, default: '' },
   programLabel: { type: String, default: '' },
   context: { type: Object, default: () => ({}) },  // { academic_year, term } — le contexte, jamais deviné
+  term: { type: Object, default: null },           // { id, label, start, end } — le semestre du contexte
   initial: { type: Object, default: null },
   slot: { type: Object, default: null },           // { schedule_date, from_time, to_time }
   error: { type: String, default: '' },
+  errorType: { type: String, default: '' },        // le nom de l'erreur du serveur
   busy: { type: Boolean, default: false },
+  lienEpreuve: { type: String, default: '' },      // l'écran Épreuves, pour qui peut y écrire
 });
 const emit = defineEmits(['cancel', 'submit']);
+const epreuve = computed(() => (props.mode === 'edit' && props.initial?.exam_schedule) || '');
 
 const TITLE = { create: 'Nouvelle séance', edit: 'Modifier la séance', instructor: 'Remplacer l’enseignant' };
 const CONFIRM = { create: 'Créer la séance', edit: 'Enregistrer', instructor: 'Remplacer' };
 const FOOT = {
   create: 'La séance naît en brouillon : elle se publie avec la semaine.',
-  edit: 'Une séance publiée qui change repasse « Modifiée », avec trace.',
-  instructor: 'Une séance publiée repasse « Modifiée » ; la provenance se recalcule.',
+  // S2 — MANDAT-41, lot 35 : ce que chacun en saura, selon que c'est une épreuve ou un cours (Q-41-21).
+  edit: 'Une séance publiée qui change repasse « Modifiée », avec trace. ' + (props.initial?.is_exam
+    ? 'Les personnes convoquées reçoivent l’avis d’un changement de jour, d’heure ou de salle.'
+    : 'Les étudiants lisent le changement à leur planning ; aucun avis ne leur est envoyé.'),
+  instructor: 'Une séance publiée repasse « Modifiée ». La personne qui la reprend et celle qui la quitte en reçoivent l’avis.',
 };
 const field = 'mt-2 h-11 w-full rounded-sm-ln border border-ln-gray-300 bg-white px-3 text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600';
 
 const form = reactive({
   student_group: props.initial?.student_group || '',
   schedule_date: props.initial?.schedule_date || props.slot?.schedule_date || '',
-  from_time: props.initial?.from_time || props.slot?.from_time || '',
-  to_time: props.initial?.to_time || props.slot?.to_time || '',
+  // S1 — MANDAT-40, lot 67 : le serveur rend « 8:00:00 » ; un champ d'heure le refuse et s'affichait vide.
+  from_time: heure(props.initial?.from_time || props.slot?.from_time),
+  to_time: heure(props.initial?.to_time || props.slot?.to_time),
   course: props.initial?.course || '',
   custom_session_type: props.initial?.custom_session_type || '',
   room: props.initial?.room || '',
@@ -145,11 +168,27 @@ const form = reactive({
 });
 const options = ref(null);
 const groups = ref([]);
+// S2 — MANDAT-41, lot 2 (DEC-389) : ce que le serveur refuserait ne part pas. La confirmation vaut pour CE groupe, ce module
+// et ce type : elle tombe dès que l'un d'eux change. Le serveur peut la demander sans que l'écran l'ait vu venir (la lecture a
+// échoué, ou un collègue vient de servir le dernier groupe du plan) : la case paraît alors sur son refus.
+const verdict = ref({ bloque: '', supplement: '' });
+const confirme = ref(false);
+function juger(v) { if (verdict.value.supplement && v.supplement !== verdict.value.supplement) confirme.value = false; verdict.value = v; }
+const cible = computed(() => [form.student_group, form.course, form.custom_session_type].join('|'));
+const refusee = ref('');
+watch(() => props.errorType, (t) => { refusee.value = t === 'GroupeSupplementaire' ? cible.value : ''; }, { immediate: true });
+watch(cible, () => { confirme.value = false; });
+const supplement = computed(() => verdict.value.supplement || (refusee.value && refusee.value === cible.value ? 'Ce groupe dépasse le plan du module.' : ''));
+const retenu = computed(() => props.mode !== 'instructor' && (!!verdict.value.bloque || (!!supplement.value && !confirme.value)));
 
 const suggested = computed(() => {
   const c = (options.value?.courses || []).find((x) => x.course === form.course);
   return (c && c.suggested && c.suggested[form.custom_session_type]) || '';
 });
+// Les libellés des identifiants que rendent les contrôles et la répartition.
+const noms = computed(() => Object.fromEntries([...(options.value?.instructors || []).map((i) => [i.instructor, i.instructor_name]),
+  ...(options.value?.rooms || []).map((r) => [r.name, r.room_name])]));
+const horsSemestre = computed(() => horsDuSemestre(form.schedule_date, props.term));
 const complete = computed(() => {
   if (props.mode === 'instructor') return !!form.instructor && form.instructor !== props.initial?.instructor;
   return !!(form.student_group && form.schedule_date && form.from_time && form.to_time && form.course
@@ -178,7 +217,7 @@ function submit() {
   if (props.mode === 'instructor') { emit('submit', { instructor: form.instructor }); return; }
   const values = { ...form };
   if (!values.instructor) delete values.instructor;      // la répartition propose (create_schedule)
-  emit('submit', values);
+  emit('submit', values, supplement.value && confirme.value ? { confirm_extra_group: 1 } : {});
 }
 onMounted(async () => {
   if (props.mode === 'create' && props.program) {

@@ -5,11 +5,19 @@
         <p class="mb-2 text-caption text-ln-gray-500">
           Planning · <b class="font-semibold text-ln-gray-900">Séances</b>
         </p>
-        <h1 class="text-h1 tracking-tight text-ln-gray-900">Semaine du 14 au 18 septembre 2026</h1>
+        <h1 class="text-h1 tracking-tight text-ln-gray-900">{{ titreDe(jours) }}</h1>
         <p class="mt-1 text-body-sm text-ln-gray-500">{{ subtitle }}</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <ProgramPicker />
+        <div class="flex items-center gap-1" role="group" aria-label="Semaine affichée">
+          <button type="button" class="ln-btn-secondary" aria-label="Semaine précédente" :disabled="busy" @click="semaine(-7)">‹</button>
+          <button type="button" class="ln-btn-secondary" :disabled="busy || lundi === lundiCourant" @click="allerA(lundiCourant)">Cette semaine</button>
+          <button type="button" class="ln-btn-secondary" aria-label="Semaine suivante" :disabled="busy" @click="semaine(7)">›</button>
+          <!-- S1 — MANDAT-40, lot 68 : de la rentrée à la semaine d'examens, il fallait vingt clics. -->
+          <input type="date" class="rounded-md-ln border border-ln-gray-300 px-2 py-1.5 text-body-sm" aria-label="Aller à la semaine du"
+                 title="Aller à la semaine du…" :value="lundi" :disabled="busy" @change="allerAuJour($event.target.value)" />
+        </div>
         <button v-if="can('write:planning')" type="button" class="ln-btn-secondary" @click="openSession('create')">
           + Nouvelle séance
         </button>
@@ -35,15 +43,15 @@
         <TimeGrid :days="week.days" :hours="week.hours" :slot-height="44"
                   :items="gridItems" :legend="legend" :selected-id="selectedId"
                   :state="gridState" :expected-count="expected"
-                  state-title="Aucune séance cette semaine"
-                  :state-message="emptyMessage"
+                  :state-title="gridState === 'error' ? 'Lecture impossible' : 'Aucune séance cette semaine'"
+                  :state-message="gridState === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : emptyMessage"
                   @select="selectedId = $event" @retry="reload" />
 
         <p class="mt-3 text-caption leading-relaxed text-ln-gray-500">
-          La grille ne calcule ni les conflits ni les chevauchements : elle reçoit des séances placées.
-          Ce qui fait autorité reste la vérification du serveur à l'enregistrement — la vue des conflits
-          est un confort, jamais une garde.
+          Les conflits de salle, d'enseignant et de groupe sont vérifiés à l'enregistrement de chaque séance.
         </p>
+        <SeancesADireTenues v-if="can('write:planning')" :seances="semaineDuContexte ? sessions : []" :busy="busy" :rapport="tenues" @dire="direTenues" />
+        <TpARequalifier v-if="can('write:planning')" ref="requalification" :busy="busy" @ouvrir="requalifier" />
       </div>
 
       <div class="flex flex-col gap-4">
@@ -51,10 +59,10 @@
         <section v-if="detail" class="overflow-hidden rounded-md-ln border border-ln-gray-200">
           <header class="border-b border-ln-gray-200 px-4 py-3">
             <h3 class="text-[14px] font-semibold text-ln-gray-900">
-              {{ detail.course }} — {{ detail.course_name }}
+              {{ [...new Set([detail.course, detail.course_name])].filter(Boolean).join(' — ') }}
             </h3>
             <p class="mt-0.5 text-caption text-ln-gray-500">
-              {{ dayLabel(detail.day) }} · {{ hm(detail.from_time) }} – {{ hm(detail.to_time) }} · {{ detail.room }}
+              {{ dayLabel(detail.day) }} · {{ hm(detail.from_time) }} – {{ hm(detail.to_time) }} · {{ detail.room_name || detail.room }}{{ detail.student_group ? ' · ' + shortGroup(detail.student_group) : '' }}
             </p>
           </header>
           <div class="px-4 py-3">
@@ -73,16 +81,20 @@
               </div>
             </dl>
 
-            <p v-if="detail.custom_status === 'Annulé' && detail.custom_planning_status === 'Publié'"
+            <!-- S2 — MANDAT-41, lot 35 : annuler une séance publiée la passe « Modifiée » ; l'encart ne s'affichait donc jamais. -->
+            <p v-if="annuleeVisible(detail)"
                class="mb-3 rounded-sm-ln bg-ln-warning-bg p-3 text-caption leading-snug text-[var(--ln-warning-ink)]">
               <b class="font-semibold">Annulée, et toujours publiée.</b> Les étudiants la voient, barrée :
-              retirer la séance de leur emploi du temps effacerait la trace de l'annulation. Ce sont deux
-              états distincts, portés par deux champs.
+              retirer la séance de leur emploi du temps effacerait la trace de l'annulation.
+            </p>
+            <p v-if="detail.cancellation" class="mb-3 text-caption leading-snug text-ln-gray-700">
+              Annulée le <b class="font-semibold text-ln-gray-900">{{ jour(detail.cancellation.at) }}</b> par {{ detail.cancellation.by_label }}
+              <span class="mt-0.5 block text-ln-gray-600">« {{ detail.cancellation.reason }} »</span>
             </p>
 
             <div class="border-t border-ln-gray-100 pt-3">
               <p class="text-caption text-ln-gray-500">Enseignant</p>
-              <p class="mt-0.5 text-body-sm font-semibold text-ln-gray-900">{{ detail.instructor }}</p>
+              <p class="mt-0.5 text-body-sm font-semibold text-ln-gray-900">{{ detail.instructor_name || detail.instructor }}</p>
               <!-- Trois issues, et la troisième n'est pas la deuxième. -->
               <p v-if="detail.instructor_service_source === 'répartition'"
                  class="mt-1 inline-flex h-[18px] items-center rounded-[3px] bg-ln-blue-100 px-[6px] text-[10px] font-bold uppercase tracking-wide text-ln-blue-800">
@@ -93,11 +105,13 @@
                   choisi au planning
                 </p>
                 <p class="mt-1.5 text-caption leading-snug text-ln-gray-600">
-                  La ligne de service nomme <b class="font-semibold text-ln-gray-900">{{ expectedInstructor(detail) }}</b>
+                  La ligne de service nomme <b class="font-semibold text-ln-gray-900">{{ detail.instructor_service_suggested || 'un autre enseignant' }}</b>
                   pour ce module et ce type d'activité. La séance compte au réalisé de l'enseignant tenu —
                   un enseignant choisi gagne toujours. L'écart est enregistré, il n'est pas contesté.
                 </p>
               </template>
+              <!-- S2 — MANDAT-41, lot 22 : la répartition porte les cours, jamais les épreuves ; rien ne manque. -->
+              <p v-else-if="detail.is_exam" class="mt-1.5 text-caption leading-snug text-ln-gray-500">Choisi au planning : une épreuve n'a pas de ligne de service.</p>
               <p v-else class="mt-1.5 text-caption leading-snug text-ln-gray-500">
                 <b class="font-semibold text-ln-gray-700">Aucune ligne de service</b> sur ce module et ce
                 type d'activité : personne n'a été contourné. Ce n'est pas un signal — c'est un manque de
@@ -150,10 +164,10 @@
 
             <div v-if="can('write:planning')" class="mt-4 flex flex-wrap gap-2">
               <!-- MANDAT-12 (M2) : S-9 rend les salles, les modules, les enseignants et la disponibilité. -->
-              <button type="button" class="ln-btn-secondary" :disabled="busy" @click="openSession('edit', detail)">Modifier…</button>
+              <button v-if="detail.custom_status !== 'Annulé'" type="button" class="ln-btn-secondary" :disabled="busy" @click="openSession('edit', detail)">Modifier…</button>
               <button v-if="!['Annulé', 'Réalisé'].includes(detail.custom_status)" type="button" class="ln-btn-secondary"
                       :disabled="busy" @click="openSession('instructor', detail)">Remplacer l'enseignant…</button>
-              <button v-if="detail.custom_status !== 'Annulé'" type="button" class="ln-btn-secondary"
+              <button v-if="!['Annulé', 'Réalisé'].includes(detail.custom_status)" type="button" class="ln-btn-secondary"
                       :disabled="busy" @click="openCancel(detail)">Annuler la séance…</button>
             </div>
           </div>
@@ -172,26 +186,27 @@
           <header class="flex items-center gap-3 border-b border-ln-gray-200 bg-ln-gray-50 px-4 py-3">
             <div>
               <h3 class="text-[14px] font-semibold text-ln-gray-900">Épreuves de la filière</h3>
-              <p class="mt-0.5 text-caption text-ln-gray-500">Le préavis de sept jours ouvrables ne concerne qu'elles.</p>
+              <p class="mt-0.5 text-caption text-ln-gray-500">Le préavis de sept jours ne concerne qu'elles.</p>
             </div>
           </header>
           <BlockState v-if="examsState !== 'ready'" :state="examsState === 'denied' ? 'loading' : examsState"
-                      title="Aucune épreuve programmée" :rows="2" :row-height="52" class="m-4"
+                      :title="examsState === 'error' ? 'Lecture impossible' : 'Aucune épreuve programmée'" :rows="2" :row-height="52" class="m-4"
                       @retry="loadExams" />
           <div v-else>
             <article v-for="e in exams" :key="e.name"
                      class="border-b border-ln-gray-100 px-4 py-3 last:border-b-0">
               <p class="text-body-sm font-semibold text-ln-gray-900">{{ e.course }} — {{ e.exam_type }}</p>
               <p class="mt-0.5 text-caption text-ln-gray-500">
-                {{ jour(e.schedule_date) }} · {{ hm(e.from_time) }} – {{ hm(e.to_time) }} · {{ e.room }}
+                {{ jour(e.schedule_date) }} · {{ hm(e.from_time) }} – {{ hm(e.to_time) }} · {{ e.room_name || e.room }}
               </p>
               <p class="mt-1.5 flex flex-wrap items-center gap-2">
-                <StatusPill :status="publishTone(e)" :label="e.custom_planning_status" />
+                <StatusPill v-if="e.custom_status === 'Annulé'" status="annulee" label="Annulée" />
+                <StatusPill v-else :status="publishTone(e)" :label="e.custom_planning_status || 'Aucune séance liée'" />
                 <span class="text-caption text-ln-gray-600">{{ plural(e.student_count, 'candidat') }} inscrit{{ e.student_count > 1 ? 's' : '' }}</span>
               </p>
               <!-- ⚠️ Inscrire n'est pas convoquer : la convocation naît de la
                    publication, pas de la composition de la liste. -->
-              <p v-if="e.custom_planning_status !== 'Publié'"
+              <p v-if="!auPortail(e) && e.custom_status !== 'Annulé'"
                  class="mt-1.5 text-caption leading-snug text-ln-gray-500">
                 La liste des candidats se compose avant publication. <b class="font-semibold text-ln-gray-700">Inscrire
                 ne convoque personne</b> — c'est la publication de l'épreuve qui vaut convocation.
@@ -205,22 +220,23 @@
     <StateBanner v-if="actError" variant="error" lead="L'acte a échoué." :text="actError" class="mt-4" />
 
     <SessionForm v-if="sessionForm" :mode="sessionForm.mode" :initial="sessionForm.initial"
-                 :program="program" :program-label="programLabel" :context="params" :slot="sessionForm.slot"
-                 :error="sessionError" :busy="busy" @cancel="sessionForm = null" @submit="submitSession" />
+                 :program="program" :program-label="programLabel" :context="params" :term="term" :slot="sessionForm.slot"
+                 :error="sessionError" :error-type="sessionErrorType" :busy="busy"
+                 :lien-epreuve="can('write:exams') && sessionForm.initial?.exam_schedule ? '#/planning/examens?epreuve=' + encodeURIComponent(sessionForm.initial.exam_schedule) : ''" @cancel="sessionForm = null" @submit="submitSession" />
 
     <!-- Annuler une séance — motif EXIGÉ À L'ÉCRAN (règle d'interface, pas serveur :
          le motif est facultatif côté serveur ; l'écran l'impose pour l'annulation). -->
     <div v-if="cancelOpen" class="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/30 p-6">
       <ReasonStep class="w-full max-w-xl" name="cancel-schedule"
                   title="Annuler la séance"
-                  subtitle="Annuler ne dépublie pas : la séance reste visible, marquée annulée. Le motif est exigé par cet écran — il n'est pas imposé par le serveur."
+                  subtitle="Annuler ne dépublie pas : la séance reste visible, marquée annulée. Le motif est obligatoire."
                   reason-label="Motif de l'annulation"
                   :reason-groups="cancelReasons"
                   detail-label="Précision"
                   detail-hint="Le motif est tracé sur la séance."
-                  confirm-label="Annuler la séance"
+                  confirm-label="Annuler la séance" cancel-label="Garder la séance"
                   confirm-kind="danger" :busy="busy"
-                  footnote="Une séance annulée reste publiée — les étudiants la voient barrée, jamais disparue."
+                  :footnote="suiteDeLAnnulation(cancelTarget)"
                   @cancel="cancelOpen = false" @submit="submitCancel" />
     </div>
 
@@ -287,7 +303,8 @@
         <footer class="flex items-center gap-3 border-t border-ln-gray-200 bg-ln-gray-50 px-5 py-3">
           <span class="text-caption text-ln-gray-500">Une séance déjà publiée est laissée telle quelle.</span>
           <span class="ml-auto flex gap-2">
-            <button type="button" class="ln-btn-secondary" @click="closePublish">Fermer</button>
+            <!-- S2 — MANDAT-41, lot 25 : le rapport se lit avant de fermer ; une épreuve retenue s'y nomme. -->
+            <button type="button" class="ln-btn-secondary" :disabled="busy" @click="closePublish">Fermer</button>
             <button v-if="!report" type="button" class="ln-btn-primary" :disabled="busy || !semaineDuContexte"
                     @click="runPublish">Publier</button>
           </span>
@@ -331,14 +348,26 @@ import { useProgramScope } from '../composables/useProgramScope.js';
 import { useResource, memeContexte } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
 import {
-  listSchedules, listExamSchedules, publishSchedules, setScheduleStatus,
+  listSchedules, listExamSchedules, publishSchedules, setScheduleStatus, markSchedulesHeld,
   getSchedule, createSchedule, updateSchedule, assignScheduleInstructor,
 } from '../api/planning.js';
 import SessionForm from './planning/SessionForm.vue';
+import SeancesADireTenues from './planning/SeancesADireTenues.vue';
+import TpARequalifier from './planning/TpARequalifier.vue';
+import { aujourdhui, dateProposee, decaler, joursDe, lundiDe, lundiParDefaut, titreDe } from './planning/semaine.js';
+import { motifEnClair } from './motif.js';
 
 const { can } = useSession();
-const { params } = useAcademicContext();
+const { params, term } = useAcademicContext();
 const { program, label: programLabel, load: loadProgram } = useProgramScope();
+
+// D-GESTION-FILIERE-NON-FILTREE-01 : la semaine montrée se choisit ; elle était écrite en dur.
+const lundiCourant = lundiDe(aujourdhui());
+const lundi = ref(lundiParDefaut(term.value));
+function allerA(l) { lundi.value = l; selectedId.value = null; closePublish(); return reload(); }
+function semaine(n) { allerA(decaler(lundi.value, n)); }
+/** Une date effacée, ou une année en cours de frappe (« 0002 »), ne déplace rien. */
+function allerAuJour(jour) { if (/^2\d{3}-/.test(jour) && lundiDe(jour) !== lundi.value) return allerA(lundiDe(jour)); }
 
 const weekRes = useResource(listSchedules, { isEmpty: (d) => !d?.length });
 const examsRes = useResource(listExamSchedules, { isEmpty: (d) => !d?.length });
@@ -362,6 +391,7 @@ const { jouer } = useActe(busy);
 const semaineDuContexte = computed(() => memeContexte(weekRes.dataParams.value, {
   academic_year: params.value.academic_year, program: program.value,
   ...(params.value.term ? { term: params.value.term } : {}),
+  date_from: lundi.value,
 }));
 const cancelOpen = ref(false);
 const cancelTarget = ref(null);
@@ -377,33 +407,31 @@ const cancelReasons = [{
   ],
 }];
 
-const DAYS = [
-  { key: 'mon', label: 'Lundi', dayNumber: 14 },
-  { key: 'tue', label: 'Mardi', dayNumber: 15 },
-  { key: 'wed', label: 'Mercredi', dayNumber: 16, today: true },
-  { key: 'thu', label: 'Jeudi', dayNumber: 17 },
-  { key: 'fri', label: 'Vendredi', dayNumber: 18 },
-];
-
 /**
  * ⚠️ Les demi-heures sont RÉELLES : « les séances durent un multiple de trente
  * minutes et s'alignent sur la demi-heure — c'est une validation serveur ». La
  * grille reçoit donc `step: 0.5`, elle ne le devine pas.
  */
-const week = computed(() => ({ days: DAYS, hours: { from: 8, to: 18, step: 0.5 } }));
-
 const sessions = computed(() => weekRes.data.value || []);
+// Une semaine quittée ne prête pas son samedi à celle qu'on ouvre : les colonnes suivent les séances de CETTE semaine.
+const jours = computed(() => joursDe(lundi.value, semaineDuContexte.value ? sessions.value : []));
+const week = computed(() => ({ days: jours.value, hours: { from: 8, to: 18, step: 0.5 } }));
+
 const exams = computed(() => examsRes.data.value || []);
 const expected = computed(() => weekRes.expected.value);
 
 // Le refus n'est pas un état de composant : la coquille rend le refus expliqué.
 const gridState = computed(() => (gridStateRaw.value === 'denied' ? 'loading' : gridStateRaw.value));
 
+// S2 — MANDAT-41, lot 42 : une séance annulée avant d'être publiée n'a personne à prévenir ; « Publier la semaine » l'emportait.
+const aPublier = (s) => s.custom_planning_status === 'Brouillon' && s.custom_status !== 'Annulé';
 const draftCount = computed(() =>
-  sessions.value.filter((s) => s.custom_planning_status === 'Brouillon').length);
+  sessions.value.filter(aPublier).length);
 
 const subtitle = computed(() => {
-  if (gridStateRaw.value !== 'ready') return 'Chargement des séances';
+  if (gridStateRaw.value === 'empty') return [programLabel.value, 'aucune séance cette semaine'].filter(Boolean).join(' · ');
+  if (gridStateRaw.value === 'error') return 'Séances indisponibles';
+  if (gridStateRaw.value !== 'ready') return gridStateRaw.value === 'loading' ? 'Chargement des séances' : '';
   const off = sessions.value.filter((s) => s.instructor_service_source === 'choisi').length;
   return [programLabel.value,
     plural(sessions.value.length, 'séance'),
@@ -422,6 +450,12 @@ const emptyMessage = computed(() =>
   + ' sur cette semaine. Si vous attendiez des séances, vérifiez la filière : le serveur ne'
   + ' rend que celles de votre périmètre, et une semaine hors périmètre se lit comme une semaine vide.');
 
+// S2 — MANDAT-41, lot 35 : ce que les étudiants en sauront. Une épreuve annulée s'annonce ; un cours annulé se lit au planning (Q-41-21).
+const auPortail = (s) => ['Publié', 'Modifié'].includes(s?.custom_planning_status);
+const annuleeVisible = (s) => s.custom_status === 'Annulé' && auPortail(s);
+const suiteDeLAnnulation = (s) => (!auPortail(s) ? 'La séance est en brouillon : personne ne l’a encore lue.'
+  : 'Elle reste au planning des étudiants, barrée. ' + (s.is_exam ? 'Les personnes convoquées en reçoivent l’avis.' : 'Aucun avis ne leur est envoyé : prévenez-les si elle est proche.'));
+
 const TONE_BY_PLANNING = { Publié: 'published', Brouillon: 'draft', Modifié: 'modified' };
 
 const gridItems = computed(() => sessions.value.map((s) => ({
@@ -430,7 +464,7 @@ const gridItems = computed(() => sessions.value.map((s) => ({
   start: toDecimal(s.from_time),
   end: toDecimal(s.to_time),
   code: s.course + (s.student_group ? ' · ' + shortGroup(s.student_group) : ''),
-  lines: [s.custom_session_type + ' · ' + s.room, s.instructor],
+  lines: [s.custom_session_type + ' · ' + (s.room_name || s.room), s.instructor_name || s.instructor],
   // ⚠️ L'annulation prime sur la publication DANS LE TON, parce que c'est elle
   // qu'on doit voir d'un coup d'œil sur une grille — mais les deux statuts sont
   // écrits en clair au panneau. Le ton résume ; il ne remplace pas.
@@ -461,27 +495,36 @@ watch(selectedId, (n) => { derogateOne.value = false; if (n) detailRes.load({ na
 /* ── MANDAT-12 (M2) — créer, modifier, remplacer l'enseignant (S-9) ; dérogation du DE (Q15 de MANDAT-10) ── */
 const sessionForm = ref(null);
 const sessionError = ref('');
-const DATE_OF = Object.fromEntries(DAYS.map((d) => [d.key, '2026-09-' + d.dayNumber]));
+const sessionErrorType = ref('');
 function openSession(mode, s = null) {
-  sessionError.value = '';
+  sessionError.value = ''; sessionErrorType.value = '';
   sessionForm.value = {
     mode,
-    initial: s ? { ...s, schedule_date: DATE_OF[s.day], from_time: s.from_time, to_time: s.to_time } : null,
+    initial: s ? { ...s } : null,
     // K-b (PC1B) : pas de clic sur une case vide — le bouton d'en-tête ouvre un créneau prérempli.
-    slot: s ? null : { schedule_date: DATE_OF.tue, from_time: '14:00', to_time: '16:00' },
+    slot: s ? null : { schedule_date: dateProposee(lundi.value, term.value), from_time: '14:00', to_time: '16:00' },
   };
 }
-async function submitSession(values) {
-  sessionError.value = '';
+/** S1 — MANDAT-40, lot 17 : un TP qui était une épreuve change de type par l'acte d'édition existant. */
+const requalification = ref(null);
+async function requalifier(name) {
+  actError.value = '';
+  try { await jouer(async () => { openSession('edit', await getSchedule({ name })); }); }
+  catch (e) { actError.value = e.message || 'La séance ne se lit pas.'; }
+}
+async function submitSession(values, confirmation = {}) {
+  sessionError.value = ''; sessionErrorType.value = '';
   const { mode, initial } = sessionForm.value;
   try {
     await jouer(async () => {
-      if (mode === 'create') await createSchedule({ values });
-      else if (mode === 'edit') await updateSchedule({ name: initial.name, values });
+      if (mode === 'create') await createSchedule({ values, ...confirmation });
+      else if (mode === 'edit') await updateSchedule({ name: initial.name, values, ...confirmation });
       else await assignScheduleInstructor({ schedules: [initial.name], instructor: values.instructor });
       sessionForm.value = null;
-    }, reload);
-  } catch (e) { sessionError.value = e.message || 'Enregistrement refusé.'; }
+      // Une séance posée dans une autre semaine se montre là où elle est.
+      if (values.schedule_date && (!initial?.program || initial.program === program.value)) lundi.value = lundiDe(values.schedule_date);
+    }, () => Promise.all([reload(), requalification.value?.relire?.()]));
+  } catch (e) { sessionError.value = e.message || 'Enregistrement refusé.'; sessionErrorType.value = e.type || ''; }
 }
 async function publishOneWithDerogation() {
   actError.value = '';
@@ -495,7 +538,7 @@ async function publishOneWithDerogation() {
       const line = (out?.lines || [])[0];
       if (line && line.status !== 'ok') { actError.value = line.reason || 'Publication refusée.'; return; }
       derogateOne.value = false; overrideReason.value = '';
-    }, reload);
+    }, relirePublication);
   } catch (e) { actError.value = e.message || 'Dérogation refusée.'; }
 }
 
@@ -507,26 +550,6 @@ const legend = [
   { label: 'Épreuve', color: '#5B21B6' },
 ];
 
-const SERVICE_EXPECTED = {
-  'INF-204|CM': 'Pr. Léonard Hounkpatin', 'INF-204|TD': 'M. Firmin Dossou',
-  'RES-102|CM': 'M. Firmin Dossou', 'RES-102|TP': 'M. Cyrille Adjovi',
-  'MAT-118|CM': 'Pr. Célestine Ahouandjinou', 'MAT-118|TD': 'Pr. Célestine Ahouandjinou',
-  'MAT-121|TP': 'Pr. Célestine Ahouandjinou', 'TRA-110|TD': 'Mme Estelle Lawson',
-  'INF-207|TD': 'Pr. Bernard Soglo', 'INF-201|PJ': 'Pr. Bernard Soglo',
-};
-/**
- * ⚠️ MANQUE NOMMÉ — l'enseignant que la répartition PROPOSAIT.
- *
- * `instructor_service_source` dit qu'il y a eu contournement, pas QUI a été
- * contourné. Cette table est un pis-aller lisible et elle est marquée comme tel :
- * elle divergera de la répartition dès la première modification de ligne — règle
- * 6, deux listes du même ensemble. Il faut que `get_schedule` rende le nom
- * proposé à côté de la provenance.
- */
-function expectedInstructor(s) {
-  return SERVICE_EXPECTED[s.course + '|' + s.custom_session_type] || 'un autre enseignant';
-}
-
 function toDecimal(hhmm) {
   const [h, m] = String(hhmm || '0:0').split(':').map(Number);
   return h + (m || 0) / 60;
@@ -535,7 +558,7 @@ function shortGroup(name) {
   return String(name).replace(/^SG-L2GL-/, '');
 }
 function dayLabel(key) {
-  const d = DAYS.find((x) => x.key === key);
+  const d = jours.value.find((x) => x.key === key);
   return d ? d.label + ' ' + d.dayNumber : '';
 }
 /** MANDAT-14 (P16, D-FRONT-LARGEURS-ETROITES-01) : « 14:00:00 » → « 14 h 00 » — jamais de secondes à l'écran. */
@@ -569,15 +592,21 @@ function notBuilt(what) {
  * La publication est un ACTE : elle ne part que d'un geste, jamais d'un cycle de
  * vie. Le rapport qu'elle rend est celui du serveur — l'écran ne le fabrique pas.
  */
+/** Le serveur nomme une ligne par son identifiant : l'écran la dit par le module, le jour, l'heure et le groupe. */
+function rapportLisible(rapport) {
+  const par = Object.fromEntries(sessions.value.map((s) => [s.name, [s.course_name || s.course,
+    jour(s.schedule_date) + ' à ' + hm(s.from_time), s.student_group].filter(Boolean).join(' · ')]));
+  return rapport && { ...rapport, lines: (rapport.lines || []).map((l) => ({ ...l, label: par[l.id] || l.label })) };
+}
 async function runPublish() {
   actError.value = '';
   // MANDAT-33 : seulement les brouillons de la semaine du CONTEXTE (jamais ceux d'une semaine montrée avant).
   if (!semaineDuContexte.value) return;
   const names = sessions.value
-    .filter((s) => s.custom_planning_status === 'Brouillon')
+    .filter(aPublier)
     .map((s) => s.name);
   try {
-    await jouer(async () => { report.value = await publishSchedules({ schedules: names }); }, reload);
+    await jouer(async () => { report.value = rapportLisible(await publishSchedules({ schedules: names })); }, reload);
   } catch (e) { actError.value = e.message || 'Publication refusée.'; }
 }
 
@@ -589,7 +618,7 @@ async function runPublishDerogation() {
   const motif = overrideReason.value.trim();
   try {
     await jouer(async () => {
-      report.value = await publishSchedules({ schedules: names, override_reason: motif });
+      report.value = rapportLisible(await publishSchedules({ schedules: names, override_reason: motif }));
       derogationOpen.value = false;
       overrideReason.value = '';
     }, reload);
@@ -600,14 +629,23 @@ async function runPublishDerogation() {
 function openCancel(s) { actError.value = ''; pending.value = ''; cancelTarget.value = s; cancelOpen.value = true; }
 async function submitCancel({ reason, detail }) {
   actError.value = '';
-  const motif = [reason, detail].filter(Boolean).join(' — ');
+  const motif = motifEnClair(cancelReasons, reason, detail);
   const name = cancelTarget.value.name;
   try {
     await jouer(async () => {
       await setScheduleStatus({ name, status: 'Annulé', reason: motif });
       cancelOpen.value = false;
-    }, reload);
+    }, relirePublication);
   } catch (e) { cancelOpen.value = false; actError.value = e.message || 'Annulation refusée.'; }
+}
+
+/* ── S2 — MANDAT-41, lot 37 : les séances finies de la semaine, dites tenues. Le rapport est celui du serveur. ── */
+const tenues = ref(null);
+watch([lundi, program], () => { tenues.value = null; });
+async function direTenues(schedules) {
+  actError.value = ''; tenues.value = null;
+  try { await jouer(async () => { tenues.value = rapportLisible(await markSchedulesHeld({ schedules })); }, reload); }
+  catch (e) { actError.value = e.message || 'Les séances n’ont pas été dites tenues.'; }
 }
 
 function closePublish() {
@@ -622,7 +660,7 @@ const contextePret = () => !!(params.value.academic_year && program.value);
 function reload() {
   if (!contextePret()) return undefined;
   return Promise.all([
-    weekRes.load({ ...params.value, program: program.value, date_from: '2026-09-14', date_to: '2026-09-18' }),
+    weekRes.load({ ...params.value, program: program.value, date_from: lundi.value, date_to: decaler(lundi.value, 6) }),
     // Revue adversariale MANDAT-12 (M5) : un acte relit AUSSI le détail de la séance choisie — sinon la lecture
     // d'avant l'acte (salle, enseignant, « Brouillon », encart J-7) recouvrait la ligne fraîche de la semaine.
     selectedId.value ? detailRes.load({ name: selectedId.value }) : null,
@@ -632,6 +670,9 @@ function loadExams() {
   if (!contextePret()) return undefined;
   return examsRes.load({ ...params.value, program: program.value });
 }
+/** S1 — MANDAT-40, lot 68 : l'état d'une épreuve est celui de sa séance ; publiée, elle se disait encore « Brouillon ». */
+function relirePublication() { return Promise.all([reload(), loadExams()]); }
+watch(report, (r) => { if (r) loadExams(); });   // le rapport d'une publication de semaine, avec ou sans dérogation
 
 onMounted(async () => {
   await loadProgram();
@@ -640,5 +681,11 @@ onMounted(async () => {
 });
 // MANDAT-33 (D-FRONT-CONTEXTE-RELECTURE-01) : un changement de contexte ou de filière ferme la séance ouverte — elle
 // est d'une autre semaine ; ses actes (modifier, remplacer, annuler, déroger) ne restent pas sous la nouvelle.
-watch([params, program], () => { selectedId.value = null; closePublish(); reload(); loadExams(); });
+watch([params, program], ([neuf], [avant]) => {
+  selectedId.value = null; closePublish();
+  // Le semestre a changé : sa semaine s'ouvre.
+  if (neuf.term !== avant.term) lundi.value = lundiParDefaut(term.value);
+  reload();
+  loadExams();
+});
 </script>

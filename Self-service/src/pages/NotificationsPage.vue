@@ -171,7 +171,7 @@ function formatDate(value) {
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
               <h3 class="text-sm font-semibold text-ln-gray-900">{{ item.title }}</h3>
-              <span v-if="!item.is_read" class="h-2 w-2 rounded-full bg-ln-blue-600" aria-label="Non lu" />
+              <span v-if="!item.is_read" class="h-2 w-2 rounded-full bg-ln-blue-600" role="img" aria-label="Non lu" />
             </div>
             <p class="mt-1 text-sm leading-relaxed text-ln-gray-600">{{ item.message }}</p>
             <p class="mt-2 text-xs text-ln-gray-500">{{ formatDate(item.created_at) }}</p>

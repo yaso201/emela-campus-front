@@ -14,7 +14,7 @@
         <button type="button" class="ln-btn-secondary" @click="exportList">Exporter la liste</button>
         <button v-if="can('prepare:council')" type="button" class="ln-btn-primary"
                 :disabled="!retainedCount || busy || !listeDuContexte" @click="prepareOpen = true">
-          Préparer la séance · {{ retainedCount }} retenus
+          Préparer la séance · {{ retainedCount }} retenu{{ retainedCount > 1 ? 's' : '' }}
         </button>
       </div>
     </header>
@@ -39,8 +39,8 @@
     </StateBanner>
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                :title="sansSemestre ? 'Aucun semestre choisi' : 'Aucun candidat sur ce semestre'"
-                :message="sansSemestre ? 'Choisissez le semestre dans le bandeau du contexte : les candidats au conseil se lisent par semestre.' : 'Aucun étudiant ne relève d’un des trois critères. Ce n’est pas une erreur — c’est un semestre sans signal, et la séance peut ne pas se tenir.'"
+                :title="state === 'error' ? 'Lecture impossible' : sansSemestre ? 'Aucun semestre choisi' : 'Aucun candidat sur ce semestre'"
+                :message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : sansSemestre ? 'Choisissez le semestre dans le bandeau du contexte : les candidats au conseil se lisent par semestre.' : 'Aucun étudiant ne relève d’un des trois critères. Ce n’est pas une erreur — c’est un semestre sans signal, et la séance peut ne pas se tenir.'"
                 :rows="6" :row-height="52" :skeleton-widths="[34, 186, 132, 126, 132, 'auto']"
                 @retry="reload" />
 
@@ -73,7 +73,7 @@
               <th :class="headTh">Unité la plus basse<sup class="text-ln-gray-400">°</sup></th>
               <th :class="headTh">Absences (séances)</th>
               <th :class="headTh" class="!text-left">Critères constatés</th>
-              <th :class="headTh" class="!text-left">Conseil antérieur</th>
+              <th v-if="anterieur" :class="headTh" class="!text-left">Déjà au conseil</th>
             </tr>
           </thead>
           <tbody>
@@ -95,15 +95,15 @@
                 <span class="block font-mono text-[11.5px] text-ln-gray-500">{{ row.student }}</span>
               </td>
               <td :class="bodyTd">
-                {{ row.credits_missing }} / {{ row.credits_total }}<sup class="text-ln-gray-400">°</sup>
+                {{ credits(row.credits_missing) }}{{ row.credits_total ? ' / ' + credits(row.credits_total) : '' }}<sup class="text-ln-gray-400">°</sup>
               </td>
               <td :class="bodyTd">
                 {{ decimal(row.lowest_ue) }}<sup class="text-ln-gray-400">°</sup>
                 <span class="block text-caption text-ln-gray-500">{{ row.lowest_ue_code }}</span>
               </td>
               <td :class="bodyTd">
-                {{ row.absences }}
-                <span class="text-caption text-ln-gray-500">/ {{ row.absence_modules }} mod.</span>
+                {{ row.absences ?? '—' }}
+                <span v-if="row.absence_modules != null" class="text-caption text-ln-gray-500">/ {{ row.absence_modules }} mod.</span>
               </td>
               <td :class="bodyTd" class="!text-left">
                 <span class="flex flex-wrap gap-1">
@@ -114,7 +114,7 @@
                   </span>
                 </span>
               </td>
-              <td :class="bodyTd" class="!text-left text-caption text-ln-gray-500">
+              <td v-if="anterieur" :class="bodyTd" class="!text-left text-caption text-ln-gray-500">
                 {{ row.previous_council || '—' }}
               </td>
             </tr>
@@ -144,13 +144,13 @@
 
       <p class="mt-4 text-caption text-ln-gray-500">
         La séance se tient ailleurs :
-        <router-link :to="{ name: 'council-session' }" class="font-semibold">ouvrir la séance{{ data.session_date ? ' du ' + data.session_date : '' }}</router-link>
+        <router-link :to="{ name: 'council-session' }" class="font-semibold">ouvrir la séance{{ data.session_date ? ' du ' + enClair(data.session_date) : '' }}</router-link>
         · <router-link :to="{ name: 'council-absences' }" class="font-semibold">les seuils d'absence</router-link>
         · <router-link :to="{ name: 'council-preconisations' }" class="font-semibold">les préconisations de l'année</router-link>
       </p>
     </template>
 
-    <StateBanner v-if="pending" variant="info" lead="Séance préparée." :text="pending" class="mt-4" />
+    <StateBanner v-if="pending" variant="info" :lead="prepared ? 'Séance préparée.' : 'Export non disponible.'" :text="pending" class="mt-4" />
 
     <!-- Préparer la séance : la rétention humaine devient l'ordre du jour. La date
          est obligatoire (create_cps_session l'exige). -->
@@ -161,7 +161,7 @@
           <h3 class="text-[17px] font-semibold text-ln-gray-900">Préparer la séance du conseil</h3>
           <p class="mt-1 text-body-sm leading-normal text-ln-gray-500">
             {{ retainedCount }} {{ retainedCount >= 2 ? 'cas retenus deviennent' : 'cas retenu devient' }} l'ordre du jour. La séance s'ouvre en brouillon —
-            personne n'est convoqué avant que le directeur des études ne la tienne.
+            personne n'est convoqué tant que la convocation n'est pas envoyée, à l'écran de la séance.
           </p>
         </header>
         <div class="p-5">
@@ -203,6 +203,8 @@ import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource, memeContexte } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
 import { listCouncilCandidates, prepareCouncilSession, examineCouncilStudent } from '../api/council.js';
+import { enClair } from './structure/dates.js';
+import { credits } from './notes/credits.js';
 
 const { can } = useSession();
 const { params } = useAcademicContext();
@@ -210,8 +212,9 @@ const res = useResource(listCouncilCandidates, { isEmpty: (d) => !d?.items?.leng
 // MANDAT-33 (relecture G4 du lot D, constat 2) : sans semestre, aucune lecture ne part — l'écran le dit, au lieu d'un
 // squelette sans fin (annoncé « Chargement en cours » pour toujours).
 const sansSemestre = computed(() => !params.value?.term);
-const state = computed(() => (sansSemestre.value && res.state.value === 'loading' ? 'empty' : res.state.value));
+const state = computed(() => (sansSemestre.value ? 'empty' : res.state.value));
 const pending = ref('');
+const prepared = ref(false);   // ce que dit `pending` : la séance préparée, ou l'export absent (l'un passait pour l'autre)
 const actError = ref('');
 const busy = ref(false);
 // MANDAT-33 (D-FRONT-ACTE-AVANT-RELECTURE-01) : le drapeau tient jusqu'à la fin de la relecture de la liste.
@@ -234,19 +237,22 @@ const sessionDate = ref('');
 const data = computed(() => res.data.value || { criteria: [] });
 const withRetained = computed(() => (data.value.items || []).map(
   (r) => ({ ...r, retained: retainedSet.value.has(r.student) })));
-const items = computed(() => (filter.value === 'retained'
-  ? withRetained.value.filter((r) => r.retained) : withRetained.value));
+// Le serveur rend la liste entière, chaque ligne avec ses critères : le filtre se fait ici. Il partait au serveur, qui
+// l'ignore — la puce s'allumait et rien ne se filtrait.
+const items = computed(() => (filter.value ? withRetained.value.filter((r) => r[filter.value]) : withRetained.value));
+// Une colonne que la lecture ne porte sur aucune ligne ne se montre pas : « — » y dirait « aucun conseil », sans le savoir.
+const anterieur = computed(() => withRetained.value.some((r) => r.previous_council));
 const retainedCount = computed(() => withRetained.value.filter((r) => r.retained).length);
 
 const subtitle = computed(() => {
-  if (state.value !== 'ready') return 'Chargement des candidats';
+  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement des candidats' : state.value === 'error' ? 'Lecture impossible' : '';
   const d = data.value;
   const n = d.count + ' étudiant' + (d.count > 1 ? 's relèvent' : ' relève') + ' d’au moins un critère'
     + (d.enrolled !== null && d.enrolled !== undefined ? ' sur ' + d.enrolled + ' inscrits' : '');
   const semestre = d.term_label || params.value.term || '';
   return [
     n,
-    d.session_date ? d.retained + ' retenus pour la séance du ' + d.session_date : '',
+    d.session_date ? d.retained + ' retenus pour la séance du ' + enClair(d.session_date) : '',
     semestre ? 'calculé sur le semestre ' + semestre : '',
   ].filter(Boolean).join(' · ');
 });
@@ -262,7 +268,6 @@ function chipClass(key) {
 
 function setFilter(key) {
   filter.value = filter.value === key ? null : key;
-  reload();
 }
 
 /**
@@ -282,7 +287,7 @@ function toggleRetained(row) {
 async function submitPrepare() {
   // MANDAT-33 : les retenus de la liste du CONTEXTE, avec son semestre — jamais ceux d'une liste d'avant.
   if (!listeDuContexte.value) return;
-  const retained = items.value.filter((r) => r.retained);
+  const retained = withRetained.value.filter((r) => r.retained);
   if (!retained.length || !sessionDate.value) return;
   actError.value = '';
   const envoi = { academic_term: params.value.term, session_date: sessionDate.value, prefill_candidates: false };
@@ -300,23 +305,23 @@ async function submitPrepare() {
       // Relecture G4 du lot D (constat 6) : la rétention est vidée — sinon « Préparer la séance · N retenus » se
       // rouvrait, et un second clic délibéré préparait une seconde séance avec les mêmes étudiants.
       retainedSet.value = new Set();
-      pending.value = 'Séance ' + sess.name + ' préparée avec ' + retained.length
-        + ' cas retenus. Elle se tient à l’écran de la séance.';
+      prepared.value = true;
+      pending.value = 'Séance du ' + enClair(envoi.session_date) + ' préparée avec ' + retained.length
+        + (retained.length > 1 ? ' cas retenus' : ' cas retenu') + '. Elle se convoque et se tient à l’écran de la séance.';
     }, reload);
   } catch (e) { if (memeSemestre()) actError.value = e.message || 'La préparation a échoué.'; }
 }
 
 function exportList() {
+  prepared.value = false;
   pending.value = 'L’export de la liste n’est pas branché : aucun point d’entrée ne le sert, et '
     + 'reconstituer le fichier au navigateur produirait un document sans millésime.';
 }
 
-// Le filtre « Retenus » est CLIENT (la rétention l'est) ; les critères sont serveur.
 function reload() {
   // MANDAT-33 (D-GESTION-APPEL-SANS-CONTEXTE-01) : la garde vit ICI — l'observateur du contexte partait sans semestre.
   if (!params.value.term) return undefined;
-  const crit = filter.value === 'retained' ? null : filter.value;
-  return res.load({ ...params.value, criterion: crit });
+  return res.load({ ...params.value });
 }
 // Le contexte arrive APRÈS le mount en mode serveur (stabilisation §5) :
 // même patron que le planning — on ne part pas sans le semestre, et on

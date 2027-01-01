@@ -1,4 +1,92 @@
 {
+ "attendance_app.lanem_attendance.api.attendance_infra.get_attendance_infra_readiness": [],
+ "attendance_app.lanem_attendance.api.attendance_infra.rotate_attendance_api_client_token": [
+  "client_code",
+  "reason"
+ ],
+ "attendance_app.lanem_attendance.api.attendance_replacement.assign_replacement_teacher": [
+  "attendance_session",
+  "replacement_instructor",
+  "reason"
+ ],
+ "attendance_app.lanem_attendance.api.attendance_summary.get_attendance_summary": [
+  "student",
+  "academic_term"
+ ],
+ "attendance_app.lanem_attendance.api.attendance_threshold_review.create_leave_threshold_reviews": [
+  "start_date",
+  "end_date",
+  "student",
+  "student_group"
+ ],
+ "attendance_app.lanem_attendance.api.attendance_threshold_review.decide_leave_threshold_review": [
+  "review",
+  "decision_action",
+  "decision_reason",
+  "council_minutes_url"
+ ],
+ "attendance_app.lanem_attendance.api.attendance_threshold_review.get_leave_threshold_reviews": [
+  "status",
+  "limit"
+ ],
+ "attendance_app.lanem_attendance.api.teacher_pin.change_pin": [
+  "old_pin",
+  "pin",
+  "pin_confirmation"
+ ],
+ "attendance_app.lanem_attendance.api.teacher_pin.create_pin": [
+  "pin",
+  "pin_confirmation"
+ ],
+ "attendance_app.lanem_attendance.api.teacher_pin.get_pin_status": [],
+ "attendance_app.lanem_attendance.api.teacher_pin.reset_pin": [
+  "teacher"
+ ],
+ "insights_app.lanem_insights.api.kpi_trends.get_kpi_trend": [
+  "indicator_id",
+  "periods"
+ ],
+ "insights_app.lanem_insights.api.kpi_trends.list_kpis_paginated": [
+  "category",
+  "page",
+  "page_size"
+ ],
+ "insights_app.lanem_insights.api.kpi_trends.refresh_kpis": [
+  "category"
+ ],
+ "internship_app.api.evaluation.finalize_internship_grade": [
+  "internship_name",
+  "grade_report",
+  "grade_oral"
+ ],
+ "internship_app.api.evaluation.preview_internship_grade": [
+  "internship_name",
+  "grade_report",
+  "grade_oral"
+ ],
+ "internship_app.api.evaluation.request_company_evaluation": [
+  "internship_name"
+ ],
+ "internship_app.api.lifecycle.cancel_internship": [
+  "internship_name",
+  "reason"
+ ],
+ "internship_app.api.lifecycle.schedule_defense": [
+  "internship_name",
+  "defense_date",
+  "defense_location"
+ ],
+ "internship_app.api.lifecycle.submit_final_report": [
+  "internship_name",
+  "attachment"
+ ],
+ "internship_app.api.suivi.list_internships": [
+  "closed"
+ ],
+ "internship_app.api.suivi.list_my_tutored_internships": [],
+ "internship_app.api.suivi.resend_company_link": [
+  "internship_name"
+ ],
  "portal_app.api.academic.abandonment.create_abandonment_finding": [
   "student_id",
   "academic_term",
@@ -31,6 +119,73 @@
   "name",
   "response_text"
  ],
+ "portal_app.api.academic.absence_justification.cancel_justification": [
+  "name"
+ ],
+ "portal_app.api.academic.absence_justification.create_attendance_absence_justification": [
+  "linked_attendance",
+  "reason",
+  "attachment",
+  "student_attendances"
+ ],
+ "portal_app.api.academic.absence_justification.create_justification": [
+  "student_id",
+  "justification_type",
+  "from_date",
+  "to_date",
+  "reason",
+  "linked_attendance",
+  "attachment"
+ ],
+ "portal_app.api.academic.absence_justification.declare_planned_absence": [
+  "from_date",
+  "to_date",
+  "reason",
+  "attachment"
+ ],
+ "portal_app.api.academic.absence_justification.get_absence_justification_dashboard": [
+  "status",
+  "student",
+  "student_group",
+  "limit"
+ ],
+ "portal_app.api.academic.absence_justification.get_my_justifications": [
+  "student_id"
+ ],
+ "portal_app.api.academic.absence_justification.review_justification": [
+  "name",
+  "decision",
+  "decision_reason"
+ ],
+ "portal_app.api.academic.absence_justification.run_absence_requalification": [
+  "reference_date",
+  "limit"
+ ],
+ "portal_app.api.academic.absence_justification.submit_justification": [
+  "name"
+ ],
+ "portal_app.api.academic.academic_documents.get_document_content": [
+  "document_uuid"
+ ],
+ "portal_app.api.academic.academic_documents.get_document_pdf": [
+  "document_uuid"
+ ],
+ "portal_app.api.academic.academic_documents.get_my_documents": [
+  "student_id",
+  "document_type"
+ ],
+ "portal_app.api.academic.academic_documents.issue_document": [
+  "student_id",
+  "document_type",
+  "academic_year",
+  "academic_term",
+  "signatory",
+  "on_behalf_of"
+ ],
+ "portal_app.api.academic.academic_documents.revoke_document": [
+  "document_uuid",
+  "reason"
+ ],
  "portal_app.api.academic.academic_leave_request.arbitrate_coa_request": [
   "name",
   "decision",
@@ -46,7 +201,8 @@
   "to_date",
   "attachment",
   "event_date",
-  "force_majeure_reason"
+  "force_majeure_reason",
+  "submit"
  ],
  "portal_app.api.academic.academic_leave_request.decide_coa_request": [
   "name",
@@ -58,6 +214,10 @@
  ],
  "portal_app.api.academic.academic_leave_request.instruct_coa_request": [
   "name"
+ ],
+ "portal_app.api.academic.academic_leave_request.lift_future_leave": [
+  "name",
+  "reason"
  ],
  "portal_app.api.academic.academic_leave_request.reactivate_from_coa": [
   "name",
@@ -75,7 +235,9 @@
   "limit",
   "only_mine"
  ],
- "portal_app.api.academic.chassis.get_work_queue_counts": [],
+ "portal_app.api.academic.chassis.get_work_queue_counts": [
+  "only_mine"
+ ],
  "portal_app.api.academic.chassis.list_stalled_dossiers": [],
  "portal_app.api.academic.deliberation_mgmt.add_decision": [
   "deliberation",
@@ -86,11 +248,6 @@
   "decision_reason",
   "attendance_derogation_reason"
  ],
- "portal_app.api.academic.deliberation_mgmt.add_jury_member": [
-  "deliberation",
-  "member_role",
-  "user"
- ],
  "portal_app.api.academic.deliberation_mgmt.apply_jury_ue_decision": [
   "deliberation",
   "ue_result",
@@ -98,7 +255,14 @@
   "basis"
  ],
  "portal_app.api.academic.deliberation_mgmt.close_deliberation": [
-  "name"
+  "name",
+  "attendance",
+  "session_start",
+  "session_end",
+  "session_location",
+  "observations",
+  "derogations",
+  "session_date"
  ],
  "portal_app.api.academic.deliberation_mgmt.compute_semester_results": [
   "academic_level",
@@ -130,6 +294,11 @@
  ],
  "portal_app.api.academic.deliberation_mgmt.start_deliberation": [
   "name"
+ ],
+ "portal_app.api.academic.deliberation_mgmt.withdraw_decision": [
+  "deliberation",
+  "student",
+  "reason"
  ],
  "portal_app.api.academic.discipline.appeal_suspension": [
   "name",
@@ -188,7 +357,9 @@
   "student_id"
  ],
  "portal_app.api.academic.document_requests.fulfill_document_request": [
-  "name"
+  "name",
+  "signatory",
+  "on_behalf_of"
  ],
  "portal_app.api.academic.document_requests.get_document_request": [
   "name"
@@ -290,6 +461,12 @@
  "portal_app.api.academic.enrollment_mgmt.get_enrollment_log": [
   "integration_log"
  ],
+ "portal_app.api.academic.enrollment_mgmt.get_student_enrollments": [
+  "student"
+ ],
+ "portal_app.api.academic.enrollment_mgmt.list_enrollment_choices": [
+  "program_enrollment"
+ ],
  "portal_app.api.academic.enrollment_mgmt.list_failed_integrations": [
   "object_type",
   "limit"
@@ -299,6 +476,9 @@
  ],
  "portal_app.api.academic.enrollment_mgmt.list_moodle_orphans": [
   "limit"
+ ],
+ "portal_app.api.academic.enrollment_mgmt.list_reenrollments": [
+  "academic_year"
  ],
  "portal_app.api.academic.enrollment_mgmt.replay_admission_inscription": [
   "integration_log"
@@ -316,6 +496,10 @@
  "portal_app.api.academic.exam_mgmt.add_exam_students": [
   "exam_schedule",
   "students"
+ ],
+ "portal_app.api.academic.exam_mgmt.check_exam_move": [
+  "name",
+  "values"
  ],
  "portal_app.api.academic.exam_mgmt.create_exam_schedule": [
   "values"
@@ -342,7 +526,8 @@
  ],
  "portal_app.api.academic.exam_mgmt.update_exam_schedule": [
   "name",
-  "values"
+  "values",
+  "confirm_short_notice"
  ],
  "portal_app.api.academic.grade_control.decide_modification": [
   "name",
@@ -401,7 +586,9 @@
  ],
  "portal_app.api.academic.graduation.issue_graduation_document": [
   "name",
-  "doc_type"
+  "doc_type",
+  "signatory",
+  "on_behalf_of"
  ],
  "portal_app.api.academic.graduation.list_graduation_dossiers": [
   "status",
@@ -409,13 +596,23 @@
  ],
  "portal_app.api.academic.graduation.open_graduation_jury": [
   "name",
-  "jury_members"
+  "jury_members",
+  "representative",
+  "representative_quality"
  ],
  "portal_app.api.academic.graduation.present_eligibility": [
   "name"
  ],
  "portal_app.api.academic.graduation.reopen_after_adjournment": [
-  "name"
+  "name",
+  "jury_members",
+  "representative",
+  "representative_quality"
+ ],
+ "portal_app.api.academic.graduation.revoke_graduation_document": [
+  "name",
+  "doc_type",
+  "reason"
  ],
  "portal_app.api.academic.groups.add_students_to_group": [
   "group",
@@ -447,6 +644,7 @@
  "portal_app.api.academic.groups.list_assignable_instructors": [
   "group"
  ],
+ "portal_app.api.academic.groups.list_departed_members": [],
  "portal_app.api.academic.groups.list_group_candidates": [
   "group"
  ],
@@ -456,6 +654,9 @@
   "academic_term",
   "group_type",
   "include_disabled"
+ ],
+ "portal_app.api.academic.groups.remove_departed_student": [
+  "student"
  ],
  "portal_app.api.academic.groups.remove_instructor": [
   "group",
@@ -472,7 +673,8 @@
  ],
  "portal_app.api.academic.groups.update_group": [
   "name",
-  "values"
+  "values",
+  "modified"
  ],
  "portal_app.api.academic.instructor_api.get_grade_action_history": [
   "course",
@@ -504,6 +706,37 @@
  "portal_app.api.academic.instructor_api.search_instructors": [
   "query"
  ],
+ "portal_app.api.academic.jury.designate_representative": [
+  "kind",
+  "name",
+  "representative",
+  "quality"
+ ],
+ "portal_app.api.academic.jury.get_graduation_session": [
+  "name"
+ ],
+ "portal_app.api.academic.jury.get_jury_minutes_pdf": [
+  "name"
+ ],
+ "portal_app.api.academic.jury.get_jury_options": [
+  "kind",
+  "program"
+ ],
+ "portal_app.api.academic.jury.issue_deliberation_minutes": [
+  "deliberation"
+ ],
+ "portal_app.api.academic.jury.issue_graduation_minutes": [
+  "name",
+  "attendance",
+  "session_start",
+  "session_end",
+  "session_location",
+  "observations"
+ ],
+ "portal_app.api.academic.jury.set_jury": [
+  "deliberation",
+  "jury_members"
+ ],
  "portal_app.api.academic.leave_return.cancel_leave_return_request": [
   "name"
  ],
@@ -512,7 +745,8 @@
   "leave_request",
   "resume_date",
   "message",
-  "attachment"
+  "attachment",
+  "submit"
  ],
  "portal_app.api.academic.leave_return.decide_leave_return_request": [
   "name",
@@ -535,7 +769,8 @@
  "portal_app.api.academic.module_grade.list_adjusted_module_averages": [
   "course",
   "student",
-  "limit"
+  "limit",
+  "academic_year"
  ],
  "portal_app.api.academic.module_grade.list_mhc_enrollments": [
   "academic_term",
@@ -548,10 +783,6 @@
   "academic_term",
   "student_group",
   "limit"
- ],
- "portal_app.api.academic.module_grade.propose_module_average": [
-  "course",
-  "student_group"
  ],
  "portal_app.api.academic.module_grade.record_retake_grade": [
   "ue_result",
@@ -588,14 +819,18 @@
   "exclude"
  ],
  "portal_app.api.academic.planning_mgmt.create_schedule": [
-  "values"
+  "values",
+  "confirm_extra_group"
  ],
  "portal_app.api.academic.planning_mgmt.get_instructor_day_load": [
   "instructor",
   "day"
  ],
  "portal_app.api.academic.planning_mgmt.get_module_planning_summary": [
-  "course"
+  "course",
+  "student_group",
+  "academic_year",
+  "exclude"
  ],
  "portal_app.api.academic.planning_mgmt.get_schedule": [
   "name"
@@ -627,6 +862,9 @@
  "portal_app.api.academic.planning_mgmt.list_tp_requalification_candidates": [
   "limit"
  ],
+ "portal_app.api.academic.planning_mgmt.mark_schedules_held": [
+  "schedules"
+ ],
  "portal_app.api.academic.planning_mgmt.publish_schedules": [
   "schedules",
   "override_reason"
@@ -638,7 +876,24 @@
  ],
  "portal_app.api.academic.planning_mgmt.update_schedule": [
   "name",
-  "values"
+  "values",
+  "confirm_extra_group"
+ ],
+ "portal_app.api.academic.reenrollment.activate_reoriented_student": [
+  "reorientation"
+ ],
+ "portal_app.api.academic.reenrollment.reenroll_from_deliberation": [
+  "student",
+  "academic_year",
+  "academic_term",
+  "academic_level",
+  "deliberation"
+ ],
+ "portal_app.api.academic.reenrollment.reenroll_from_leave": [
+  "leave_request",
+  "academic_year",
+  "academic_term",
+  "academic_level"
  ],
  "portal_app.api.academic.reorientation.add_commission_member": [
   "name",
@@ -658,7 +913,8 @@
   "case",
   "motivation",
   "student_id",
-  "notification_event_date"
+  "notification_event_date",
+  "submit"
  ],
  "portal_app.api.academic.reorientation.decide_reorientation": [
   "name",
@@ -725,6 +981,25 @@
  "portal_app.api.academic.resignation.retract_resignation": [
   "name"
  ],
+ "portal_app.api.academic.s1_evaluations.get_module_averages": [
+  "course",
+  "student_group"
+ ],
+ "portal_app.api.academic.s1_evaluations.list_exam_candidates": [
+  "exam_schedule",
+  "query"
+ ],
+ "portal_app.api.academic.s1_evaluations.list_modification_requests": [
+  "decided"
+ ],
+ "portal_app.api.academic.s1_evaluations.list_module_averages": [
+  "academic_year",
+  "query"
+ ],
+ "portal_app.api.academic.s1_evaluations.list_module_deadlines": [
+  "academic_year",
+  "query"
+ ],
  "portal_app.api.academic.service_allocation.carry_over_service_lines": [
   "program",
   "from_year",
@@ -753,11 +1028,6 @@
   "instructor",
   "academic_year"
  ],
- "portal_app.api.academic.service_allocation.get_suggested_instructor": [
-  "course",
-  "student_group",
-  "activity_type"
- ],
  "portal_app.api.academic.service_allocation.list_service_lines": [
   "academic_year",
   "program",
@@ -783,6 +1053,112 @@
  "portal_app.api.academic.service_allocation.validate_service_lines": [
   "names",
   "derogation_reason"
+ ],
+ "portal_app.api.academic.socle.apply_staff_profile": [
+  "user",
+  "profile",
+  "programs",
+  "acknowledged_warnings"
+ ],
+ "portal_app.api.academic.socle.attach_teacher": [
+  "instructor_type",
+  "person",
+  "user",
+  "gender",
+  "date_of_birth",
+  "date_of_joining",
+  "department"
+ ],
+ "portal_app.api.academic.socle.create_attendance_sessions": [
+  "schedules"
+ ],
+ "portal_app.api.academic.socle.create_department": [
+  "department_name",
+  "parent_department",
+  "is_group"
+ ],
+ "portal_app.api.academic.socle.create_room": [
+  "room_name",
+  "seating_capacity",
+  "room_number",
+  "site"
+ ],
+ "portal_app.api.academic.socle.create_school": [
+  "company_name",
+  "abbr"
+ ],
+ "portal_app.api.academic.socle.create_staff_account": [
+  "email",
+  "first_name",
+  "last_name",
+  "profile",
+  "programs",
+  "acknowledged_warnings"
+ ],
+ "portal_app.api.academic.socle.create_teacher": [
+  "email",
+  "first_name",
+  "last_name",
+  "gender",
+  "date_of_birth",
+  "date_of_joining",
+  "instructor_type",
+  "department"
+ ],
+ "portal_app.api.academic.socle.get_school": [],
+ "portal_app.api.academic.socle.get_staff_options": [],
+ "portal_app.api.academic.socle.list_attendance_scopes": [],
+ "portal_app.api.academic.socle.list_attendance_sessions": [
+  "date_from",
+  "date_to"
+ ],
+ "portal_app.api.academic.socle.list_departments": [],
+ "portal_app.api.academic.socle.list_planned_sessions": [
+  "date_from",
+  "date_to"
+ ],
+ "portal_app.api.academic.socle.list_replacement_candidates": [
+  "attendance_session"
+ ],
+ "portal_app.api.academic.socle.list_rooms": [],
+ "portal_app.api.academic.socle.list_staff_accounts": [],
+ "portal_app.api.academic.socle.list_teachers": [],
+ "portal_app.api.academic.socle.resend_invitation": [
+  "user"
+ ],
+ "portal_app.api.academic.socle.resend_teacher_invitation": [
+  "name"
+ ],
+ "portal_app.api.academic.socle.search_attachable_people": [
+  "query"
+ ],
+ "portal_app.api.academic.socle.set_staff_account_enabled": [
+  "user",
+  "enabled"
+ ],
+ "portal_app.api.academic.socle.set_teacher_active": [
+  "name",
+  "active"
+ ],
+ "portal_app.api.academic.socle.update_attendance_scope": [
+  "program_manager",
+  "add",
+  "remove"
+ ],
+ "portal_app.api.academic.socle.update_department": [
+  "name",
+  "values"
+ ],
+ "portal_app.api.academic.socle.update_room": [
+  "name",
+  "values"
+ ],
+ "portal_app.api.academic.socle.update_school": [
+  "values"
+ ],
+ "portal_app.api.academic.socle.update_teacher": [
+  "name",
+  "values"
  ],
  "portal_app.api.academic.status_cause.get_my_status_cause": [
   "student_id"
@@ -811,6 +1187,10 @@
   "year_start_date",
   "year_end_date"
  ],
+ "portal_app.api.academic.structure.create_group_plan": [
+  "course",
+  "values"
+ ],
  "portal_app.api.academic.structure.create_mhc": [
   "values"
  ],
@@ -822,8 +1202,20 @@
  "portal_app.api.academic.structure.create_parcours": [
   "values"
  ],
+ "portal_app.api.academic.structure.create_partner": [
+  "values"
+ ],
+ "portal_app.api.academic.structure.create_path_choice": [
+  "student",
+  "program",
+  "options",
+  "notes"
+ ],
  "portal_app.api.academic.structure.create_program": [
   "program_name",
+  "values"
+ ],
+ "portal_app.api.academic.structure.create_site": [
   "values"
  ],
  "portal_app.api.academic.structure.create_ue": [
@@ -834,6 +1226,12 @@
   "course"
  ],
  "portal_app.api.academic.structure.get_academic_calendar": [],
+ "portal_app.api.academic.structure.get_internship_config": [
+  "program"
+ ],
+ "portal_app.api.academic.structure.get_mandatory_document": [
+  "name"
+ ],
  "portal_app.api.academic.structure.get_maquette_validation_status": [
   "program",
   "academic_term"
@@ -854,17 +1252,40 @@
  "portal_app.api.academic.structure.get_ue_shared_programs": [
   "ue"
  ],
- "portal_app.api.academic.structure.list_academic_terms": [
+ "portal_app.api.academic.structure.link_moodle_space": [
+  "course",
+  "moodle_course_id",
+  "shortname",
+  "modified"
+ ],
+ "portal_app.api.academic.structure.list_evaluation_questionnaires": [],
+ "portal_app.api.academic.structure.list_group_plans": [
+  "program",
   "academic_year"
  ],
- "portal_app.api.academic.structure.list_academic_years": [],
+ "portal_app.api.academic.structure.list_mandatory_documents": [],
+ "portal_app.api.academic.structure.list_moodle_spaces": [
+  "program"
+ ],
+ "portal_app.api.academic.structure.list_partners": [],
+ "portal_app.api.academic.structure.list_path_choices": [
+  "program",
+  "academic_year"
+ ],
  "portal_app.api.academic.structure.list_programs": [
   "program_type",
   "include_inactive"
  ],
+ "portal_app.api.academic.structure.list_sites": [],
  "portal_app.api.academic.structure.list_structure_options": [],
  "portal_app.api.academic.structure.list_ue_module_catalogue": [
   "ue"
+ ],
+ "portal_app.api.academic.structure.move_mandatory_document": [
+  "name",
+  "status",
+  "modified",
+  "reason"
  ],
  "portal_app.api.academic.structure.propose_maquette": [
   "program",
@@ -882,6 +1303,26 @@
   "reason",
   "items"
  ],
+ "portal_app.api.academic.structure.save_evaluation_questionnaire": [
+  "name",
+  "values",
+  "modified"
+ ],
+ "portal_app.api.academic.structure.save_internship_config": [
+  "program",
+  "values",
+  "modified"
+ ],
+ "portal_app.api.academic.structure.save_mandatory_document": [
+  "name",
+  "values",
+  "modified"
+ ],
+ "portal_app.api.academic.structure.save_mandatory_document_quiz": [
+  "name",
+  "questions",
+  "modified"
+ ],
  "portal_app.api.academic.structure.set_current_academic_year": [
   "academic_year",
   "reason"
@@ -891,9 +1332,14 @@
   "is_active",
   "reason"
  ],
+ "portal_app.api.academic.structure.unlink_moodle_space": [
+  "course",
+  "modified"
+ ],
  "portal_app.api.academic.structure.update_academic_level": [
   "academic_level",
-  "values"
+  "values",
+  "modified"
  ],
  "portal_app.api.academic.structure.update_academic_term": [
   "name",
@@ -903,9 +1349,15 @@
   "name",
   "values"
  ],
+ "portal_app.api.academic.structure.update_group_plan": [
+  "plan",
+  "values",
+  "modified"
+ ],
  "portal_app.api.academic.structure.update_mhc": [
   "mhc",
-  "values"
+  "values",
+  "modified"
  ],
  "portal_app.api.academic.structure.update_module": [
   "course",
@@ -914,21 +1366,73 @@
  ],
  "portal_app.api.academic.structure.update_parcours": [
   "parcours",
-  "values"
+  "values",
+  "modified"
+ ],
+ "portal_app.api.academic.structure.update_partner": [
+  "partner",
+  "values",
+  "modified"
+ ],
+ "portal_app.api.academic.structure.update_path_choice": [
+  "choice",
+  "options",
+  "notes",
+  "modified"
  ],
  "portal_app.api.academic.structure.update_program": [
   "name",
   "values"
  ],
+ "portal_app.api.academic.structure.update_site": [
+  "site",
+  "values",
+  "modified"
+ ],
  "portal_app.api.academic.structure.update_ue": [
   "ue",
-  "values"
+  "values",
+  "modified"
+ ],
+ "portal_app.api.academic.structure.use_evaluation_questionnaire": [
+  "name",
+  "is_active",
+  "modified"
  ],
  "portal_app.api.academic.structure.validate_maquette": [
   "program",
   "academic_term",
   "items"
  ],
+ "portal_app.api.academic.structure_reconciliation.get_reconciliation_reports": [
+  "limit"
+ ],
+ "portal_app.api.academic.structure_reconciliation.run_reconciliation": [],
+ "portal_app.api.academic.student_accounts.invite_student": [
+  "student"
+ ],
+ "portal_app.api.academic.student_accounts.invite_waiting_students": [],
+ "portal_app.api.academic.student_accounts.link_existing_student_accounts": [],
+ "portal_app.api.academic.student_accounts.list_student_accounts": [],
+ "portal_app.api.academic.student_accounts.open_student_account": [
+  "student"
+ ],
+ "portal_app.api.academic.student_creation.create_student_outside_admission": [
+  "first_name",
+  "last_name",
+  "gender",
+  "date_of_birth",
+  "email",
+  "program",
+  "academic_level",
+  "academic_year",
+  "reason",
+  "academic_term",
+  "phone",
+  "person",
+  "distinct"
+ ],
+ "portal_app.api.academic.student_creation.list_students_outside_admission": [],
  "portal_app.api.academic.ue_debt.get_debt": [
   "name"
  ],
@@ -990,6 +1494,96 @@
   "academic_year",
   "reason"
  ],
+ "portal_app.api.bff.portal_services.list_portal_services": [],
+ "portal_app.api.bff.portal_services.save_portal_service": [
+  "service_name",
+  "target_url",
+  "icon",
+  "audience",
+  "name",
+  "description",
+  "display_order",
+  "is_active"
+ ],
+ "portal_app.api.documents.signatories.get_issuance_options": [
+  "document_type"
+ ],
+ "portal_app.api.documents.signatories.list_signatories": [],
+ "portal_app.api.documents.signatories.save_signatory": [
+  "values",
+  "name"
+ ],
+ "portal_app.api.external.clients.change_external_client_key": [
+  "code",
+  "motif"
+ ],
+ "portal_app.api.external.clients.create_external_client": [
+  "nom",
+  "code",
+  "droits",
+  "source",
+  "filiere",
+  "limite"
+ ],
+ "portal_app.api.external.clients.get_external_clients": [],
+ "portal_app.api.external.clients.get_offline_access": [],
+ "portal_app.api.external.clients.grant_offline_access": [
+  "genre",
+  "sujet",
+  "boitier",
+  "renouveler"
+ ],
+ "portal_app.api.external.clients.revoke_offline_access": [
+  "genre",
+  "name"
+ ],
+ "portal_app.api.external.clients.set_external_client_active": [
+  "code",
+  "actif",
+  "motif"
+ ],
+ "portal_app.api.external.verification_reviews.answer_review": [
+  "name",
+  "conforme",
+  "motif"
+ ],
+ "portal_app.api.external.verification_reviews.get_review": [
+  "name"
+ ],
+ "portal_app.api.external.verification_reviews.list_reviews": [
+  "closed"
+ ],
+ "portal_app.api.finance.financial_blocking.list_financial_blocks": [],
+ "portal_app.api.finance.financial_blocking.manual_unblock": [
+  "student_id",
+  "reason",
+  "actor",
+  "until"
+ ],
+ "portal_app.api.helpdesk.annuaire_support.get_support_directory": [],
+ "portal_app.api.helpdesk.annuaire_support.save_support_service": [
+  "values",
+  "name",
+  "seen_modified"
+ ],
+ "portal_app.api.helpdesk.file_support.answer_support_request": [
+  "name",
+  "response"
+ ],
+ "portal_app.api.helpdesk.file_support.get_support_item": [
+  "name"
+ ],
+ "portal_app.api.helpdesk.file_support.list_support_queue": [
+  "view"
+ ],
+ "portal_app.api.helpdesk.file_support.take_support_request": [
+  "name"
+ ],
+ "portal_app.api.helpdesk.file_support.transfer_support_request": [
+  "name",
+  "service",
+  "note"
+ ],
  "portal_app.api.identity.role_administration.add_role": [
   "target_user",
   "role",
@@ -1034,5 +1628,74 @@
   "kind",
   "value"
  ],
- "portal_app.api.identity.session_context.get_session_context": []
+ "portal_app.api.identity.same_person.link_same_person": [
+  "email",
+  "reason",
+  "seen"
+ ],
+ "portal_app.api.identity.same_person.list_records_to_link": [],
+ "portal_app.api.identity.session_context.get_session_context": [],
+ "portal_app.api.integrations.supervision.get_supervision": [],
+ "portal_app.api.integrations.supervision.get_supervision_flux": [
+  "cle"
+ ],
+ "portal_app.api.integrations.supervision.relancer_flux": [
+  "cle",
+  "reference"
+ ],
+ "portal_app.api.messaging.notifications_admin.list_failed_notifications": [
+  "limit"
+ ],
+ "portal_app.api.messaging.notifications_admin.replay_notification": [
+  "log_name"
+ ],
+ "portal_app.api.messaging.rappels.list_sent_reminders": [
+  "query"
+ ],
+ "teaching_eval.eval_core.api.campagnes.get_campaign": [
+  "name"
+ ],
+ "teaching_eval.eval_core.api.campagnes.list_campaigns": [
+  "status",
+  "academic_term"
+ ],
+ "teaching_eval.eval_core.api.campagnes.publish_comments": [
+  "name",
+  "excluded"
+ ],
+ "teaching_eval.eval_core.api.campagnes.remove_exemption": [
+  "name",
+  "student",
+  "modified"
+ ],
+ "teaching_eval.eval_core.api.campagnes.set_campaign_status": [
+  "name",
+  "status",
+  "end_date",
+  "modified"
+ ],
+ "teaching_eval.eval_core.api.campagnes.set_comment_review": [
+  "name",
+  "review",
+  "modified"
+ ],
+ "teaching_eval.eval_core.api.campagnes.set_exemption": [
+  "name",
+  "student",
+  "reason",
+  "modified"
+ ],
+ "teaching_eval.eval_core.api.insights_export.get_te_kpis": [
+  "academic_year",
+  "academic_term",
+  "program",
+  "kpi_codes"
+ ],
+ "teaching_eval.eval_core.api.integration_sync.run_full_sync": [
+  "academic_term"
+ ],
+ "teaching_eval.eval_core.api.integration_sync.sync_student_to_eval": [
+  "student_name",
+  "change_token"
+ ]
 }

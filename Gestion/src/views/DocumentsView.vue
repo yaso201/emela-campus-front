@@ -4,16 +4,21 @@
       <p class="mb-2 text-caption text-ln-gray-500">
         À traiter · <b class="font-semibold text-ln-gray-900">Demandes de documents</b>
       </p>
-      <h1 class="text-h1 tracking-tight text-ln-gray-900">Demandes de documents</h1>
+      <div class="flex flex-wrap items-center gap-3">
+        <h1 class="mr-auto text-h1 tracking-tight text-ln-gray-900">Demandes de documents</h1>
+        <button v-if="can('emit:documents')" type="button" class="ln-btn-secondary" @click="fenetre = true">Documents d’un étudiant…</button>
+      </div>
       <p class="mt-1 text-body-sm text-ln-gray-500">{{ subtitle }}</p>
     </header>
 
+    <DocumentsEtudiant v-if="fenetre" @cancel="fermerFenetre" />
     <StateBanner v-if="done" variant="success" lead="Acte enregistré." :text="done" />
+    <StateBanner v-if="introuvable" variant="warning" lead="Cette demande ne s’ouvre pas." :text="introuvable" />
     <StateBanner v-if="actError" variant="warning" lead="Acte refusé." :text="actError" />
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                title="Aucune demande en attente"
-                message="Aucun étudiant n’attend de document. C’est l’état normal d’une file traitée — et il n’y a rien à préparer d’avance."
+                :title="state === 'error' ? 'Lecture impossible' : 'Aucune demande en attente'"
+                :message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Aucun étudiant n’attend de document. C’est l’état normal d’une file traitée — et il n’y a rien à préparer d’avance.'"
                 :rows="5" :row-height="56" :skeleton-widths="[180, 240, 120]"
                 @retry="reload" />
 
@@ -21,6 +26,7 @@
       <div class="flex flex-col gap-5">
         <WorkQueue title="Demandes" :items="queueItems" :selected-id="selectedId"
                    :total="data.count" state="ready" @select="select" />
+        <p v-if="horsListe" class="-mt-3 text-caption text-ln-gray-600">La demande ouverte n’est pas dans la liste affichée.</p>
 
         <!-- ⚠️ LE CATALOGUE EST RESTREINT, ET IL DIT POURQUOI. Masquer les deux
              types non demandables laisserait croire à un oubli ; les griser
@@ -79,7 +85,7 @@
             </div>
             <div>
               <dt class="text-caption text-ln-gray-500">{{ (request.programs || []).length > 1 ? 'Programmes' : 'Programme' }} de la période</dt>
-              <dd class="text-body-sm font-semibold text-ln-gray-900">{{ request.program_label }}</dd>
+              <dd class="text-body-sm font-semibold text-ln-gray-900">{{ request.program_label || 'pas encore de résultat' }}</dd>
             </div>
             <div class="basis-full">
               <dt class="text-caption text-ln-gray-500">Éligibilité, recalculée en file</dt>
@@ -92,7 +98,8 @@
             sections par programme : chaque section porte ses unités et ses crédits, aucun total n’additionne les deux.
           </p>
 
-          <p class="rounded-md-ln border border-dashed border-ln-gray-300 px-4 py-6 text-center text-caption leading-relaxed text-ln-gray-500">
+          <!-- S2 — MANDAT-41, lot 23 : une pièce émise ne se dit plus « produite à l'émission ». -->
+          <p v-if="!request.issued_on" class="rounded-md-ln border border-dashed border-ln-gray-300 px-4 py-6 text-center text-caption leading-relaxed text-ln-gray-500">
             Aucun aperçu pour ce document : son contenu est produit à l'émission, depuis les données
             arrêtées de la période. Un aperçu reconstitué ici pourrait différer de ce que l'étudiant
             recevra.
@@ -105,11 +112,13 @@
             <h4 class="text-[14px] font-semibold text-ln-gray-900">Code de vérification publique</h4>
             <p v-if="request.verification_code" class="mt-1 text-body-sm text-ln-gray-700">
               <b class="font-mono text-[13px] font-semibold text-ln-gray-900">{{ request.verification_code }}</b>
-              — pièce {{ request.issued_document }}, émise le {{ fr(request.issued_on) }}. Celui qui reçoit le
-              document en contrôle l'authenticité en ligne.
+              — pièce {{ request.document_number || request.issued_document }}, émise le {{ fr(request.issued_on) }}<template v-if="request.signatory_name">, signée par {{ request.signatory_name }}</template>.<template v-if="(request.issued_status || 'Active') === 'Active'">
+              Celui qui reçoit le document en contrôle l'authenticité en ligne.</template>
+              <template v-if="request.specimen"> C’est un spécimen, sans valeur.</template>
+              <a v-if="request.document_uuid" :href="lienPdf(request.document_uuid)" target="_blank" rel="noopener" class="ln-btn-secondary mt-3 flex w-fit items-center">Ouvrir le PDF</a>
             </p>
             <p v-else-if="request.issued_on" class="mt-1 text-body-sm leading-relaxed text-ln-gray-600">
-              Pièce {{ request.issued_document }}, émise le {{ fr(request.issued_on) }} ; le code de vérification n’est
+              Pièce {{ request.document_number || request.issued_document }}, émise le {{ fr(request.issued_on) }} ; le code de vérification n’est
               pas disponible dans cette lecture.
             </p>
             <p v-else class="mt-1 text-body-sm leading-relaxed text-ln-gray-600">
@@ -119,6 +128,8 @@
               autant de fois que nécessaire.
             </p>
           </div>
+
+          <RevocationPiece v-if="can('emit:documents')" :request="request" :relire="reload" @fait="pieceRevoquee" />
 
           <p v-if="request.refusal_reason" class="mt-5 rounded-md-ln border border-[#F3C6C6] bg-ln-error-bg px-4 py-3 text-body-sm leading-relaxed text-[#7A2020]">
             <b class="font-semibold">Refusée le {{ fr(request.refused_on) }}<template v-if="request.refusal_label"> — {{ request.refusal_label }}</template>.</b>
@@ -145,11 +156,13 @@
              role="group" aria-label="Confirmer l'émission">
           <p class="text-body-sm text-ln-gray-900">
             Émettre <b class="font-semibold">{{ request.doc_label }}</b> pour <b class="font-semibold">{{ request.student_name }}</b> :
-            la pièce est produite et signée, son code de vérification naît avec elle. L’émission ne se défait pas.
+            la pièce est produite et signée, son code de vérification naît avec elle. Une pièce émise ne s’efface pas ; par erreur, elle se révoque.
           </p>
+          <!-- S2 — MANDAT-41, lot 4 (DEC-395) -->
+          <ChoixSignataire id="demande" class="mt-3" :document-type="request.document_type" :busy="busy" @choix="signature = $event" />
           <div class="mt-3 flex flex-wrap justify-end gap-2">
-            <button type="button" class="ln-btn-secondary" @click="confirmingEmit = false">Revenir</button>
-            <button type="button" class="ln-btn-primary" :disabled="busy" @click="emitConfirmed">Confirmer l’émission</button>
+            <button type="button" class="ln-btn-secondary" :disabled="busy" @click="confirmingEmit = false">Revenir</button>
+            <button type="button" class="ln-btn-primary" :disabled="busy || !signature.pret" @click="emitConfirmed">{{ busy ? 'Envoi…' : 'Confirmer l’émission' }}</button>
           </div>
         </div>
 
@@ -201,10 +214,15 @@ import { computed, onMounted, ref } from 'vue';
 import { ActionBar, ObjectPanel, ReasonStep, StateBanner, StatusPill, WorkQueue }
   from '../components/index.js';
 import BlockState from '../components/internal/BlockState.vue';
+import ChoixSignataire from './documents/ChoixSignataire.vue';
+import DocumentsEtudiant from './documents/DocumentsEtudiant.vue';
+import RevocationPiece from './documents/RevocationPiece.vue';
+import { etatDe, resultatDEmission } from './documents/revocation.js';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
+import { useFiche } from '../composables/useFiche.js';
 import { useSession } from '../composables/useSession.js';
-import { emitDocument, listDocumentRequests, refuseDocumentRequest } from '../api/documents.js';
+import { emitDocument, getDocumentRequest, lienPdf, listDocumentRequests, refuseDocumentRequest } from '../api/documents.js';
 
 const { params } = useAcademicContext();
 const { can } = useSession();
@@ -214,8 +232,10 @@ const pending = ref('');
 const done = ref('');
 const actError = ref('');
 const busy = ref(false);
-const selectedId = ref(null);
 const refusing = ref(false);
+const fenetre = ref(false); // S1 — MANDAT-40, lot 31
+// Une pièce de la file a pu être révoquée dans la fenêtre : la file se relit à sa fermeture.
+function fermerFenetre() { fenetre.value = false; reload(); }
 
 const data = computed(() => res.data.value || {});
 const catalogue = computed(() => data.value.catalogue || []);
@@ -226,28 +246,23 @@ const fr = (iso) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00')
   .toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }).replace(/^1 /, '1er ') : '—');
 const nb = (n, un, plusieurs) => `${n} ${n >= 2 ? plusieurs : un}`;
 const periode = (r) => (r.academic_term ? r.academic_term : 'année ' + r.academic_year);
-const pastille = (r) => (r.status === 'Émise' ? 'valide' : r.status === 'Refusée' ? 'renvoyee'
+const pastille = (r) => (r.status === 'Émise' ? etatDe(r.issued_status || 'Active')[0] : r.status === 'Refusée' ? 'renvoyee'
   : r.issuable ? 'propose' : 'incomplete');
 const queueItems = computed(() => (data.value.items || []).map((r) => ({
   id: r.name,
   title: r.student_name,
-  subtitle: r.doc_label + ' · ' + periode(r) + ' · ' + r.program_label,
+  subtitle: [r.doc_label, periode(r), r.program_label].filter(Boolean).join(' · '),
   status: pastille(r),
   statusLabel: r.status === 'Demandée' && !r.issuable ? 'En attente — non émettable' : r.status_label,
   due: 'demandée le ' + fr(r.requested_on),
   done: r.status !== 'Demandée',
 })));
 
-/**
- * Le détail vient de la LISTE, non d'un second appel : elle rend déjà tout ce que
- * l'écran montre. Un second appel au clic aurait doublé la chaîne pour la même
- * donnée — et les deux auraient pu diverger.
- */
-const request = computed(() =>
-  (data.value.items || []).find((r) => r.name === selectedId.value) || null);
+// S2 — MANDAT-41, lot 8 : la demande se relit seule à l'ouverture, sous la forme de la file (le serveur n'en a plus qu'une).
+const { choisie: selectedId, fiche: request, horsListe, introuvable, suivre } = useFiche(computed(() => data.value.items || []), getDocumentRequest);
 
 const subtitle = computed(() => {
-  if (state.value !== 'ready') return 'Chargement de la file';
+  if (state.value !== 'ready') return state.value === 'loading' ? 'Chargement de la file' : state.value === 'error' ? 'Lecture impossible' : '';
   const c = data.value.counts || {};
   return [
     data.value.pending + ' en attente sur ' + data.value.count,
@@ -275,10 +290,11 @@ const actions = computed(() => {
 const hint = computed(() => {
   const r = request.value;
   if (!r) return '';
+  if (r.issued_status === 'Révoqué') return 'La demande est traitée ; la pièce émise ne vaut plus.';
   if (r.issued_on) return 'Émise le ' + fr(r.issued_on) + '. Une année close n’y change rien : un relevé d’année close s’émet.';
   if (r.refused_on) return 'Refusée le ' + fr(r.refused_on) + '. L’étudiant lit le motif dans son espace.';
   if (!r.issuable) return 'L’émission est indisponible tant que la condition affichée n’est pas remplie. Le refus reste possible — et « prématurée » annonce à l’étudiant qu’il pourra reformuler.';
-  return 'Le document sera signé par la scolarité, déposé dans l’espace de l’étudiant, et portera un code de vérification publique produit par l’acte.';
+  return 'Le document sera signé par la personne que vous choisissez, déposé dans l’espace de l’étudiant, et portera un code de vérification publique produit par l’acte.';
 });
 
 const refusalGroups = computed(() => [{
@@ -291,7 +307,9 @@ const refusalGroups = computed(() => [{
 }]);
 
 const confirmingEmit = ref(false);
+const signature = ref({ pret: false }); // S2 — MANDAT-41, lot 4 : le choix de `ChoixSignataire`
 function select(id) {
+  if (busy.value) return;
   selectedId.value = id;
   refusing.value = false;
   confirmingEmit.value = false;
@@ -310,15 +328,18 @@ async function act(key) {
   confirmingEmit.value = true;
 }
 async function emitConfirmed() {
-  confirmingEmit.value = false;
   const r = request.value;
+  if (busy.value || !signature.value.pret) return;
   busy.value = true;
   try {
-    const out = await emitDocument({ name: r.name });
-    done.value = `${r.doc_label} de ${r.student_name} émis${out?.issued_document ? ' — pièce ' + out.issued_document : ''}.`;
+    const out = await emitDocument({ name: r.name, signatory: signature.value.signatory, on_behalf_of: signature.value.on_behalf_of });
+    done.value = resultatDEmission(out, r);
+    confirmingEmit.value = false;
     await reload();
-  } catch (e) { actError.value = e.message; } finally { busy.value = false; }
+  } catch (e) { confirmingEmit.value = false; actError.value = e.message; } finally { busy.value = false; }
 }
+
+function pieceRevoquee(texte) { done.value = texte; actError.value = ''; }
 
 async function submitRefusal(payload) {
   const r = request.value;
@@ -337,10 +358,6 @@ function cancelRefusal() {
   pending.value = 'La demande reste en attente ; rien n’a été enregistré.';
 }
 
-function reload() { return res.load({ ...params.value }); }
-onMounted(async () => {
-  await reload();
-  // `?demande=` ouvre une demande donnée (lien depuis la file de travail) ; sinon, la première de la file.
-  selectedId.value = new URLSearchParams(location.search).get('demande') || (data.value.items || [])[0]?.name || null;
-});
+async function reload() { await res.load({ ...params.value }); await suivre(); }
+onMounted(reload);
 </script>

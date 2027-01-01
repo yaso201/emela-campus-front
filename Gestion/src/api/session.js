@@ -47,7 +47,7 @@ export const openSession = () =>
  * ne résout AUCUNE année en branché (yearId nul) → tous les écrans qui passent
  * `academic_year` reviennent vides. L'adaptateur accepte les deux formes.
  */
-function adaptContext(c) {
+export function adaptContext(c) {
   if (!c) return c;
   // Déjà en forme d'écran (simulacre) : ne rien retoucher.
   if (c.current && typeof c.current === 'object') return c;
@@ -55,14 +55,16 @@ function adaptContext(c) {
     y.id ? y : { id: y.name, label: y.name, current: !!y.is_current, closed: !!y.closed });
   const terms = (c.terms || []).map((t) =>
     t.id ? t : { id: t.name, label: t.term_name || t.name, parity: t.parity,
-      academic_year: t.academic_year });
+      academic_year: t.academic_year, start: t.term_start_date, end: t.term_end_date });
   return {
     ...c, years, terms,
     current: { year: c.current_academic_year || null, term: c.current_term || null },
     // MANDAT-12 (Q8 b) : plusieurs semestres couvrent aujourd'hui → le serveur n'en choisit aucun et
     // rend les candidats ; l'écran fait choisir (jamais « le premier de la liste »).
     candidates: c.current_term_candidates || [],
-    note: c.note || c.context_phrase || '',
+    // S2 — MANDAT-41, lot 19 : la phrase du serveur s'adresse à qui installe (« runbook : Education Settings ») ; celle-ci, à qui lit.
+    note: c.note || (c.current_year_designated === false
+      ? 'Aucune année courante n’est désignée : vérifiez l’année choisie. La scolarité la désigne au calendrier académique.' : c.context_phrase) || '',
   };
 }
 export const academicContext = () =>

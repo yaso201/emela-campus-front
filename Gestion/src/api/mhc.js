@@ -16,3 +16,7 @@ import { call } from './client.js';
 const MG = 'portal_app.api.academic.module_grade.';
 export const listMhcEnrollments = (p) => call(MG + 'list_mhc_enrollments', p);
 export const validateMhcEnrollment = (p) => call(MG + 'validate_mhc_enrollment', p);
+
+/** S1 — MANDAT-40, lot 3 · 🟢 `enrollment_mgmt.enroll_student_in_mhc(student, mhc_module)` [GA, EM, PM, SM]. ÉCRITURE. */
+export const enrollStudentInMhc = (p) => call('portal_app.api.academic.enrollment_mgmt.enroll_student_in_mhc',
+  { student: p.student, mhc_module: p.mhc_module });

@@ -179,6 +179,8 @@ export function schedules(params = {}) {
   if (params.planning_status) rows = rows.filter((s) => s.custom_planning_status === params.planning_status);
   if (params.session_type) rows = rows.filter((s) => s.custom_session_type === params.session_type);
   if (params.status) rows = rows.filter((s) => s.custom_status === params.status);
+  if (params.date_from) rows = rows.filter((s) => (s.schedule_date || DATE_OF_DAY[s.day]) >= params.date_from);
+  if (params.date_to) rows = rows.filter((s) => (s.schedule_date || DATE_OF_DAY[s.day]) <= params.date_to);
   // Le décompte-avant-chargement, sous le MÊME périmètre — pas un second contrat.
   if (Number(params.count_only)) return { count: rows.length };
   return rows.map(enrich);
@@ -195,8 +197,9 @@ export function schedule(params = {}) {
   // maintenant exige la dérogation (le serveur l'établit, le front ne compte pas les jours).
   const j7Late = !!s.is_exam && ['mon', 'tue', 'wed'].includes(s.day);
   return {
-    ...enrich(s), program: 'L2 Génie logiciel', custom_j7_override_reason: null,
+    ...enrich(s), instructor_service_suggested: SERVICE_LINES[s.course + '|' + s.custom_session_type] || null, program: 'L2 Génie logiciel', custom_j7_override_reason: null,
     j7_derogations: J7_DEROGATIONS[s.name] || [],
+    cancellation: s.custom_status === 'Annulé' ? { at: '2026-09-11 09:20:00', by_label: 'Félicité Ahoyo', reason: 'Salle indisponible : travaux de l’amphi.' } : null,   // S2 — MANDAT-41, lot 35
     j7_publication: s.custom_planning_status === 'Publié' ? null : { needs_derogation: j7Late, min_days: 7 },
   };
 }
@@ -281,11 +284,13 @@ export function planningWeek(params = {}) {
 }
 
 /**
- * `get_module_planning_summary(course)` — alloué contre planifié par type.
+ * `get_module_planning_summary(course, student_group, academic_year, exclude)` — placé, prévu, reste, par type et par groupe.
  *
- * ⚠️ Les heures planifiées sont SOMMÉES sur les séances, jamais déclarées. Et un
- * type sans allocation est absent : zéro heure prévue n'est pas un manque.
+ * ⚠️ Les heures placées sont SOMMÉES sur les séances, jamais déclarées ; l'allocation plafonne chaque groupe (DEC-389).
  */
+const TYPES_DE_GROUPE = { CM: ['Promotion', 'Section', 'Cohorte'], TD: ['TD'], TP: ['TP'] };
+const GROUPES_PREVUS = { CM: 1, TD: 3, TP: 6 };
+const typeDuGroupe = (g) => (/PROMO/.test(g) ? 'Promotion' : /RES|TP/.test(g) ? 'TP' : 'TD');
 const ALLOCATIONS = {
   'INF-204': { CM: 24, TD: 36, TP: 24 },
   'RES-102': { CM: 20, TP: 32 },
@@ -296,24 +301,28 @@ const ALLOCATIONS = {
 export function modulePlanningSummary(params = {}) {
   const course = params.course || 'INF-204';
   const alloc = ALLOCATIONS[course] || {};
-  if (params.__empty) return { course, by_type: [], group_plans: [] };
+  if (params.__empty) return { course, by_type: [], service: { expected_hours: 0, planned_hours: 0 }, group_plans: [] };
   const by_type = Object.entries(alloc).map(([type, allocated_hours]) => {
-    const planned_hours = SESSIONS
-      .filter((s) => s.course === course && s.custom_session_type === type
-        && s.custom_status !== 'Annulé')
-      .reduce((sum, s) => sum + hoursOf(s), 0);
-    return {
-      session_type: type,
-      allocated_hours,
-      planned_hours,
-      remaining_hours: allocated_hours - planned_hours,
+    const seances = SESSIONS.filter((s) => s.course === course && s.custom_session_type === type && s.custom_status !== 'Annulé' && s.name !== params.exclude);
+    const part = (g) => {
+      const placed_hours = seances.filter((s) => s.student_group === g).reduce((n, s) => n + hoursOf(s), 0);
+      return { student_group: g, student_group_name: g, group_type: typeDuGroupe(g), allocated_hours, placed_hours, remaining_hours: Math.max(0, allocated_hours - placed_hours) };
     };
+    const servis = [...new Set(seances.map((s) => s.student_group))];
+    const expected_groups = GROUPES_PREVUS[type];
+    const g = params.student_group;
+    const planned_hours = g ? part(g).placed_hours : Math.max(0, ...servis.map((x) => part(x).placed_hours));
+    return { session_type: type, allocated_hours, planned_hours, remaining_hours: allocated_hours - planned_hours, expected_groups, served_groups: servis.length,
+      service_expected_hours: allocated_hours * Math.max(expected_groups, servis.length), service_planned_hours: seances.reduce((n, s) => n + hoursOf(s), 0), groups: servis.map(part),
+      ...(g ? { group: { ...part(g), accepted_types: TYPES_DE_GROUPE[type], type_accepted: TYPES_DE_GROUPE[type].includes(typeDuGroupe(g)),
+        extra: !servis.includes(g) && servis.length >= expected_groups } } : {}) };
   });
   return {
     course,
     course_name: (SESSIONS.find((s) => s.course === course) || {}).course_name || course,
     heures_totales: Object.values(alloc).reduce((a, b) => a + b, 0),
     by_type,
+    service: { expected_hours: by_type.reduce((n, l) => n + l.service_expected_hours, 0), planned_hours: by_type.reduce((n, l) => n + l.service_planned_hours, 0) },
     group_plans: [],
   };
 }
@@ -335,7 +344,7 @@ export function scheduleConflicts(params = {}) {
   const date = params.schedule_date || '2026-09-16';
   const from = params.from_time || '10:00';
   const to = params.to_time || '12:00';
-  const overlaps = (s) => s.schedule_date === date && s.custom_status !== 'Annulé'
+  const overlaps = (s) => s.name !== params.exclude && s.schedule_date === date && s.custom_status !== 'Annulé'
     && s.from_time < to && s.to_time > from;
   const rows = SESSIONS.map(enrich).filter(overlaps);
   const conflicts = {};
@@ -351,6 +360,7 @@ export function scheduleConflicts(params = {}) {
     schedule_date: date, from_time: from, to_time: to,
     conflicts,
     has_conflicts: Object.values(conflicts).some((v) => v && v.length),
+    holiday: date === '2026-11-01' ? 'Toussaint' : null,
   };
 }
 
@@ -375,7 +385,7 @@ export function publishReport(params = {}) {
     if (s.is_exam && !params.override_reason) {
       return {
         schedule: name, status: 'j7_derogation_required', min_days: 7,
-        message: 'Une épreuve se publie au moins sept jours ouvrables avant sa tenue. '
+        message: 'Une épreuve se publie au moins sept jours avant sa tenue. '
           + 'La dérogation exige un motif et le rôle Directeur des Études.',
       };
     }
@@ -399,7 +409,7 @@ export function publishReport(params = {}) {
 /** `get_instructor_day_load(instructor, day)`. */
 export function instructorDayLoad(params = {}) {
   const rows = SESSIONS.map(enrich)
-    .filter((s) => s.instructor === params.instructor && s.custom_status !== 'Annulé');
+    .filter((s) => s.instructor === params.instructor && s.custom_status !== 'Annulé' && (!params.day || s.schedule_date === params.day));
   return {
     instructor: params.instructor,
     day: params.day || '2026-09-16',
@@ -416,18 +426,13 @@ export function instructorDayLoad(params = {}) {
  * Le système ne requalifie rien seul.
  */
 export function tpRequalification(params = {}) {
-  if (params.__empty) return { items: [] };
-  return {
-    items: [
-      { schedule: 'CS-0203', course: 'RES-102', course_name: 'Réseaux',
-        schedule_date: '2026-03-12', student_group: 'SG-L2GL-RES',
-        indices: ['une fiche d’examen existe pour cette date',
-                  'une convocation a été envoyée aux étudiants'] },
-      { schedule: 'CS-0217', course: 'INF-204', course_name: 'Programmation objet',
-        schedule_date: '2026-04-02', student_group: 'SG-L2GL-A',
-        indices: ['des notes ont été saisies sur cette séance'] },
-    ],
-  };
+  const tp = SESSIONS.filter((s) => s.custom_session_type === 'TP').map((s, i) => ({ ...enrich(s),
+    linked_exam_schedule: i ? null : 'EX-0043', custom_portal_published: s.custom_planning_status === 'Publié' ? 1 : 0 }))
+    .map((s) => ({ ...s, hint_likely_exam: !!(s.linked_exam_schedule || s.custom_portal_published) }));
+  const sans = [{ name: 'EX-0031', course: 'RES-102', program: 'L2 Génie logiciel', exam_type: 'DS', schedule_date: '2026-04-02' }];
+  return { items: tp, // lu par scripts/audit.mjs
+    note: 'LECTURE SEULE', tp_sessions: params.__empty ? [] : tp, tp_sessions_count: tp.length,
+    exams_without_modality: params.__empty ? [] : sans, exams_without_modality_count: sans.length };
 }
 
 /** `list_exam_schedules(...)` — inscrire n'est pas convoquer. */

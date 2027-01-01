@@ -45,7 +45,7 @@
             <label for="uef-ects" class="flex items-center gap-1.5 text-body-sm font-semibold text-ln-gray-900">
               ECTS <span class="font-bold text-ln-error">obligatoire</span>
             </label>
-            <input id="uef-ects" v-model.number="form.ects_credits" type="number" min="1" step="1"
+            <input id="uef-ects" v-model.number="form.ects_credits" type="number" min="1" step="0.5"
                    class="mt-2 h-11 w-full rounded-sm-ln border border-ln-gray-300 px-3 text-body-sm text-ln-gray-900 outline-none focus:border-ln-blue-600" />
           </div>
         </div>

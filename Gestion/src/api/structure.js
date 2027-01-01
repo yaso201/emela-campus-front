@@ -21,9 +21,19 @@ const UE_STATUS = { Brouillon: 'brouillon', 'Proposé': 'propose', 'Validé': 'v
 
 /* ─── Charpente · lecture ────────────────────────────────────────────────── */
 
-export const listAcademicYears = () => call(ST + 'list_academic_years');
-export const listAcademicTerms = (academic_year) =>
-  call(ST + 'list_academic_terms', { academic_year });
+/** S1 — MANDAT-40 · 🟢 `update_academic_year(name, values)` [GA, SM] : les dates ; un autre nom est refusé au serveur. */
+export const updateAcademicYear = (p) => call(ST + 'update_academic_year', { name: p.name, values: p.values });
+/** S1 — MANDAT-40 · 🟢 `update_academic_term(name, values)` [GA, SM] : les dates ; un autre code est refusé au serveur. */
+export const updateAcademicTerm = (p) => call(ST + 'update_academic_term', { name: p.name, values: p.values });
+/**
+ * S1 — MANDAT-40, lot 2 · 🟢 `update_academic_level`, `update_parcours`, `create_mhc`, `update_mhc` [RF dans sa filière, EM,
+ * PM, DE] : la fiche se lit par `get_program` (niveaux, parcours avec leurs UE, `mhc_modules`). Un autre code est refusé.
+ * `modified` : la version LUE, comme `updateModule` ; la fiche a changé depuis → 409, rien n'est écrit.
+ */
+export const updateAcademicLevel = (p) => call(ST + 'update_academic_level', { academic_level: p.name, values: p.values, ...(p.modified ? { modified: p.modified } : {}) });
+export const updateParcours = (p) => call(ST + 'update_parcours', { parcours: p.name, values: p.values, ...(p.modified ? { modified: p.modified } : {}) });
+export const createMhc = (p) => call(ST + 'create_mhc', { values: p.values });
+export const updateMhc = (p) => call(ST + 'update_mhc', { mhc: p.name, values: p.values, ...(p.modified ? { modified: p.modified } : {}) });
 export const listPrograms = (p) => call(ST + 'list_programs', p);
 export const getProgram = (program) => call(ST + 'get_program', { program });
 
@@ -91,7 +101,8 @@ function adaptTree(d) {
   let ects = 0;
   for (const term of d.terms || []) {
     // FORMES : le semestre serveur n'a que son nom — id, label et niveau 1.
-    nodes.push({ id: term.name, level: 1, label: term.name });
+    // S2 — MANDAT-42, lot 29 (A-42-66) : les crédits de CE semestre, le seul total que le plafond vise, et s'il porte des options.
+    nodes.push({ id: term.name, level: 1, label: term.name, credits: term.total_ects ?? null, options: !!(term.parcours || []).length });
     for (const ue of term.ues || []) {
       const status = UE_STATUS[ue.validation_status] || 'brouillon';
       statuses.add(status);
@@ -103,9 +114,8 @@ function adaptTree(d) {
         id: ue.name,
         level: 2,
         parent: term.name,
-        // FORMES : name + ue_name serveur → libellé court d'affichage (« UE-3.1 » → « UE 3.1 … »).
-        label: ue.name.replace('-', ' ') + (ue.ue_name ? ' ' + ue.ue_name : ''),
-        metric: String(ue.ects_credits ?? ''),     // FORMES : ects_credits serveur → metric d'arbre
+        label: ue.name + (ue.ue_name ? ' ' + ue.ue_name : ''),   // FORMES : name + ue_name serveur → libellé d'affichage
+        metric: String(ue.ects_credits ?? '').replace('.', ','),     // FORMES : ects_credits serveur → metric d'arbre
         status,
       });
       for (const m of ue.modules || []) {
@@ -148,7 +158,7 @@ function adaptTree(d) {
  * modifiée dans un semestre validé repasse seule au brouillon (règle Q2 du contrôleur), et doit pouvoir être reproposée
  * (relecture G4 des lots B et C, constat 1). `trace` : la première trace de proposition des UE propres, pour le
  * cartouche du semestre. Borne (T11) : l'arbre ne porte pas le statut des modules MHC ni des parcours, que les
- * transitions déplacent aussi.
+ * transitions déplacent aussi ; `semestreComplet` les ajoute.
  */
 export function etatDesUes(ues) {
   const propres = (ues || []).filter((u) => !u.is_shared_in);
@@ -171,12 +181,24 @@ export function etatDuSemestre(arbre, term) {
   return (arbre.semestres || []).find((s) => s.name === term) || null;
 }
 
+/**
+ * S1 — MANDAT-40, lot 11 : les capacités d'un module (étudiants par groupe), que `update_module` écrivait sans qu'aucun
+ * écran les saisisse. FORMES : zéro serveur (champ entier jamais rempli) → `null`, « non renseignée ».
+ */
+const capacitesDe = (m) => ({
+  custom_max_students_cm: m.custom_max_students_cm || null,
+  custom_max_students_td: m.custom_max_students_td || null,
+  custom_max_students_tp: m.custom_max_students_tp || null,
+  custom_max_students_pj: m.custom_max_students_pj || null,
+});
+
 /** 🟢 get_ue(ue) — UE_TREE_FIELDS + modules(volumes) + shared_programs. */
 export const getUe = (ue) => call(ST + 'get_ue', { ue }).then((d) => d && ({
   code: d.ue_code,                                 // FORMES : ue_code serveur → code écran
   label: d.ue_name,                                // FORMES : ue_name serveur → label écran
   ects: d.ects_credits,
   status: UE_STATUS[d.validation_status] || 'brouillon',
+  modified: d.modified,                            // S1 : la version lue, renvoyée par `updateUe`
   modules: (d.modules || []).map((m) => ({
     id: m.course,                                  // FORMES : course serveur → id écran
     code: m.custom_module_code,                    // FORMES : custom_module_code → code
@@ -186,6 +208,7 @@ export const getUe = (ue) => call(ST + 'get_ue', { ue }).then((d) => d && ({
     // (`custom_coefficient`, pas le coefficient de composition `coefficient`), lus, jamais supposés.
     coefficient: m.custom_coefficient ?? null,     // FORMES : custom_coefficient serveur → coefficient du formulaire
     nature: m.custom_module_nature ?? null,        // FORMES : custom_module_nature serveur → nature du formulaire
+    ...capacitesDe(m),                             // S1 — MANDAT-40, lot 11
     modified: m.modified,                          // MANDAT-35 : la version lue, renvoyée par `updateModule`
   })),
   partners: (d.shared_programs || []).map((sp) => ({
@@ -197,25 +220,34 @@ export const getUe = (ue) => call(ST + 'get_ue', { ue }).then((d) => d && ({
   })),
 }));
 
-export const getModule = (course) => call(ST + 'get_module', { course });
 /**
  * MANDAT-33 (C2) : le module relu pour le formulaire (« Relire », après un 409) — la forme de `getUe().modules[]`.
  * 🟢 `get_module(course)` rend `MODULE_FIELDS`, `modified` compris (MANDAT-35).
  */
-export const getModuleForm = (course) => getModule(course).then((m) => m && ({
+export const getModuleForm = (course) => call(ST + 'get_module', { course }).then((m) => m && ({
   id: m.name,
   code: m.custom_module_code,
   label: m.course_name,
   coefficient: m.custom_coefficient ?? null,
   nature: m.custom_module_nature ?? null,
+  ...capacitesDe(m),
+  volumes: Object.fromEntries((m.custom_hour_allocation || []).map((h) => [(h.activity_type || '').toLowerCase(), h.hours])),
   modified: m.modified,
 }));
+/** S2 — MANDAT-42, lot 32 : les poids des épreuves d'un module, et la version lue. 🟢 `get_module(course)`. */
+export const getModuleWeights = (course) => call(ST + 'get_module', { course }).then((m) => ({
+  modified: m.modified,
+  weights: (m.custom_evaluation_modalities || []).map((w) => ({ type: w.evaluation_type, poids: w.weight_percent })),
+}));
+/** 🟢 `get_ue_shared_programs(ue)` [lecture staff] : `{ue, is_mutualized, programs: [{program, responsables: [{user, full_name}]}]}`,
+ * filières partenaires ACTIVES seules. S1 — MANDAT-40, lot 20. */
 export const getUeSharedPrograms = (ue) => call(ST + 'get_ue_shared_programs', { ue });
 
 /* ─── Maquette · écriture ────────────────────────────────────────────────── */
 
 export const createUe = (p) => call(ST + 'create_ue', p);
-export const updateUe = (p) => call(ST + 'update_ue', p);
+/** `modified` : la version LUE par `getUe` ; l'unité a changé depuis → 409, rien n'est écrit. */
+export const updateUe = ({ ue, values, modified }) => call(ST + 'update_ue', { ue, values, ...(modified ? { modified } : {}) });
 export const createModule = (p) => call(ST + 'create_module', p);
 /** 🟢 `update_module(course, values, modified)` — MANDAT-33 (contrat de MANDAT-35) : `modified`, la version LUE, part au
  * PREMIER niveau, telle quelle ; la réponse rend la nouvelle ({name, modified}). Changé depuis → 409 (`VersionPerimee`). */
@@ -241,8 +273,30 @@ export const detachModuleFromUe = (p) => call(ST + 'detach_module_from_ue', p);
 export const proposeMaquette = (p) => call(ST + 'propose_maquette', p);
 export const validateMaquette = (p) => call(ST + 'validate_maquette', p);
 export const returnMaquetteToDraft = (p) => call(ST + 'return_maquette_to_draft', p);
+/** 🟢 `get_maquette_validation_status(program, academic_term)` [lecture staff] : `{counts, by_doctype: {doctype: [{name,
+ * academic_term, validation_status}]}}` pour les trois Doctypes que les transitions déplacent. */
 export const getMaquetteValidationStatus = (p) =>
-  call(ST + 'get_maquette_validation_status', p);
+  call(ST + 'get_maquette_validation_status', { program: p.program, academic_term: p.academic_term });
+
+/**
+ * S1 — MANDAT-40, lot 20 : l'état d'un semestre, MHC et parcours compris. L'arbre ne porte que celui des unités : un
+ * semestre aux unités validées et à la MHC en brouillon n'offrait plus « Proposer », alors que le serveur la prendrait.
+ * `ailleurs` dit ce que ces deux familles ajoutent. `etats` illisible (`null`) : l'état des unités seul, comme avant.
+ */
+export function semestreComplet(s, etats) {
+  if (!s || !etats) return s;
+  const FAMILLES = [['MHC Module', 'MHC', 'MHC'], ['Parcours', 'parcours', 'parcours']];
+  const compte = (d, st) => ((etats.by_doctype || {})[d] || []).filter((r) => r.validation_status === st).length;
+  const a = (st) => FAMILLES.some(([d]) => compte(d, st));
+  return {
+    ...s,
+    proposable: s.proposable || a('Brouillon'),
+    validable: s.validable || a('Proposé'),
+    renvoyable: s.renvoyable || a('Proposé'),
+    ailleurs: [['Brouillon', 'en brouillon'], ['Proposé', 'à valider']].flatMap(([st, dit]) => FAMILLES
+      .filter(([d]) => compte(d, st)).map(([d, un, pl]) => compte(d, st) + ' ' + (compte(d, st) > 1 ? pl : un) + ' ' + dit)),
+  };
+}
 
 /* ─── Usage aval ─────────────────────────────────────────────────────────── */
 
@@ -260,3 +314,38 @@ export const getUeDownstreamUsage = (ue) =>
     locked: !!(d.lock || {}).locked,               // FORMES : lock.locked → locked (le VERROU, pas la validation)
     locked_by: (d.lock || {}).origin,              // FORMES : lock.origin (le PREMIER usage aval) → locked_by
   }));
+
+/* ─── S1 — MANDAT-40, lot 11 · le plan de groupes d'un module (`Module Group Plan`) ─────────────────────────────── */
+
+/**
+ * 🟢 `list_group_plans(program, academic_year)` [staff ; filière du RF et du PM] : `{program, academic_year, can_write,
+ * modules: [{course, course_name, module_code, ue, ue_name, academic_term, enrolled, activities, missing_capacity, plans:
+ * [{name, student_count, notes, modified, outdated, counts: {cm|ta|td|tp|pj: {groups, sessions}}}]}]}`.
+ * `enrolled` : les inscrits de l'année au niveau de l'unité ; `outdated` : la maquette a changé depuis le calcul.
+ */
+export const listGroupPlans = (p) => call(ST + 'list_group_plans', { program: p.program, academic_year: p.academic_year });
+/** 🟢 `create_group_plan(course, values)` [RF de la filière, EM] — `{student_count, notes}` → `{name}`. ÉCRITURE. */
+export const createGroupPlan = (p) => call(ST + 'create_group_plan', { course: p.course, values: p.values });
+/** 🟢 `update_group_plan(plan, values, modified)` [mêmes] — tout enregistrement recalcule ; plan changé depuis → 409. */
+export const updateGroupPlan = (p) => call(ST + 'update_group_plan', { plan: p.plan, values: p.values, modified: p.modified });
+
+/* ─── S1 — MANDAT-40, lot 21 · la configuration des stages d'une filière (`Internship Program Config`) ─────────────── */
+
+/** 🟢 `get_internship_config(program)` [staff ; filière du RF et du PM] : `{program, configured, can_read, can_write, config,
+ * defaults}`. `config` : les valeurs et leur `modified`, ou `null` (absente, ou que le profil ne lit pas). */
+export const getInternshipConfig = (p) => call(ST + 'get_internship_config', { program: p.program });
+/** 🟢 `save_internship_config(program, values, modified)`. ÉCRITURE [EM ; PM dans sa filière, sans créer]. */
+export const saveInternshipConfig = (p) => call(ST + 'save_internship_config', { program: p.program, values: p.values, ...(p.modified ? { modified: p.modified } : {}) });
+
+/* ─── S1 — MANDAT-40, lot 22 · l'espace Moodle d'un module (`Moodle Course Mapping`) ───────────────────────────────── */
+
+/** 🟢 `list_moodle_spaces(program)` [staff ; filière du RF et du PM] : `{program, can_write, modules: [{course, course_name,
+ * module_code, ue_name, academic_term, students, instructors, space}]}` ; `space` : `{moodle_course_id, shortname, fullname,
+ * is_active, verified, modified}` ou `null`. */
+export const listMoodleSpaces = (p) => call(ST + 'list_moodle_spaces', { program: p.program });
+/** 🟢 `link_moodle_space(course, moodle_course_id, shortname, modified)`. ÉCRITURE [EM]. Rend `{verified, students,
+ * instructors}` : ceux qui entrent. Numéro inconnu de Moodle, ou déjà pris → refus ; fiche changée depuis → 409. */
+export const linkMoodleSpace = (p) => call(ST + 'link_moodle_space', { course: p.course, moodle_course_id: p.moodle_course_id,
+  ...(p.shortname ? { shortname: p.shortname } : {}), ...(p.modified ? { modified: p.modified } : {}) });
+/** 🟢 `unlink_moodle_space(course, modified)`. ÉCRITURE [EM]. Les inscrits gardent leur accès. */
+export const unlinkMoodleSpace = (p) => call(ST + 'unlink_moodle_space', { course: p.course, ...(p.modified ? { modified: p.modified } : {}) });

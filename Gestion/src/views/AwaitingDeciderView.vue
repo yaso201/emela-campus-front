@@ -25,8 +25,8 @@
     </StateBanner>
 
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
-                title="Aucun dossier sans décideur"
-                message="Chaque dossier en attente de décision a au moins un décideur éligible. C'est l'état normal — et il le reste tant que chaque rôle décideur a deux titulaires."
+                :title="state === 'error' ? 'Lecture impossible' : 'Aucun dossier sans décideur'"
+                :message="state === 'error' ? 'La liste n’a pas pu être lue. Réessayez.' : 'Chaque dossier en attente de décision a au moins un décideur éligible. C’est l’état normal — et il le reste tant que chaque rôle décideur a deux titulaires.'"
                 :rows="3" :row-height="52" :skeleton-widths="[150, 186, 196, 186, 104, 'auto']"
                 @retry="reload" />
 
@@ -52,7 +52,7 @@
               </td>
               <td :class="bodyTd" class="!text-left">{{ d.instructed_by_name || d.instructed_by }}</td>
               <td :class="bodyTd" class="!text-left">
-                {{ d.decider_role }}
+                {{ nomsDesRoles(d.decider_role) }}
                 <span class="block text-caption text-ln-error">seul titulaire du rôle</span>
               </td>
               <td :class="bodyTd" class="tabular font-semibold">{{ d.waiting_days == null ? '—' : d.waiting_days + ' j' }}</td>
@@ -144,6 +144,7 @@ import BlockState from '../components/internal/BlockState.vue';
 import { useAcademicContext } from '../composables/useAcademicContext.js';
 import { useResource } from '../composables/useResource.js';
 import { listAwaitingOtherDecider } from '../api/dossiers-read.js';
+import { nomsDesRoles } from './dossiers/roles.js';
 
 const router = useRouter();
 const { params } = useAcademicContext();

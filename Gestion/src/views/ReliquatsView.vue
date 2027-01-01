@@ -14,6 +14,7 @@
     </header>
 
     <StateBanner v-if="done" variant="success" lead="Acte enregistré." :text="done" />
+    <StateBanner v-if="introuvable" variant="warning" lead="Ce reliquat ne s’ouvre pas." :text="introuvable" />
     <!-- Audit de conception (lot 7) : l'erreur d'un acte se dit À CÔTÉ de son formulaire (role="alert") ; le bandeau
          du haut ne sert plus que lorsqu'aucun formulaire n'est ouvert. -->
     <StateBanner v-if="actError && !mode && !prescribing" variant="warning" lead="Acte refusé." :text="actError" />
@@ -50,11 +51,19 @@
           Les décisions de ce jury ne se lisent pas : {{ lectureErreur }} Choisissez de nouveau la délibération pour réessayer.
         </p>
         <template v-else-if="candState === 'ready'">
-          <p class="mb-4 rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 px-3 py-2 text-caption leading-relaxed text-ln-gray-700">
+          <p v-if="sansAnneeSuivante" class="mb-4 rounded-md-ln bg-ln-warning-bg px-3 py-2 text-caption leading-relaxed text-[var(--ln-warning-ink)]">
+            <b class="font-semibold">L’année suivante manque.</b> {{ candidats.deadline_source }}
+            <router-link :to="{ name: 'calendar' }" class="font-semibold underline">Ouvrir le calendrier académique</router-link>
+          </p>
+          <p v-else class="mb-4 rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 px-3 py-2 text-caption leading-relaxed text-ln-gray-700">
             <b class="font-semibold text-ln-gray-900">Échéance par défaut.</b> {{ candidats.deadline_source }}
             Une date plus proche fixée par le jury se saisit ici ; une fois enregistrée, l’échéance ne bouge plus.
           </p>
-          <p v-if="!(candidats.items || []).length" class="mb-4 text-body-sm text-ln-gray-700">
+          <!-- S2 — MANDAT-41, lot 45 : un autre jury a décidé depuis (recours, Art. 53) ; la dette de l'ancienne décision ne s'enregistre pas. -->
+          <p v-for="x in candidats.replaced || []" :key="x.student" class="mb-4 text-body-sm text-ln-gray-700">
+            <b class="font-semibold text-ln-gray-900">{{ x.student_name }}</b> : rien à enregistrer, un autre jury a décidé depuis ({{ dejaJuge(x) }}).
+          </p>
+          <p v-if="!(candidats.items || []).length && !(candidats.replaced || []).length" class="mb-4 text-body-sm text-ln-gray-700">
             Ce jury n’a prononcé ni passage avec reliquats ni passage conditionnel.
           </p>
           <article v-for="c in candidats.items || []" :key="c.student"
@@ -94,7 +103,7 @@
                       </label>
                     </td>
                     <td class="py-2 pr-3">{{ note(d.ue_average) }}</td>
-                    <td class="py-2 pr-3">{{ d.ects_credits }}</td>
+                    <td class="py-2 pr-3">{{ credits(d.ects_credits) }}</td>
                     <td class="py-2 pr-3">
                       <select v-if="d.prescribed" disabled class="rounded-md-ln border border-ln-gray-300 px-2 py-1 text-body-sm">
                         <option>{{ d.route }}</option>
@@ -141,7 +150,7 @@
     <BlockState v-if="state !== 'ready'" :state="state === 'denied' ? 'loading' : state"
                 :title="state === 'error' ? 'Les reliquats ne se lisent pas' : 'Aucun reliquat'"
                 :message="state === 'error' ? 'La lecture a échoué ; rien n’a été modifié. Les échéances courent toujours : réessayez dans un instant.'
-                  : 'Aucun étudiant n’a d’UE en dette après un jury. Un passage avec reliquats ou un passage conditionnel s’enregistre ici, d’après le procès-verbal.'"
+                  : 'Un passage avec reliquats ou un passage conditionnel s’enregistre ici, après le jury, d’après son procès-verbal.'"
                 :rows="4" :row-height="56" :skeleton-widths="[180, 240, 120]" @retry="reload" />
 
     <div v-else class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[392px_1fr]">
@@ -152,13 +161,15 @@
                      state="ready" :warning="r.deadline_passed ? { lead: 'Échéance passée sans validation.', text: 'Le ' + fr(r.deadline, true) + ' est passé. La conséquence ne tombe pas seule : elle se prononce par un acte de la direction.' } : null">
           <template #header-right><StatusPill :status="pastille(r)" :label="r.status_label" /></template>
 
+          <StateBanner v-if="r.replaced_by" class="mb-5" variant="warning" lead="Décision remplacée." :text="direRemplacee(r)" />
+
           <dl class="mb-5 grid grid-cols-1 gap-x-8 gap-y-3 rounded-md-ln border border-ln-gray-200 bg-ln-gray-50 px-4 py-3 sm:grid-cols-2">
             <div><dt class="text-caption text-ln-gray-500">Décision du jury</dt>
               <dd class="text-body-sm font-semibold text-ln-gray-900">{{ r.jury_decision_label }}</dd>
               <dd class="text-caption text-ln-gray-600">{{ r.deliberation_label }}</dd></div>
             <div><dt class="text-caption text-ln-gray-500">UE en dette ({{ r.academic_year }})</dt>
               <dd class="text-body-sm font-semibold text-ln-gray-900">{{ r.ue_label }} — note réelle {{ note(r.ue_average) }}</dd>
-              <dd class="text-caption text-ln-gray-600">{{ r.ects_credits }} crédits · {{ r.program_label }}</dd></div>
+              <dd class="text-caption text-ln-gray-600">{{ credits(r.ects_credits) }} crédits · {{ r.program_label }}</dd></div>
             <div><dt class="text-caption text-ln-gray-500">Voie</dt>
               <dd class="text-body-sm font-semibold text-ln-gray-900">{{ r.route }}</dd>
               <dd v-if="r.condition_text" class="text-caption text-ln-gray-600">{{ r.condition_text }}</dd>
@@ -206,13 +217,13 @@
             <table class="mt-1 text-body-sm"><tbody>
               <tr v-for="m in r.modules_of_ue || []" :key="m.course"><td class="py-1 pr-4">{{ m.course_label }}</td>
                 <td class="py-1 pr-4 text-caption text-ln-gray-500">première note {{ note(m.original_grade) }}</td>
-                <td class="py-1"><input v-model="saisie.modules[m.course]" type="number" step="0.25" min="0" max="20" :disabled="busy"
+                <td class="py-1"><input v-model="saisie.modules[m.course]" type="number" step="any" min="0" max="20" :disabled="busy"
                                         :aria-label="'Note de ' + m.course_label"
                                         class="w-24 rounded-md-ln border border-ln-gray-300 px-2 py-1" /></td></tr>
             </tbody></table>
           </div>
           <label v-else class="mt-3 block text-caption text-ln-gray-600">Note du travail ou de la condition (sur 20)
-            <input v-model="saisie.result_grade" type="number" step="0.25" min="0" max="20" :disabled="busy"
+            <input v-model="saisie.result_grade" type="number" step="any" min="0" max="20" :disabled="busy"
                    class="mt-1 block w-28 rounded-md-ln border border-ln-gray-300 px-2 py-1 text-body-sm" /></label>
           <label class="mt-3 block text-caption text-ln-gray-600">Pièce justificative (obligatoire) — le procès-verbal de l’épreuve, l’attestation du travail
             <input type="file" :disabled="busy" class="mt-1 block text-body-sm" @change="saisie.file = $event.target.files[0] || null" /></label>
@@ -231,7 +242,7 @@
           <p v-if="r.effect && r.effect.is_validated" class="text-body-sm text-ln-gray-900">
             Valider le résultat saisi par <b class="font-semibold">{{ r.entered_by_name }}</b> : l’UE <b class="font-semibold">{{ r.ue_label }}</b>
             de {{ r.academic_year }} passera <b class="font-semibold">validée {{ PAR_VOIE[r.route] }}</b> — grade {{ r.effect.ects_grade }},
-            {{ r.effect.ects_earned }} crédits acquis, {{ r.route === 'Session supplémentaire'
+            {{ credits(r.effect.ects_earned) }} crédits acquis, {{ r.route === 'Session supplémentaire'
               ? 'moyenne de l’UE ' + note(r.effect.kept_average) + ' (la meilleure des deux notes de chaque module, Art. 29.1)'
               : 'la note réelle ' + note(r.effect.kept_average) + ' conservée (Art. 25.3)' }}.
             Le relevé de {{ r.academic_year }} le dira, avec la date et ce reliquat. Le jury n’est pas rouvert.
@@ -299,8 +310,11 @@ import BlockState from '../components/internal/BlockState.vue';
 import { useResource } from '../composables/useResource.js';
 import { useActe } from '../composables/useActe.js';
 import { useSession } from '../composables/useSession.js';
+import { lienDirect, useFiche } from '../composables/useFiche.js';
+import { credits } from './notes/credits.js';
+import { dejaJuge } from './notes/decisions.js';
 import {
-  listDebtCandidates, listDebtDeliberations, listDebts, prescribeDebt, withdrawDebt, recordDebtResult,
+  getDebt, listDebtCandidates, listDebtDeliberations, listDebts, prescribeDebt, withdrawDebt, recordDebtResult,
   validateDebtResult, returnDebtResult, pronounceDebtConsequence, uploadEvidence,
 } from '../api/reliquats.js';
 
@@ -308,7 +322,8 @@ const { can } = useSession();
 const res = useResource(listDebts, { isEmpty: (d) => !d?.items?.length });
 const state = res.state;
 const data = computed(() => res.data.value || {});
-const selectedId = ref(null);
+// S2 — MANDAT-41, lot 8 : « À traiter » mène au reliquat ; il se relit seul à l'ouverture.
+const { choisie: selectedId, fiche: r, introuvable, suivre } = useFiche(computed(() => data.value.items || []), getDebt);
 const mode = ref('');
 const done = ref('');
 const actError = ref('');
@@ -334,7 +349,6 @@ const queueItems = computed(() => (data.value.items || []).map((x) => ({
   due: (x.deadline_passed ? 'échéance passée le ' : 'échéance ') + fr(x.deadline, true),
   overdue: x.deadline_passed, done: ['Soldé', 'Non soldé', 'Retiré'].includes(x.status),
 })));
-const r = computed(() => (data.value.items || []).find((x) => x.name === selectedId.value) || null);
 
 const subtitle = computed(() => {
   // Audit de conception (lot 7) : un sous-titre par état — l'écran ne dit plus « Chargement » à côté d'« Aucun ».
@@ -372,7 +386,10 @@ const hint = computed(() => {
   return 'La scolarité saisit le résultat avec sa pièce ; la direction le valide.';
 });
 const renvoiGroups = [{ key: 'r', label: '', options: [{ value: 'piece', label: 'Pièce manquante ou illisible' }, { value: 'note', label: 'Note ou issue à corriger' }, { value: 'autre', label: 'Autre' }] }];
-const retraitGroups = [{ key: 'r', label: '', options: [{ value: 'erreur', label: 'Erreur de prescription (UE, voie, échéance)' }, { value: 'jury', label: 'Décision du jury mal lue' }] }];
+const retraitGroups = [{ key: 'r', label: '', options: [{ value: 'erreur', label: 'Erreur de prescription (UE, voie, échéance)' }, { value: 'jury', label: 'Décision du jury mal lue' }, { value: 'remplacee', label: 'Décision remplacée par un autre jury' }] }];
+/** S2 — MANDAT-41, lot 45 : le reliquat tient à une décision qui ne vaut plus ; rien ne le retire tout seul. */
+const direRemplacee = (x) => 'Un autre jury a décidé depuis : ' + dejaJuge(x.replaced_by) + '. '
+  + (x.status === 'Prescrit' ? 'Si ce reliquat n’a plus lieu d’être, la scolarité retire la prescription.' : 'À vérifier avant de valider le résultat.');
 const libelleRaison = (groups, value) => (groups[0].options.find((o) => o.value === value) || {}).label || value;
 
 // ─── G-E2 · la prescription ────────────────────────────────────────────────
@@ -390,7 +407,8 @@ const lectureErreur = ref('');
 const erreurPrescription = ref('');
 
 const libelleDelib = (d) => [d.program_label || d.program, d.academic_level_label || d.academic_level, d.academic_term,
-  d.deliberation_date ? 'jury du ' + fr(d.deliberation_date, true) : null].filter(Boolean).join(' · ');
+  d.deliberation_date ? 'jury du ' + fr(d.deliberation_date, true) : null,
+  d.to_record ? d.to_record + (d.to_record > 1 ? ' étudiants' : ' étudiant') + ' à enregistrer' : null].filter(Boolean).join(' · ');
 const echeanceDe = (d) => saisiePrescription.value[d.ue_result]?.deadline
   || candidats.value.default_deadlines?.[saisiePrescription.value[d.ue_result]?.route] || '';
 
@@ -407,7 +425,8 @@ async function ouvrirPrescription() {
     delibState.value = 'ready';
     // Revue adversariale du lot 7 : un jury retenu à l'ouverture précédente et qui n'est plus clos (donc plus
     // listé) ne se recharge pas sous un choix vide — on reprend le premier jury listé, ou aucun.
-    if (!delibs.value.some((d) => d.name === delibChoisie.value)) delibChoisie.value = delibs.value[0]?.name || '';
+    // Lot 31 : à défaut, le premier jury qui attend encore un enregistrement.
+    if (!delibs.value.some((d) => d.name === delibChoisie.value)) delibChoisie.value = (delibs.value.find((d) => d.to_record) || delibs.value[0])?.name || '';
     if (delibChoisie.value) await chargerCandidats();
   } catch (e) { delibs.value = []; delibState.value = 'error'; lectureErreur.value = e.message; }
 }
@@ -456,12 +475,15 @@ async function chargerCandidats({ garder = false } = {}) {
   }
 }
 
+/** S2 — MANDAT-41, lot 23 : sans l'année N + 1, le serveur refuse tout reliquat (DEC-370 (3)) ; on le dit avant la saisie. */
+const sansAnneeSuivante = computed(() => candState.value === 'ready' && !Object.values(candidats.value.default_deadlines || {}).some(Boolean));
 const cochees = computed(() => Object.entries(saisiePrescription.value).filter(([, v]) => v.on));
 const prescriptionIncomplete = computed(() => {
   // Audit de conception (lot 7) : l'acte reste inerte tant que les décisions du jury ne sont pas lues.
   if (delibState.value === 'loading' || candState.value === 'loading') return 'Les décisions du jury se chargent.';
   if (delibState.value === 'error' || candState.value === 'error') return 'Les décisions du jury ne se lisent pas.';
   if (candState.value !== 'ready') return 'Aucun jury clos à enregistrer.';
+  if (sansAnneeSuivante.value) return 'L’année suivante est à créer d’abord.';
   if (!cochees.value.length) return 'Aucune UE cochée.';
   if (cochees.value.some(([, v]) => v.route === 'Condition' && !v.condition_text.trim())) {
     return 'Une condition se rédige : celle que le jury a fixée.';
@@ -490,7 +512,7 @@ async function prescrire() {
       erreurPrescription.value = e.message;
     } finally {
       if (faits.length) {
-        done.value = `${faits.length} reliquat${faits.length > 1 ? 's' : ''} enregistré${faits.length > 1 ? 's' : ''} (${faits.join(', ')}) ; l’étudiant les lit dans son espace.`;
+        done.value = `${faits.length} reliquat${faits.length > 1 ? 's' : ''} enregistré${faits.length > 1 ? 's' : ''} (${faits.join(', ')}), lisible${faits.length > 1 ? 's' : ''} dans l’espace de l’étudiant.`;
       }
     }
   }, async () => {
@@ -579,10 +601,12 @@ function prononcer() {
     'Conséquence prononcée ; l’étudiant en est notifié dans son espace.');
 }
 
-function reload() { return res.load({}); }
+async function reload() { await res.load({}); await suivre(); }
 
+// S2 — MANDAT-41, lot 31 : « À traiter » mène au jury dont les reliquats restent à enregistrer (`?jury=`).
+const juryDemande = String(lienDirect().jury || '');
 onMounted(async () => {
   await reload();
-  selectedId.value = (data.value.items || [])[0]?.name || null;
+  if (juryDemande && can('prescribe:debts')) { delibChoisie.value = juryDemande; await ouvrirPrescription(); }
 });
 </script>

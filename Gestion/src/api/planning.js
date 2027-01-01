@@ -57,16 +57,23 @@ const EXAM = 'portal_app.api.academic.exam_mgmt.';
  * de l'AFFICHAGE, dérivés ici de schedule_date / custom_session_type ; la
  * provenance arrive du serveur par ligne (exposée F3-FORMES).
  */
-const EXAM_SESSION_TYPES = new Set(['DS', 'CC', 'EXM', 'ORAL', 'Colle', 'Soutenance']);
+/** Les sept types du serveur (`planning_hooks.EXAM_SESSION_TYPES`). S1 — MANDAT-40, lot 69 : le projet manquait, il se lisait en cours. */
+const EXAM_SESSION_TYPES = new Set(['DS', 'CC', 'PRJ', 'EXM', 'ORAL', 'Colle', 'Soutenance']);
+/** Une séance de ce type est une épreuve : préavis, convocation. */
+export const estEpreuve = (type) => EXAM_SESSION_TYPES.has(type);
 const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+/** Le serveur écrit « hors répartition » (`service_provenance_for_session`) ; l'écran lisait « choisi » : un enseignant
+ * remplacé se lisait « aucune ligne de service ». S1 — MANDAT-40, lot 17. */
+export const provenance = (r) => r && ({ ...r,
+  instructor_service_source: r.instructor_service_source === 'hors répartition' ? 'choisi' : r.instructor_service_source });
 export const listSchedules = async (p) => {
   const q = { ...p };
   delete q.academic_year; delete q.term;
   const rows = await call(PLAN + 'list_schedules', q);
   return (rows || []).map((r) => ({
-    ...r,
+    ...provenance(r),
     day: r.schedule_date ? DAY_KEYS[new Date(r.schedule_date + 'T00:00:00').getDay()] : r.day,
-    is_exam: EXAM_SESSION_TYPES.has(r.custom_session_type),
+    is_exam: estEpreuve(r.custom_session_type),
   }));
 };
 
@@ -75,22 +82,24 @@ export const listSchedules = async (p) => {
  * 🟢 `planning_mgmt.py:44` — `get_schedule(name)`.
  *
  * Rend en plus des champs de liste : `instructor_service_source` (dérivée),
- * `custom_j7_override_reason`, `program`, `custom_programs[]`.
+ * `instructor_service_suggested` (l'enseignant que la répartition proposait), `custom_j7_override_reason`, `program`,
+ * `custom_programs[]`.
  */
-export const getSchedule = (p) => call(PLAN + 'get_schedule', p);
+export const getSchedule = (p) => call(PLAN + 'get_schedule', p).then(provenance);
 
 /**
- * Alloué contre planifié, par type de séance, pour un module.
- * 🟢 `planning_mgmt.py:50` — `get_module_planning_summary(course)`.
+ * Placé, prévu, reste, par type de séance et par groupe, pour un module (S2 — MANDAT-41, lot 2 ; DEC-389).
+ * 🟢 `planning_mgmt.get_module_planning_summary(course, student_group, academic_year, exclude)`.
  *
- * Rend `{ heures_totales, by_type: [{ session_type, allocated_hours,
- * planned_hours, … }], group_plans }` — « mêmes définitions que la validation
- * V1-CRS-09, fonctions importées de l'override : zéro duplication de règle ».
+ * L'allocation est celle d'UN étudiant : elle plafonne chaque groupe. Rend `{ by_type, service: { expected_hours,
+ * planned_hours }, group_plans }`. Une ligne de `by_type` : par étudiant, `allocated_hours`, `planned_hours`,
+ * `remaining_hours` (du groupe demandé, sinon du groupe le plus avancé) ; pour les enseignants, `service_expected_hours`,
+ * `service_planned_hours` ; `expected_groups` (le plan), `served_groups` ; `groups: [{ student_group, student_group_name,
+ * group_type, placed_hours, allocated_hours, remaining_hours }]`. `group` n'est là que si `student_group` est donné : sa
+ * part, plus `type_accepted` (oui, non, null quand le groupe n'a pas de type), `accepted_types` et `extra` (au-delà du
+ * plan). `exclude` retire la séance qu'on modifie.
  *
- * ⚠️ Un type d'activité sans allocation est ABSENT de `by_type` (`if allocated is
- * None: continue`) — pas rendu à zéro. C'est la règle du lot 6 côté serveur :
- * zéro heure prévue n'est pas un manque. L'écran ne doit donc pas compléter la
- * liste par les types qu'il connaît.
+ * ⚠️ Un module sans aucune allocation rend `by_type` vide : il n'a pas de plafond.
  */
 export const getModulePlanningSummary = (p) =>
   call(PLAN + 'get_module_planning_summary', p);
@@ -147,7 +156,8 @@ export const listTpRequalificationCandidates = (p) =>
 
 /**
  * Créer une séance.
- * 🟢 `planning_mgmt.py:70` — `create_schedule(values)`.
+ * 🟢 `planning_mgmt.py:70` — `create_schedule(values, confirm_extra_group)` ; `confirm_extra_group` : le groupe est au-delà
+ * du plan de groupes, et c'est voulu (DEC-389, R6).
  *
  * Rend `{ name, custom_status, custom_planning_status, instructor,
  * instructor_source }`.
@@ -160,7 +170,7 @@ export const createSchedule = (p) => call(PLAN + 'create_schedule', p);
 
 /**
  * Modifier une séance.
- * 🟢 `planning_mgmt.py:76` — `update_schedule(name, values)`.
+ * 🟢 `planning_mgmt.py:76` — `update_schedule(name, values, confirm_extra_group)`.
  *
  * ⚠️ « L'édition d'une séance PUBLIÉE repasse Modifié avec trace — machine du
  * contrôleur. » Le front ne pose pas ce statut : il le LIT dans la réponse. Une
@@ -182,6 +192,18 @@ export const updateSchedule = (p) => call(PLAN + 'update_schedule', p);
  * d'interface, non qu'il relaie une règle serveur.
  */
 export const setScheduleStatus = (p) => call(PLAN + 'set_schedule_status', p);
+
+/**
+ * Dire tenues des séances finies (S2 — MANDAT-41, lot 37). 🟢 `planning_mgmt.mark_schedules_held(schedules)`.
+ * L'état est sans retour : une séance annulée, ou pas encore finie, revient avec sa raison.
+ */
+export const markSchedulesHeld = (p) => call(PLAN + 'mark_schedules_held', p).then(rapportDesTenues);
+/** Le rapport du serveur : les refusées d'abord, chacune avec sa raison. */
+export function rapportDesTenues(d) {
+  const ligne = (l, status) => ({ id: l.schedule, label: l.schedule, status, detail: status === 'ok' ? 'Tenue' : '', reason: l.message || 'Refusée.' });
+  return d && { total: d.total, ok: d.succeeded_count, ko: d.failed_count, retry_ids: [],
+    lines: [...(d.failed || []).map((l) => ligne(l, 'ko')), ...(d.succeeded || []).map((l) => ligne(l, 'ok'))] };
+}
 
 /**
  * Affecter un enseignant à plusieurs séances.
@@ -265,8 +287,13 @@ export const createExamSchedule = (p) => call(EXAM + 'create_exam_schedule', p);
  */
 export const listExamOptions = (p) => call(PLAN + 'list_exam_options', { program: p && p.program });
 
-/** 🟢 `exam_mgmt.py:48` — `update_exam_schedule(name, values)`. ÉCRITURE. */
+/**
+ * `exam_mgmt.update_exam_schedule(name, values, confirm_short_notice)`. ÉCRITURE. S2 — MANDAT-41 (DEC-393) : une épreuve liée
+ * emmène sa séance ; `schedule` dit si elle a bougé et combien de personnes sont prévenues. À moins d'une semaine, `confirm_short_notice`.
+ */
 export const updateExamSchedule = (p) => call(EXAM + 'update_exam_schedule', p);
+/** `exam_mgmt.check_exam_move(name, values)` — ce que le même envoi ferait, sans rien écrire : conflits, préavis, personnes prévenues. */
+export const checkExamMove = (p) => call(EXAM + 'check_exam_move', p);
 
 /**
  * Inscrire des candidats à une épreuve.
