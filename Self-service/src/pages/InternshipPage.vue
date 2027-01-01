@@ -36,6 +36,7 @@ const {
   nextAction,
   phaseLabels,
   lastClosed,
+  declareRefusal,
   loadInternship,
 } = useInternship();
 const clos = computed(() => lireClos(lastClosed.value));
@@ -345,7 +346,9 @@ function goBack() {
     <!-- Mode FORMULAIRE : Pas de stage -->
     <div v-else class="flex flex-col gap-6">
       <!-- S1, lot 25 : ce qu'est devenu le stage précédent -->
-      <AlertBlock v-if="clos && !submitSuccess" :severity="clos.severity" :title="clos.titre" :description="[clos.detail, clos.apres].filter(Boolean).join(' ')" />
+      <AlertBlock v-if="clos && !submitSuccess" :severity="clos.severity" :title="clos.titre" :description="[clos.detail, !declareRefusal && clos.apres].filter(Boolean).join(' ')" />
+      <!-- S2 — MANDAT-41, lot 27 : quatorze champs remplis pour un refus connu d'avance -->
+      <AlertBlock v-if="declareRefusal && !submitSuccess" severity="warning" title="Vous ne pouvez pas déclarer de stage pour le moment" :description="declareRefusal" />
 
       <!-- Succès soumission -->
       <div
@@ -373,7 +376,7 @@ function goBack() {
 
       <!-- Formulaire dépôt -->
       <form
-        v-else
+        v-else-if="!declareRefusal"
         class="bg-white rounded-lg border border-ln-gray-200 p-5 md:p-6 flex flex-col gap-6"
         @submit.prevent="submitForm"
         novalidate

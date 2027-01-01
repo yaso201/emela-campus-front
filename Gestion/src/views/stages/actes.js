@@ -39,8 +39,12 @@ export const ATTENTES = {
   'Annulé': { pill: 'renvoyee', texte: 'L’étudiant peut déclarer un autre stage.' },
 };
 
+export const SANS_COMPTE = 'Le tuteur académique n’a pas de compte actif : il ne peut pas signer la convention. Faites-lui ouvrir un compte.';
+
 export function attente(s, maintenant = new Date()) {
   const { texte, pill } = ATTENTES[s.status] || { texte: '', pill: 'brouillon' };
+  // S2 — MANDAT-41, lot 27 : la convention s'arrêtait au tuteur sans compte, et rien ne disait pourquoi.
+  if (s.tutor_can_sign === false && s.status === 'Convention signée tuteur entreprise') return { pill: 'a_instruire', texte: SANS_COMPTE, bloque: true };
   if (s.status === 'Soutenance planifiée' && s.company_grade != null) return { pill, texte: 'L’entreprise a noté ' + note(s.company_grade) + ' sur 20. La note finale est à enregistrer.' };
   if (s.status === 'Soutenance planifiée' && !s.link_sent_at) return { pill, texte: 'L’évaluation est à demander à l’entreprise.' };
   if (!s.link_sent_at) return { pill, texte };
@@ -55,7 +59,7 @@ export const ACTES = {
     jouer: (s) => resendCompanyLink(id(s)), fait: (s) => 'Lien envoyé à ' + s.company_supervisor_email + '.' },
   record_report: { label: 'Rapport remis sur papier', texte: () => 'À n’enregistrer que si vous avez le rapport en main : l’étudiant ne pourra plus déposer son fichier.',
     jouer: (s) => recordPaperReport(id(s)), fait: (s) => 'Rapport de ' + qui(s) + ' enregistré. La soutenance se planifie.' },
-  schedule_defense: { label: 'Planifier la soutenance', texte: () => 'L’étudiant est prévenu par SMS. La date ne se change plus ensuite.',
+  schedule_defense: { label: 'Planifier la soutenance', texte: () => 'L’étudiant et son tuteur académique sont prévenus, dans leur espace et par courriel. La date ne se change plus ensuite.',
     jouer: (s, v) => scheduleDefense({ ...id(s), defense_date: v.date, defense_location: v.lieu.trim() }),
     fait: (s, v) => 'Soutenance de ' + qui(s) + ' le ' + jour(v.date) + '.' },
   request_evaluation: { label: 'Demander l’évaluation', texte: (s) => 'La grille d’évaluation part à ' + s.company_supervisor_email + '.'
@@ -64,7 +68,7 @@ export const ACTES = {
   grade: { label: 'Enregistrer la note', texte: () => 'La note va au résultat de l’unité et ne se change plus. L’étudiant est prévenu.',
     jouer: (s, v) => finalizeInternshipGrade({ ...id(s), grade_report: lireNote(v.rapport), grade_oral: lireNote(v.oral) }),
     fait: (s, _v, r) => 'Note de ' + qui(s) + ' : ' + note(r.final_grade_capped) + ' sur 20.' },
-  cancel: { label: 'Annuler le stage', danger: true, texte: () => 'Sans retour. L’étudiant lira ce motif et pourra déclarer un autre stage.',
+  cancel: { label: 'Annuler le stage', danger: true, texte: () => 'Sans retour. L’étudiant et son tuteur académique liront ce motif. L’entreprise, elle, n’est pas prévenue par l’application : écrivez-lui.',
     jouer: (s, v) => cancelInternship({ ...id(s), reason: v.motif.trim() }), fait: (s) => 'Stage de ' + qui(s) + ' annulé.' },
 };
 
