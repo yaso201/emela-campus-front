@@ -11,7 +11,7 @@ import EmptyState from '@/components/ui/EmptyState.vue';
 import BlockSkeleton from '@/components/ui/BlockSkeleton.vue';
 import BlockError from '@/components/ui/BlockError.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
-import { composante, etatDe, lireListe, seCorrigeParDemande } from '@/components/results/suiviNotes.js'; // S2 — MANDAT-41, lots 8 et 21 : les statuts du serveur
+import { composante, etatDe, lireListe, note, seCorrigeParDemande } from '@/components/results/suiviNotes.js'; // S2 — MANDAT-41, lots 8 et 21 : les statuts du serveur
 import GradeModificationModal from '@/components/ui/GradeModificationModal.vue';
 // MANDAT-24 (E5, X1) : chaque échec se dit en une phrase française par le décodage commun — un refus 417 de la
 // soumission garde la phrase du serveur (jamais « HTTP 417 »), le réseau coupé n'affiche pas « Failed to fetch ».
@@ -310,7 +310,8 @@ async function loadModRequests() {
     );
     if (!response.ok) return;
     const json = await response.json();
-    modRequests.value = Array.isArray(json.message) ? json.message : [];
+    // S2 — MANDAT-41, lot 33 : le serveur rend `{ requests }` ; la page attendait une liste, et l'encadré ne s'affichait jamais.
+    modRequests.value = json.message?.requests || [];
   } catch {
     // Ne pas bloquer l'affichage
   }
@@ -323,6 +324,7 @@ function openModModal(sub) {
 
 async function onModSubmitted() {
   await loadModRequests();
+  fait.value = 'Demande envoyée. La scolarité vous répond ; sa décision se lit ici et dans vos notifications.';
 }
 
 async function downloadCsv() {
@@ -665,8 +667,9 @@ async function importCsv(event) {
           <div>
             <span class="font-medium text-ln-gray-900">{{ req.student_name }}</span>
             <span class="text-ln-gray-500 ml-2">
-              {{ composante(req.evaluation_component) }} · {{ req.current_grade }}/20 → {{ req.requested_grade }}/20
+              {{ composante(req.evaluation_component) }} · {{ note(req.current_grade) }} → {{ note(req.requested_grade) }}
             </span>
+            <p v-if="req.decision_reason" class="mt-1 text-ln-gray-900">{{ req.decision_reason }}</p>
           </div>
           <StatusBadge
             :status="etatDe('modification_request', req.status)[0]"

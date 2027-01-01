@@ -23,12 +23,18 @@ const trouver = (p) => MODULES.find((m) => m.course === p.course && m.student_gr
 export function listModuleAverages(p) {
   if (p.__empty) return { items: [], truncated: false };
   const q = String(p.query || '').trim().toLowerCase();
-  return { truncated: false, items: MODULES.filter((m) => (m.course_name + ' ' + m.module_code + ' ' + m.student_group).toLowerCase().includes(q)).map(({ rows, ...m }) => ({ ...m, academic_year: '2026-2027', student_count: rows.length, validated_count: rows.filter((r) => r.current).length })) };
+  return { truncated: false, items: MODULES.filter((m) => (m.course_name + ' ' + m.module_code + ' ' + m.student_group).toLowerCase().includes(q)).map(({ rows, ...m }) => ({ ...m, academic_year: '2026-2027', student_count: rows.length, validated_count: rows.filter((r) => r.current).length, corrections: accordees(m).map((c) => c.name) })) };
 }
+// S2 — MANDAT-41, lot 33 : les corrections accordées qu'aucune validation n'a encore reprises (le contrôle continu pèse 40 %, ici).
+const accordees = (m) => DEMANDES.filter((d) => d.status === 'Acceptée' && d.to_apply && d.course === m.course);
+const corriger = (r, m) => {
+  const corrections = accordees(m).filter((c) => c.student === r.student).map((c) => ({ name: c.name, component: c.evaluation_component, previous: c.current_grade, granted: c.requested_grade, decision_at: c.decision_at }));
+  return { ...r, corrections, corrected_average: corrections.length && r.status === 'complete' ? Math.round((r.proposed_average + 0.4 * (corrections[0].granted - corrections[0].previous)) * 100) / 100 : null };
+};
 export function getModuleAverages(p) {
   const m = trouver(p);
   return { course: m.course, student_group: m.student_group, course_name: m.course_name, academic_year: '2026-2027', academic_term: 'Semestre 3',
-    duplicated_components: [], waiting: [...m.waiting], rows: m.rows.map((r) => ({ ...r })) };
+    duplicated_components: [], waiting: [...m.waiting], rows: m.rows.map((r) => corriger(r, m)) };
 }
 export function validateModuleAverage(p) {
   const m = trouver(p);
@@ -41,6 +47,7 @@ export function validateModuleAverage(p) {
     const r = m.rows.find((x) => x.student === d.student);
     if (!r) return { student: d.student, status: 'not_in_roster' };
     r.current = { module_average: d.module_average, is_adjusted: d.reason ? 1 : 0, adjustment_reason: d.reason || null, is_retake_result: 0, validated_by: 'Edwige Mensah', validated_at: '2027-02-10 09:00:00' };
+    for (const c of accordees(m)) if (c.student === d.student) c.to_apply = 0;
     return { student: d.student, status: 'validated', is_adjusted: r.current.is_adjusted };
   }) };
 }
@@ -62,7 +69,7 @@ export function decideModification(p) {
   const r = DEMANDES.find((x) => x.name === p.name) || refus('Demande introuvable : ' + p.name + '.');
   if (!ouverte(r)) refus('Transition de décision non autorisée : ' + r.status + ' → ' + p.decision + '.');
   if (p.decision === 'Rejetée' && !p.reason) refus('Le motif de décision est obligatoire pour un rejet.');
-  Object.assign(r, { status: p.decision, decision_reason: p.reason || null }, p.decision === 'En traitement' ? {} : { decision_by: 'Edwige Mensah', decision_at: '2027-02-10 09:00:00' });
+  Object.assign(r, { status: p.decision, decision_reason: p.reason || null }, p.decision === 'En traitement' ? {} : { decision_by: 'Edwige Mensah', decision_at: '2027-02-10 09:00:00', to_apply: p.decision === 'Acceptée' && !r.locked_reason ? 1 : 0 });
   return { name: r.name, status: r.status, decision_by: r.decision_by, decision_at: r.decision_at, decision_reason: r.decision_reason };
 }
 
